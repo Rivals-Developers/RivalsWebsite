@@ -3,6 +3,7 @@ import type { RequestHandler } from './$types'
 
 import { requireWriter } from '$lib/server/auth/profile'
 import { ArticleConflictError, deleteArticle, saveArticle } from '$lib/server/articles'
+import { announceArticlePublished } from '$lib/server/discord/announce'
 import { parseSaveBody } from '../save-body'
 
 /** Update an article. Body: { article, expectedUpdatedAt, status?, pinned? }. */
@@ -18,6 +19,7 @@ export const PUT: RequestHandler = async ({ locals, params, request }) => {
       pinned,
       expectedUpdatedAt,
     })
+    announceArticlePublished(saved)
     return json({ article: saved })
   } catch (err) {
     if (err instanceof ArticleConflictError) throw error(409, err.message)

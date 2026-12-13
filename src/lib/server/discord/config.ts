@@ -28,6 +28,8 @@ export const DISCORD_CHANNELS = {
   ratings: 'DISCORD_WEBHOOK_RATINGS',
   /** #rivals-changelog: changed sections of the published rulebook and FAQ. */
   changelog: 'DISCORD_WEBHOOK_CHANGELOG',
+  /** Articles channel: each article, once, when it is first published. */
+  articles: 'DISCORD_WEBHOOK_ARTICLES',
   /** Private staff channel (moderation queue alerts) */
   admin: 'DISCORD_WEBHOOK_ADMIN',
 } as const
