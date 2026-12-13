@@ -21,6 +21,7 @@ import {
 import { seasonTakesTeamPosts, type SeasonOpenFields } from './season-open'
 import {
   adminAlertPayload,
+  articlePublishedPayload,
   matchCancelledPayload,
   matchReminderPayload,
   matchResultPayload,
@@ -752,4 +753,38 @@ export function announceSiteContentChanges<K extends SiteContentKey>(
       if (!(await executeWebhook(url, payload, webhookOptions()))) break
     }
   })
+}
+
+// ── Articles ────────────────────────────────────────────────────────────────
+
+/**
+ * Announces an article the first time it is published. Keyed by the article
+ * id, so later saves, and unpublishing then republishing, never post again.
+ */
+export function announceArticlePublished(article: {
+  id: string
+  slug: string
+  title: string
+  summary: string
+  status: string
+  coverUrl: string | null
+  author: { name: string } | null
+}): void {
+  if (article.status !== 'published') return
+  if (!webhookUrlFor('articles')) return
+  inBackground(`article ${article.id}`, () =>
+    post(
+      'articles',
+      'article_published',
+      article.id,
+      articlePublishedPayload({
+        title: article.title,
+        summary: article.summary,
+        url: `${siteUrl()}/articles/${encodeURIComponent(article.slug)}`,
+        coverUrl: article.coverUrl,
+        authorName: article.author?.name ?? null,
+      }),
+      { mode: 'once' }
+    )
+  )
 }

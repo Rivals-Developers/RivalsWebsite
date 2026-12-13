@@ -2,6 +2,7 @@ import { json, error, type RequestHandler } from '@sveltejs/kit'
 
 import { requireWriter } from '$lib/server/auth/profile'
 import { saveArticle } from '$lib/server/articles'
+import { announceArticlePublished } from '$lib/server/discord/announce'
 import { parseSaveBody } from './save-body'
 
 /** Create an article. Body: { article, status?, pinned? }. */
@@ -16,5 +17,6 @@ export const POST: RequestHandler = async ({ locals, request }) => {
     pinned,
     expectedUpdatedAt: null,
   })
+  announceArticlePublished(saved)
   return json({ article: saved })
 }

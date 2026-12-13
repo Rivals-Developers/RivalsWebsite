@@ -467,6 +467,25 @@ export function streamEndedPayload(stream: StreamInput): WebhookPayload {
 
 // ── Teams ───────────────────────────────────────────────────────────────────
 
+// ── Articles ────────────────────────────────────────────────────────────────
+
+export function articlePublishedPayload(article: {
+  title: string
+  summary: string
+  url: string
+  coverUrl: string | null
+  authorName: string | null
+}): WebhookPayload {
+  return payload({
+    title: article.title,
+    url: article.url,
+    description: article.summary ? escapeMarkdown(article.summary) : undefined,
+    color: COLORS.brand,
+    image: article.coverUrl ? { url: article.coverUrl } : undefined,
+    footer: { text: article.authorName ? `${SITE_NAME} · by ${article.authorName}` : SITE_NAME },
+  })
+}
+
 export function teamLogoPayload(team: {
   name: string
   tag: string | null
