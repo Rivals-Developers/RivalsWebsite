@@ -201,7 +201,7 @@ export function isRatingsLocked(calculatorOpensAt: string | null | undefined, no
 function parseScale(value: unknown): PerformanceScale | null {
   if (!value || typeof value !== 'object') return null
   const v = value as Record<string, unknown>
-  const nums = [v.rankMean, v.rankSd, v.perfMean, v.perfSd]
+  const nums = [v.topPerf, v.bottomPerf, v.bottomRankScore]
   const noStats = v.noStats as Record<string, unknown> | undefined
   if (!nums.every((n) => typeof n === 'number' && Number.isFinite(n))) return null
   if (typeof noStats?.a !== 'number' || typeof noStats?.b !== 'number') return null

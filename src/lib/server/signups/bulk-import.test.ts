@@ -6,8 +6,8 @@ import {
   type SignupPatch,
 } from './bulk-import'
 
-/** Average signup 19, 4 rank points per SD; players without stats sit at their rank. */
-const SCALE = { rankMean: 19, rankSd: 4, perfMean: 0, perfSd: 1, noStats: { a: 0, b: 1 } }
+/** Top performer +2 SD, bottom −2 SD at rank score 13; no-stats line 7 + 0.6·r. */
+const SCALE = { topPerf: 2, bottomPerf: -2, bottomRankScore: 13, noStats: { a: 7, b: 0.6 } }
 
 function row(overrides: Partial<BulkSignupRow> = {}): BulkSignupRow {
   return {
@@ -145,11 +145,12 @@ describe('runBulkImport', () => {
     await runBulkImport([row({ id: 'a' })], d)
     await runBulkImport([row({ id: 'b', performance: PERF })], d)
 
-    // Gold 1 (10) and Platinum 3 (15): 0.35·10 + 0.65·15 = 13.25, which is also
-    // the score without stats here. With +0.5 SD the performance score is
-    // 19 + 0.5 × 4 = 21: 0.75 × 13.25 + 0.25 × 21 = 15.19.
+    // Gold 1 (10) and Platinum 3 (15): 0.35·10 + 0.65·15 = 13.25. Without stats
+    // the rank average (7 + 0.6 × 13.25) is above that, so the score stays 13.25.
+    // With +0.5 SD the performance score is 13 + 2.5/4 × 12 = 20.5:
+    // 0.75 × 13.25 + 0.25 × 20.5 = 15.06.
     expect(saved[0].patch.computed_value).toBe(13.25)
-    expect(saved[1].patch.computed_value).toBe(15.19)
+    expect(saved[1].patch.computed_value).toBe(15.06)
   })
 
   it('checks alts on a filled row without changing its ranks', async () => {
@@ -229,7 +230,7 @@ describe('runBulkImport', () => {
     expect(saved[0].patch).toEqual({
       current_rank: 'Gold 1',
       peak_rank: 'Platinum 3',
-      computed_value: 15.19,
+      computed_value: 15.06,
     })
     expect(d.lookupRiot).not.toHaveBeenCalled()
   })
@@ -249,7 +250,7 @@ describe('runBulkImport', () => {
       { overwrite: true }
     )
 
-    expect(saved[0].patch.computed_value).toBe(15.19)
+    expect(saved[0].patch.computed_value).toBe(15.06)
   })
 
   it('does not overwrite an existing value unless asked to', async () => {

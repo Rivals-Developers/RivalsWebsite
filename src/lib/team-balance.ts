@@ -2,7 +2,7 @@
  * Allowed range for the combined signup score of a team's starting five. Fixed
  * in code: change it here, not in the database. Subs do not count.
  *
- * Signup scores are 0.75 × rank + 0.25 × performance, in rank points (see
+ * Signup scores are 0.75 × rank + 0.25 × performance on a 1–25 scale (see
  * `$lib/signups/formula`). The average Season 5 Ascendant 2 scores about 19.9,
  * so five of them make about 100: the ceiling. The 80 strongest would make
  * starting fives of about 106, so every team starts some lower-rated players.

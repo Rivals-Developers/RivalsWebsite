@@ -33,28 +33,26 @@ describe('rankScore', () => {
   })
 })
 
-/** Average signup 19, 4 rank points per SD; no-stats line 7 + 0.6·r. */
+/** Top performer +2 SD, bottom −2 SD at rank score 13; no-stats line 7 + 0.6·r. */
 const SCALE: PerformanceScale = {
-  rankMean: 19,
-  rankSd: 4,
-  perfMean: 0,
-  perfSd: 1,
+  topPerf: 2,
+  bottomPerf: -2,
+  bottomRankScore: 13,
   noStats: { a: 7, b: 0.6 },
 }
 
 describe('performanceScore', () => {
-  it('places performance by its distance from the average, with no cap', () => {
-    expect(performanceScore({ perf: 0, rankThen: null }, 10, SCALE)).toBe(19)
-    expect(performanceScore({ perf: 1, rankThen: null }, 10, SCALE)).toBe(23)
-    expect(performanceScore({ perf: -1, rankThen: null }, 22, SCALE)).toBe(15)
-    expect(performanceScore({ perf: 3, rankThen: null }, 25, SCALE)).toBe(31)
+  it('runs from the bottom performer at their rank to the top performer at 25', () => {
+    expect(performanceScore({ perf: 2, rankThen: null }, 10, SCALE)).toBe(25)
+    expect(performanceScore({ perf: -2, rankThen: null }, 22, SCALE)).toBe(13)
+    expect(performanceScore({ perf: 0, rankThen: null }, 22, SCALE)).toBe(19)
   })
 
-  it('gives a player without stats the rank average, with half of any lift above their rank', () => {
+  it('gives a player without stats the rank average, never above their rank', () => {
     // 7 + 0.6 × 25 = 22 is below Radiant: held to average.
     expect(performanceScore(null, 25, SCALE)).toBeCloseTo(22, 10)
-    // 7 + 0.6 × 11 = 13.6 is above Gold 2: half the 2.6 lift.
-    expect(performanceScore(null, 11, SCALE)).toBeCloseTo(12.3, 10)
+    // 7 + 0.6 × 11 = 13.6 is above Gold 2: they keep their rank.
+    expect(performanceScore(null, 11, SCALE)).toBe(11)
   })
 
   it('is the rank score itself without a scale', () => {
@@ -63,7 +61,7 @@ describe('performanceScore', () => {
 })
 
 describe('buildPerformanceScale', () => {
-  it('takes the average and spread of rank and performance, and fits the no-stats line', () => {
+  it('takes the top and bottom performers and fits the no-stats line', () => {
     const scale = buildPerformanceScale([
       { rankScore: 13, perf: -1 },
       { rankScore: 19, perf: 0 },
@@ -71,22 +69,16 @@ describe('buildPerformanceScale', () => {
       { rankScore: 20, perf: null },
       { rankScore: null, perf: 3 },
     ])!
-    expect(scale.rankMean).toBeCloseTo(19.25, 10)
-    expect(scale.perfMean).toBeCloseTo(0, 10)
-    expect(scale.perfSd).toBeCloseTo(Math.sqrt(2 / 3), 10)
-    // An average performer sits at the average rank score, so the line passes
-    // through (19, 19.25): the mean rank of players with stats and the mean score.
-    expect(scale.noStats.a + 19 * scale.noStats.b).toBeCloseTo(19.25, 10)
+    expect(scale.topPerf).toBe(1)
+    expect(scale.bottomPerf).toBe(-1)
+    expect(scale.bottomRankScore).toBe(13)
+    // Scores 13, 19, 25 at ranks 13, 19, 25: the line is the identity.
+    expect(scale.noStats.a).toBeCloseTo(0, 10)
+    expect(scale.noStats.b).toBeCloseTo(1, 10)
   })
 
-  it('needs at least two players with stats and some spread', () => {
+  it('needs at least two players with stats', () => {
     expect(buildPerformanceScale([{ rankScore: 20, perf: 1 }])).toBeNull()
-    expect(
-      buildPerformanceScale([
-        { rankScore: 20, perf: 1 },
-        { rankScore: 15, perf: 1 },
-      ])
-    ).toBeNull()
   })
 })
 
@@ -99,15 +91,16 @@ describe('computePlayerScore', () => {
       scale: SCALE,
     })
     expect(result.weightedRankScore).toBeCloseTo(22.65, 10)
-    expect(result.performanceScore).toBe(23)
-    expect(roundRating(result.total!)).toBe(22.74)
+    expect(result.performanceScore).toBe(22)
+    expect(roundRating(result.total!)).toBe(22.49)
   })
 
   it('leaves the total blank when either rank is missing', () => {
+    const perf = { perf: 1, rankThen: 'Ascendant 2' }
     const noPeak = computePlayerScore({
       currentRank: 'Ascendant 2',
       peakRank: null,
-      performance: { perf: 1, rankThen: 'Ascendant 2' },
+      performance: perf,
       scale: SCALE,
     })
     expect(noPeak.currentPoints).toBe(20)
