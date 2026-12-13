@@ -3,30 +3,33 @@
  * in code: change it here, not in the database. Subs do not count.
  *
  * Signup scores are 0.75 × rank + 0.25 × performance on a 1–25 scale (see
- * `$lib/signups/formula`). The average Season 5 Ascendant 2 scores about 19.9,
- * so five of them make about 100: the ceiling. The 80 strongest would make
- * starting fives of about 106, so every team starts some lower-rated players.
- * The floor keeps any team from being left hopeless. The players who don't
- * start form a sub pool.
+ * `$lib/signups/formula`). The average Season 5 Ascendant 2 scores about 19.7,
+ * so five of them make about 99: the ceiling. The 80 strongest would make
+ * starting fives of about 105, so every team starts some lower-rated players.
+ * The floor, about the league's average five (94.2), keeps any team from being
+ * left hopeless. The players who don't start form a sub pool.
  */
-export const TEAM_MIN_TOTAL = 95
-export const TEAM_MAX_TOTAL = 100
+export const TEAM_MIN_TOTAL = 94
+export const TEAM_MAX_TOTAL = 99
 
 /**
  * Players whose performance score (the 25% part of the rating; see
  * `$lib/signups/formula`) is this or more count toward `TEAM_MAX_HIGH_TOTAL`,
  * as does anyone who peaked Immortal 2 or higher. 21 is about what the
- * average Immortal 1 posts, so it catches players performing at Immortal
- * level, whatever their rank. An Immortal 1 peak on its own does not count.
+ * average Immortal 2 posts (21.4 in Season 5), so it catches players
+ * performing well above Immortal 1, whatever their rank. An Immortal 1 peak on its own does not count.
  */
 export const HIGH_SCORE_THRESHOLD = 21
 
 /**
  * Highest combined signup score of the counted players on the field (see
  * `countsTowardHighCap`). Two always fit; it decides who can field three
- * counted players, and four never fit.
+ * counted players, and four never fit. At 63 three of the cheaper counted
+ * players can start together (cheapest Season 5 triple 60.79), but no triple
+ * fits once one of them peaked Immortal 3 or Radiant (cheapest 63.22). Re-check
+ * that gap when scores or weights change.
  */
-export const TEAM_MAX_HIGH_TOTAL = 64.5
+export const TEAM_MAX_HIGH_TOTAL = 63
 
 /** Why a player counts toward `TEAM_MAX_HIGH_TOTAL`. */
 export type HighCapReason = 'peak' | 'performance'
