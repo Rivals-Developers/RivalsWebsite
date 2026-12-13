@@ -66,9 +66,9 @@
     if (!res.ok) return
     const body = await res.json()
     profileOptions = (body.players ?? [])
-      .map((p: { profile_id: string; display_name: string | null; email: string | null }) => ({
+      .map((p: { profile_id: string; display_name: string | null }) => ({
         value: p.profile_id,
-        label: p.display_name ?? p.email ?? 'Player',
+        label: p.display_name ?? 'Player',
       }))
       .sort((a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label))
   }

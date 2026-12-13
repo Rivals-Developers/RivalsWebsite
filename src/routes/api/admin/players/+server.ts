@@ -9,7 +9,7 @@ export const GET: RequestHandler = async ({ locals }) => {
   const { data: profiles, error: loadError } = await fetchAllRowsResult(() =>
     supabaseAdmin
       .from('profiles')
-      .select('id, display_name, email, created_at')
+      .select('id, display_name, created_at')
       .order('display_name', { ascending: true })
       .order('id')
   )
@@ -18,7 +18,6 @@ export const GET: RequestHandler = async ({ locals }) => {
   const normalized = (profiles ?? []).map((p) => ({
     profile_id: p.id,
     display_name: p.display_name ?? null,
-    email: p.email ?? null,
     created_at: p.created_at ?? null,
   }))
 

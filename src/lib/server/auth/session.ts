@@ -12,7 +12,6 @@ const RENEW_BELOW_SECONDS = 60 * 60 * 24 * 15 // 15 days
 
 type SessionPayload = {
   sub: string
-  email?: string
   name?: string
   picture?: string
   /** Discord username, when the account signed in through Discord. */

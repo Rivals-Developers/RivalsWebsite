@@ -196,14 +196,14 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
     const context = normalizeOptional(body.context)
     if (!playerName) throw error(400, 'Missing player name')
 
-    // Any Riot ID or alias first, then a display name or email.
+    // Any Riot ID or alias first, then a display name.
     const byRiotId = await lookupPlayer({ riotId: playerName })
     const { data: profile } = byRiotId
       ? { data: { id: byRiotId.profile_id, display_name: byRiotId.display_name } }
       : await supabaseAdmin
           .from('profiles')
           .select('id, display_name')
-          .or(`display_name.ilike.${playerName},email.ilike.${playerName}`)
+          .ilike('display_name', playerName)
           .limit(1)
           .maybeSingle()
 

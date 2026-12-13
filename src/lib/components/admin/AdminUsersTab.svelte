@@ -5,7 +5,6 @@
   interface UserRecord {
     id: string
     display_name?: string | null
-    email?: string | null
     role?: string | null
     riot_tag?: string | null
     riot_id?: string | null
@@ -84,7 +83,7 @@
 {:else}
   <input
     bind:value={usersSearch}
-    placeholder="Search users by name, Riot ID, email, role"
+    placeholder="Search users by name, Riot ID, role"
     class="admin-input mb-3"
     oninput={(e) => onUsersSearchChange((e.currentTarget as HTMLInputElement).value)}
   />

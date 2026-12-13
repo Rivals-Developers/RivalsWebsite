@@ -275,7 +275,7 @@
     ...profileUsers
       .map((u) => ({
         value: u.id,
-        label: u.display_name ?? u.email ?? 'Player',
+        label: u.display_name ?? 'Player',
       }))
       .sort(byLabel),
   ])
@@ -787,7 +787,7 @@
     return users.filter((user) => {
       if (!search) return true
       const haystack =
-        `${user.display_name ?? ''} ${user.riot_id ?? ''} ${(user.aliases ?? []).join(' ')} ${user.email ?? ''} ${user.role ?? ''}`.toLowerCase()
+        `${user.display_name ?? ''} ${user.riot_id ?? ''} ${(user.aliases ?? []).join(' ')} ${user.role ?? ''}`.toLowerCase()
       return haystack.includes(search)
     })
   })

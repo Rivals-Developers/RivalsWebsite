@@ -421,10 +421,13 @@
   }
 }
 
-/* One table per regular-season group. */
+/*
+ * One table per regular-season group. Titles, the "#" column and the section
+ * heading all sit on the page gutter: 1.5rem, 0.875rem on phones.
+ */
 .group-title {
   margin: 1.25rem 0 0.5rem;
-  padding: 0 0.25rem;
+  padding: 0 1.5rem;
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -433,6 +436,120 @@
 }
 .group-title:first-child {
   margin-top: 0.25rem;
+}
+
+/*
+ * Group tables sit side by side (two or three across) once the standings are
+ * wide enough to give each a usable column; below that they stack. A lone
+ * table (no groups, or a search that leaves one) always spans the row.
+ */
+/* Three groups: the page widens on big screens so each table keeps every column. */
+.page-content.page-wide {
+  max-width: 120rem;
+}
+
+.group-area {
+  container: group-area / inline-size;
+}
+
+.group-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+@container group-area (min-width: 68rem) {
+  .group-grid[data-cols='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .group-grid[data-cols='3'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.oog-legend .legend-oog {
+  display: none;
+}
+
+/*
+ * Three across below ~90rem gives each table under 30rem, which hides the
+ * out-of-group dots, so the key explains "OOG" instead.
+ */
+@container group-area (min-width: 68rem) and (max-width: 90rem) {
+  .group-grid[data-cols='3'] ~ .oog-legend .legend-pip {
+    display: none;
+  }
+
+  .group-grid[data-cols='3'] ~ .oog-legend .legend-oog {
+    display: inline-flex;
+  }
+}
+
+/* Each table sizes its columns to its own width, not the screen's. */
+.group-block {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.standings .head-spans-compact {
+  display: none;
+}
+
+/* Below ~44rem a table keeps every column but tightens the spacing between them. */
+@container (max-width: 44rem) {
+  .standings th,
+  .standings td {
+    padding-left: 0.375rem;
+    padding-right: 0.375rem;
+  }
+
+  .standings .col-rank {
+    width: 2rem;
+  }
+
+  .col-num {
+    min-width: 2.25rem;
+  }
+}
+
+/* Below ~37rem: drop the won–lost totals for maps and rounds, keep the diffs. */
+@container (max-width: 37rem) {
+  .col-maps,
+  .col-rounds,
+  .team-tag {
+    display: none;
+  }
+
+  .standings .head-spans-full {
+    display: none;
+  }
+
+  .standings .head-spans-compact {
+    display: table-row;
+  }
+}
+
+/*
+ * Three across (and phones): the out-of-group column shrinks to its W–L, so
+ * the pips, its points and the column-group labels go. Pts already counts
+ * out-of-group points.
+ */
+@container (max-width: 30rem) {
+  .standings .head-spans,
+  .standings .pips,
+  .standings .col-oog-pts,
+  .standings .lbl-wide {
+    display: none;
+  }
+
+  .standings .lbl-narrow {
+    display: inline;
+  }
+
+  .col-num {
+    min-width: 2rem;
+  }
 }
 
 /* Out-of-group columns and the column-group labels above them. */
@@ -496,10 +613,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1rem;
-  margin: 0.75rem 0 0;
-  padding: 0 0.25rem;
-  font-size: 0.6875rem;
-  color: rgba(255, 255, 255, 0.55);
+  margin: 0.5rem 0 0;
+  padding: 0.875rem 1.5rem 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .oog-legend > span {
@@ -513,6 +632,23 @@
 }
 
 @media (max-width: 640px) {
+  .group-title {
+    padding: 0 0.875rem;
+  }
+
+  .oog-legend {
+    padding: 0.75rem 0.875rem 1.25rem;
+  }
+
+  /* Phones hide the dots too. */
+  .oog-legend .legend-pip {
+    display: none;
+  }
+
+  .oog-legend .legend-oog {
+    display: inline-flex;
+  }
+
   .pips,
   .col-oog-pts,
   .standings .head-spans {

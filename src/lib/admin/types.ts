@@ -54,7 +54,6 @@ export type PlayerSignup = {
   profile: {
     id: string
     name: string
-    email: string | null
     /** Discord username from the player's login. */
     discord_username: string | null
   }
@@ -141,10 +140,9 @@ export type TeamQueueEntry = {
     player_name?: string | null
     role: string
     display_name: string | null
-    email: string | null
   }>
-  profiles?: { id?: string; display_name?: string | null; email?: string | null }[] | null
-  captain_profile?: { display_name?: string | null; email?: string | null } | null
+  profiles?: { id?: string; display_name?: string | null }[] | null
+  captain_profile?: { display_name?: string | null } | null
 }
 
 export type AdminPageDataExtras = {
@@ -155,20 +153,18 @@ export type ApprovedTeamEntry = TeamQueueEntry & {
   name: string
   tag: string | null
   logo_url: string | null
-  captain_profile: { display_name: string | null; email: string | null } | null
+  captain_profile: { display_name: string | null } | null
   roster_count: number
   roster: Array<{
     membership_id?: number | null
     profile_id: string
     role: string
     display_name: string | null
-    email: string | null
   }>
 }
 
 export type AdminUser = {
   id: string
-  email: string | null
   display_name: string | null
   role: string
   /** Null when the account was only ever recorded by name (no tag known). */

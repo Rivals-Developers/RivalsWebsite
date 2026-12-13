@@ -175,7 +175,7 @@
 <svelte:head><title>Leaderboard</title></svelte:head>
 
 <PageContainer>
-  <div class="page-content py-6">
+  <div class="page-content py-6" class:page-wide={seasonGroups.length >= 3}>
     <article class="sheet">
       <header class="lb-head">
         <div class="min-w-0">
@@ -283,157 +283,186 @@
           {:else if ranked.length === 0}
             <p class="lb-empty">No teams match “{search}”.</p>
           {:else}
-            {#each tables as table (table.name ?? 'none')}
-              {#if seasonGroups.length}
-                <h3 class="group-title">{table.name ?? 'No group'}</h3>
-              {/if}
-              <div class="table-wrap">
-                <table class="standings">
-                  <thead>
-                    {#if showOog}
-                      <tr class="head-spans">
-                        <th colspan={season.showPoints ? 3 : 2}></th>
-                        <th class="span sep">In group</th>
-                        <th colspan="2" class="span sep">Out of group</th>
-                        <th colspan="4" class="span sep">Differential · in group</th>
-                      </tr>
+            <!-- Groups sit side by side (up to three) where they fit, and stack where they don't. -->
+            <div class="group-area">
+              <div class="group-grid" data-cols={Math.min(tables.length, 3)}>
+                {#each tables as table (table.name ?? 'none')}
+                  <div class="group-block">
+                    {#if seasonGroups.length}
+                      <h3 class="group-title">{table.name ?? 'No group'}</h3>
                     {/if}
-                    <tr>
-                      <th class="col-rank">#</th>
-                      <th class="col-team">Team</th>
-                      {#if season.showPoints}<th
-                          class="col-num"
-                          title="Points: 1 per win; every 2 out-of-group wins over top 4 teams add a bonus point"
-                          >Pts</th
-                        >{/if}
-                      <th class="col-num sep" title="Series won–lost, in group">W–L</th>
-                      {#if showOog}
-                        <th class="col-num sep col-oog" title="Out-of-group series won–lost (max 3)"
-                          ><span class="lbl-wide">W–L</span><span class="lbl-narrow">OOG</span></th
-                        >
-                        <th class="col-num col-oog-pts" title="Points from out-of-group wins"
-                          >Pts</th
-                        >
-                      {/if}
-                      <th class="col-num sep col-maps" title="Maps won–lost">Maps</th>
-                      <th class="col-num" title="Map differential">MD</th>
-                      <th class="col-num col-rounds" title="Rounds won–lost">Rounds</th>
-                      <th class="col-num" title="Round differential">RD</th>
-                    </tr>
-                  </thead>
-                  {#each zoneSections(table.rows) as group (group.zone?.id ?? 'none')}
-                    <tbody
-                      class:dim={group.dim}
-                      style={group.zone
-                        ? `--zone-color: ${ZONE_TONE_COLORS[group.zone.tone]};`
-                        : undefined}
-                    >
-                      {#if group.zone}
-                        <tr class="zone-row">
-                          <td colspan={colCount}>
-                            <span class="zone-label">
-                              <span class="zone-dot"></span>
-                              {group.zone.label}
-                              <span class="zone-range">{zoneRangeLabel(group.zone)}</span>
-                            </span>
-                          </td>
-                        </tr>
-                      {/if}
-                      {#each group.rows as row (row.id)}
-                        <tr class:row-mine={myTeam?.id === row.id}>
-                          <!-- No rank until the season's first import. -->
-                          <td class="col-rank" class:zoned={group.zone != null}>
-                            {row.stats.rank ?? '—'}
-                          </td>
-                          <td class="col-team">
-                            <a href={resolve(`/teams/${row.id}`)} class="team-cell">
-                              {#if row.logo_url}
-                                <img src={row.logo_url} alt="" class="team-logo" />
-                              {:else}
-                                <span class="team-logo team-logo-blank"></span>
-                              {/if}
-                              <span class="team-name">{row.name}</span>
-                              {#if row.tag}
-                                <span class="team-tag">{String(row.tag).toUpperCase()}</span>
-                              {/if}
-                              {#if row.locked}
-                                <span
-                                  class="team-locked"
-                                  title="Locked in: decided regardless of rank"
-                                >
-                                  <Lock size={10} aria-hidden="true" /> Locked
-                                </span>
-                              {/if}
-                            </a>
-                          </td>
-                          {#if season.showPoints}
-                            <td class="col-num col-points">{wholePoints(row.stats.points)}</td>
-                          {/if}
-                          <td class="col-num sep" title="{row.stats.series_played} played in group">
-                            {row.stats.series_wins}–{row.stats.series_losses}
-                          </td>
+                    <div class="table-wrap">
+                      <table class="standings">
+                        <thead>
                           {#if showOog}
-                            {@const ow = row.stats.oog_wins ?? 0}
-                            {@const ol = row.stats.oog_losses ?? 0}
-                            {@const op = row.stats.oog_points ?? 0}
-                            <td class="col-num sep col-oog">
-                              <span class="oog-cell">
-                                <span class="oog-record">{ow + ol ? `${ow}–${ol}` : '–'}</span>
-                                <span class="pips">
-                                  {#each oogPips(ow, ol, op) as pip, i (i)}
-                                    <span class="pip pip-{pip}" title={PIP_TITLE[pip]}></span>
-                                  {/each}
-                                </span>
-                              </span>
-                            </td>
-                            <td class="col-num col-oog-pts muted">
-                              {op ? `+${wholePoints(op)}` : '–'}
-                            </td>
+                            <!-- Two span rows: a narrow table hides Maps and Rounds, so its
+                           differential span covers two columns instead of four. -->
+                            <tr class="head-spans head-spans-full">
+                              <th colspan={season.showPoints ? 3 : 2}></th>
+                              <th class="span sep">In group</th>
+                              <th colspan="2" class="span sep">Out of group</th>
+                              <th colspan="4" class="span sep">Differential · in group</th>
+                            </tr>
+                            <tr class="head-spans head-spans-compact">
+                              <th colspan={season.showPoints ? 3 : 2}></th>
+                              <th class="span sep">In group</th>
+                              <th colspan="2" class="span sep">Out of group</th>
+                              <th colspan="2" class="span sep">Diff · in group</th>
+                            </tr>
                           {/if}
-                          <td
-                            class="col-num sep col-maps muted"
-                            title="{row.stats.maps_played} played"
+                          <tr>
+                            <th class="col-rank">#</th>
+                            <th class="col-team">Team</th>
+                            {#if season.showPoints}<th
+                                class="col-num"
+                                title="Points: 1 per win; every 2 out-of-group wins over top 4 teams add a bonus point"
+                                >Pts</th
+                              >{/if}
+                            <th class="col-num sep" title="Series won–lost, in group">W–L</th>
+                            {#if showOog}
+                              <th
+                                class="col-num sep col-oog"
+                                title="Out-of-group series won–lost (max 3)"
+                                ><span class="lbl-wide">W–L</span><span class="lbl-narrow">OOG</span
+                                ></th
+                              >
+                              <th class="col-num col-oog-pts" title="Points from out-of-group wins"
+                                >Pts</th
+                              >
+                            {/if}
+                            <th class="col-num sep col-maps" title="Maps won–lost">Maps</th>
+                            <th class="col-num" title="Map differential">MD</th>
+                            <th class="col-num col-rounds" title="Rounds won–lost">Rounds</th>
+                            <th class="col-num" title="Round differential">RD</th>
+                          </tr>
+                        </thead>
+                        {#each zoneSections(table.rows) as group (group.zone?.id ?? 'none')}
+                          <tbody
+                            class:dim={group.dim}
+                            style={group.zone
+                              ? `--zone-color: ${ZONE_TONE_COLORS[group.zone.tone]};`
+                              : undefined}
                           >
-                            {row.stats.map_wins}–{row.stats.map_losses}
-                          </td>
-                          <td
-                            class="col-num"
-                            class:rd-pos={row.stats.map_wins > row.stats.map_losses}
-                            class:rd-neg={row.stats.map_wins < row.stats.map_losses}
-                          >
-                            {signed(row.stats.map_wins - row.stats.map_losses)}
-                          </td>
-                          <td class="col-num col-rounds muted">
-                            {row.stats.round_wins == null
-                              ? '–'
-                              : `${row.stats.round_wins}–${row.stats.round_losses}`}
-                          </td>
-                          <td
-                            class="col-num"
-                            class:rd-pos={row.stats.round_diff > 0}
-                            class:rd-neg={row.stats.round_diff < 0}
-                          >
-                            {signed(row.stats.round_diff)}
-                          </td>
-                        </tr>
-                      {/each}
-                    </tbody>
-                  {/each}
-                </table>
+                            {#if group.zone}
+                              <tr class="zone-row">
+                                <td colspan={colCount}>
+                                  <span class="zone-label">
+                                    <span class="zone-dot"></span>
+                                    {group.zone.label}
+                                    <span class="zone-range">{zoneRangeLabel(group.zone)}</span>
+                                  </span>
+                                </td>
+                              </tr>
+                            {/if}
+                            {#each group.rows as row (row.id)}
+                              <tr class:row-mine={myTeam?.id === row.id}>
+                                <!-- No rank until the season's first import. -->
+                                <td class="col-rank" class:zoned={group.zone != null}>
+                                  {row.stats.rank ?? '—'}
+                                </td>
+                                <td class="col-team">
+                                  <a href={resolve(`/teams/${row.id}`)} class="team-cell">
+                                    {#if row.logo_url}
+                                      <img src={row.logo_url} alt="" class="team-logo" />
+                                    {:else}
+                                      <span class="team-logo team-logo-blank"></span>
+                                    {/if}
+                                    <span class="team-name">{row.name}</span>
+                                    {#if row.tag}
+                                      <span class="team-tag">{String(row.tag).toUpperCase()}</span>
+                                    {/if}
+                                    {#if row.locked}
+                                      <span
+                                        class="team-locked"
+                                        title="Locked in: decided regardless of rank"
+                                      >
+                                        <Lock size={10} aria-hidden="true" /> Locked
+                                      </span>
+                                    {/if}
+                                  </a>
+                                </td>
+                                {#if season.showPoints}
+                                  <td class="col-num col-points">{wholePoints(row.stats.points)}</td
+                                  >
+                                {/if}
+                                <td
+                                  class="col-num sep"
+                                  title="{row.stats.series_played} played in group"
+                                >
+                                  {row.stats.series_wins}–{row.stats.series_losses}
+                                </td>
+                                {#if showOog}
+                                  {@const ow = row.stats.oog_wins ?? 0}
+                                  {@const ol = row.stats.oog_losses ?? 0}
+                                  {@const op = row.stats.oog_points ?? 0}
+                                  <td class="col-num sep col-oog">
+                                    <span class="oog-cell">
+                                      <span class="oog-record">{ow + ol ? `${ow}–${ol}` : '–'}</span
+                                      >
+                                      <span class="pips">
+                                        {#each oogPips(ow, ol, op) as pip, i (i)}
+                                          <span class="pip pip-{pip}" title={PIP_TITLE[pip]}></span>
+                                        {/each}
+                                      </span>
+                                    </span>
+                                  </td>
+                                  <td class="col-num col-oog-pts muted">
+                                    {op ? `+${wholePoints(op)}` : '–'}
+                                  </td>
+                                {/if}
+                                <td
+                                  class="col-num sep col-maps muted"
+                                  title="{row.stats.maps_played} played"
+                                >
+                                  {row.stats.map_wins}–{row.stats.map_losses}
+                                </td>
+                                <td
+                                  class="col-num"
+                                  class:rd-pos={row.stats.map_wins > row.stats.map_losses}
+                                  class:rd-neg={row.stats.map_wins < row.stats.map_losses}
+                                >
+                                  {signed(row.stats.map_wins - row.stats.map_losses)}
+                                </td>
+                                <td class="col-num col-rounds muted">
+                                  {row.stats.round_wins == null
+                                    ? '–'
+                                    : `${row.stats.round_wins}–${row.stats.round_losses}`}
+                                </td>
+                                <td
+                                  class="col-num"
+                                  class:rd-pos={row.stats.round_diff > 0}
+                                  class:rd-neg={row.stats.round_diff < 0}
+                                >
+                                  {signed(row.stats.round_diff)}
+                                </td>
+                              </tr>
+                            {/each}
+                          </tbody>
+                        {/each}
+                      </table>
+                    </div>
+                  </div>
+                {/each}
               </div>
-            {/each}
-            {#if showOog}
-              <p class="oog-legend">
-                <span
-                  ><span class="pip pip-top"></span>Beat a top 4 team (+1; every 2 add a bonus
-                  point)</span
-                >
-                <span><span class="pip pip-win"></span>Out-of-group win (+1)</span>
-                <span><span class="pip pip-loss"></span>Loss</span>
-                <span><span class="pip pip-open"></span>Not played (max 3)</span>
-                <span>Out-of-group games count for points and their own W–L only.</span>
-              </p>
-            {/if}
+              {#if showOog}
+                <!-- Inside .group-area so three-across can drop the dot key with the dots. -->
+                <p class="oog-legend">
+                  <span class="legend-pip"
+                    ><span class="pip pip-top"></span>Beat a top 4 team (+1; every 2 add a bonus
+                    point)</span
+                  >
+                  <span class="legend-pip"
+                    ><span class="pip pip-win"></span>Out-of-group win (+1)</span
+                  >
+                  <span class="legend-pip"><span class="pip pip-loss"></span>Loss</span>
+                  <span class="legend-pip"
+                    ><span class="pip pip-open"></span>Not played (max 3)</span
+                  >
+                  <span class="legend-oog">OOG: out-of-group series won–lost (max 3).</span>
+                  <span>Out-of-group games count for points and their own W–L only.</span>
+                </p>
+              {/if}
+            </div>
           {/if}
         </section>
       {/if}

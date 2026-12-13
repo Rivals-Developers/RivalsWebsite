@@ -114,12 +114,8 @@
     return Number.isFinite(num) ? num.toFixed(digits) : '—'
   }
 
-  function playerName(player: {
-    display_name?: string | null
-    player_name?: string | null
-    email?: string | null
-  }) {
-    return player.display_name ?? player.player_name ?? player.email ?? 'Player'
+  function playerName(player: { display_name?: string | null; player_name?: string | null }) {
+    return player.display_name ?? player.player_name ?? 'Player'
   }
 
   /** Captains and IGLs lead the list; everyone else keeps import order. */

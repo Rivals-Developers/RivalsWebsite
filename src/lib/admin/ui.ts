@@ -1,7 +1,7 @@
 import { teamName } from './match-ui'
 import type { AdminSelectOption } from './types'
 
-type ProfileLike = { display_name?: string | null; email?: string | null }
+type ProfileLike = { display_name?: string | null }
 
 type TeamOptionSource = {
   id: string
@@ -24,11 +24,11 @@ export function profileLabel(profileRel: unknown): string {
 
   if (Array.isArray(profileRel)) {
     const first = profileRel[0] as ProfileLike | undefined
-    return first?.display_name || first?.email || '—'
+    return first?.display_name || '—'
   }
 
   const single = profileRel as ProfileLike
-  return single.display_name || single.email || '—'
+  return single.display_name || '—'
 }
 
 export function filterAdminMatches<T extends FilterableAdminMatch>(

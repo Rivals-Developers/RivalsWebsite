@@ -15,7 +15,7 @@ function signup(id: string, values: Partial<PlayerSignup>) {
     computed_value: null,
     manual_value_override: null,
     manual_adjustment: 0,
-    profile: { id, name: id, email: null, discord_username: null },
+    profile: { id, name: id, discord_username: null },
     ...values,
   } as PlayerSignup
 }

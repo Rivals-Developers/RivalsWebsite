@@ -21,7 +21,6 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 type ProfileRow = {
   id: string
   display_name?: string | null
-  email?: string | null
 }
 
 type MembershipRow = {
@@ -192,7 +191,7 @@ export const load = async ({ params, locals }: { params: { id: string }; locals:
     { data: playedMapRows },
   ] = await Promise.all([
     profileIds.length > 0
-      ? supabaseAdmin.from('profiles').select('id, display_name, email').in('id', profileIds)
+      ? supabaseAdmin.from('profiles').select('id, display_name').in('id', profileIds)
       : Promise.resolve({ data: [] as ProfileRow[] }),
     leaderboardBatch
       ? supabaseAdmin
@@ -253,7 +252,6 @@ export const load = async ({ params, locals }: { params: { id: string }; locals:
       player_name: m.player_name ?? null,
       role: m.role ?? 'player',
       display_name: p?.display_name ?? null,
-      email: p?.email ?? null,
     }
   }
 

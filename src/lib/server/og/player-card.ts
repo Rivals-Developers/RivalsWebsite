@@ -43,7 +43,7 @@ export async function loadPlayerCard(
 ): Promise<PlayerCardData | null> {
   const { data: profile } = await supabaseAdmin
     .from('profiles')
-    .select('id, display_name, email, discord_id, avatar_url')
+    .select('id, display_name, discord_id, avatar_url')
     .eq('id', profileId)
     .maybeSingle()
   if (!profile) return null
@@ -122,7 +122,7 @@ export async function loadPlayerCard(
     : []
 
   return {
-    name: profile.display_name ?? directory.get(profileId)?.riot_name ?? profile.email ?? 'Player',
+    name: profile.display_name ?? directory.get(profileId)?.riot_name ?? 'Player',
     avatar: profile.discord_id ? (profile.avatar_url ?? null) : null,
     team,
     teamNote,

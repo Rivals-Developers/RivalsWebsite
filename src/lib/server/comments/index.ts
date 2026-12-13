@@ -46,7 +46,6 @@ type CommentRow = {
 type ProfileRow = {
   id: string
   display_name: string | null
-  email: string | null
   role: string | null
 }
 
@@ -69,7 +68,7 @@ export function normalizeBody(value: unknown): string {
 
 export function authorLabel(profile: ProfileRow | undefined): string {
   if (!profile) return 'Unknown'
-  return profile.display_name ?? profile.email ?? 'Player'
+  return profile.display_name ?? 'Player'
 }
 
 /**
@@ -128,7 +127,7 @@ export async function loadCommentThread(
   const profileIds = Array.from(new Set(comments.map((c) => c.profile_id)))
   const { data: profileRows } = await supabaseAdmin
     .from('profiles')
-    .select('id, display_name, email, role')
+    .select('id, display_name, role')
     .in('id', profileIds)
 
   const profileById = new Map<string, ProfileRow>()

@@ -86,7 +86,6 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   // Set session cookie
   await setSessionCookie(cookies, {
     sub: userInfo.sub,
-    email: userInfo.email,
     name: userInfo.name || userInfo.nickname,
     picture: userInfo.picture,
     discord_username: discordUsername,
@@ -109,7 +108,6 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   if (!existing) {
     await supabaseAdmin.from('profiles').insert({
       auth0_sub: userInfo.sub,
-      email: userInfo.email ?? null,
       display_name: userInfo.name ?? userInfo.nickname ?? null,
       avatar_url: userInfo.picture ?? null,
       ...discordFields,
@@ -121,7 +119,6 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
     await supabaseAdmin
       .from('profiles')
       .update({
-        email: userInfo.email ?? null,
         avatar_url: userInfo.picture ?? null,
         ...discordFields,
       })
