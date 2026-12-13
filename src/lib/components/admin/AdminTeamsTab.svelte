@@ -20,7 +20,6 @@
       profile_id: string
       player_name?: string | null
       display_name?: string | null
-      email?: string | null
       role: string
     }>
   }
@@ -117,14 +116,14 @@
     if (q.length < 2) return []
     const ranked: Array<Suggestion & { rank: number }> = []
     for (const user of users) {
-      const names = [user.display_name, user.riot_id, ...(user.aliases ?? []), user.email]
+      const names = [user.display_name, user.riot_id, ...(user.aliases ?? [])]
         .map((n) => n?.trim())
         .filter((n): n is string => Boolean(n))
       const hit =
         names.find((n) => n.toLowerCase().startsWith(q)) ??
         names.find((n) => n.toLowerCase().includes(q))
       if (!hit) continue
-      const label = user.display_name || user.riot_id || user.email || 'Player'
+      const label = user.display_name || user.riot_id || 'Player'
       ranked.push({
         user,
         label,
@@ -140,7 +139,7 @@
     // the PUUID server-side instead.
     const profileId = user.id.startsWith(IDENTITY_USER_PREFIX) ? null : user.id
     onAddPlayerChange(teamId, {
-      playerName: user.riot_id || user.display_name || user.email || '',
+      playerName: user.riot_id || user.display_name || '',
       profileId,
     })
     suggestTeamId = null
@@ -392,7 +391,7 @@
                   >
                     <div class="min-w-0 flex-1 text-xs" style="color: var(--text);">
                       <span class="font-semibold"
-                        >{player.display_name ?? player.player_name ?? player.email ?? 'User'}</span
+                        >{player.display_name ?? player.player_name ?? 'User'}</span
                       >
                       <span class="opacity-75"> - {profileLabel(player)}</span>
                       {#if player.role === 'captain'}
@@ -414,7 +413,7 @@
                             team.id,
                             player.membership_id ?? null,
                             player.profile_id,
-                            player.display_name ?? player.player_name ?? player.email ?? 'User',
+                            player.display_name ?? player.player_name ?? 'User',
                             player.role
                           )}
                       >

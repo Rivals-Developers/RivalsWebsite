@@ -76,7 +76,6 @@
     players?: Array<{
       id: string
       display_name: string | null
-      email: string | null
     }>
     /** Leaderboard imports that can be pinned as a season's final standings. */
     leaderboardBatches?: Array<{ id: string; label: string }>
@@ -170,7 +169,7 @@
     ...(players ?? [])
       .map((p) => ({
         value: p.id,
-        label: p.display_name ?? p.email ?? 'Player',
+        label: p.display_name ?? 'Player',
       }))
       .sort(byLabel),
   ])

@@ -16,7 +16,6 @@ import type { MatchStreamRow } from '$lib/server/db-rows'
 type RosterProfileRow = {
   id: string
   display_name: string | null
-  email: string | null
 }
 
 export const load = async ({ locals }: { locals: App.Locals }) => {
@@ -191,10 +190,7 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
   })
 
   const approvedTeamIds = (approvedTeams ?? []).map((team) => team.id)
-  const approvedCaptainMap = new Map<
-    string,
-    { display_name: string | null; email: string | null }
-  >()
+  const approvedCaptainMap = new Map<string, { display_name: string | null }>()
   const approvedRosterCountMap = new Map<string, number>()
   const approvedRosterMap = new Map<
     string,
@@ -202,7 +198,6 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
       profile_id: string
       role: string
       display_name: string | null
-      email: string | null
     }>
   >()
 
@@ -226,7 +221,7 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
       if (profileIds.length > 0) {
         const { data: profileRows, error: profilesError } = await supabaseAdmin
           .from('profiles')
-          .select('id, display_name, email')
+          .select('id, display_name')
           .in('id', profileIds)
 
         if (profilesError) {
@@ -245,7 +240,6 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
           player_name: (row as { player_name?: string | null }).player_name ?? null,
           role: row.role,
           display_name: p?.display_name ?? null,
-          email: p?.email ?? null,
         }
         const current = approvedRosterMap.get(row.team_id) ?? []
         current.push(rosterEntry)
@@ -254,7 +248,6 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
         if (row.role === 'captain') {
           approvedCaptainMap.set(row.team_id, {
             display_name: p?.display_name ?? null,
-            email: p?.email ?? null,
           })
         }
       }

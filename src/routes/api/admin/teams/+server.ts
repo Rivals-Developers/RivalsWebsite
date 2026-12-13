@@ -9,7 +9,6 @@ import { resolveTargetSeasonId } from '$lib/server/seasons/resolve'
 type RosterProfileRow = {
   id: string
   display_name: string | null
-  email: string | null
 }
 
 function normalizeOptional(value: unknown): string | null {
@@ -39,8 +38,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
       created_at,
       profiles!teams_submitted_by_profile_id_fkey (
         id,
-        display_name,
-        email
+        display_name
       )
     `
     )
@@ -69,14 +67,13 @@ export const GET: RequestHandler = async ({ locals, url }) => {
     .filter((team) => team.approval_status === 'approved')
     .map((team) => team.id)
 
-  const captainMap = new Map<string, { display_name: string | null; email: string | null }>()
+  const captainMap = new Map<string, { display_name: string | null }>()
   const rosterMap = new Map<
     string,
     Array<{
       profile_id: string
       role: string
       display_name: string | null
-      email: string | null
     }>
   >()
   const rosterCountMap = new Map<string, number>()
@@ -99,7 +96,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
     if (profileIds.length > 0) {
       const { data: profileRows, error: profilesError } = await supabaseAdmin
         .from('profiles')
-        .select('id, display_name, email')
+        .select('id, display_name')
         .in('id', profileIds)
 
       if (profilesError) throw error(500, 'Failed to load roster profiles')
@@ -115,7 +112,6 @@ export const GET: RequestHandler = async ({ locals, url }) => {
         player_name: (row as { player_name?: string | null }).player_name ?? null,
         role: row.role,
         display_name: p?.display_name ?? null,
-        email: p?.email ?? null,
       }
       const current = rosterMap.get(row.team_id) ?? []
       current.push(entry)
@@ -123,7 +119,6 @@ export const GET: RequestHandler = async ({ locals, url }) => {
       if (row.role === 'captain') {
         captainMap.set(row.team_id, {
           display_name: p?.display_name ?? null,
-          email: p?.email ?? null,
         })
       }
     }

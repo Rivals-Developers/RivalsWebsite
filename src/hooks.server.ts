@@ -97,7 +97,6 @@ export const handle: Handle = async ({ event, resolve }) => {
 
     event.locals.user = {
       sub: session.sub,
-      email: session.email,
       name: session.name,
       picture: session.picture,
       discord_username: session.discord_username,

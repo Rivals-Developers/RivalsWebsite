@@ -81,7 +81,7 @@ export const load = async ({
   const { data: profileRel, error: profileError } = await supabaseAdmin
     .from('profiles')
     .select(
-      'id, auth0_sub, role, display_name, email, created_at, discord_username, discord_id, avatar_url'
+      'id, auth0_sub, role, display_name, created_at, discord_username, discord_id, avatar_url'
     )
     .eq('id', profileId)
     .maybeSingle()
@@ -709,8 +709,7 @@ export const load = async ({
   const bestRank = await loadPeakRank(profileId, normalizedStats, riotAccounts)
 
   // Link preview: who they play for and their headline numbers.
-  const metaName =
-    profileRel.display_name ?? directoryEntry?.riot_name ?? profileRel.email ?? 'Player'
+  const metaName = profileRel.display_name ?? directoryEntry?.riot_name ?? 'Player'
   const statBits = selected
     ? [
         statText(selected.acs) && `ACS ${statText(selected.acs)}`,
@@ -753,9 +752,9 @@ export const load = async ({
     seasonRating: await seasonRatingPromise,
     player: {
       profile_id: profileId,
-      // The chosen display name is authoritative; Riot name and email are only
-      // fallbacks for profiles that never set one.
-      riot_id: profileRel.display_name ?? directoryEntry?.riot_name ?? profileRel.email ?? 'Player',
+      // The chosen display name is authoritative; Riot name is only a
+      // fallback for profiles that never set one.
+      riot_id: profileRel.display_name ?? directoryEntry?.riot_name ?? 'Player',
       riot_id_base: directoryEntry?.riot_name ?? null,
       stats_player_name: statsAlias,
       has_unmatched_stats_candidate: hasUnmatchedStatsCandidate,
@@ -771,7 +770,6 @@ export const load = async ({
       // Discord-linked profiles: other Auth0 logins get a generated placeholder.
       avatar_url: profileRel.discord_id ? (profileRel.avatar_url ?? null) : null,
       display_name: profileRel?.display_name ?? null,
-      email: profileRel?.email ?? null,
       created_at: profileRel?.created_at ?? null,
     },
     bestRank,

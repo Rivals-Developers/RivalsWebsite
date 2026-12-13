@@ -8,7 +8,7 @@
 -- 1. Same profile, two active spots in one season.
 select
   tm.profile_id,
-  coalesce(p.display_name, p.riot_id_base, p.email) as player,
+  coalesce(p.display_name, p.riot_id_base) as player,
   coalesce(s.name, '(no season)') as season,
   tm.id as membership_id,
   t.name as team,

@@ -13,7 +13,6 @@ export type PlayerDirectoryEntry = {
   profile_id: string
   display_name: string | null
   display_name_is_custom: boolean
-  email: string | null
   avatar_url: string | null
   role: string | null
   discord_id: string | null
@@ -31,7 +30,7 @@ export type PlayerDirectoryEntry = {
 }
 
 const DIRECTORY_COLUMNS = `
-  profile_id, display_name, display_name_is_custom, email, avatar_url, role,
+  profile_id, display_name, display_name_is_custom, avatar_url, role,
   discord_id, discord_username, riot_name, riot_tag, puuid, puuids, riot_ids,
   latest_signup_season_id, latest_signup_status, latest_signup_discord_handle
 `

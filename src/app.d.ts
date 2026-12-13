@@ -6,7 +6,6 @@ declare global {
     interface Locals {
       session: null | {
         sub: string
-        email?: string
         name?: string
         picture?: string
         /** Discord username, when the account signed in through Discord. */
@@ -18,7 +17,6 @@ declare global {
       }
       user: null | {
         sub: string
-        email?: string
         name?: string
         picture?: string
         discord_username?: string

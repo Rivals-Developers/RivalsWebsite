@@ -107,8 +107,8 @@ function normalizeTeam(team: TeamRow): PickemTeam {
   return { id: team.id, name: team.name, tag: team.tag ?? null, logo_url: getTeamLogoUrl(team) }
 }
 
-function profileName(profile: { display_name: string | null; email: string | null } | null) {
-  return profile?.display_name?.trim() || profile?.email?.trim() || 'User'
+function profileName(profile: { display_name: string | null } | null) {
+  return profile?.display_name?.trim() || 'User'
 }
 
 /**
@@ -445,7 +445,7 @@ export async function listPickemPublicSubmissions(
   const { data, error: listError } = await supabaseAdmin
     .from('pickem_submissions')
     .select(
-      'id, created_at, payload, profiles!pickem_submissions_profile_id_fkey (id, display_name, email)'
+      'id, created_at, payload, profiles!pickem_submissions_profile_id_fkey (id, display_name)'
     )
     .eq('event_id', eventId)
 
@@ -457,8 +457,8 @@ export async function listPickemPublicSubmissions(
       created_at: string
       payload: unknown
       profiles:
-        | { id: string | null; display_name: string | null; email: string | null }
-        | { id: string | null; display_name: string | null; email: string | null }[]
+        | { id: string | null; display_name: string | null }
+        | { id: string | null; display_name: string | null }[]
         | null
     }) => {
       const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles

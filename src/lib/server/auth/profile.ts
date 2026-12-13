@@ -13,7 +13,7 @@ export async function requireProfile(user: AuthUser | null) {
 
   const { data: profile, error: profileError } = await supabaseAdmin
     .from('profiles')
-    .select('id, role, display_name, email')
+    .select('id, role, display_name')
     .eq('auth0_sub', user.sub)
     .single()
 

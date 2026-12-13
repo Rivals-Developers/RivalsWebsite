@@ -32,7 +32,7 @@ export async function listAdminUsers(): Promise<AdminUser[]> {
   const { data: users, error } = await fetchAllRowsResult(() =>
     supabaseAdmin
       .from('profiles')
-      .select('id, email, display_name, role, created_at')
+      .select('id, display_name, role, created_at')
       .order('created_at', { ascending: false })
       .order('id')
   )
@@ -80,7 +80,6 @@ export async function listAdminUsers(): Promise<AdminUser[]> {
     const tag = i.latest_tag?.trim() || null
     return {
       id: `${IDENTITY_USER_PREFIX}${i.puuid}`,
-      email: null,
       display_name: i.display_name || name,
       role: 'user',
       riot_tag: tag,

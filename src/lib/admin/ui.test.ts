@@ -15,7 +15,7 @@ describe('admin ui helpers', () => {
 
   it('formats profile labels from arrays, objects, and empty values', () => {
     expect(profileLabel([{ display_name: 'Captain' }])).toBe('Captain')
-    expect(profileLabel({ email: 'player@example.com' })).toBe('player@example.com')
+    expect(profileLabel({ display_name: 'Player One' })).toBe('Player One')
     expect(profileLabel(null)).toBe('—')
   })
 

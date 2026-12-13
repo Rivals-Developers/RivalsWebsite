@@ -2,7 +2,6 @@ import { writable, derived } from 'svelte/store'
 
 export type SessionUser = {
   sub: string
-  email?: string
   name?: string
   picture?: string
   role?: string

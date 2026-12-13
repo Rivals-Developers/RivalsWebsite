@@ -36,7 +36,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   const profileIds = Array.from(new Set(rows.map((r) => r.profile_id)))
   const { data: profiles } = await supabaseAdmin
     .from('profiles')
-    .select('id, display_name, email')
+    .select('id, display_name')
     .in('id', profileIds)
 
   const profileById = new Map((profiles ?? []).map((p) => [p.id, p]))
@@ -48,7 +48,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
         ...row,
         profile: {
           id: row.profile_id,
-          name: profile?.display_name ?? profile?.email ?? 'Unknown player',
+          name: profile?.display_name ?? 'Unknown player',
         },
       }
     }),
