@@ -30,7 +30,8 @@ export type PlayerSignup = {
   display_name: string | null
   riot_tag: string | null
   discord_handle: string | null
-  tracker_links: Array<{ label: string; url: string }>
+  /** `riotIdNotFound`: Riot has no account by the link's Riot ID (renamed, or a typo). */
+  tracker_links: Array<{ label: string; url: string; riotIdNotFound?: boolean }>
   current_rank: string | null
   peak_rank: string | null
   computed_value: number | null

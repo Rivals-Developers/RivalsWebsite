@@ -238,7 +238,7 @@ export const actions = {
       .eq('display_name_is_custom', false)
 
     const failedAlts = await addAltsFromTrackerLinks(
-      profile.id,
+      { profileId: profile.id, seasonId: signupSeason.id },
       { riotName: riotId, riotTag },
       trackerLinks
     )
@@ -250,7 +250,9 @@ export const actions = {
     return {
       success: true,
       message: failedAlts.length
-        ? `${saved} These accounts could not be added as alts: ${failedAlts.join(', ')}.`
+        ? `${saved} These accounts could not be added as alts: ${failedAlts
+            .map((f) => `${f.riotId} (${f.reason})`)
+            .join(', ')}`
         : saved,
     }
   },

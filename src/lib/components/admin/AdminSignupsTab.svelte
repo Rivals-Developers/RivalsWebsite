@@ -557,9 +557,14 @@
                     href={link.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="admin-btn admin-btn-sm admin-btn-info"
+                    class="admin-btn admin-btn-sm {link.riotIdNotFound
+                      ? 'admin-btn-warn'
+                      : 'admin-btn-info'}"
+                    title={link.riotIdNotFound
+                      ? 'Riot has no account by this Riot ID (renamed, or a typo), so it was not added as an alt'
+                      : undefined}
                   >
-                    {link.label} ↗
+                    {link.label}{link.riotIdNotFound ? ' · not found' : ''} ↗
                   </a>
                   <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 {/each}

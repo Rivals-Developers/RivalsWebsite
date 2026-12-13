@@ -143,11 +143,13 @@ export const POST: RequestHandler = async ({ locals, request }) => {
       // Rows here are relative to this call; the page adds the cursor.
       send({ type: 'begin', total, cursor })
 
-      const altRows = altFailures.map(({ signupId, riotId }) => ({
+      const altRows = altFailures.map(({ signupId, riotId, reason, notFound }) => ({
         id: `alt:${signupId}:${riotId}`,
         name: riotId,
         outcome: 'failed' as const,
-        detail: 'Could not be added as an alt.',
+        detail: notFound
+          ? `Not added as an alt. ${reason} Skipped from now on until the player edits their links.`
+          : `Not added as an alt. ${reason}`,
       }))
       for (const row of altRows) send({ type: 'alt', row })
 
