@@ -7,23 +7,18 @@ import { TEAM_BALANCE_RANKS } from '$lib/team-balance'
  *
  * Where:
  *   R = rank score, 0.35·current + 0.65·peak rank points since V26 Act 1
- *   S = performance score, in the same rank points as R
+ *   S = performance score, on the same 1–25 scale as R
  *
  * S comes from the player's league performance against the whole league (see
- * `$lib/server/signups/performance-model`), placed on the rank scale by how
- * far it sits from the season's average signup (`buildPerformanceScale`):
- *
- *   S = average rank score + (performance − average performance)
- *                            / spread of performance × spread of rank scores
- *
- * So an average performer gets the average signup's rank score, and each
- * standard deviation is worth one standard deviation of rank. There is no cap
- * in either direction, and no single player sets the scale.
+ * `$lib/server/signups/performance-model`), stretched across the season's
+ * signups (`buildPerformanceScale`): the top performer gets 25, the bottom
+ * performer gets their own rank score, everyone else falls on the straight
+ * line between them.
  *
  * A player without league stats gets the average performance score of players
- * at their rank (a line fitted on everyone with stats). Where that is below
- * their rank score it applies in full; where it is above, they get half the
- * difference, so low ranks get some of the lift without becoming a bargain.
+ * at their rank (a line fitted on everyone with stats), but never more than
+ * their own rank score: at the top that holds them to average for their rank,
+ * lower down it leaves their score at their rank.
  *
  * Rank points are a straight linear scale — Iron 1 = 1 up to Radiant = 25 —
  * deliberately not the team calculator's scale, which spaces Immortal and
@@ -39,6 +34,9 @@ export const SCORE_WEIGHTS = {
   rank: 0.75,
   performance: 0.25,
 } as const
+
+/** Top of the scale: the top performer's performance score. */
+const SCALE_MAX = 25
 
 /** Rank name → points, by position on the league scale (Iron 1 = 1 … Radiant = 25). */
 const RANK_POINTS = new Map<string, number>(TEAM_BALANCE_RANKS.map((r, i) => [r.name, i + 1]))
@@ -72,37 +70,28 @@ export type Performance = {
  * Built from the signups themselves by `buildPerformanceScale`.
  */
 export type PerformanceScale = {
-  /** Average rank score of the season's signups. */
-  rankMean: number
-  /** Spread (standard deviation) of their rank scores. */
-  rankSd: number
-  /** Average performance of the signups with league stats. */
-  perfMean: number
-  /** Spread (standard deviation) of that performance. */
-  perfSd: number
+  /** The best performance among the signups: scores 25. */
+  topPerf: number
+  /** The worst performance among the signups: scores `bottomRankScore`. */
+  bottomPerf: number
+  /** The bottom performer's own rank score. */
+  bottomRankScore: number
   /** Average performance score at a rank score r, for players without stats: a + b·r. */
   noStats: { a: number; b: number }
 }
 
-/** Share of the rank-average lift a player without stats gets when it is above their rank. */
-const NO_STATS_LIFT_SHARE = 0.5
-
-/** Performance score from stats: distance from the average, on the rank scale. */
+/** Performance score from stats, on the scale's straight line. */
 function scaledPerformance(perf: number, scale: PerformanceScale): number {
-  return scale.rankMean + ((perf - scale.perfMean) / scale.perfSd) * scale.rankSd
-}
-
-const mean = (xs: number[]) => xs.reduce((a, v) => a + v, 0) / xs.length
-const sd = (xs: number[]) => {
-  const m = mean(xs)
-  return Math.sqrt(mean(xs.map((v) => (v - m) ** 2)))
+  const span = scale.topPerf - scale.bottomPerf
+  if (span <= 0) return SCALE_MAX
+  const t = (perf - scale.bottomPerf) / span
+  return scale.bottomRankScore + t * (SCALE_MAX - scale.bottomRankScore)
 }
 
 /**
- * Build the scale from every scored signup in the season: the average and
- * spread of rank and of performance, and the fitted average for players
- * without stats. Returns null when fewer than two signups have stats or
- * their performance has no spread.
+ * Build the scale from every scored signup in the season: who tops and bottoms
+ * performance, and the fitted average for players without stats.
+ * Returns null when fewer than two signups have stats.
  */
 export function buildPerformanceScale(
   players: Array<{ rankScore: number | null; perf: number | null }>
@@ -112,31 +101,33 @@ export function buildPerformanceScale(
       p.rankScore != null && p.perf != null && Number.isFinite(p.perf)
   )
   if (withStats.length < 2) return null
-  const ranks = players.map((p) => p.rankScore).filter((r): r is number => r != null)
-  const perfs = withStats.map((p) => p.perf)
-  const perfSd = sd(perfs)
-  if (!(perfSd > 0)) return null
+  let top = withStats[0]
+  let bottom = withStats[0]
+  for (const p of withStats) {
+    if (p.perf > top.perf) top = p
+    if (p.perf < bottom.perf) bottom = p
+  }
   const partial = {
-    rankMean: mean(ranks),
-    rankSd: sd(ranks),
-    perfMean: mean(perfs),
-    perfSd,
+    topPerf: top.perf,
+    bottomPerf: bottom.perf,
+    bottomRankScore: bottom.rankScore,
     noStats: { a: 0, b: 1 },
   }
 
   // Least squares of performance score on rank score.
   const xs = withStats.map((p) => p.rankScore)
   const ys = withStats.map((p) => scaledPerformance(p.perf, partial))
-  const mx = mean(xs)
-  const my = mean(ys)
+  const n = xs.length
+  const mx = xs.reduce((a, v) => a + v, 0) / n
+  const my = ys.reduce((a, v) => a + v, 0) / n
   const sxx = xs.reduce((a, v) => a + (v - mx) ** 2, 0)
   const b = sxx > 0 ? xs.reduce((a, v, i) => a + (v - mx) * (ys[i] - my), 0) / sxx : 0
   return { ...partial, noStats: { a: my - b * mx, b } }
 }
 
 /**
- * Performance score, in rank points. Without a scale (no season pool yet) it
- * is the rank score itself, so the total is just the rank.
+ * Performance score on the 1–25 scale. Without a scale (no season pool yet)
+ * it is the rank score itself, so the total is just the rank.
  */
 export function performanceScore(
   performance: Performance | null | undefined,
@@ -147,8 +138,7 @@ export function performanceScore(
   if (performance && Number.isFinite(performance.perf)) {
     return scaledPerformance(performance.perf, scale)
   }
-  const average = scale.noStats.a + scale.noStats.b * rank
-  return average <= rank ? average : rank + NO_STATS_LIFT_SHARE * (average - rank)
+  return Math.min(scale.noStats.a + scale.noStats.b * rank, rank)
 }
 
 type ScoreBreakdown = {
