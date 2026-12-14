@@ -168,6 +168,24 @@
   const totalOver = $derived(cap !== null && cents(totalValue) > cents(maxTotal))
   // Only a full five can be under the minimum; a partial roster is still being built.
   const totalUnder = $derived(cap !== null && allFilled && cents(totalValue) < cents(minTotal))
+  const openSpots = $derived(ROSTER_SIZE - matchedRoster.length)
+
+  /** What is still allowed under a cap, so nobody has to do the subtraction. */
+  function roomText(total: number, limit: number, spots: number) {
+    const room = cents(limit) - cents(total)
+    if (room < 0) return `${fmt(-room / 100)} over`
+    const forSpots = spots > 0 ? ` for ${spots} more player${spots === 1 ? '' : 's'}` : ''
+    return `${fmt(room / 100)} left${forSpots}`
+  }
+  const totalRoom = $derived(roomText(totalValue, maxTotal, openSpots))
+  // The floor only matters while players are still to be added.
+  const totalFloor = $derived(
+    openSpots > 0 && cents(minTotal) > cents(totalValue)
+      ? `at least ${fmt(minTotal - totalValue)} needed`
+      : null
+  )
+  const highRoom = $derived(roomText(highTotal, maxHighTotal, 0))
+
   const isEligible = $derived(
     cap !== null && allFilled && !totalOver && !totalUnder && !highOver && !immortalsOver
   )
@@ -214,9 +232,11 @@
       lines.push(`${i + 1}. ${p.name}${riot}: ${fmt(p.value)}${tag ? ` · ${tag.text}` : ''}`)
     })
     lines.push('')
-    lines.push(`Total rating: ${fmt(totalValue)}${cap ? ` (${minTotal}–${maxTotal})` : ''}`)
+    lines.push(
+      `Total rating: ${fmt(totalValue)}${cap ? ` (${minTotal}–${maxTotal}, ${totalRoom})` : ''}`
+    )
     if (cap) {
-      lines.push(`Immortal-level limit: ${fmt(highTotal)} / ${maxHighTotal}`)
+      lines.push(`Immortal-level limit: ${fmt(highTotal)} / ${maxHighTotal} (${highRoom})`)
       lines.push(`Immortal peaks: ${immortalCount} / ${maxImmortals}`)
       if (allFilled) {
         lines.push(
@@ -367,6 +387,11 @@
             >
               {matchedRoster.length > 0 ? fmt(totalValue) : '—'}{cap ? ` / ${maxTotal}` : ''}
             </span>
+            {#if cap}
+              <span class="tb-stat-room" class:tb-over={totalOver}>
+                {totalRoom}{totalFloor ? ` · ${totalFloor}` : ''}
+              </span>
+            {/if}
           </div>
           {#if cap}
             <div class="tb-stat">
@@ -378,6 +403,7 @@
               <span class="tb-stat-value" class:tb-over={highOver} class:tb-muted={!highOver}>
                 {fmt(highTotal)} / {maxHighTotal}
               </span>
+              <span class="tb-stat-room" class:tb-over={highOver}>{highRoom}</span>
             </div>
             <div class="tb-stat">
               <span class="tb-stat-label">Immortal peaks</span>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { PageProps } from './$types'
   import PageContainer from '$lib/components/PageContainer.svelte'
-  import { ClipboardList, Plus, X, Lock, Info, Eye, Search } from 'lucide-svelte'
+  import { ClipboardList, Plus, X, Lock, Info, ChevronDown, Search } from 'lucide-svelte'
   import { resolve } from '$app/paths'
   import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte'
   import { enhance } from '$app/forms'
@@ -78,7 +78,8 @@
 
   /** Approved players' ratings; admin-only until the first signup is approved. */
   const ratings = $derived(data.ratings)
-  let previewOpen = $state(false)
+  /** The list starts collapsed; the head's button opens it. */
+  let listOpen = $state(false)
   let ratingsQuery = $state('')
   const ratingRows = $derived.by(() => {
     const rows = (ratings?.rows ?? []).map((row, i) => ({ ...row, place: i + 1 }))
@@ -408,20 +409,22 @@
                     ? `Admins only until ratings are released ${releaseLabel}`
                     : 'Admins only until the first signup is approved'}</span
                 >
-                <button
-                  type="button"
-                  class="su-preview-toggle"
-                  aria-expanded={previewOpen}
-                  onclick={() => (previewOpen = !previewOpen)}
-                >
-                  <Eye size={13} />
-                  {previewOpen ? 'Hide' : 'Show'}
-                </button>
               {/if}
+              <button
+                type="button"
+                class="su-preview-toggle"
+                class:su-toggle-open={listOpen}
+                aria-expanded={listOpen}
+                aria-controls="approved-players-list"
+                onclick={() => (listOpen = !listOpen)}
+              >
+                {listOpen ? 'Hide' : 'Show'}
+                <ChevronDown size={14} class="su-toggle-chevron" />
+              </button>
             </div>
 
-            {#if !ratings.preview || previewOpen}
-              <div class="sheet-body">
+            {#if listOpen}
+              <div class="sheet-body" id="approved-players-list">
                 {#if ratings.rows.length === 0}
                   <p class="su-intro">No approved signups yet.</p>
                 {:else}
