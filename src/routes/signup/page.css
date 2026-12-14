@@ -443,7 +443,15 @@
   color: #fff;
 }
 
-/* A collapsed preview still needs a little room under its head. */
+:global(.su-toggle-chevron) {
+  transition: transform 0.15s ease;
+}
+
+.su-toggle-open :global(.su-toggle-chevron) {
+  transform: rotate(180deg);
+}
+
+/* A collapsed list still needs a little room under its head. */
 .su-ratings:not(:has(.sheet-body)) {
   padding-bottom: 0.75rem;
 }
