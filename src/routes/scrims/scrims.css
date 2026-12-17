@@ -1,0 +1,194 @@
+/* Shared scrim-finder tokens and controls.
+   3-size body scale: --scrim-text-heading (1.125rem), --scrim-text-body (0.9375rem),
+   --scrim-text-sm (0.8125rem). Zero text below 13px (0.8125rem). */
+.scrim-page,
+.proto,
+.post-dialog {
+  --scrim-text-heading: 1.125rem;
+  --scrim-text-body: 0.9375rem;
+  --scrim-text-sm: 0.8125rem;
+  --scrim-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --num: var(--font-display);
+  --on-teal: #06211c;
+  --you: var(--teal);
+  font-family: var(--font-body);
+  font-size: var(--scrim-text-body);
+  font-synthesis: none;
+  --you-soft: rgba(94, 234, 212, 0.14);
+  --you-glow: rgba(94, 234, 212, 0.24);
+  --them: var(--accent-text);
+  --line: rgba(236, 228, 248, 0.12);
+  --line-strong: rgba(236, 228, 248, 0.24);
+  --scrim-panel: #211e35;
+  --scrim-border: #494161;
+  --scrim-muted: #c3bbd9;
+  --scrim-surface: #1d1e25;
+  --scrim-surface-raised: #25262f;
+  --scrim-surface-deep: #151427;
+  --scrim-radius: 10px;
+  --brand: #7040dc;
+  --brand-hover: #7950dd;
+  --brand-edge: #5b21b6;
+  --brand-soft: rgba(124, 58, 237, 0.18);
+  --cut: none;
+  --cut-sm: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+}
+.proto .num,
+.scrim-page .num {
+  font-family: var(--num);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.proto input,
+.proto select,
+.proto textarea,
+.post-dialog input,
+.post-dialog select,
+.post-dialog textarea {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgba(236, 228, 248, 0.12);
+  border-radius: 6px;
+  background: var(--scrim-surface-deep);
+  color: var(--text);
+  font-size: var(--scrim-text-sm);
+  transition:
+    border-color 160ms var(--scrim-ease),
+    background-color 160ms var(--scrim-ease);
+}
+.proto :is(input, select, textarea):hover,
+.post-dialog :is(input, select, textarea):hover {
+  border-color: rgba(236, 228, 248, 0.34);
+}
+/* 16px keeps iOS from zooming in when a field gets focus. */
+@media (pointer: coarse) {
+  .proto :is(input, select, textarea),
+  .post-dialog :is(input, select, textarea) {
+    font-size: 1rem;
+  }
+}
+.proto :is(input, select, textarea, button, a):focus-visible,
+.post-dialog :is(input, select, textarea, button):focus-visible {
+  outline: 2px solid var(--you);
+  outline-offset: 2px;
+}
+.proto .btn,
+.post-dialog .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid rgba(236, 228, 248, 0.14);
+  border-radius: 6px;
+  background: rgba(236, 228, 248, 0.08);
+  color: var(--heading);
+  font-family: var(--font-body);
+  font-size: var(--scrim-text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--scrim-ease),
+    border-color 160ms var(--scrim-ease),
+    color 160ms var(--scrim-ease),
+    transform 140ms var(--scrim-ease);
+}
+@media (hover: hover) {
+  .proto .btn:hover:not(:disabled),
+  .post-dialog .btn:hover:not(:disabled) {
+    border-color: rgba(236, 228, 248, 0.28);
+    background: rgba(236, 228, 248, 0.15);
+  }
+}
+.proto .btn:active:not(:disabled),
+.post-dialog .btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.proto .btn-primary,
+.post-dialog .btn-primary {
+  border-color: transparent;
+  background: var(--brand);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%);
+  color: #fff;
+  font-weight: 700;
+}
+.proto .btn-primary:focus-visible,
+.post-dialog .btn-primary:focus-visible {
+  outline-color: var(--you);
+}
+@media (hover: hover) {
+  .proto .btn-primary:hover:not(:disabled),
+  .post-dialog .btn-primary:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--brand-hover);
+  }
+}
+.proto .btn:disabled,
+.post-dialog .btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.proto .btn-sm {
+  padding: 0.4375rem 0.875rem;
+  font-size: var(--scrim-text-sm);
+}
+.proto .btn-ghost,
+.post-dialog .btn-ghost {
+  border-color: transparent;
+  background: none;
+  padding-inline: 0.5rem;
+  color: var(--text-muted);
+}
+@media (hover: hover) {
+  .proto .btn-ghost:hover:not(:disabled),
+  .post-dialog .btn-ghost:hover:not(:disabled) {
+    border-color: transparent;
+    background: rgba(236, 228, 248, 0.09);
+    color: var(--heading);
+  }
+}
+.proto .btn-danger {
+  color: var(--bad-text);
+}
+.proto .muted {
+  color: var(--text-muted);
+}
+/* Plain typographic status words (no decorative dots or boxes). */
+.proto .tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--scrim-text-sm);
+  font-weight: 700;
+  color: var(--heading);
+}
+.proto .tag-wait {
+  color: var(--gold-text);
+}
+.proto .tag-on {
+  color: var(--teal-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .proto *,
+  .proto *::before,
+  .post-dialog *,
+  .scrim-page * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Destructive actions read as actions, not links: a red-tinted plate under the red label. */
+.proto .btn-ghost.btn-danger {
+  padding-inline: 0.75rem;
+  background: color-mix(in oklab, var(--bad) 14%, var(--background));
+}
+@media (hover: hover) {
+  .proto .btn-ghost.btn-danger:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--bad) 24%, var(--background));
+    color: #fecaca;
+  }
+}

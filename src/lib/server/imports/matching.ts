@@ -1,10 +1,13 @@
 import { supabaseAdmin } from '$lib/supabase/admin'
+import { fetchAllRowsResult } from '$lib/server/supabase/fetch-all'
 import {
   baseNameKey,
   buildIdentityIndex,
   loadApprovedRiotAccounts,
+  loadIdentityIndex,
   loadProfileNames,
   normalizeNameKey,
+  type IdentityIndex,
 } from '$lib/server/players/identity'
 import { average, sum } from '$lib/server/math'
 
@@ -36,6 +39,23 @@ function metadataStringList(
  * See `$lib/server/players/identity` for the rules.
  */
 export const buildProfileMatcher = buildIdentityIndex
+
+/**
+ * The league-wide resolver, falling back to `roster` for a name the league finds ambiguous.
+ * A PUUID owned by anyone in the league is never handed to the roster, so a sub's row can't
+ * be claimed by a rostered player who shares their name.
+ */
+export function withRosterFallback(league: IdentityIndex, roster: IdentityIndex): IdentityIndex {
+  return {
+    resolve(playerName, puuid) {
+      const owner = league.resolve(playerName, puuid)
+      if (owner) return owner
+      if (puuid && league.resolveByPuuid(puuid)) return null
+      return roster.resolve(playerName, puuid)
+    },
+    resolveByPuuid: (puuid) => league.resolveByPuuid(puuid),
+  }
+}
 
 /**
  * A looser key for team names: accents, spacing and punctuation dropped, so a
@@ -190,6 +210,21 @@ function quoteOrValue(value: string): string {
   return `"${value.replaceAll('"', '""')}"`
 }
 
+const UPDATE_CHUNK = 100
+
+/** Extract the PUUID carried on a map stat row (dedicated column first, then metadata). */
+export function extractMapRowPuuid(row: {
+  puuid?: string | null
+  metadata?: unknown
+}): string | null {
+  if (typeof row.puuid === 'string' && row.puuid.trim()) return row.puuid.trim()
+  if (row.metadata && typeof row.metadata === 'object') {
+    const p = (row.metadata as Record<string, unknown>).puuid
+    if (typeof p === 'string' && p.trim()) return p.trim()
+  }
+  return null
+}
+
 /**
  * Backfill player_match_map_stats.profile_id for previously-imported map stats.
  *
@@ -198,41 +233,92 @@ function quoteOrValue(value: string): string {
  * historic imported rows and rebuild player_match_stats so match history appears
  * on the claimed player page.
  */
-export async function rematchPlayerMatchMapStatsForBase(profileId: string, baseName: string) {
+export async function rematchPlayerMatchMapStatsForBase(
+  profileId: string,
+  baseName: string,
+  getIndex: () => Promise<IdentityIndex> = loadIdentityIndex,
+  /** Rows of `matchId` may also resolve by that match's rosters when the league name is shared. */
+  rosterScope?: { matchId: string; roster: IdentityIndex }
+) {
   const base = String(baseName ?? '').trim()
   if (!base) return { updated: 0, rebuiltMatches: 0 }
 
   const baseQuoted = quoteOrValue(base)
   const baseTagLikeQuoted = quoteOrValue(`${base}#%`)
 
-  const { data: updatedRows, error: updateError } = await supabaseAdmin
-    .from('player_match_map_stats')
-    .update({ profile_id: profileId })
-    .is('profile_id', null)
-    .or(
-      `player_name.eq.${baseQuoted},player_name.ilike.${baseQuoted},player_name.ilike.${baseTagLikeQuoted}`
-    )
-    .select('match_id')
+  const { data: candidates, error: findError } = await fetchAllRowsResult(() =>
+    supabaseAdmin
+      .from('player_match_map_stats')
+      .select('id, match_id, player_name, puuid, metadata')
+      .is('profile_id', null)
+      .or(
+        `player_name.eq.${baseQuoted},player_name.ilike.${baseQuoted},player_name.ilike.${baseTagLikeQuoted}`
+      )
+      .order('id')
+  )
 
-  if (updateError) {
-    console.warn(
-      'rematchPlayerMatchMapStatsForBase update failed:',
-      updateError.message,
-      updateError.details,
-      updateError.hint
-    )
+  if (findError) {
+    console.warn('rematchPlayerMatchMapStatsForBase load failed:', findError.message)
     return { updated: 0, rebuiltMatches: 0 }
   }
 
-  const matchIds = Array.from(
-    new Set((updatedRows ?? []).map((r: any) => String(r.match_id ?? '')).filter(Boolean))
-  )
+  if (!candidates || candidates.length === 0) {
+    return { updated: 0, rebuiltMatches: 0 }
+  }
+
+  // Resolve against the full player base so rows carrying another player's PUUID
+  // or a name shared by two profiles are never claimed here.
+  const index = await getIndex()
+  const matchIndex = rosterScope && withRosterFallback(index, rosterScope.roster)
+  const idsToUpdate: string[] = []
+  for (const row of candidates) {
+    const name = String((row as { player_name?: string | null }).player_name ?? '')
+    const rowPuuid = extractMapRowPuuid(row as { puuid?: string | null; metadata?: unknown })
+    const rowMatchId = String((row as { match_id?: string | null }).match_id ?? '')
+    const resolver =
+      rosterScope && matchIndex && rowMatchId === rosterScope.matchId ? matchIndex : index
+    if (resolver.resolve(name, rowPuuid) === profileId) {
+      idsToUpdate.push(String((row as { id: string }).id))
+    }
+  }
+
+  if (idsToUpdate.length === 0) {
+    return { updated: 0, rebuiltMatches: 0 }
+  }
+
+  const matchIds = new Set<string>()
+  let updatedCount = 0
+  for (let i = 0; i < idsToUpdate.length; i += UPDATE_CHUNK) {
+    const chunk = idsToUpdate.slice(i, i + UPDATE_CHUNK)
+    const { data: updatedRows, error: updateError } = await supabaseAdmin
+      .from('player_match_map_stats')
+      .update({ profile_id: profileId })
+      .in('id', chunk)
+      .is('profile_id', null)
+      .select('match_id')
+
+    if (updateError) {
+      console.warn(
+        'rematchPlayerMatchMapStatsForBase update failed:',
+        updateError.message,
+        updateError.details,
+        updateError.hint
+      )
+      continue
+    }
+
+    updatedCount += (updatedRows ?? []).length
+    for (const r of updatedRows ?? []) {
+      const mid = String((r as { match_id?: string | null }).match_id ?? '')
+      if (mid) matchIds.add(mid)
+    }
+  }
 
   for (const matchId of matchIds) {
     await rebuildPlayerMatchStats(matchId)
   }
 
-  return { updated: (updatedRows ?? []).length, rebuiltMatches: matchIds.length }
+  return { updated: updatedCount, rebuiltMatches: matchIds.size }
 }
 
 export async function rebuildPlayerMatchStats(matchId: string) {

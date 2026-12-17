@@ -1,0 +1,477 @@
+// The scrim finder in Discord: new requests are announced in #scrims, and each offer gets a
+// private thread there for the two sides to talk, with Accept / Decline / Withdraw buttons
+// (answered in discord-bot/interactions.ts). The thread follows the offer's status in the
+// database, so a move made on the site or in Discord shows up the same way.
+// Runs every minute from /api/discord/sync, and right after any scrim change (kickScrimSync).
+import { env } from '$env/dynamic/private'
+import { supabaseAdmin } from '$lib/supabase/admin'
+import {
+  addThreadMember,
+  createPrivateThread,
+  deleteMessage,
+  DiscordApiError,
+  discordConfig,
+  editMessage,
+  sendMessage,
+  updateThread,
+  type DiscordConfig,
+} from '$lib/server/discord-events/api'
+import { siteOrigin } from '$lib/server/discord-events/sync'
+import { inBackground } from '$lib/server/discord/announce'
+import { scrimsEnabled } from '$lib/scrims/enabled'
+import { personalTeam, SCRIM_THREAD_WINDOW_MS } from '$lib/scrims/rules'
+import { sideOf, type SideRow } from './sides'
+import {
+  offerPrompt,
+  requestAnnouncement,
+  stateNote,
+  threadName,
+  threadState,
+  type OfferThreadView,
+  type SideInfo,
+} from './thread-messages'
+
+/** The text channel the bot posts in and opens private threads under. */
+export const scrimsChannelId = () => env.DISCORD_SCRIMS_CHANNEL_ID?.trim() || null
+export const scrimThreadsEnabled = () =>
+  Boolean(scrimsEnabled() && discordConfig() && scrimsChannelId())
+
+export function scrimThreadUrl(threadId: string): string | null {
+  const guildId = env.DISCORD_GUILD_ID?.trim()
+  return guildId ? `https://discord.com/channels/${guildId}/${threadId}` : null
+}
+
+export type ScrimSyncReport = {
+  configured: boolean
+  announced: number
+  unannounced: number
+  opened: number
+  updated: number
+  errors: string[]
+}
+
+/** Sync now rather than at the next minute, so the other side hears about it straight away. */
+export function kickScrimSync(origin: string) {
+  const config = discordConfig()
+  if (config && scrimThreadsEnabled())
+    inBackground('scrim sync', () => runScrimSync(config, origin))
+}
+
+/** A claim this old never finished (the run died); another run may take it over. */
+const CLAIM_TIMEOUT_MS = 5 * 60_000
+
+const OFFER_COLUMNS = `id, team_id, profile_id, status, proposed_at, block_count, note, discord_thread_id,
+  discord_message_id, discord_status, thread_closed_at,
+  request:scrim_requests!scrim_offers_request_id_fkey (team_id, profile_id, status, map_count, maps)`
+
+type OfferRow = SideRow & {
+  id: string
+  status: string
+  proposed_at: string
+  block_count: number | null
+  note: string | null
+  discord_thread_id: string | null
+  discord_message_id: string | null
+  discord_status: string | null
+  thread_closed_at: string | null
+  request: SideRow & { status: string; map_count: number; maps: string[] | null }
+}
+
+type RequestRow = SideRow & {
+  id: string
+  window_start: string
+  window_end: string
+  map_count: number
+  maps: string[] | null
+  note: string | null
+}
+
+/** Never throws: each failure lands in `errors` and the rest carries on. */
+export async function runScrimSync(
+  config: DiscordConfig,
+  origin: string
+): Promise<ScrimSyncReport> {
+  const report: ScrimSyncReport = {
+    configured: true,
+    announced: 0,
+    unannounced: 0,
+    opened: 0,
+    updated: 0,
+    errors: [],
+  }
+  const channelId = scrimsChannelId()
+  // Off when the site flag is off, so the Discord side stops with the site.
+  if (!channelId || !scrimsEnabled()) return { ...report, configured: false }
+  const ctx = { config, channelId, url: `${siteOrigin(origin)}/scrims`, now: new Date(), report }
+  const steps = [announceRequests, takeDownAnnouncements, openThreads, followOffers]
+  for (const result of await Promise.allSettled(steps.map((step) => step(ctx))))
+    if (result.status === 'rejected')
+      report.errors.push(String(result.reason?.message ?? result.reason))
+  return report
+}
+
+type Ctx = {
+  config: DiscordConfig
+  channelId: string
+  url: string
+  now: Date
+  report: ScrimSyncReport
+}
+
+async function each<T extends { id: string }>(ctx: Ctx, rows: T[], fn: (row: T) => Promise<void>) {
+  for (const row of rows) {
+    try {
+      await fn(row)
+    } catch (err) {
+      ctx.report.errors.push(`${row.id}: ${(err as Error).message}`)
+    }
+  }
+}
+
+function check<T>(
+  { data, error }: { data: T | null; error: { message: string } | null },
+  what: string
+) {
+  if (error) throw new Error(`Failed to ${what}: ${error.message}`)
+  return data
+}
+
+/** New open requests get one post in #scrims, claimed first so two runs can't both post it. */
+async function announceRequests(ctx: Ctx) {
+  const stale = new Date(+ctx.now - CLAIM_TIMEOUT_MS).toISOString()
+  const rows = (check(
+    await supabaseAdmin
+      .from('scrim_requests')
+      .select('id, team_id, profile_id, window_start, window_end, map_count, maps, note')
+      .is('discord_message_id', null)
+      .or(`announced_at.is.null,announced_at.lt.${stale}`)
+      .eq('status', 'open')
+      .gt('window_end', ctx.now.toISOString())
+      .limit(10),
+    'load requests to announce'
+  ) ?? []) as RequestRow[]
+  if (!rows.length) return
+  const info = await loadSideInfo(rows)
+  await each(ctx, rows, async (row) => {
+    const claimed = check(
+      await supabaseAdmin
+        .from('scrim_requests')
+        .update({ announced_at: ctx.now.toISOString() })
+        .eq('id', row.id)
+        .is('discord_message_id', null)
+        .or(`announced_at.is.null,announced_at.lt.${stale}`)
+        .select('id'),
+      'claim a request'
+    )
+    if (!claimed?.length) return
+    let sent: { id: string } | null = null
+    try {
+      sent = await sendMessage(
+        ctx.config,
+        ctx.channelId,
+        requestAnnouncement({
+          side: info(sideOf(row)),
+          windowStart: new Date(row.window_start),
+          windowEnd: new Date(row.window_end),
+          mapCount: row.map_count,
+          maps: row.maps ?? [],
+          note: row.note ?? '',
+          url: ctx.url,
+        })
+      )
+      check(
+        await supabaseAdmin
+          .from('scrim_requests')
+          .update({ discord_message_id: sent.id })
+          .eq('id', row.id)
+          .select('id'),
+        'save the announcement'
+      )
+    } catch (err) {
+      // A post that went up but couldn't be saved is taken back, so the retry doesn't post it
+      // twice. If the take-back fails the claim stays, and the request simply isn't re-posted.
+      const takenBack = sent
+        ? await deleteMessage(ctx.config, ctx.channelId, sent.id).then(
+            () => true,
+            () => false
+          )
+        : true
+      if (takenBack)
+        await supabaseAdmin
+          .from('scrim_requests')
+          .update({ announced_at: null })
+          .eq('id', row.id)
+          .is('discord_message_id', null)
+      throw err
+    }
+    ctx.report.announced++
+  })
+}
+
+/** A request that's booked, withdrawn or past its window comes off #scrims. */
+async function takeDownAnnouncements(ctx: Ctx) {
+  const rows = (check(
+    await supabaseAdmin
+      .from('scrim_requests')
+      .select('id, discord_message_id')
+      .not('discord_message_id', 'is', null)
+      .or(`status.neq.open,window_end.lte.${ctx.now.toISOString()}`)
+      .limit(25),
+    'load announcements to take down'
+  ) ?? []) as Array<{ id: string; discord_message_id: string }>
+  await each(ctx, rows, async (row) => {
+    await deleteMessage(ctx.config, ctx.channelId, row.discord_message_id)
+    check(
+      await supabaseAdmin
+        .from('scrim_requests')
+        .update({ discord_message_id: null })
+        .eq('id', row.id)
+        .eq('discord_message_id', row.discord_message_id)
+        .select('id'),
+      'clear the announcement'
+    )
+    ctx.report.unannounced++
+  })
+}
+
+/** A live offer without a thread gets one, with both sides added and the prompt posted. */
+async function openThreads(ctx: Ctx) {
+  const stale = new Date(+ctx.now - CLAIM_TIMEOUT_MS).toISOString()
+  const unclaimed = `thread_claimed_at.is.null,thread_claimed_at.lt.${stale}`
+  const rows = (check(
+    await supabaseAdmin
+      .from('scrim_offers')
+      .select(OFFER_COLUMNS)
+      .is('discord_thread_id', null)
+      .in('status', ['pending', 'accepted'])
+      .gt('proposed_at', new Date(+ctx.now - SCRIM_THREAD_WINDOW_MS).toISOString())
+      .or(unclaimed)
+      .limit(10),
+    'load offers without a thread'
+  ) ?? []) as unknown as OfferRow[]
+  const live = rows
+    .map(normalize)
+    // A pending offer gets a thread only while its request is open; an accepted one is booked.
+    .filter(
+      (r) =>
+        (r.status === 'accepted' || r.request.status === 'open') &&
+        threadState(r.status, new Date(r.proposed_at), ctx.now).open
+    )
+  if (!live.length) return
+  const info = await loadSideInfo(live.flatMap((r) => [r, r.request]))
+  await each(ctx, live, async (row) => {
+    const claimed = check(
+      await supabaseAdmin
+        .from('scrim_offers')
+        .update({ thread_claimed_at: ctx.now.toISOString() })
+        .eq('id', row.id)
+        .is('discord_thread_id', null)
+        .or(unclaimed)
+        .select('id'),
+      'claim an offer'
+    )
+    if (!claimed?.length) return
+    const v = view(ctx, row, info)
+    let threadId: string | undefined
+    let saved = false
+    try {
+      const thread = await createPrivateThread(ctx.config, ctx.channelId, threadName(v))
+      threadId = thread.id
+      // Saved straight away: if anything after this fails, the next run follows this thread
+      // instead of opening another one. A missing prompt is posted by followOffers.
+      check(
+        await supabaseAdmin
+          .from('scrim_offers')
+          .update({ discord_thread_id: thread.id, discord_status: v.state })
+          .eq('id', row.id)
+          .select('id'),
+        'save the thread'
+      )
+      saved = true
+      // Someone who can't see #scrims can't be added; the prompt still names their side.
+      await Promise.allSettled(
+        [...v.offerer.discordIds, ...v.requester.discordIds].map((id) =>
+          addThreadMember(ctx.config, thread.id, id)
+        )
+      )
+      const prompt = await sendMessage(ctx.config, thread.id, offerPrompt(v))
+      check(
+        await supabaseAdmin
+          .from('scrim_offers')
+          .update({ discord_message_id: prompt.id })
+          .eq('id', row.id)
+          .select('id'),
+        'save the prompt'
+      )
+    } catch (err) {
+      if (!saved) {
+        // Nothing saved: archive any thread made, and let the next run try again.
+        if (threadId)
+          await updateThread(ctx.config, threadId, { archived: true, locked: true }).catch(
+            () => undefined
+          )
+        await supabaseAdmin
+          .from('scrim_offers')
+          .update({ thread_claimed_at: null })
+          .eq('id', row.id)
+      }
+      throw err
+    }
+    ctx.report.opened++
+  })
+}
+
+/**
+ * Bring each open thread in line with its offer: a note for every status change, the prompt's
+ * buttons updated, and the thread closed (archived and locked) once the offer is over.
+ * An offer put back to pending on the site reopens its thread.
+ */
+async function followOffers(ctx: Ctx) {
+  const rows = (check(
+    await supabaseAdmin
+      .from('scrim_offers')
+      .select(OFFER_COLUMNS)
+      .not('discord_thread_id', 'is', null)
+      .or(`thread_closed_at.is.null,and(status.eq.pending,proposed_at.gt.${ctx.now.toISOString()})`)
+      .neq('discord_status', 'gone')
+      .limit(50),
+    'load open scrim threads'
+  ) ?? []) as unknown as OfferRow[]
+  const due = rows.map(normalize).filter((r) => {
+    const { state, open } = threadState(r.status, new Date(r.proposed_at), ctx.now)
+    return (
+      state !== r.discord_status || open !== !r.thread_closed_at || (open && !r.discord_message_id)
+    )
+  })
+  if (!due.length) return
+  const info = await loadSideInfo(due.flatMap((r) => [r, r.request]))
+  await each(ctx, due, async (row) => {
+    const { open } = threadState(row.status, new Date(row.proposed_at), ctx.now)
+    const v = view(ctx, row, info)
+    const threadId = row.discord_thread_id!
+    const before = { discord_status: row.discord_status, thread_closed_at: row.thread_closed_at }
+    let claim = supabaseAdmin
+      .from('scrim_offers')
+      .update({ discord_status: v.state, thread_closed_at: open ? null : ctx.now.toISOString() })
+      .eq('id', row.id)
+    claim = row.discord_status
+      ? claim.eq('discord_status', row.discord_status)
+      : claim.is('discord_status', null)
+    claim = row.thread_closed_at
+      ? claim.eq('thread_closed_at', row.thread_closed_at)
+      : claim.is('thread_closed_at', null)
+    const claimed = check(await claim.select('id'), 'claim a thread update')
+    if (!claimed?.length) return
+    let noteSent = false
+    try {
+      if (open && row.thread_closed_at)
+        await updateThread(ctx.config, threadId, { archived: false, locked: false })
+      if (v.state !== row.discord_status) {
+        await sendMessage(ctx.config, threadId, stateNote(v))
+        noteSent = true
+      }
+      let promptId = row.discord_message_id
+      if (promptId) {
+        try {
+          await editMessage(ctx.config, threadId, promptId, offerPrompt(v))
+        } catch (err) {
+          // The prompt was deleted by hand: post a new one.
+          if (!(err instanceof DiscordApiError && err.status === 404)) throw err
+          promptId = null
+        }
+      }
+      if (!promptId) {
+        const prompt = await sendMessage(ctx.config, threadId, offerPrompt(v))
+        check(
+          await supabaseAdmin
+            .from('scrim_offers')
+            .update({ discord_message_id: prompt.id })
+            .eq('id', row.id)
+            .select('id'),
+          'save the prompt'
+        )
+      }
+      if (!open) await updateThread(ctx.config, threadId, { archived: true, locked: true })
+    } catch (err) {
+      if (err instanceof DiscordApiError && err.status === 404) {
+        // The thread itself was deleted by hand. Nothing is left to follow, so stop (`gone` is never picked up again).
+        await supabaseAdmin
+          .from('scrim_offers')
+          .update({ discord_status: 'gone', thread_closed_at: ctx.now.toISOString() })
+          .eq('id', row.id)
+        return
+      }
+      // A state note that already went out stays recorded, so a retry can't post it again.
+      await supabaseAdmin
+        .from('scrim_offers')
+        .update(noteSent ? { thread_closed_at: before.thread_closed_at } : before)
+        .eq('id', row.id)
+      throw err
+    }
+    ctx.report.updated++
+  })
+}
+
+/** PostgREST returns a to-one embed as an object, but older clients typed it as an array. */
+const normalize = (row: OfferRow): OfferRow => ({
+  ...row,
+  request: Array.isArray(row.request) ? row.request[0] : row.request,
+})
+
+function view(ctx: Ctx, row: OfferRow, info: (id: string) => SideInfo): OfferThreadView {
+  const proposedAt = new Date(row.proposed_at)
+  return {
+    offerId: row.id,
+    state: threadState(row.status, proposedAt, ctx.now).state,
+    proposedAt,
+    blockCount: row.block_count ?? undefined,
+    note: row.note ?? '',
+    mapCount: row.request.map_count,
+    maps: row.request.maps ?? [],
+    requester: info(sideOf(row.request)),
+    offerer: info(sideOf(row)),
+    url: ctx.url,
+  }
+}
+
+/**
+ * Names and Discord accounts for every side among `rows`: a team speaks through its
+ * captains, a pickup side through its player.
+ */
+async function loadSideInfo(rows: SideRow[]): Promise<(id: string) => SideInfo> {
+  const ids = (key: keyof SideRow) => [
+    ...new Set(rows.map((r) => r[key]).filter((id): id is string => !!id)),
+  ]
+  const teamIds = ids('team_id')
+  const profileIds = ids('profile_id')
+  const none = { data: [], error: null }
+  const [teams, captains, players] = await Promise.all([
+    teamIds.length ? supabaseAdmin.from('teams').select('id, name').in('id', teamIds) : none,
+    teamIds.length
+      ? supabaseAdmin
+          .from('team_memberships')
+          .select('team_id, profiles (discord_id)')
+          .in('team_id', teamIds)
+          .in('role', ['captain', 'manager'])
+          .eq('is_active', true)
+          .is('left_at', null)
+      : none,
+    profileIds.length
+      ? supabaseAdmin.from('profiles').select('id, display_name, discord_id').in('id', profileIds)
+      : none,
+  ])
+  const sides = new Map<string, SideInfo>()
+  for (const t of check(teams, 'load scrim teams') ?? [])
+    sides.set(t.id, { name: t.name, discordIds: [] })
+  for (const m of (check(captains, 'load team captains') ?? []) as Array<{
+    team_id: string
+    profiles: { discord_id: string | null } | Array<{ discord_id: string | null }> | null
+  }>) {
+    const discordId = (Array.isArray(m.profiles) ? m.profiles[0] : m.profiles)?.discord_id
+    const side = sides.get(m.team_id)
+    if (discordId && side && !side.discordIds.includes(discordId)) side.discordIds.push(discordId)
+  }
+  for (const p of check(players, 'load scrim players') ?? [])
+    sides.set(p.id, { name: personalTeam(p).name, discordIds: p.discord_id ? [p.discord_id] : [] })
+  return (id) => sides.get(id) ?? { name: 'Unknown team', discordIds: [] }
+}

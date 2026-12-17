@@ -1,0 +1,649 @@
+<!--
+  One open request: who, when, and exact start-time chips. Offers are composed inline.
+-->
+<script lang="ts">
+  import { resolve } from '$app/paths'
+  import { tick } from 'svelte'
+  import TeamBadge from './TeamBadge.svelte'
+  import type { Board } from './board.svelte'
+  import { availableBlocks, type Offer, type ScrimRequest } from '$lib/scrims/rules'
+  import {
+    offerRange,
+    endsSoon,
+    fmtLocalWindow,
+    fmtStanding,
+    fmtTime,
+    artFor,
+    type Art,
+  } from '$lib/scrims/format'
+
+  let {
+    r,
+    art = {},
+    now,
+    starts,
+    fitsFrom = null,
+    board = null,
+    signedIn,
+    own = false,
+    offered = null,
+    target = false,
+    onOffer,
+    onWithdrawOffer,
+    onWithdrawMine,
+  }: {
+    r: ScrimRequest
+    art?: Art
+    now: Date
+    starts: Date[]
+    /** First start inside one of my own open windows, preselected so the offer lines up. */
+    fitsFrom?: Date | null
+    board?: Board | null
+    signedIn: boolean
+    own?: boolean
+    offered?: Offer | null
+    target?: boolean
+    onOffer?: (request: ScrimRequest, when: Date, blocks: number) => void | Promise<void>
+    onWithdrawOffer?: (request: ScrimRequest, offer: Offer) => void
+    onWithdrawMine?: (request: ScrimRequest) => void
+  } = $props()
+
+  let pickedMs = $state<number | null>(null)
+  let composing = $state(false)
+  let note = $state('')
+  let error = $state('')
+  let noteInput = $state<HTMLInputElement>()
+
+  const slot = $derived(starts.find((d) => +d === pickedMs) ?? fitsFrom ?? starts[0] ?? null)
+  let selectedBlocks = $state<number>()
+  const maxBlocks = $derived(slot ? availableBlocks(r, slot) : 0)
+  const blocks = $derived(Math.min(selectedBlocks ?? maxBlocks, maxBlocks))
+  const live = $derived(r.window_start <= now)
+  const ending = $derived(endsSoon(r, now))
+  const local = $derived(fmtLocalWindow(r.window_start, r.window_end))
+  const standing = $derived(fmtStanding(r.team))
+  const wildcards = $derived(Math.max(0, r.map_count - r.maps.length))
+  const pendingOffers = $derived(r.offers.filter((o) => o.status === 'pending').length)
+  const clash = $derived(
+    board && slot
+      ? board.bookings.find((k) => Math.abs(+k.booked.offer.proposed_at - +slot) < 2 * 3600_000)
+      : null
+  )
+
+  function pick(d: Date) {
+    selectedBlocks = undefined
+    pickedMs = +d
+    if (composing) saveDraft()
+  }
+  function saveDraft() {
+    if (!board || !slot) return
+    board.offerDrafts.set(r.id, { time: +slot, note })
+    board.persistOfferDrafts()
+  }
+  async function openComposer() {
+    note = board?.offerDrafts.get(r.id)?.note ?? ''
+    error = ''
+    composing = true
+    await tick()
+    noteInput?.focus()
+  }
+  function closeComposer() {
+    composing = false
+    error = ''
+  }
+  async function submit(event: SubmitEvent) {
+    event.preventDefault()
+    if (!board || !slot || board.board.pending) return
+    error = ''
+    const when = slot
+    const count = blocks
+    const result = await board.sendOffer(r.id, when, note, count)
+    if (result === 'sent') {
+      board.offerDrafts.delete(r.id)
+      board.persistOfferDrafts()
+      composing = false
+      note = ''
+      await onOffer?.(r, when, count)
+    } else if (result === 'closed') {
+      composing = false
+      error = 'This request has closed. Pick another team.'
+    } else if (result === 'elapsed' || result === 'unavailable') {
+      error =
+        result === 'elapsed'
+          ? 'That time has passed. Pick a later start.'
+          : 'That time is no longer available. Pick another start.'
+    } else error = board.board.error ?? 'Unable to send the offer. Try again.'
+  }
+
+  const signInHref = $derived(
+    `${resolve('/auth/login')}?returnTo=${encodeURIComponent(`/scrims?request=${r.id}`)}`
+  )
+</script>
+
+<article class="card" class:live class:own class:target data-request-id={r.id}>
+  <div class="when-col">
+    <span class="t-start num">{fmtTime(r.window_start)}</span>
+    <span class="t-end">to <b class="num">{fmtTime(r.window_end)}</b> CT</span>
+    {#if local}<span class="t-local">{local}</span>{/if}
+  </div>
+  <div class="head">
+    <TeamBadge team={r.team} size={36} />
+    <div class="who">
+      <h3>
+        {r.team.name}{#if own}&nbsp;<span class="you">(you)</span>{/if}
+      </h3>
+      {#if standing}<p class="standing">{standing}</p>{/if}
+    </div>
+    {#if own}
+      <span class="badge own">Your request</span>
+    {:else if live}
+      <span class="badge live">{ending || 'Live now'}</span>
+    {/if}
+  </div>
+
+  <div class="maps">
+    {#if r.maps.length}
+      {#each r.maps as m (m)}
+        {@const src = artFor(art, m)}
+        <figure class:illustrated={!!src}>
+          <figcaption>{m}</figcaption>
+          {#if src}<img {src} alt="" loading="lazy" />{/if}
+        </figure>
+      {/each}
+      {#if wildcards > 0}
+        <figure class="wildcard">
+          <figcaption>{wildcards === 1 ? 'Any map' : `+${wildcards} any`}</figcaption>
+          <div class="any-tile" aria-hidden="true">?</div>
+        </figure>
+      {/if}
+    {:else}
+      <span class="any">{r.map_count === 1 ? 'Any map' : `${r.map_count} maps · Any`}</span>
+    {/if}
+  </div>
+  {#if r.note}<p class="note">“{r.note}”</p>{/if}
+  {#if r.time_crunch}<p class="crunch" role="note"><b>Time crunch:</b> {r.time_crunch}</p>{/if}
+
+  {#if !own && !offered && slot && (board || !signedIn)}
+    <div class="picker">
+      {#if starts.length > 1 || maxBlocks > 1}
+        <strong>Choose your time (CT)</strong>
+        <div class="choices" role="group" aria-label="Start time for {r.team.name}">
+          <span>Start time</span>
+          <div class="chips">
+            {#each starts as d (+d)}
+              <button type="button" class="chip" aria-pressed={+d === +slot} onclick={() => pick(d)}
+                >{fmtTime(d)}</button
+              >
+            {/each}
+          </div>
+        </div>
+        <div class="choices" role="group" aria-label="Duration for {r.team.name}">
+          <span>Duration</span>
+          <div class="chips">
+            {#if maxBlocks === 1}
+              <span>1 hour · ends at {fmtTime(new Date(+slot + 3600000))}</span>
+            {:else}
+              {#each Array.from({ length: maxBlocks }, (_, i) => i + 1) as count (count)}
+                <button
+                  type="button"
+                  class="chip"
+                  aria-pressed={blocks === count}
+                  onclick={() => (selectedBlocks = count)}
+                  >{count} {count === 1 ? 'hour' : 'hours'}</button
+                >
+              {/each}
+            {/if}
+          </div>
+        </div>
+      {:else}
+        <strong>Only available time · {offerRange(slot, blocks)} CT</strong>
+      {/if}
+    </div>
+  {/if}
+
+  <div class="foot">
+    {#if own}
+      <span class="hint"
+        >{pendingOffers
+          ? `${pendingOffers} pending ${pendingOffers === 1 ? 'offer' : 'offers'}`
+          : 'Waiting for offers'}</span
+      >
+      <div class="actions">
+        {#if pendingOffers}<a class="btn btn-sm btn-primary" href="#scrim-inbox">Review offers</a
+          >{/if}
+        <button
+          type="button"
+          class="btn btn-sm btn-ghost btn-danger"
+          onclick={() => onWithdrawMine?.(r)}>Withdraw<span class="sr-only"> request</span></button
+        >
+      </div>
+    {:else if board && offered}
+      <span class="hint ok"
+        >Offered {offerRange(offered.proposed_at, offered.block_count)} CT, waiting</span
+      >
+      <button
+        type="button"
+        class="btn btn-sm btn-ghost"
+        disabled={!!board.board.pending}
+        onclick={() => onWithdrawOffer?.(r, offered)}
+        >Withdraw offer<span class="sr-only"> to {r.team.name}</span></button
+      >
+    {:else if board && slot}
+      {#if !composing}
+        <button type="button" class="btn btn-sm btn-primary" onclick={openComposer}
+          >Review offer · {offerRange(slot, blocks)}</button
+        >
+      {/if}
+    {:else if !signedIn}
+      <!-- eslint-disable svelte/no-navigation-without-resolve -- returnTo rides on the resolved login route -->
+      <a
+        class="btn btn-sm btn-primary"
+        href={signInHref}
+        aria-label="Sign in to offer {slot ? fmtTime(slot) : ''} CT to {r.team.name}"
+        >Sign in to offer</a
+      >
+      <!-- eslint-enable svelte/no-navigation-without-resolve -->
+    {:else}
+      <span class="hint">Your account can’t take part in scrims.</span>
+    {/if}
+  </div>
+
+  {#if composing && board && slot}
+    <form class="offer" onsubmit={submit}>
+      <div class="when">
+        <span>Offering {offerRange(slot, blocks)} CT</span>
+      </div>
+      <input
+        bind:this={noteInput}
+        type="text"
+        maxlength="280"
+        placeholder="Optional note (subs welcome, map pref)"
+        aria-label="Optional note to {r.team.name}"
+        bind:value={note}
+        oninput={saveDraft}
+        onkeydown={(e) => e.key === 'Escape' && (e.preventDefault(), closeComposer())}
+      />
+      <button type="submit" class="btn btn-sm btn-primary" disabled={!!board.board.pending}
+        >{board.board.pending === 'offer' ? 'Sending…' : 'Send offer'}</button
+      >
+      <button type="button" class="btn btn-sm btn-ghost" onclick={closeComposer}>Back</button>
+      {#if clash}
+        <p class="warn" role="status">
+          Within 2h of your booked scrim at {fmtTime(clash.booked.offer.proposed_at)} CT.
+        </p>
+      {/if}
+    </form>
+  {/if}
+  {#if error}<p class="warn" role="alert">{error}</p>{/if}
+</article>
+
+<style>
+  /* Schedule-board card: the window is the headline, so it gets its own column. */
+  .card {
+    --stripe: #54486b;
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr) auto;
+    column-gap: 18px;
+    padding: 16px 18px 16px 0;
+    border: 1px solid var(--scrim-border);
+    border-radius: 10px;
+    background: linear-gradient(
+      90deg,
+      #19172a 0 149px,
+      var(--scrim-border) 149px 150px,
+      #28243e 150px
+    );
+    box-shadow:
+      inset 3px 0 0 var(--stripe),
+      0 4px 12px rgb(12 8 28 / 16%);
+    scroll-margin-top: 5rem;
+    transition: border-color 160ms ease;
+  }
+  .card > :not(.when-col, .foot) {
+    grid-column: 2 / -1;
+  }
+  /* The action sits beside the team name, so a card is no taller than its content. */
+  .card > .head {
+    grid-column: 2;
+  }
+  .card > .foot {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+    margin-top: 0;
+  }
+  @media (hover: hover) {
+    .card:hover {
+      border-color: #54486b;
+    }
+  }
+  .card.live {
+    --stripe: #72ebd4;
+    border-color: rgba(114, 235, 212, 0.35);
+  }
+  .card.own {
+    --stripe: #a78bfa;
+  }
+  .when-col {
+    grid-column: 1;
+    grid-row: 1 / span 20;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding-left: 18px;
+    font-variant-numeric: tabular-nums;
+  }
+  .t-start {
+    font-family: var(--font-display);
+    font-size: 25px;
+    line-height: 1.05;
+    color: #f6f1ff;
+    white-space: nowrap;
+  }
+  .live .t-start {
+    color: #b7fff3;
+  }
+  .t-end {
+    font-size: 13px;
+    color: var(--scrim-muted);
+  }
+  .t-end b {
+    font-family: var(--font-display);
+    font-weight: 700;
+    color: #d9cfea;
+  }
+  .t-local {
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--scrim-muted);
+  }
+  .card.own {
+    background: linear-gradient(90deg, #231d3d 0 150px, #2a2348 150px);
+    border-color: #6b5a97;
+  }
+  .card.target {
+    outline: 2px solid #bcacff;
+    outline-offset: 2px;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .who {
+    min-width: 0;
+    flex: 1;
+  }
+  h3 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #f6f1ff;
+    overflow-wrap: anywhere;
+  }
+  .you,
+  .standing,
+  .hint {
+    color: var(--scrim-muted);
+  }
+  .you {
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .standing {
+    margin: 2px 0 0;
+    font-size: 13px;
+  }
+  .badge {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge.live {
+    background: rgba(114, 235, 212, 0.14);
+    color: #b7fff3;
+  }
+  .badge.own {
+    background: rgba(141, 107, 242, 0.24);
+    color: #eadfff;
+  }
+  .maps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  figure,
+  .any {
+    display: grid;
+    align-items: center;
+    margin: 0;
+    padding: 5px 10px;
+    background: #34304e;
+    border-radius: 4px;
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+  }
+  .illustrated,
+  .wildcard {
+    position: relative;
+    width: 128px;
+    max-width: 100%;
+    min-height: 56px;
+    align-items: end;
+    isolation: isolate;
+    clip-path: var(--cut-sm);
+  }
+  .illustrated img,
+  .illustrated::before {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: -2;
+  }
+  .illustrated::before {
+    content: '';
+    z-index: -1;
+    background: linear-gradient(165deg, transparent 10%, rgb(12 10 27 / 94%) 90%);
+  }
+  .illustrated figcaption {
+    text-shadow: 0 1px 3px #100d20;
+  }
+  .any-tile {
+    position: absolute;
+    right: 10px;
+    top: 0;
+    font-size: 36px;
+    font-weight: 700;
+    color: #8276ac;
+    z-index: -1;
+  }
+  .crunch {
+    margin: 6px 0 0;
+    padding: 6px 10px;
+    border-left: 3px solid #fcd34d;
+    border-radius: 4px;
+    background: rgb(252 211 77 / 0.12);
+    font-size: 14px;
+    color: #fde68a;
+  }
+  .note {
+    margin: 4px 0 0;
+    font-size: 14px;
+    color: var(--scrim-muted);
+  }
+
+  .picker strong {
+    color: #fff;
+  }
+  .picker {
+    display: grid;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--scrim-border);
+    font-size: 14px;
+  }
+  .choices {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: baseline;
+    color: #d9cfea;
+  }
+  .chips span {
+    line-height: 32px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    min-height: 38px;
+    padding: 6px 11px;
+    border: 1px solid #54486b;
+    border-radius: 6px;
+    background: #19172a;
+    color: #d9cfea;
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease;
+  }
+  .chip:hover {
+    border-color: #8d7bb8;
+    color: #fff;
+  }
+  .chip[aria-pressed='true'] {
+    background: #72ebd4;
+    border-color: #72ebd4;
+    color: #0f2522;
+  }
+  .chip:focus-visible,
+  .offer input:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+
+  .foot:empty {
+    display: none;
+  }
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-top: 12px;
+  }
+  .hint {
+    font-size: 13px;
+  }
+  .hint.ok {
+    color: #72ebd4;
+    font-weight: 600;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .foot > :last-child {
+    margin-left: auto;
+  }
+
+  .offer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(236, 228, 248, 0.12);
+  }
+  .when {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    width: 100%;
+    font-size: 13px;
+    font-weight: 600;
+    color: #72ebd4;
+  }
+  .offer input {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+  .warn {
+    width: 100%;
+    margin: 6px 0 0;
+    font-size: 13px;
+    color: var(--gold-text, #fcd34d);
+  }
+
+  @media (max-width: 640px) {
+    .card {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 0 12px 12px;
+      background: #28243e;
+    }
+    .card.own {
+      background: #2a2348;
+    }
+    .card > :is(*, .head, .foot) {
+      grid-column: 1;
+      grid-row: auto;
+    }
+    .card > .foot {
+      margin-top: 12px;
+    }
+    .when-col {
+      grid-row: auto;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 8px;
+      margin: 0 -12px 12px;
+      padding: 10px 12px;
+      border-radius: 10px 10px 0 0;
+      background: #1e1a2f;
+    }
+    .t-start {
+      font-size: 20px;
+    }
+    .t-local {
+      margin: 0;
+    }
+  }
+  @media (max-width: 560px) {
+    .chip {
+      min-height: 40px;
+      padding-inline: 7px;
+      font-size: 13px;
+    }
+    .actions,
+    .foot > :last-child {
+      width: 100%;
+    }
+    .actions :global(.btn),
+    .foot > :global(.btn) {
+      flex: 1;
+    }
+  }
+</style>

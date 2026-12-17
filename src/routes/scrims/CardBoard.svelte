@@ -1,0 +1,602 @@
+<!--
+  The scrim board: open requests as day-grouped cards with filters. Shared by signed-out visitors
+  (read-only, sign in to offer) and captains, who also get a composer above and a desk beside it.
+-->
+<script lang="ts">
+  import { resolve } from '$app/paths'
+  import { onMount, tick, type Snippet } from 'svelte'
+  import { CalendarPlus, Search } from 'lucide-svelte'
+  import HowScrimsWork from './HowScrimsWork.svelte'
+  import ScrimCard from './ScrimCard.svelte'
+  import type { Board } from './board.svelte'
+  import {
+    availableBlocks,
+    fitWithMine,
+    slots,
+    type Offer,
+    type ScrimRequest,
+  } from '$lib/scrims/rules'
+  import { MAX_OPEN_REQUESTS } from '$lib/scrims/input'
+  import { ctHour, fmtDay, type Art } from '$lib/scrims/format'
+
+  let {
+    requests,
+    now,
+    board = null,
+    signedIn,
+    sentByRequest,
+    initialRequestId = null,
+    art = {},
+    composer,
+    desk,
+    onOffer,
+    onWithdrawOffer,
+    onWithdrawMine,
+  }: {
+    requests: ScrimRequest[]
+    now: Date
+    board?: Board | null
+    signedIn: boolean
+    sentByRequest?: Map<string, Offer>
+    initialRequestId?: string | null
+    art?: Art
+    composer?: Snippet
+    desk?: Snippet
+    onOffer?: (request: ScrimRequest, when: Date, blocks: number) => void | Promise<void>
+    onWithdrawOffer?: (request: ScrimRequest, offer: Offer) => void
+    onWithdrawMine?: (request: ScrimRequest) => void
+  } = $props()
+
+  const me = $derived(board?.board.me.id)
+  const myWindows = $derived(board ? board.mine.filter((r) => r.window_end > now) : [])
+  const hourOf = (d: Date) => Math.floor(ctHour(d))
+  const hourLabel = (h: number) => `${((h + 11) % 12) + 1} ${h < 12 ? 'AM' : 'PM'}`
+
+  // Each request with its upcoming starts and, for a captain, the first start inside their own windows.
+  const rows = $derived(
+    requests
+      .map((r) => {
+        const starts = slots(r, now).filter((d) => availableBlocks(r, d) > 0)
+        const own = r.team.id === me
+        const fits = board && !own ? fitWithMine(myWindows, r, now) : []
+        const fitsFrom = starts.find((d) => fits.some((f) => d >= f.start && d < f.end)) ?? null
+        return { r, starts, own, fitsFrom, live: r.window_start <= now }
+      })
+      .filter((row) => row.starts.length || row.own)
+      .sort((a, b) => +a.r.window_start - +b.r.window_start)
+  )
+
+  let view = $state<'browse' | 'post'>('browse')
+  let browseTab = $state<HTMLButtonElement>()
+  let postTab = $state<HTMLButtonElement>()
+
+  const activeView = $derived(composer ? view : 'browse')
+
+  function onTabKeydown(event: KeyboardEvent) {
+    if (
+      event.key !== 'ArrowLeft' &&
+      event.key !== 'ArrowRight' &&
+      event.key !== 'Home' &&
+      event.key !== 'End'
+    ) {
+      return
+    }
+    event.preventDefault()
+    if (event.key === 'Home') {
+      view = 'browse'
+      browseTab?.focus()
+    } else if (event.key === 'End') {
+      view = 'post'
+      postTab?.focus()
+    } else {
+      view = view === 'browse' ? 'post' : 'browse'
+      ;(view === 'browse' ? browseTab : postTab)?.focus()
+    }
+  }
+
+  let day = $state('all')
+  let time = $state('all')
+  let map = $state('all')
+  let format = $state('all')
+  let query = $state('')
+  let onlyLive = $state(false)
+  let onlyFits = $state(false)
+
+  const days = $derived([...new Set(rows.map((x) => fmtDay(x.r.window_start)))])
+  const hours = $derived(
+    [...new Set(rows.flatMap((x) => x.starts.map(hourOf)))].sort((a, b) => a - b)
+  )
+  const mapNames = $derived([...new Set(rows.flatMap((x) => x.r.maps))].sort())
+  const formats = $derived([...new Set(rows.map((x) => x.r.map_count))].sort((a, b) => a - b))
+  const today = $derived(fmtDay(now))
+
+  const shown = $derived.by(() => {
+    const q = query.trim().toLowerCase()
+    return rows.filter(
+      ({ r, starts, fitsFrom, live }) =>
+        (day === 'all' || fmtDay(r.window_start) === day) &&
+        (time === 'all' || starts.some((d) => hourOf(d) === +time)) &&
+        (map === 'all' || !r.maps.length || r.maps.includes(map)) &&
+        (format === 'all' || r.map_count === +format) &&
+        (!onlyLive || live) &&
+        (!onlyFits || fitsFrom) &&
+        (!q || `${r.team.name} ${r.maps.join(' ')}`.toLowerCase().includes(q))
+    )
+  })
+  const groups = $derived.by(() => {
+    const out: { key: string; rows: typeof shown }[] = []
+    for (const row of shown) {
+      const key = fmtDay(row.r.window_start)
+      const last = out.at(-1)
+      if (last?.key === key) last.rows.push(row)
+      else out.push({ key, rows: [row] })
+    }
+    return out
+  })
+  const filtered = $derived(
+    day !== 'all' ||
+      time !== 'all' ||
+      map !== 'all' ||
+      format !== 'all' ||
+      query ||
+      onlyLive ||
+      onlyFits
+  )
+  const openCount = $derived(rows.filter((x) => !x.own).length)
+  const liveCount = $derived(rows.filter((x) => x.live).length)
+  const todayCount = $derived(rows.filter((x) => fmtDay(x.r.window_start) === today).length)
+
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+  const summary = $derived(
+    [
+      plural(openCount, 'open window'),
+      liveCount && `${liveCount} live now`,
+      todayCount && `${todayCount} today`,
+      filtered && `showing ${shown.length}`,
+    ]
+      .filter(Boolean)
+      .join(', ')
+  )
+
+  function reset() {
+    day = time = map = format = 'all'
+    query = ''
+    onlyLive = onlyFits = false
+  }
+
+  // ?request=<id> from a sign-in return or a Discord link: scroll to the card and ring it.
+  let target = $state<string | null>(null)
+  onMount(async () => {
+    if (!initialRequestId || !rows.some((x) => x.r.id === initialRequestId)) return
+    target = initialRequestId
+    await tick()
+    document
+      .querySelector(`[data-request-id="${CSS.escape(initialRequestId)}"]`)
+      ?.scrollIntoView({ block: 'center' })
+  })
+</script>
+
+<div class="proto board">
+  <header class="head">
+    <div>
+      <div class="title">
+        <h1>Scrim finder</h1>
+        <HowScrimsWork />
+      </div>
+      <p class="sub">
+        {#if activeView === 'post'}
+          Pick the maps you want to play (an hour each) and place your block on the calendar. Times
+          are Central.
+        {:else}
+          Open windows from league teams. Pick a start time and how many hours you want. Each offer
+          opens a private Discord thread. Times are Central.
+        {/if}
+      </p>
+    </div>
+    <div class="links">
+      <a href="https://discord.gg/JpTYg2662C" target="_blank" rel="noopener noreferrer"
+        >League Discord</a
+      >
+      {#if !signedIn}
+        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- returnTo rides on the resolved login route -->
+        <a class="btn btn-sm btn-primary" href="{resolve('/auth/login')}?returnTo=%2Fscrims"
+          >Sign in</a
+        >
+      {/if}
+    </div>
+  </header>
+
+  {#if composer}
+    <div class="view-tabs" role="tablist" aria-label="Scrim finder views">
+      <button
+        bind:this={browseTab}
+        id="scrim-tab-browse"
+        type="button"
+        role="tab"
+        class="view-tab"
+        aria-selected={activeView === 'browse'}
+        aria-controls="scrim-panel-browse"
+        tabindex={activeView === 'browse' ? 0 : -1}
+        onclick={() => (view = 'browse')}
+        onkeydown={onTabKeydown}
+      >
+        <Search size={15} aria-hidden="true" />
+        Looking for a scrim
+        {#if openCount > 0}<span class="tab-count num">{openCount}</span>{/if}
+      </button>
+      <button
+        bind:this={postTab}
+        id="scrim-tab-post"
+        type="button"
+        role="tab"
+        class="view-tab"
+        aria-selected={activeView === 'post'}
+        aria-controls="scrim-panel-post"
+        tabindex={activeView === 'post' ? 0 : -1}
+        onclick={() => (view = 'post')}
+        onkeydown={onTabKeydown}
+      >
+        <CalendarPlus size={15} aria-hidden="true" />
+        Post your time
+        <span class="tab-count num">{myWindows.length}/{MAX_OPEN_REQUESTS}</span>
+      </button>
+    </div>
+  {/if}
+
+  {#if activeView === 'post' && composer}
+    <div id="scrim-panel-post" class="post-view" role="tabpanel" aria-labelledby="scrim-tab-post">
+      {@render composer()}
+    </div>
+  {:else}
+    <div
+      id="scrim-panel-browse"
+      class="layout"
+      class:with-desk={!!desk}
+      role={composer ? 'tabpanel' : undefined}
+      aria-labelledby={composer ? 'scrim-tab-browse' : undefined}
+    >
+      <aside class="filters" aria-label="Filters">
+        {#if filtered}<button type="button" class="reset" onclick={reset}>Reset filters</button
+          >{/if}
+        <input type="search" aria-label="Search" placeholder="Team or map" bind:value={query} />
+        <select aria-label="Day" bind:value={day}>
+          <option value="all">All days</option>
+          {#each days as d (d)}<option value={d}>{d === today ? `Today (${d})` : d}</option>{/each}
+        </select>
+        <select aria-label="Start time (CT)" bind:value={time}>
+          <option value="all">Any start time</option>
+          {#each hours as h (h)}<option value={h}>{hourLabel(h)}</option>{/each}
+        </select>
+        <select aria-label="Map" bind:value={map}>
+          <option value="all">Any map</option>
+          {#each mapNames as m (m)}<option value={m}>{m}</option>{/each}
+        </select>
+        <select aria-label="Format" bind:value={format}>
+          <option value="all">Any length</option>
+          {#each formats as n (n)}<option value={n}>{n} {n === 1 ? 'map' : 'maps'}</option>{/each}
+        </select>
+        <label class="check"><input type="checkbox" bind:checked={onlyLive} />Happening now</label>
+        {#if board}
+          <label class="check"
+            ><input type="checkbox" bind:checked={onlyFits} />Fits your windows</label
+          >
+        {/if}
+      </aside>
+
+      <main class="list">
+        <p class="count" aria-live="polite">{summary}</p>
+        {#each groups as g (g.key)}
+          <section class="group">
+            <h2>
+              {#if g.key === today}<span class="today">Today</span>{/if}{g.key}
+              <span class="group-n">{g.rows.length} open</span>
+            </h2>
+            {#each g.rows as { r, starts, own, fitsFrom } (r.id)}
+              <ScrimCard
+                {r}
+                {art}
+                {now}
+                {starts}
+                {fitsFrom}
+                {board}
+                {signedIn}
+                {own}
+                offered={sentByRequest?.get(r.id) ?? null}
+                target={target === r.id}
+                {onOffer}
+                {onWithdrawOffer}
+                {onWithdrawMine}
+              />
+            {/each}
+          </section>
+        {:else}
+          <div class="empty">
+            {#if filtered}
+              <p>No open requests match those filters.</p>
+              <button type="button" class="btn" onclick={reset}>Clear filters</button>
+            {:else}
+              <p>No open requests right now.</p>
+              {#if composer}
+                <button type="button" class="btn btn-primary" onclick={() => (view = 'post')}
+                  >Post your time</button
+                >
+              {:else}
+                <p class="muted">Sign in to post when your side is free.</p>
+              {/if}
+            {/if}
+          </div>
+        {/each}
+      </main>
+
+      {@render desk?.()}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .board {
+    flex: 1;
+    min-width: 0;
+  }
+  .head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-bottom: 14px;
+  }
+  .title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(30px, 3vw, 40px);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+    color: #fff;
+  }
+  .sub {
+    max-width: 62ch;
+    margin: 6px 0 0;
+    font-size: 15px;
+    line-height: 1.45;
+    color: #d9cfea;
+  }
+  .links {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .links > a:not(.btn) {
+    padding: 4px 8px;
+    border-radius: 5px;
+    color: #c5bbda;
+    font-size: 13.5px;
+    text-decoration: none;
+  }
+  .links > a:not(.btn):hover {
+    background: #2b2440;
+    color: #fff;
+  }
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+
+  .view-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 16px;
+    border: 1px solid var(--scrim-border);
+    border-radius: 10px;
+    background: #1a172a;
+  }
+  .view-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 7px 14px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: #c5bbda;
+    font-family: var(--font-display);
+    font-size: 14.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease;
+  }
+  .view-tab:hover {
+    color: #fff;
+    background: rgba(236, 228, 248, 0.06);
+  }
+  .view-tab[aria-selected='true'] {
+    background: #352d52;
+    border-color: #6b5a97;
+    color: #fff;
+    box-shadow: inset 0 -2px var(--you);
+  }
+  .tab-count {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(236, 228, 248, 0.1);
+    color: #d9cfea;
+    font-size: 12.5px;
+  }
+  .view-tab[aria-selected='true'] .tab-count {
+    background: rgba(114, 235, 212, 0.18);
+    color: #72ebd4;
+  }
+  .post-view {
+    min-width: 0;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .layout.with-desk {
+    grid-template-columns: 220px minmax(0, 1fr) 21.5rem;
+  }
+  .filters {
+    color-scheme: dark;
+    position: sticky;
+    top: 4.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--scrim-border);
+    border-radius: 10px;
+    background: var(--scrim-panel);
+  }
+  .reset {
+    align-self: flex-start;
+    padding: 2px;
+    border: 0;
+    background: none;
+    color: var(--scrim-muted);
+    font-size: 13px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .reset:hover {
+    color: #fff;
+  }
+  .filters input:not([type='checkbox']),
+  .filters select {
+    width: 100%;
+    min-height: 40px;
+    font-size: max(0.9375rem, 1em);
+    font-weight: 500;
+    color: #f6f1ff;
+  }
+  .filters input::placeholder {
+    color: var(--scrim-muted);
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #d9cfea;
+    cursor: pointer;
+  }
+  .check input {
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    appearance: auto;
+    background: none;
+    accent-color: #72ebd4;
+  }
+
+  .list {
+    min-width: 0;
+  }
+  .count {
+    margin: 0 2px 6px;
+    font-size: 14px;
+    color: var(--scrim-muted);
+  }
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+  .group h2 {
+    position: sticky;
+    top: 3.5rem;
+    z-index: 2;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0;
+    padding: 9px 14px;
+    border-radius: 5px;
+    background: rgb(25 21 43 / 92%);
+    backdrop-filter: blur(10px);
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 700;
+    color: #f6f1ff;
+  }
+  .today {
+    color: #72ebd4;
+  }
+  .group-n {
+    margin-left: auto;
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--scrim-muted);
+  }
+  .empty {
+    padding: 32px 20px;
+    border: 1px dashed #54486b;
+    border-radius: 10px;
+    text-align: center;
+    color: #d9cfea;
+  }
+  .empty p {
+    margin: 0 0 10px;
+  }
+
+  @media (max-width: 1180px) {
+    .layout.with-desk {
+      grid-template-columns: 220px minmax(0, 1fr);
+    }
+    /* The desk is the captain's to-do list, so it leads when the columns collapse. */
+    .layout.with-desk > :global(.rc-desk) {
+      order: -1;
+      grid-column: 1 / -1;
+      position: static;
+      max-height: none;
+    }
+  }
+  @media (max-width: 820px) {
+    .view-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 100%;
+    }
+    .view-tab {
+      justify-content: center;
+      padding-inline: 10px;
+    }
+    .layout,
+    .layout.with-desk {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .filters {
+      position: static;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .reset,
+    .filters input[type='search'],
+    .check {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

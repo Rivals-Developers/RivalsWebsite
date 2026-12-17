@@ -1,0 +1,333 @@
+/* Captain desk, toast and confirm dialog. */
+
+.rc.rc-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Captain desk rail */
+.rc .rc-desk {
+  position: sticky;
+  top: 4.5rem;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 5.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #78649b #201c30;
+  padding: 14px 16px;
+  background: var(--scrim-panel);
+  border: 1px solid var(--scrim-border);
+  border-radius: 10px;
+  font-size: var(--scrim-text-sm);
+  color: #f6f1ff;
+}
+
+.rc .rc-hero {
+  --tier: #72ebd4;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  margin-bottom: 12px;
+  border: 1px solid #4b3d66;
+  border-radius: 7px;
+  background:
+    linear-gradient(
+      100deg,
+      rgba(26, 20, 44, 0.94) 44%,
+      rgba(26, 20, 44, 0.78) 76%,
+      rgba(26, 20, 44, 0.54)
+    ),
+    var(--art, #302345) center 40% / cover;
+}
+
+.rc .rc-hero[data-tier='soon'] {
+  --tier: var(--gold);
+}
+
+.rc .rc-hero[data-tier='now'],
+.rc .rc-hero[data-tier='live'] {
+  --tier: var(--bad);
+}
+
+.rc .rc-tab {
+  color: var(--tier);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.rc .rc-hero-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--heading);
+  margin: 0;
+}
+
+.rc .rc-hero-sub {
+  margin: 0;
+  font-size: 13px;
+}
+
+.rc .rc-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 2px;
+}
+
+.rc .rc-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--heading);
+  font-size: 12.5px;
+}
+
+.rc .rc-thread p {
+  margin: 0;
+}
+
+.rc .rc-versus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: var(--title);
+}
+
+.rc .rc-team,
+.rc .rc-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rc .rc-desk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.rc .rc-desk h2 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #f6f1ff;
+  margin: 0;
+}
+
+.rc .rc-n {
+  margin-left: 6px;
+  color: var(--gold-text);
+  font-size: 15px;
+}
+
+.rc .rc-zero {
+  color: var(--text-muted);
+}
+
+.rc .rc-empty-desk,
+.rc .rc-limit-note {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.rc .rc-ask {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 10px;
+  padding: 10px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(252, 211, 77, 0.22);
+  background: rgba(252, 211, 77, 0.06);
+}
+
+.rc .rc-ask-time {
+  grid-column: 1 / -1;
+  font-size: 16px;
+  line-height: 1.15;
+  white-space: nowrap;
+  color: var(--gold-text);
+}
+
+.rc .rc-ask-time small {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.rc .rc-ask > .rc-row {
+  grid-column: 1 / -1;
+}
+
+.rc .rc-ask-main {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12.5px;
+}
+
+.rc .rc-ask-main b {
+  font-size: 14px;
+  color: var(--title);
+}
+
+.rc .rc-section {
+  margin: 14px 0 6px;
+  border-top: 1px solid #403651;
+  padding-top: 10px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #c5bbda;
+}
+
+.rc .rc-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(236, 228, 248, 0.08);
+  font-size: 13px;
+}
+
+.rc .rc-line:last-of-type {
+  border-bottom: none;
+}
+
+.rc .rc-line-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.rc .rc-line-copy p {
+  margin: 0;
+  line-height: 1.3;
+}
+
+.rc .rc-answered {
+  color: var(--text-muted);
+}
+
+.rc .rc-note {
+  font-size: 12.5px;
+  color: var(--heading);
+  opacity: 0.85;
+  overflow-wrap: anywhere;
+}
+
+.rc .rc-offer-hint {
+  display: block;
+  font-size: 12px;
+}
+
+/* Toast feedback */
+.rc .rc-feedback-open {
+  position: fixed;
+  z-index: 1001;
+  top: 4.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  padding: 0.625rem 0.875rem;
+  border: 1px solid #54486b;
+  border-radius: 6px;
+  background: rgba(25, 23, 42, 0.96);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  color: var(--heading);
+  font-size: var(--scrim-text-sm);
+}
+
+.rc .rc-feedback-open svg {
+  flex-shrink: 0;
+  color: #72ebd4;
+}
+
+.rc .rc-feedback-error.rc-feedback-open svg {
+  color: var(--bad-text);
+}
+
+/* Confirmation dialog */
+.rc .rc-confirm {
+  width: min(28rem, calc(100% - 2rem));
+  margin: auto;
+  padding: 1.5rem;
+  border: 1px solid #54486b;
+  border-radius: 10px;
+  background: #201c30;
+  color: var(--heading);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
+.rc .rc-confirm::backdrop {
+  background: rgb(6 5 12 / 72%);
+  backdrop-filter: blur(4px);
+}
+
+.rc .rc-confirm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.rc .rc-confirm-head h2 {
+  font-family: var(--font-display);
+  font-size: var(--scrim-text-heading);
+  font-weight: 700;
+  color: var(--title);
+  margin: 0;
+}
+
+.rc .rc-confirm form {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.rc .rc-request-summary {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 6px;
+  background: #19172a;
+  color: var(--heading);
+  font-size: var(--scrim-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.rc .rc-confirm-buttons {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.rc .rc-warning {
+  color: var(--gold-text);
+  font-size: var(--scrim-text-sm);
+}

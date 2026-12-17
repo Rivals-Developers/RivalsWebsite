@@ -564,10 +564,20 @@ export const actions: Actions = {
       for (const roster of matchDayRosters.values()) {
         for (const profileId of roster.profileIds) teamProfileIds.add(profileId)
       }
+      // One index for the whole loop; this match's rows may also resolve by its rosters,
+      // so a handle shared elsewhere in the league still links to the player who was here.
+      const leagueIndex = Promise.resolve(profileMatcher)
+      const rosterScope = {
+        matchId,
+        roster: buildProfileMatcher(
+          profiles.filter((p) => teamProfileIds.has(p.id)),
+          riotAccounts.filter((a) => teamProfileIds.has(a.profile_id))
+        ),
+      }
       for (const pid of teamProfileIds) {
         for (const name of namesByProfile.get(pid) ?? []) {
           try {
-            await rematchPlayerMatchMapStatsForBase(pid, name)
+            await rematchPlayerMatchMapStatsForBase(pid, name, () => leagueIndex, rosterScope)
           } catch {}
         }
       }
