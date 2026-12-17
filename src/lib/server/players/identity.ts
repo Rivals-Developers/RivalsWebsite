@@ -133,14 +133,16 @@ export function buildIdentityIndex(
 
   for (const profile of profiles) addToTier(displayTier, profile.display_name, profile.id)
   for (const account of accounts) {
-    if (account.riot_puuid) byPuuid.set(account.riot_puuid, account.profile_id)
+    const cleanPuuid = typeof account.riot_puuid === 'string' ? account.riot_puuid.trim() : ''
+    if (cleanPuuid) byPuuid.set(cleanPuuid, account.profile_id)
     for (const name of accountNames(account)) addToTier(accountTier, name, account.profile_id)
   }
 
   return {
     resolve(playerName, puuid) {
-      if (puuid) {
-        const owner = byPuuid.get(puuid)
+      const cleanPuuid = typeof puuid === 'string' ? puuid.trim() : ''
+      if (cleanPuuid) {
+        const owner = byPuuid.get(cleanPuuid)
         if (owner) return owner
       }
       for (const key of nameKeys(playerName)) {
@@ -155,7 +157,8 @@ export function buildIdentityIndex(
       return null
     },
     resolveByPuuid(puuid) {
-      return byPuuid.get(puuid) ?? null
+      const cleanPuuid = typeof puuid === 'string' ? puuid.trim() : ''
+      return cleanPuuid ? (byPuuid.get(cleanPuuid) ?? null) : null
     },
   }
 }

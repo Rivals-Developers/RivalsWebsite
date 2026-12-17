@@ -1,14 +1,21 @@
 import { supabaseAdmin } from '$lib/supabase/admin'
 import { fetchAllRowsResult } from '$lib/server/supabase/fetch-all'
 import {
-  buildProfileMatcher,
+  extractMapRowPuuid,
   rebuildPlayerMatchStats,
   type ProfileRow,
   type RiotAccountRow,
 } from '$lib/server/imports/matching'
-import { loadApprovedRiotAccounts, normalizeNameKey } from '$lib/server/players/identity'
+import {
+  loadApprovedRiotAccounts,
+  loadIdentityIndex,
+  normalizeNameKey,
+  type IdentityIndex,
+} from '$lib/server/players/identity'
 import { syncSeasonAccoladesSafely } from '$lib/server/accolades/season-sync'
 import { regenerateBatchesHoldingMatches } from '$lib/server/stats/from-matches'
+
+const UPDATE_CHUNK = 100
 
 /** Approved Riot accounts (primary, alts, aliases) owned by one profile. */
 function getProfileRiotAccounts(profileId: string): Promise<RiotAccountRow[]> {
@@ -25,6 +32,36 @@ function profileNamesWithAccounts(profile: ProfileRow, accounts: RiotAccountRow[
     }
   }
   return Array.from(new Set(names))
+}
+
+function profilePuuids(accounts: RiotAccountRow[]): string[] {
+  return Array.from(
+    new Set(
+      accounts
+        .map((a) => a.riot_puuid)
+        .map((v) => String(v ?? '').trim())
+        .filter(Boolean)
+    )
+  )
+}
+
+function buildNameOrClauses(names: string[]): string[] {
+  const parts = new Set<string>()
+  for (const name of names) {
+    const trimmed = name.trim()
+    if (!trimmed) continue
+    const qName = quoteOrValue(trimmed)
+    parts.add(`player_name.eq.${qName}`)
+    parts.add(`player_name.ilike.${qName}`)
+    const base = trimmed.split('#')[0]?.trim() ?? ''
+    if (base) {
+      const qBase = quoteOrValue(base)
+      parts.add(`player_name.eq.${qBase}`)
+      parts.add(`player_name.ilike.${qBase}`)
+      parts.add(`player_name.ilike.${quoteOrValue(`${base}#%`)}`)
+    }
+  }
+  return Array.from(parts)
 }
 
 export type ClaimRelinkResult = {
@@ -63,7 +100,10 @@ export function normalizedProfileNameKeys(
  * - Already on that season's team: the name-only row is deactivated as a duplicate.
  * - Already on a different team that season: counted as a conflict (needs admin review).
  */
-export async function relinkTeamMembershipsForClaim(profileId: string): Promise<{
+export async function relinkTeamMembershipsForClaim(
+  profileId: string,
+  getIndex: () => Promise<IdentityIndex> = loadIdentityIndex
+): Promise<{
   linked: number
   duplicatesDeactivated: number
   conflicts: number
@@ -79,11 +119,9 @@ export async function relinkTeamMembershipsForClaim(profileId: string): Promise<
   }
 
   const accounts = await getProfileRiotAccounts(profileId)
-  const nameKeys = new Set(
-    profileNamesWithAccounts(profile as ProfileRow, accounts).map((n) => normalizeMembershipName(n))
-  )
-  for (const key of normalizedProfileNameKeys(profile as ProfileRow)) nameKeys.add(key)
-  if (nameKeys.size === 0) {
+  const rawNames = profileNamesWithAccounts(profile as ProfileRow, accounts)
+  const puuids = profilePuuids(accounts)
+  if (rawNames.length === 0 && puuids.length === 0) {
     return { linked: 0, duplicatesDeactivated: 0, conflicts: 0 }
   }
 
@@ -100,20 +138,31 @@ export async function relinkTeamMembershipsForClaim(profileId: string): Promise<
     throw new Error('Failed to load active team membership')
   }
 
-  const { data: nameOnlyRows, error: listErr } = await supabaseAdmin
-    .from('team_memberships')
-    .select('id, team_id, player_name, profile_id, season_id')
-    .is('profile_id', null)
-    .eq('is_active', true)
-    .is('left_at', null)
+  const { data: nameOnlyRows, error: listErr } = await fetchAllRowsResult(() =>
+    supabaseAdmin
+      .from('team_memberships')
+      .select('id, team_id, player_name, puuid, profile_id, season_id')
+      .is('profile_id', null)
+      .eq('is_active', true)
+      .is('left_at', null)
+      .order('id')
+  )
 
   if (listErr) {
     throw new Error('Failed to load named team memberships')
   }
 
-  const matching = (nameOnlyRows ?? []).filter((row) =>
-    nameKeys.has(normalizeMembershipName((row as { player_name?: string | null }).player_name))
-  )
+  if (!nameOnlyRows || nameOnlyRows.length === 0) {
+    return { linked: 0, duplicatesDeactivated: 0, conflicts: 0 }
+  }
+
+  // A name two profiles answer to is left alone, and a slot carrying another player's
+  // PUUID resolves to them, so it can't claim someone else's spot.
+  const index = await getIndex()
+  const matching = nameOnlyRows.filter((row) => {
+    const typed = row as { player_name?: string | null; puuid?: string | null }
+    return index.resolve(typed.player_name, typed.puuid) === profileId
+  })
 
   const toLink: string[] = []
   const toDeactivate: string[] = []
@@ -144,43 +193,51 @@ export async function relinkTeamMembershipsForClaim(profileId: string): Promise<
         continue
       }
       linkedSeasons.add(season)
-      toLink.push(String(row.id))
+      toLink.push(String((row as { id: string }).id))
     } else if (teamId === activeTeamId) {
       // Same season, same team: the named slot is a stand-in for the spot the
       // profile already holds, so it retires rather than duplicating it.
-      toDeactivate.push(String(row.id))
+      toDeactivate.push(String((row as { id: string }).id))
     } else {
       conflicts += 1
     }
   }
 
-  if (toDeactivate.length > 0) {
-    const { error: deactErr } = await supabaseAdmin
+  let duplicatesDeactivated = 0
+  for (let i = 0; i < toDeactivate.length; i += UPDATE_CHUNK) {
+    const chunk = toDeactivate.slice(i, i + UPDATE_CHUNK)
+    const { data: updated, error: deactErr } = await supabaseAdmin
       .from('team_memberships')
       .update({ is_active: false, left_at: new Date().toISOString() })
-      .in('id', toDeactivate)
+      .in('id', chunk)
+      .is('profile_id', null)
+      .select('id')
 
     if (deactErr) {
       throw new Error('Failed to deactivate duplicate name-only team memberships')
     }
+    duplicatesDeactivated += updated?.length ?? 0
   }
 
   let linked = 0
-  if (toLink.length > 0) {
-    const { error: updateError } = await supabaseAdmin
+  for (let i = 0; i < toLink.length; i += UPDATE_CHUNK) {
+    const chunk = toLink.slice(i, i + UPDATE_CHUNK)
+    const { data: updated, error: updateError } = await supabaseAdmin
       .from('team_memberships')
       .update({ profile_id: profileId })
-      .in('id', toLink)
+      .in('id', chunk)
+      .is('profile_id', null)
+      .select('id')
 
     if (updateError) {
       throw new Error('Failed to link named team memberships')
     }
-    linked = toLink.length
+    linked += updated?.length ?? 0
   }
 
   return {
     linked,
-    duplicatesDeactivated: toDeactivate.length,
+    duplicatesDeactivated,
     conflicts,
   }
 }
@@ -188,7 +245,10 @@ export async function relinkTeamMembershipsForClaim(profileId: string): Promise<
 /**
  * Set profile_id on imported map stat rows where it was null and the CSV name resolves to this profile.
  */
-export async function relinkPlayerMatchMapStatsForClaim(profileId: string): Promise<{
+export async function relinkPlayerMatchMapStatsForClaim(
+  profileId: string,
+  getIndex: () => Promise<IdentityIndex> = loadIdentityIndex
+): Promise<{
   rowsLinked: number
   matchIds: string[]
 }> {
@@ -203,35 +263,24 @@ export async function relinkPlayerMatchMapStatsForClaim(profileId: string): Prom
   }
 
   const accounts = await getProfileRiotAccounts(profileId)
-  const matcher = buildProfileMatcher([profile as ProfileRow], accounts)
   const rawNames = profileNamesWithAccounts(profile as ProfileRow, accounts)
-  const puuids = Array.from(
-    new Set(
-      accounts
-        .map((a) => a.riot_puuid)
-        .map((v) => String(v ?? '').trim())
-        .filter(Boolean)
-    )
-  )
+  const puuids = profilePuuids(accounts)
 
   if (rawNames.length === 0 && puuids.length === 0) {
     return { rowsLinked: 0, matchIds: [] }
   }
 
-  const orParts: string[] = []
-  for (const name of rawNames) {
-    const qEq = quoteOrValue(name)
-    const base = name.split('#')[0]?.trim() ?? name
-    const qBase = quoteOrValue(base)
-    const qTag = quoteOrValue(`${base}#%`)
-    orParts.push(`player_name.eq.${qEq}`, `player_name.eq.${qBase}`, `player_name.ilike.${qTag}`)
-  }
+  const orParts = buildNameOrClauses(rawNames)
   // Rows imported from Riot carry the source PUUID — in the indexed `puuid`
   // column, and (for the richer breakdown) in metadata. A renamed account still
   // relinks by that key even when no stored name matches.
   for (const puuid of puuids) {
     orParts.push(`puuid.eq.${quoteOrValue(puuid)}`)
     orParts.push(`metadata->>puuid.eq.${quoteOrValue(puuid)}`)
+  }
+
+  if (orParts.length === 0) {
+    return { rowsLinked: 0, matchIds: [] }
   }
 
   const { data: candidates, error: candErr } = await fetchAllRowsResult(() =>
@@ -247,27 +296,21 @@ export async function relinkPlayerMatchMapStatsForClaim(profileId: string): Prom
     throw new Error('Failed to load unmatched player match map stats')
   }
 
-  const puuidSet = new Set(puuids)
+  if (!candidates || candidates.length === 0) {
+    return { rowsLinked: 0, matchIds: [] }
+  }
+
+  // The whole player base, not just this profile: a PUUID or name that belongs to someone else
+  // must not be claimed here. (A name two profiles share resolves to neither.)
+  const matcher = await getIndex()
   const idsToUpdate: string[] = []
-  const matchIds = new Set<string>()
 
-  for (const row of candidates ?? []) {
+  for (const row of candidates) {
     const name = String((row as { player_name?: string | null }).player_name ?? '')
-    const rowPuuid = (() => {
-      const col = (row as { puuid?: string | null }).puuid
-      if (typeof col === 'string' && col.trim()) return col
-      const meta = (row as { metadata?: unknown }).metadata
-      if (meta && typeof meta === 'object') {
-        const p = (meta as Record<string, unknown>).puuid
-        return typeof p === 'string' ? p : null
-      }
-      return null
-    })()
+    const rowPuuid = extractMapRowPuuid(row as { puuid?: string | null; metadata?: unknown })
 
-    if ((rowPuuid && puuidSet.has(rowPuuid)) || matcher.resolve(name, rowPuuid) === profileId) {
+    if (matcher.resolve(name, rowPuuid) === profileId) {
       idsToUpdate.push(String((row as { id: string }).id))
-      const mid = (row as { match_id?: string }).match_id
-      if (mid) matchIds.add(String(mid))
     }
   }
 
@@ -275,19 +318,34 @@ export async function relinkPlayerMatchMapStatsForClaim(profileId: string): Prom
     return { rowsLinked: 0, matchIds: [] }
   }
 
-  const { error: updErr } = await supabaseAdmin
-    .from('player_match_map_stats')
-    .update({ profile_id: profileId })
-    .in('id', idsToUpdate)
+  let rowsLinked = 0
+  const matchIds = new Set<string>()
+  for (let i = 0; i < idsToUpdate.length; i += UPDATE_CHUNK) {
+    const chunk = idsToUpdate.slice(i, i + UPDATE_CHUNK)
+    const { data: updated, error: updErr } = await supabaseAdmin
+      .from('player_match_map_stats')
+      .update({ profile_id: profileId })
+      .in('id', chunk)
+      .is('profile_id', null)
+      .select('id, match_id')
 
-  if (updErr) {
-    throw new Error('Failed to update player match map stats with profile id')
+    if (updErr) {
+      throw new Error('Failed to update player match map stats with profile id')
+    }
+    rowsLinked += updated?.length ?? 0
+    for (const row of updated ?? []) {
+      const mid = (row as { match_id?: string | null }).match_id
+      if (mid) matchIds.add(String(mid))
+    }
   }
 
-  return { rowsLinked: idsToUpdate.length, matchIds: Array.from(matchIds) }
+  return { rowsLinked, matchIds: Array.from(matchIds) }
 }
 
-export async function syncRivalsGroupStatsByProfileNames(profileId: string): Promise<number> {
+export async function syncRivalsGroupStatsByProfileNames(
+  profileId: string,
+  getIndex: () => Promise<IdentityIndex> = loadIdentityIndex
+): Promise<number> {
   const { data: profile, error: profileError } = await supabaseAdmin
     .from('profiles')
     .select('id, display_name')
@@ -299,24 +357,47 @@ export async function syncRivalsGroupStatsByProfileNames(profileId: string): Pro
   }
 
   const accounts = await getProfileRiotAccounts(profileId)
-  const names = Array.from(new Set(profileNamesWithAccounts(profile as ProfileRow, accounts)))
+  const names = profileNamesWithAccounts(profile as ProfileRow, accounts)
+  const orParts = buildNameOrClauses(names)
+  if (orParts.length === 0) return 0
+
+  const { data: candidates, error: findErr } = await fetchAllRowsResult(() =>
+    supabaseAdmin
+      .from('rivals_group_stats')
+      .select('id, player_name')
+      .is('profile_id', null)
+      .or(orParts.join(','))
+      .order('id')
+  )
+
+  if (findErr) {
+    console.warn('syncRivalsGroupStatsByProfileNames failed:', findErr)
+    return 0
+  }
+
+  if (!candidates || candidates.length === 0) return 0
+
+  // Only the rows this profile resolves to: a name shared with another player stays unclaimed.
+  const index = await getIndex()
+  const ids = candidates
+    .filter(
+      (row) => index.resolve((row as { player_name?: string | null }).player_name) === profileId
+    )
+    .map((row) => (row as { id: string }).id)
+  if (ids.length === 0) return 0
 
   let total = 0
-  for (const name of names) {
-    const base = name.split('#')[0].trim()
-    const qName = quoteOrValue(name)
-    const qBase = quoteOrValue(base)
-    const qTag = quoteOrValue(`${base}#%`)
-
+  for (let i = 0; i < ids.length; i += UPDATE_CHUNK) {
+    const chunk = ids.slice(i, i + UPDATE_CHUNK)
     const { data: updated, error } = await supabaseAdmin
       .from('rivals_group_stats')
       .update({ profile_id: profileId })
+      .in('id', chunk)
       .is('profile_id', null)
-      .or(`player_name.eq.${qName},player_name.eq.${qBase},player_name.ilike.${qTag}`)
       .select('id')
 
     if (error) {
-      console.warn('syncRivalsGroupStatsByProfileNames failed for name:', name, error)
+      console.warn('syncRivalsGroupStatsByProfileNames update failed:', error)
       continue
     }
     total += updated?.length ?? 0
@@ -329,14 +410,17 @@ export async function syncRivalsGroupStatsByProfileNames(profileId: string): Pro
  * Full post-claim relink: roster, per-map match stats, series aggregates, leaderboard imports.
  */
 export async function claimRelinkAfterProfileUpdate(profileId: string): Promise<ClaimRelinkResult> {
-  const team = await relinkTeamMembershipsForClaim(profileId)
+  let indexPromise: Promise<IdentityIndex> | null = null
+  const getIndex = () => (indexPromise ??= loadIdentityIndex())
+
+  const team = await relinkTeamMembershipsForClaim(profileId, getIndex)
   if (team.conflicts > 0) {
     console.warn(
       `[claimRelink] team membership conflicts (${team.conflicts}) for profile ${profileId} — needs admin review`
     )
   }
 
-  const map = await relinkPlayerMatchMapStatsForClaim(profileId)
+  const map = await relinkPlayerMatchMapStatsForClaim(profileId, getIndex)
   // Rebuild series stats for matches we just linked, and also for any match that already had
   // this profile_id on map rows (e.g. SQL backfill or prior claim) where rebuild never ran.
   const matchIdsToRebuild = new Set<string>(map.matchIds)
@@ -371,7 +455,7 @@ export async function claimRelinkAfterProfileUpdate(profileId: string): Promise<
 
   let rivalsExtra = 0
   try {
-    rivalsExtra = await syncRivalsGroupStatsByProfileNames(profileId)
+    rivalsExtra = await syncRivalsGroupStatsByProfileNames(profileId, getIndex)
   } catch (e) {
     console.warn('syncRivalsGroupStatsByProfileNames failed:', e)
   }

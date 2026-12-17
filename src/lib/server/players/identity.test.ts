@@ -37,4 +37,13 @@ describe('buildIdentityIndex', () => {
     expect(index.resolve('solo')).toBe(A)
     expect(index.resolve('Solo#NA1')).toBe(A)
   })
+
+  it('trims surrounding whitespace on PUUIDs during indexing and lookup', () => {
+    const index = buildIdentityIndex(
+      [],
+      [{ profile_id: A, riot_name: 'Solo', riot_tag: 'NA1', riot_puuid: '  p-a  ' }]
+    )
+    expect(index.resolveByPuuid('p-a')).toBe(A)
+    expect(index.resolve('Renamed', ' p-a ')).toBe(A)
+  })
 })
