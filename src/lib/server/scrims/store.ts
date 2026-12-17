@@ -1,0 +1,181 @@
+// Reads scrim rows into the lifecycle's shape and writes a transition's effects back.
+import { error } from '@sveltejs/kit'
+import { dev } from '$app/environment'
+import { supabaseAdmin } from '$lib/supabase/admin'
+import type { Effect, Refusal } from '$lib/scrims/lifecycle'
+import {
+  personalTeam,
+  type Booking,
+  type Offer,
+  type ScrimRequest,
+  type Team,
+} from '$lib/scrims/rules'
+import { scrimThreadUrl, scrimThreadsEnabled } from './discord'
+import { sideOf, type SideRow } from './sides'
+
+export const REQUEST_COLUMNS =
+  'id, team_id, profile_id, window_start, window_end, map_count, maps, note, time_crunch, status, accepted_offer_id'
+export const OFFER_COLUMNS =
+  'id, request_id, team_id, profile_id, proposed_at, block_count, note, status, thread_claimed_at, discord_thread_id'
+
+type RequestRow = SideRow & {
+  id: string
+  window_start: string
+  window_end: string
+  map_count: number
+  maps: string[] | null
+  note: string | null
+  time_crunch: string | null
+  status: string
+  accepted_offer_id: string | null
+}
+type OfferRow = SideRow & {
+  id: string
+  request_id: string
+  proposed_at: string
+  block_count: number | null
+  note: string | null
+  status: string
+  thread_claimed_at: string | null
+  discord_thread_id: string | null
+}
+
+/** Pickup sides by profile id, for every personal side among `rows`. */
+export async function loadPersonalTeams(rows: SideRow[]): Promise<Map<string, Team>> {
+  const ids = [...new Set(rows.map((r) => r.profile_id).filter((id): id is string => !!id))]
+  if (!ids.length) return new Map()
+  const { data, error: e } = await supabaseAdmin
+    .from('profiles')
+    .select('id, display_name')
+    .in('id', ids)
+  if (e) throw error(500, 'Failed to load scrim players.')
+  return new Map((data ?? []).map((p) => [p.id, personalTeam(p)]))
+}
+
+/** A bot thread opening call times out in seconds; a claim this old without a thread failed. */
+const THREAD_FAILED_AFTER_MS = 60_000
+
+function bookingThread(offer: OfferRow, now: Date): Pick<Booking, 'thread' | 'threadUrl'> {
+  if (offer.discord_thread_id) {
+    return { thread: 'ready', threadUrl: scrimThreadUrl(offer.discord_thread_id) }
+  }
+  if (!scrimThreadsEnabled()) return { thread: 'manual', threadUrl: null }
+  const claimed = offer.thread_claimed_at ? +new Date(offer.thread_claimed_at) : null
+  const failed = claimed !== null && +now - claimed > THREAD_FAILED_AFTER_MS
+  return { thread: failed ? 'failed' : 'creating', threadUrl: null }
+}
+
+/** A request with the offers given (the caller decides which offers a viewer may see). */
+export function toScrimRequest(
+  row: RequestRow,
+  offerRows: OfferRow[],
+  team: (id: string) => Team,
+  now = new Date()
+): ScrimRequest | null {
+  const offers = offerRows.map(
+    (o): Offer => ({
+      id: o.id,
+      team: team(sideOf(o)),
+      proposed_at: new Date(o.proposed_at),
+      chat: !!o.discord_thread_id || scrimThreadsEnabled() || (dev && o.note === '[test]'),
+      block_count: o.block_count ?? undefined,
+      note: o.note ?? '',
+      status: o.status as Offer['status'],
+    })
+  )
+  const base = {
+    id: row.id,
+    team: team(sideOf(row)),
+    window_start: new Date(row.window_start),
+    window_end: new Date(row.window_end),
+    map_count: row.map_count,
+    maps: row.maps ?? [],
+    note: row.note ?? '',
+    time_crunch: row.time_crunch ?? '',
+    offers,
+  }
+  if (row.status !== 'booked') {
+    return { ...base, status: row.status as 'open' | 'withdrawn' | 'closed', booked: null }
+  }
+  const acceptedRow = offerRows.find((o) => o.id === row.accepted_offer_id)
+  const accepted = offers.find((o) => o.id === row.accepted_offer_id)
+  // Someone else's booking: not mine to see.
+  if (!acceptedRow || !accepted) return null
+  return {
+    ...base,
+    status: 'booked',
+    booked: { offer: accepted, ...bookingThread(acceptedRow, now) },
+  }
+}
+
+const stub = (id: string): Team => ({ id, name: '', tag: null, logo_url: null })
+
+/** A request with all its offers, for deciding a move (teams carry only their id). */
+export async function loadScrim(id: string): Promise<ScrimRequest> {
+  if (!isUuid(id)) throw error(404, 'Scrim request not found.')
+  const [{ data: row, error: e }, { data: offers, error: oe }] = await Promise.all([
+    supabaseAdmin.from('scrim_requests').select(REQUEST_COLUMNS).eq('id', id).maybeSingle(),
+    supabaseAdmin.from('scrim_offers').select(OFFER_COLUMNS).eq('request_id', id),
+  ])
+  if (e) throw error(500, 'Failed to load the scrim request.')
+  if (oe) throw error(500, 'Failed to load the scrim offers.')
+  const request = row && toScrimRequest(row, offers ?? [], stub)
+  if (!request) throw error(404, 'Scrim request not found.')
+  return request
+}
+
+/** The offer's request id, so a move on an offer can load its request. */
+export async function requestIdOfOffer(offerId: string): Promise<string> {
+  if (!isUuid(offerId)) throw error(404, 'Offer not found.')
+  const { data, error: e } = await supabaseAdmin
+    .from('scrim_offers')
+    .select('request_id')
+    .eq('id', offerId)
+    .maybeSingle()
+  if (e) throw error(500, 'Failed to load the offer.')
+  if (!data) throw error(404, 'Offer not found.')
+  return data.request_id
+}
+
+/**
+ * Write a move's effects in one transaction (scrim_apply_move). It refuses when the request
+ * or an offer has moved on since `scrim` was loaded, so a stale move can't overwrite a newer
+ * booking. False means that happened: the caller answers 409.
+ */
+export async function applyMove(
+  scrim: ScrimRequest,
+  effects: Effect[],
+  cancelledBy: string | null = null
+): Promise<boolean> {
+  const { error: e } = await supabaseAdmin.rpc('scrim_apply_move', {
+    p_request_id: scrim.id,
+    p_expect_status: scrim.status,
+    p_expect_offer: scrim.booked?.offer.id ?? null,
+    p_effects: effects,
+    p_cancel_by: cancelledBy,
+  })
+  if (e?.message?.includes('scrim_conflict')) return false
+  // 23505: another offer from this side became pending first (one pending offer per side).
+  if (e?.code === '23505') return false
+  if (e) throw error(500, 'Failed to update the scrim.')
+  return true
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** Ids come from URLs and forms; check the shape before Postgres does, so bad input is a 404. */
+export const isUuid = (value: unknown): value is string =>
+  typeof value === 'string' && UUID.test(value)
+
+const REFUSALS: Record<Refusal, [number, string]> = {
+  closed: [409, 'This request is no longer open. Choose another request.'],
+  elapsed: [409, 'That time has passed. Choose another time.'],
+  'not-pending': [409, 'This offer is no longer pending.'],
+  'not-found': [404, 'This request or offer no longer exists.'],
+  forbidden: [404, 'This request or offer no longer exists.'],
+  'own-request': [400, "You can't offer on your own request."],
+  unavailable: [400, 'Pick a half-hour slot inside the window.'],
+}
+export const refusal = (reason: Refusal, overrides: Partial<Record<Refusal, string>> = {}) => ({
+  status: REFUSALS[reason][0],
+  message: overrides[reason] ?? REFUSALS[reason][1],
+})

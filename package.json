@@ -24,6 +24,8 @@
     "sheets:import-agg": "tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/07-import-leaderboard-and-stats.ts",
     "stats:rebuild-player-matches": "tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/rebuild-player-match-stats.ts",
     "signups:fill-tracker": "tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/fill-signup-tracker-scores.ts",
+    "storage:seed-local": "tsx --tsconfig scripts/tsconfig.json scripts/seed-local-storage.ts",
+    "scrims:seed-local": "tsx --tsconfig scripts/tsconfig.json scripts/seed-local-scrims.ts",
     "discord:register": "tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/discord-register-commands.ts",
     "discord:sync-ratings": "tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/sync-ratings.ts"
   },
@@ -41,6 +43,7 @@
     "@types/node": "^24",
     "@vitest/browser-playwright": "^4.0.15",
     "autoprefixer": "^10.4.23",
+    "discord.js": "^14.28.1",
     "eslint": "^9.39.2",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-svelte": "^3.13.1",

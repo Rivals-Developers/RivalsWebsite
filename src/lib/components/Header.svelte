@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { scrimsEnabled } from '$lib/scrims/enabled'
   import { page } from '$app/stores'
   import { invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
@@ -22,6 +23,7 @@
     Search,
     Newspaper,
     PenLine,
+    Swords,
   } from 'lucide-svelte'
   import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte'
   import NotificationBell from '$lib/components/NotificationBell.svelte'
@@ -72,6 +74,7 @@
     | '/leaderboard'
     | '/pickems'
     | '/rulebook'
+    | '/scrims'
     | '/signup'
     | '/stats'
     | '/team-balance'
@@ -85,6 +88,7 @@
   /** Main navigation — rendered flat, no grouping. */
   const navItems = $derived.by<NavItem[]>(() => [
     { href: '/matches', label: 'Matches', icon: Calendar },
+    ...(scrimsEnabled() ? [{ href: '/scrims' as NavHref, label: 'Scrims', icon: Swords }] : []),
     { href: '/leaderboard', label: 'Leaderboard', icon: Trophy },
     ...(hasActivePickem ? [{ href: '/pickems' as NavHref, label: "Pick'ems", icon: Target }] : []),
     { href: '/events', label: 'Events', icon: CalendarClock },

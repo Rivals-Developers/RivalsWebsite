@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest'
+import {
+  offerPrompt,
+  parseScrimButtonId,
+  requestAnnouncement,
+  scrimButtonId,
+  stateNote,
+  threadName,
+  threadState,
+  type OfferThreadView,
+} from './thread-messages'
+
+const NOW = new Date('2026-12-08T18:00:00Z')
+const at = (hours: number) => new Date(+NOW + hours * 3_600_000)
+const OFFER_ID = '11111111-2222-3333-4444-555555555555'
+
+const view = (over: Partial<OfferThreadView> = {}): OfferThreadView => ({
+  offerId: OFFER_ID,
+  state: 'pending',
+  proposedAt: at(2),
+  note: '',
+  mapCount: 2,
+  maps: ['Haven', 'Bind'],
+  requester: { name: 'Hunter Team', discordIds: ['100'] },
+  offerer: { name: 'Sentinels', discordIds: ['200', '201'] },
+  url: 'https://rivals.example/scrims',
+  ...over,
+})
+
+const buttons = (v: OfferThreadView) =>
+  (offerPrompt(v).components as Array<{ components: Array<{ label: string; custom_id?: string }> }>)
+    .flatMap((row) => row.components)
+    .filter((b) => b.custom_id)
+    .map((b) => b.label)
+
+describe('threadState', () => {
+  it('keeps a pending offer open until its time comes, then expires it', () => {
+    expect(threadState('pending', at(1), NOW)).toEqual({ state: 'pending', open: true })
+    expect(threadState('pending', at(0), NOW)).toEqual({ state: 'expired', open: false })
+  })
+
+  it('keeps a booking open for 6 hours after the start, then finishes it', () => {
+    expect(threadState('accepted', at(-5.9), NOW)).toEqual({ state: 'accepted', open: true })
+    expect(threadState('accepted', at(-6), NOW)).toEqual({ state: 'finished', open: false })
+  })
+
+  it.each(['declined', 'withdrawn', 'cancelled'])('closes a %s offer', (status) => {
+    expect(threadState(status, at(3), NOW)).toEqual({ state: status, open: false })
+  })
+})
+
+describe('scrim button ids', () => {
+  it('round-trips every action', () => {
+    for (const action of ['accept', 'decline', 'withdraw', 'cancel'] as const)
+      expect(parseScrimButtonId(scrimButtonId(action, OFFER_ID))).toEqual({
+        action,
+        offerId: OFFER_ID,
+      })
+  })
+
+  it('rejects other buttons and unknown actions', () => {
+    expect(parseScrimButtonId(`time:approve:${OFFER_ID}:1`)).toBeNull()
+    expect(parseScrimButtonId(`scrim:delete:${OFFER_ID}`)).toBeNull()
+    expect(parseScrimButtonId('scrim:accept:not-an-id')).toBeNull()
+  })
+})
+
+describe('offerPrompt', () => {
+  it('offers Accept, Decline and Withdraw only while pending, and Cancel only once booked', () => {
+    expect(buttons(view())).toEqual(['Accept', 'Decline', 'Withdraw offer'])
+    expect(buttons(view({ state: 'accepted' }))).toEqual(['Cancel scrim'])
+    for (const state of ['declined', 'withdrawn', 'cancelled', 'expired', 'finished'] as const)
+      expect(buttons(view({ state }))).toEqual([])
+  })
+
+  it('mentions both sides so they are pulled into the thread', () => {
+    const prompt = offerPrompt(view())
+    expect(prompt.content).toContain('<@200> <@201> → <@100>')
+    expect(prompt.allowed_mentions.users).toEqual(['200', '201', '100'])
+  })
+
+  it('names a side with no linked Discord account instead of pinging it', () => {
+    const prompt = offerPrompt(view({ requester: { name: 'Solo Team', discordIds: [] } }))
+    expect(prompt.content.split('\n')[0]).toBe('<@200> <@201> → **Solo Team**')
+  })
+
+  it('quotes the note with markdown and mentions defused', () => {
+    const prompt = offerPrompt(view({ note: '@everyone **gg**\nbring subs' }))
+    expect(prompt.content).toContain('> @everyone \\*\\*gg\\*\\*\n> bring subs')
+    expect(prompt.allowed_mentions.parse).toEqual([])
+  })
+})
+
+describe('stateNote', () => {
+  it('pings both sides only when the scrim is booked', () => {
+    expect(stateNote(view({ state: 'accepted' })).allowed_mentions.users).toEqual([
+      '200',
+      '201',
+      '100',
+    ])
+    expect(stateNote(view({ state: 'declined' })).allowed_mentions.users).toEqual([])
+  })
+})
+
+it('caps thread names at Discord’s 100 characters', () => {
+  const long = { name: 'x'.repeat(120), discordIds: [] }
+  expect(threadName({ requester: long, offerer: long })).toHaveLength(100)
+})
+
+it('announces a request with a link to the board and no pings', () => {
+  const post = requestAnnouncement({
+    side: { name: 'Hunter Team', discordIds: ['100'] },
+    windowStart: at(1),
+    windowEnd: at(4),
+    mapCount: 1,
+    maps: [],
+    note: '',
+    url: 'https://rivals.example/scrims',
+  })
+  expect(post.content).toContain('**Hunter Team** is looking for a scrim')
+  expect(post.content).toContain('1 map')
+  expect(post.content).not.toContain('<@100>')
+  expect(post.allowed_mentions).toEqual({ parse: [] })
+})
+
+it('shows both ends of a two-hour offer in Discord', () => {
+  expect(offerPrompt(view({ blockCount: 2 })).content).toContain(
+    `<t:${+at(2) / 1000}:F> – <t:${+at(4) / 1000}:t>`
+  )
+})
+
+it.each([1, 2])('preserves a later %i-hour selection through booking', (blockCount) => {
+  const pending = view({ proposedAt: at(3), blockCount })
+  const booked = { ...pending, state: 'accepted' as const }
+  const range = `<t:${+at(3) / 1000}:F> – <t:${+at(3 + blockCount) / 1000}:t>`
+  for (const message of [offerPrompt(pending), offerPrompt(booked), stateNote(booked)]) {
+    expect(message.content).toContain(range)
+  }
+  expect(offerPrompt(pending).content).toContain(
+    blockCount === 1 ? '1 map' : '2 maps (Haven, Bind)'
+  )
+  if (blockCount === 1) expect(offerPrompt(pending).content).not.toContain('Haven, Bind')
+  expect(buttons(booked)).toEqual(['Cancel scrim'])
+})

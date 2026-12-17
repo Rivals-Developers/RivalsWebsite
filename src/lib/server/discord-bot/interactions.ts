@@ -32,6 +32,13 @@ import {
   setTimeProblem,
 } from './set-time'
 import { loadVetoImportState, updateImportedVeto } from '$lib/server/matches/veto'
+import { isHttpError } from '@sveltejs/kit'
+import { scrimsEnabled } from '$lib/scrims/enabled'
+import { kickScrimSync } from '$lib/server/scrims/discord'
+import { makeMove, type Move } from '$lib/server/scrims/moves'
+import { sideForProfile } from '$lib/server/scrims/sides'
+import { requestIdOfOffer } from '$lib/server/scrims/store'
+import { parseScrimButtonId, type ScrimButton } from '$lib/server/scrims/thread-messages'
 import {
   linkThreadToMatch,
   loadCursor,
@@ -843,6 +850,74 @@ async function answerVetoPrompt(interaction: Interaction): Promise<InteractionRe
   return closePrompt(vetoPromptClosed('updated', userId, pending))
 }
 
+const SCRIM_DONE: Record<ScrimButton['action'], string> = {
+  accept: '✅ Accepted. The scrim is booked; the thread will update in a moment.',
+  decline: '❌ Declined. The thread will close in a moment.',
+  withdraw: '↩️ Offer withdrawn. The thread will close in a moment.',
+  cancel: '🚫 Scrim cancelled. The thread will close in a moment.',
+}
+
+/**
+ * Accept, Decline, Withdraw offer or Cancel scrim in an offer's thread. The clicker acts as
+ * whatever side they act as on the site (their team if they captain one, else their own
+ * pickup side), and the move runs through the same code as the site's buttons. The thread
+ * itself is brought up to date by the scrim sync, kicked off here.
+ */
+async function answerScrimButton(
+  interaction: Interaction,
+  requestOrigin: string
+): Promise<InteractionResponse> {
+  const button = parseScrimButtonId(interaction.data?.custom_id ?? '')
+  if (!button) return reply('This button isn’t supported.', true)
+  if (!scrimsEnabled()) return reply('Scrims are switched off on the website right now.', true)
+  const discordId = interaction.member?.user?.id
+  const { data: profile, error: profileError } = discordId
+    ? await supabaseAdmin
+        .from('profiles')
+        .select('id, role')
+        .eq('discord_id', discordId)
+        .maybeSingle()
+    : { data: null, error: null }
+  if (profileError)
+    return reply('Couldn’t check your account just now. Try again in a moment.', true)
+  if (!profile) {
+    return reply(
+      'Sign in to the site with Discord once, so the bot knows which side you’re on.',
+      true
+    )
+  }
+  try {
+    const side = await sideForProfile(profile)
+    if (!side) return reply('Your account is restricted and can’t take part in scrims.', true)
+    const move: Move =
+      button.action === 'cancel'
+        ? {
+            kind: 'cancel',
+            requestId: await requestIdOfOffer(button.offerId),
+            offerId: button.offerId,
+          }
+        : {
+            kind: button.action === 'withdraw' ? 'withdrawOffer' : button.action,
+            offerId: button.offerId,
+          }
+    const result = await makeMove(side, move)
+    if (!result.ok) {
+      const forbidden =
+        button.action === 'withdraw'
+          ? 'Only the side that made this offer can withdraw it.'
+          : button.action === 'cancel'
+            ? 'Only the two sides of this scrim can cancel it.'
+            : 'Only the side that posted the request can answer this offer.'
+      return reply(result.reason === 'forbidden' ? forbidden : result.message, true)
+    }
+    kickScrimSync(requestOrigin)
+    return reply(SCRIM_DONE[button.action], true)
+  } catch (err) {
+    if (isHttpError(err)) return reply(err.body.message, true)
+    throw err
+  }
+}
+
 export async function handleInteraction(
   interaction: Interaction,
   requestOrigin: string
@@ -855,6 +930,9 @@ export async function handleInteraction(
     // Proposals posted before player times took effect at once.
     if (interaction.data?.custom_id?.startsWith('time:')) {
       return answerTimeProposal(interaction, requestOrigin)
+    }
+    if (interaction.data?.custom_id?.startsWith('scrim:')) {
+      return answerScrimButton(interaction, requestOrigin)
     }
     return answerVetoPrompt(interaction)
   }

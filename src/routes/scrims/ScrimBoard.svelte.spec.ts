@@ -1,0 +1,109 @@
+import { page } from 'vitest/browser'
+import { describe, expect, it, vi } from 'vitest'
+import { render } from 'vitest-browser-svelte'
+import { parseCentralDateTime } from '$lib/central-time'
+import ScrimBoard from './ScrimBoard.svelte'
+import type { Board } from './board.svelte'
+
+function makeBoard(): Board {
+  const start = parseCentralDateTime('2099-12-17T19:00')!
+  const end = parseCentralDateTime('2099-12-17T21:00')!
+  const otherRequest = {
+    id: 'req-1',
+    team: { id: 'team-b', name: 'Bravo', tag: 'BRV', logo_url: null },
+    window_start: start,
+    window_end: end,
+    map_count: 2,
+    maps: ['Haven'],
+    note: '',
+    time_crunch: '',
+    status: 'open' as const,
+    offers: [],
+    booked: null,
+  }
+  return {
+    board: {
+      me: { id: 'team-a', name: 'Alpha', tag: 'ALP', logo_url: null },
+      requests: [otherRequest],
+      sent: [],
+      error: null,
+      pending: null,
+      draftsBlocked: false,
+    },
+    offerDrafts: new Map(),
+    persistOfferDrafts: vi.fn(),
+    mine: [],
+    bookings: [],
+    open: [otherRequest],
+    canPost: true,
+    post: vi.fn().mockResolvedValue(true),
+    sendOffer: vi.fn(),
+    accept: vi.fn(),
+    decline: vi.fn(),
+    undoDecline: vi.fn(),
+    withdrawOffer: vi.fn(),
+    withdraw: vi.fn(),
+    cancel: vi.fn(),
+    sync: vi.fn(),
+  } as unknown as Board
+}
+
+describe('ScrimBoard view separation', () => {
+  it('keeps Looking for a scrim and Post your time as two separate non-merging views', async () => {
+    const { container } = render(ScrimBoard, { b: makeBoard(), art: {} })
+
+    const browseTab = page.getByRole('tab', { name: /Looking for a scrim/ })
+    const postTab = page.getByRole('tab', { name: /Post your time/ })
+
+    // Default view: Looking for a scrim only (no composer mounted).
+    await expect.element(browseTab).toHaveAttribute('aria-selected', 'true')
+    await expect.element(postTab).toHaveAttribute('aria-selected', 'false')
+    expect(container.querySelector('aside[aria-label="Filters"]')).not.toBeNull()
+    expect(container.querySelector('#scrim-desk')).not.toBeNull()
+    expect(container.querySelector('form[aria-label="Post your free times"]')).toBeNull()
+
+    // Switch to Post your time: composer only (no filters, card list, or desk).
+    await postTab.click()
+    await expect.element(postTab).toHaveAttribute('aria-selected', 'true')
+    await expect.element(browseTab).toHaveAttribute('aria-selected', 'false')
+    expect(container.querySelector('form[aria-label="Post your free times"]')).not.toBeNull()
+    expect(container.querySelector('aside[aria-label="Filters"]')).toBeNull()
+    expect(container.querySelector('#scrim-desk')).toBeNull()
+
+    // Switch back to Looking for a scrim: composer unmounts again.
+    await browseTab.click()
+    await expect.element(browseTab).toHaveAttribute('aria-selected', 'true')
+    expect(container.querySelector('form[aria-label="Post your free times"]')).toBeNull()
+    expect(container.querySelector('aside[aria-label="Filters"]')).not.toBeNull()
+  })
+})
+
+it.each([2, 1])('sends one offer for %i consecutive hours', async (hours) => {
+  const b = makeBoard()
+  b.sendOffer = vi.fn().mockResolvedValue('sent')
+  render(ScrimBoard, { b, art: {} })
+  await expect.element(page.getByText('Choose your time (CT)')).toBeVisible()
+  await expect
+    .element(page.getByRole('button', { name: '2 hours' }))
+    .toHaveAttribute('aria-pressed', 'true')
+  if (hours === 1) await page.getByRole('button', { name: '1 hour', exact: true }).click()
+  await page.getByRole('button', { name: `Review offer · 7:00 PM–${7 + hours}:00 PM` }).click()
+  await page.getByRole('button', { name: 'Send offer' }).click()
+  expect(b.sendOffer).toHaveBeenCalledExactlyOnceWith('req-1', b.open[0].window_start, '', hours)
+})
+
+it('updates the offer when a later start leaves just one hour', async () => {
+  const b = makeBoard()
+  b.sendOffer = vi.fn().mockResolvedValue('sent')
+  render(ScrimBoard, { b, art: {} })
+  await page.getByRole('button', { name: '8:00 PM', exact: true }).click()
+  await expect.element(page.getByText('1 hour · ends at 9:00 PM')).toBeVisible()
+  await page.getByRole('button', { name: 'Review offer · 8:00 PM–9:00 PM' }).click()
+  await page.getByRole('button', { name: 'Send offer' }).click()
+  expect(b.sendOffer).toHaveBeenCalledExactlyOnceWith(
+    'req-1',
+    parseCentralDateTime('2099-12-17T20:00'),
+    '',
+    1
+  )
+})

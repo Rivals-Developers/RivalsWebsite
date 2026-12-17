@@ -31,7 +31,7 @@ export function discordConfig(): DiscordConfig | null {
 
 async function call<T>(
   config: DiscordConfig,
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
   retried = false
@@ -158,6 +158,48 @@ export async function createForumThread(
   return thread
 }
 
+/**
+ * Open a private thread in a text channel; only members (and staff with Manage
+ * Threads) see it. The bot needs Create Private Threads in the channel.
+ */
+export async function createPrivateThread(
+  config: DiscordConfig,
+  channelId: string,
+  name: string
+): Promise<DiscordThread> {
+  const thread = await call<DiscordThread>(config, 'POST', `/channels/${channelId}/threads`, {
+    name,
+    type: 12,
+    // Only the bot and moderators add people.
+    invitable: false,
+    auto_archive_duration: 10080,
+  })
+  if (!thread) throw new DiscordApiError(500, 'Discord returned no thread')
+  return thread
+}
+
+/** Add someone to a thread; they must be able to see its channel. */
+export async function addThreadMember(
+  config: DiscordConfig,
+  threadId: string,
+  userId: string
+): Promise<void> {
+  await call(config, 'PUT', `/channels/${threadId}/thread-members/${userId}`)
+}
+
+/** Delete one of the bot's messages; gone already counts as done. */
+export async function deleteMessage(
+  config: DiscordConfig,
+  channelId: string,
+  messageId: string
+): Promise<void> {
+  try {
+    await call(config, 'DELETE', `/channels/${channelId}/messages/${messageId}`)
+  } catch (err) {
+    if (!(err instanceof DiscordApiError && err.status === 404)) throw err
+  }
+}
+
 /** Rename, archive or lock a thread (Manage Threads); null if it was deleted. */
 export async function updateThread(
   config: DiscordConfig,
@@ -174,7 +216,8 @@ export async function updateThread(
 
 export type DiscordMessage = {
   id: string
-  author?: { id: string } | null
+  author?: { id: string; username?: string; global_name?: string; bot?: boolean } | null
+  timestamp?: string
   content?: string | null
   embeds?: Array<{ description?: string | null; fields?: Array<{ value?: string | null }> }>
 }

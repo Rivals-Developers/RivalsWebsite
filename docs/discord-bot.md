@@ -190,3 +190,27 @@ The code is in `src/lib/server/discord-bot/`. The link is a `discord_posts` row 
 The minute sync's report gains a `threads` part, for example `"threads":{"configured":true,"linked":1,"closed":0,"vetoes":0,"prompts":0,"errors":[]}`. `linked` counts threads linked by title, `closed` counts threads it locked, and `prompts` counts "Update veto?" prompts posted or refreshed.
 
 Anyone who can post in a scheduling thread can run `/link-match` there. The bot's reply is public, so a wrong link is easy to spot and fix by running it again. To limit it to staff, go to **Server Settings → Integrations → the bot → /link-match** and pick the roles that can use it.
+
+## Scrim threads
+
+The bot runs the scrim finder (`/scrims`) in a `#scrims` text channel:
+
+- **New request:** the bot posts it in `#scrims` with a **Send an offer** link to the board. It deletes the post once the request is booked, withdrawn or past its window.
+- **New offer:** the bot opens a private thread in `#scrims` for the two sides and mentions them, which adds them to it. The sides chat there. The first message has **Accept** and **Decline** for the side that posted the request, **Withdraw offer** for the side that offered, and, once booked, **Cancel scrim** for either side.
+- **Status changes:** the thread follows the offer, whether it changes on the site or in Discord. The bot posts a note, updates the buttons, then locks and archives the thread when the offer is declined, withdrawn or cancelled, when its time passes unanswered, or 6 hours after a booked scrim starts.
+
+A side is a team (its captains and managers, for an approved active-season team) or, for anyone else signed in, a pickup side named "Name Team". The buttons work out who clicked from the Discord account linked on the site, so **players must sign in to the site with Discord once** before they can use them. Anyone else gets a private reply telling them to sign in.
+
+### Setup
+
+1. Create a `#scrims` text channel that players can view. Right-click it and choose **Copy Channel ID**.
+2. In the channel's **Permissions**, give the bot's role **View Channel**, **Send Messages**, **Create Private Threads**, **Send Messages in Threads**, **Manage Threads** and **Read Message History**.
+3. Set `DISCORD_SCRIMS_CHANNEL_ID` to the channel id and redeploy. Leave it unset to turn scrim posts and threads off.
+
+The buttons use the same Interactions Endpoint URL as the scheduling threads, and there is no new command to register. The minute sync's report gains a `scrims` part, for example `"scrims":{"configured":true,"announced":1,"unannounced":0,"opened":1,"updated":2,"errors":[]}`.
+
+### Website chat on Vercel
+
+Apply the scrim migrations through `20261217_001_scrim_atomic_moves.sql` and set `PUBLIC_SCRIMS_ENABLED=true` alongside the channel ID, `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID`. Enable Message Content Intent for the bot. Team chat requires captain or manager access. Pickup players can chat for their own side.
+
+The production website reads the private thread two seconds after each successful refresh while the dialog is visible. It pauses after one minute without interaction. Typing or clicking Resume immediately restarts updates. Requests back off on errors. Sending posts directly to Discord. No always-on worker or additional cron is required for chat. Local development uses the Discord Gateway for instant updates.
