@@ -35,7 +35,7 @@ export async function makeMove(side: Side, move: Move, now = new Date()): Promis
   const scrim = await loadScrim(
     'requestId' in move ? move.requestId : await requestIdOfOffer(move.offerId)
   )
-  const actor = side.id
+  const actor = actorFor(side, scrim, 'offerId' in move ? move.offerId : undefined)
   switch (move.kind) {
     case 'withdraw':
       return write(scrim, lifecycle.withdraw(scrim, actor))
@@ -63,6 +63,19 @@ export async function makeMove(side: Side, move: Move, now = new Date()): Promis
       return { ok: true }
     }
   }
+}
+
+/**
+ * Who `side` acts as on this scrim. A captain acts for their team, but a request or offer they
+ * made earlier as their own pickup side (before captaining) is still theirs to answer, withdraw
+ * or cancel, so on those rows they act as their profile.
+ */
+export function actorFor(side: Side, scrim: ScrimRequest, offerId?: string): string {
+  if (side.column !== 'team_id') return side.id
+  const offer = offerId ? scrim.offers.find((o) => o.id === offerId) : scrim.booked?.offer
+  if (scrim.team.id === side.id || offer?.team.id === side.id) return side.id
+  if (scrim.team.id === side.profileId || offer?.team.id === side.profileId) return side.profileId
+  return side.id
 }
 
 function refused(reason: Refusal, overrides: Partial<Record<Refusal, string>> = {}): MoveResult {

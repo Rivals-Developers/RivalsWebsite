@@ -7,6 +7,7 @@ import {
   loadIdentityIndex,
   loadProfileNames,
   normalizeNameKey,
+  type IdentityIndex,
 } from '$lib/server/players/identity'
 import { average, sum } from '$lib/server/math'
 
@@ -38,6 +39,23 @@ function metadataStringList(
  * See `$lib/server/players/identity` for the rules.
  */
 export const buildProfileMatcher = buildIdentityIndex
+
+/**
+ * The league-wide resolver, falling back to `roster` for a name the league finds ambiguous.
+ * A PUUID owned by anyone in the league is never handed to the roster, so a sub's row can't
+ * be claimed by a rostered player who shares their name.
+ */
+export function withRosterFallback(league: IdentityIndex, roster: IdentityIndex): IdentityIndex {
+  return {
+    resolve(playerName, puuid) {
+      const owner = league.resolve(playerName, puuid)
+      if (owner) return owner
+      if (puuid && league.resolveByPuuid(puuid)) return null
+      return roster.resolve(playerName, puuid)
+    },
+    resolveByPuuid: (puuid) => league.resolveByPuuid(puuid),
+  }
+}
 
 /**
  * A looser key for team names: accents, spacing and punctuation dropped, so a
@@ -215,7 +233,13 @@ export function extractMapRowPuuid(row: {
  * historic imported rows and rebuild player_match_stats so match history appears
  * on the claimed player page.
  */
-export async function rematchPlayerMatchMapStatsForBase(profileId: string, baseName: string) {
+export async function rematchPlayerMatchMapStatsForBase(
+  profileId: string,
+  baseName: string,
+  getIndex: () => Promise<IdentityIndex> = loadIdentityIndex,
+  /** Rows of `matchId` may also resolve by that match's rosters when the league name is shared. */
+  rosterScope?: { matchId: string; roster: IdentityIndex }
+) {
   const base = String(baseName ?? '').trim()
   if (!base) return { updated: 0, rebuiltMatches: 0 }
 
@@ -244,12 +268,16 @@ export async function rematchPlayerMatchMapStatsForBase(profileId: string, baseN
 
   // Resolve against the full player base so rows carrying another player's PUUID
   // or a name shared by two profiles are never claimed here.
-  const index = await loadIdentityIndex()
+  const index = await getIndex()
+  const matchIndex = rosterScope && withRosterFallback(index, rosterScope.roster)
   const idsToUpdate: string[] = []
   for (const row of candidates) {
     const name = String((row as { player_name?: string | null }).player_name ?? '')
     const rowPuuid = extractMapRowPuuid(row as { puuid?: string | null; metadata?: unknown })
-    if (index.resolve(name, rowPuuid) === profileId) {
+    const rowMatchId = String((row as { match_id?: string | null }).match_id ?? '')
+    const resolver =
+      rosterScope && matchIndex && rowMatchId === rosterScope.matchId ? matchIndex : index
+    if (resolver.resolve(name, rowPuuid) === profileId) {
       idsToUpdate.push(String((row as { id: string }).id))
     }
   }

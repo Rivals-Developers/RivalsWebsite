@@ -96,14 +96,16 @@ async function loadBoard(side: Side, me: Team, teams: Map<string, Team>): Promis
   if (oe) throw error(500, 'Failed to load scrim offers.')
 
   const name = await namer(teams, [...(requestRows ?? []), ...(offerRows ?? [])])
-  const team = (id: string) => (id === side.id ? me : name(id))
+  // A captain's rows from before they captained (their own pickup side) are still theirs.
+  const isMine = (id: string) => id === side.id || id === side.profileId
+  const team = (id: string) => (isMine(id) ? me : name(id))
   const sent: BoardData['sent'] = []
   const requests: ScrimRequest[] = []
   for (const row of requestRows ?? []) {
-    const mineRequest = sideOf(row) === side.id
+    const mineRequest = isMine(sideOf(row))
     // Only my own request shows every offer; on others' requests I see only mine.
     const visible = (offerRows ?? []).filter(
-      (o) => o.request_id === row.id && (mineRequest || sideOf(o) === side.id)
+      (o) => o.request_id === row.id && (mineRequest || isMine(sideOf(o)))
     )
     const request = toScrimRequest(row, visible, team, now)
     if (!request) continue
@@ -191,7 +193,8 @@ export const actions = {
     const target = await loadScrim(parsed.value.request_id)
     const reason = lifecycle.checkOffer(
       target,
-      side.id,
+      // Refuses an offer on the captain's own earlier pickup-side request as 'own-request'.
+      target.team.id === side.profileId ? side.profileId : side.id,
       parsed.value.proposed_at,
       new Date(),
       parsed.value.block_count

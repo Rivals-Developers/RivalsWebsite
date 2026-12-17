@@ -36,7 +36,7 @@ create table if not exists public.scrim_requests (
   announced_at timestamptz,
   discord_message_id text,
   created_at timestamptz not null default now(),
-  updated timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   constraint scrim_requests_side_check check (num_nonnulls(team_id, profile_id) = 1),
   constraint scrim_requests_window_check check (window_end > window_start),
   constraint scrim_requests_booking_check check (

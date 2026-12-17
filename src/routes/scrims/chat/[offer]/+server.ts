@@ -45,7 +45,10 @@ async function access({ locals, params, url }: RequestEvent) {
     .maybeSingle()
   if (e) error(503, 'Could not check the offer.')
   const r = Array.isArray(o?.request) ? o.request[0] : o?.request
-  if (!o || !r || (o[side.column] !== side.id && r[side.column] !== side.id)) error(404)
+  // Their side now, or their own pickup side from before they captained.
+  const mine = (row: { team_id: string | null; profile_id: string | null }) =>
+    row[side.column] === side.id || row.profile_id === profile.id
+  if (!o || !r || (!mine(o) && !mine(r))) error(404)
   const solo =
     dev &&
     o.note === '[test]' &&
@@ -74,10 +77,30 @@ async function access({ locals, params, url }: RequestEvent) {
   }
 }
 
+/**
+ * Both sides (and each of their tabs) poll every couple of seconds. One Discord read per thread
+ * serves them all for a moment, so viewers don't multiply the bot's Discord calls.
+ */
+const HISTORY_TTL_MS = 1_500
+const historyCache = new Map<string, { at: number; rows: ReturnType<typeof listMessages> }>()
+function cachedMessages(config: Parameters<typeof listMessages>[0], threadId: string) {
+  const now = Date.now()
+  for (const [key, entry] of historyCache)
+    if (now - entry.at > HISTORY_TTL_MS) historyCache.delete(key)
+  const hit = historyCache.get(threadId)
+  if (hit) return hit.rows
+  const rows = listMessages(config, threadId, 100)
+  historyCache.set(threadId, { at: now, rows })
+  // A failed read isn't kept: the next poll asks Discord again.
+  rows.catch(() => historyCache.delete(threadId))
+  return rows
+}
+
 const headers = { 'cache-control': 'private, no-store' }
 export const GET: RequestHandler = async (event) => {
   const { config, id, profileId } = await access(event)
-  enforceLocalRateLimit(`scrim-chat-read:${profileId}`, { limit: 60, windowMs: 60_000 })
+  // Room for a few open tabs or devices at the 2s poll.
+  enforceLocalRateLimit(`scrim-chat-read:${profileId}`, { limit: 150, windowMs: 60_000 })
   if (event.url.searchParams.has('live')) {
     if (dev) {
       const { liveChat } = await import('$lib/server/scrims/live-chat')
@@ -85,7 +108,7 @@ export const GET: RequestHandler = async (event) => {
     }
     error(404)
   }
-  const rows = await fromDiscord(() => listMessages(config, id, 100))
+  const rows = await fromDiscord(() => cachedMessages(config, id))
   const messages = rows.flatMap((row) => {
     if (!row.content || !row.author) return []
     const web = row.author.bot && /^\*\*(.+?) · Website\*\*\n([\s\S]+)$/.exec(row.content)
@@ -128,6 +151,8 @@ export const POST: RequestHandler = async (event) => {
       flags: 4,
     })
   )
+  // The sender's next poll should include what they just sent.
+  historyCache.delete(id)
   return json(
     {
       sent: true,
