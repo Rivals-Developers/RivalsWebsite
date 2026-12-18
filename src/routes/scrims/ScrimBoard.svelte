@@ -21,7 +21,7 @@
     type ScrimAction,
     type MapOption,
     FALLBACK_MAP_OPTIONS,
-    slots,
+    bookableStarts,
   } from '$lib/scrims/rules'
   import { canBookOffer, canCancelScrim } from '$lib/scrims/lifecycle'
   import {
@@ -142,7 +142,9 @@
   }
   const postLimit = $derived(mine.length >= 3)
   const thumb = (m: string | undefined) => artFor(art, m)
-  const open = $derived(b.open.filter((r) => r.team.id === me.id || slots(r, now).length > 0))
+  const open = $derived(
+    b.open.filter((r) => r.team.id === me.id || bookableStarts(r, now).length > 0)
+  )
 
   onMount(async () => {
     const id = new URL(window.location.href).searchParams.get('request')
@@ -675,7 +677,9 @@
               </small>
             </div>
             <span class="rc-row">
-              <span class="tag tag-wait">Waiting</span>
+              <span class="tag tag-wait"
+                >{offer.proposed_at <= now ? 'Time passed' : 'Waiting'}</span
+              >
               {#if offer.chat}<ScrimChat offerId={offer.id} team={request.team.name} />{/if}
               {@render withdrawOfferBtn(request, offer)}
             </span>

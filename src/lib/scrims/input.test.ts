@@ -84,6 +84,7 @@ describe('parseOffer', () => {
         form([
           ['request_id', 'r1'],
           ['proposed_at', '2026-12-10T19:00:00Z'],
+          ['block_count', '2'],
         ])
       ).ok
     ).toBe(true)
@@ -96,6 +97,16 @@ describe('parseOffer', () => {
       ).ok
     ).toBe(false)
     expect(parseOffer(form([['proposed_at', '2026-12-10T19:00:00Z']])).ok).toBe(false)
+  })
+  it('needs a duration, so the length check against the window always runs', () => {
+    expect(
+      parseOffer(
+        form([
+          ['request_id', 'r1'],
+          ['proposed_at', '2026-12-10T19:00:00Z'],
+        ])
+      ).ok
+    ).toBe(false)
   })
 })
 

@@ -244,7 +244,7 @@ export const actions = {
       p_profile_id: side.column === 'profile_id' ? side.id : null,
       p_created_by: side.profileId,
       p_proposed_at: parsed.value.proposed_at.toISOString(),
-      p_block_count: parsed.value.block_count ?? null,
+      p_block_count: parsed.value.block_count,
       p_note: parsed.value.note || null,
       p_id: previewId,
     })
@@ -262,7 +262,7 @@ export const actions = {
           previewId,
           side.profileId,
           parsed.value.proposed_at,
-          parsed.value.block_count ?? target.map_count
+          parsed.value.block_count
         )
       )
     } else kickScrimSync(url.origin)
