@@ -6,10 +6,15 @@ const h = vi.hoisted(() => ({
   log: [] as string[],
   writes: [] as Array<Record<string, unknown>>,
   offers: [] as unknown[],
+  followed: [] as unknown[],
 }))
 
 vi.mock('$env/dynamic/private', () => ({
-  env: { DISCORD_SCRIMS_CHANNEL_ID: 'scrims-chan', DISCORD_GUILD_ID: 'guild' },
+  env: {
+    DISCORD_SCRIMS_CHANNEL_ID: 'scrims-chan',
+    DISCORD_GUILD_ID: 'guild',
+    DISCORD_SCRIMS_MOD_ROLE_IDS: '123456789012345678',
+  },
 }))
 vi.mock('$lib/scrims/enabled', () => ({ scrimsEnabled: () => true }))
 vi.mock('$lib/server/discord-events/sync', () => ({ siteOrigin: (origin: string) => origin }))
@@ -25,7 +30,9 @@ vi.mock('$lib/server/discord-events/api', () => ({
   }),
   addThreadMember: vi.fn(async () => {}),
   deleteMessage: vi.fn(async () => {}),
-  editMessage: vi.fn(async () => {}),
+  editMessage: vi.fn(async () => {
+    h.log.push('editMessage')
+  }),
   updateThread: vi.fn(async () => {}),
   // The bot can create the thread but not post in it, which is the case that used to loop.
   sendMessage: vi.fn(async () => {
@@ -59,7 +66,8 @@ vi.mock('$lib/supabase/admin', () => {
         const openThreads = filters.some(
           ([m, a]) => m === 'is' && a[0] === 'discord_thread_id' && a[1] === null
         )
-        return { data: openThreads ? h.offers : [], error: null }
+        const followed = filters.some(([m, a]) => m === 'not' && a[0] === 'discord_thread_id')
+        return { data: openThreads ? h.offers : followed ? h.followed : [], error: null }
       }
       if (table === 'teams')
         return {
@@ -76,8 +84,8 @@ vi.mock('$lib/supabase/admin', () => {
   return { supabaseAdmin: { from: query } }
 })
 
-import { createPrivateThread, sendMessage } from '$lib/server/discord-events/api'
-import { runScrimSync } from './discord'
+import { createPrivateThread, editMessage, sendMessage } from '$lib/server/discord-events/api'
+import { promptVersion, runScrimSync } from './discord'
 
 const CONFIG = { botToken: 'x', guildId: 'guild' } as unknown as DiscordConfig
 const offer = (overrides: Record<string, unknown> = {}) => ({
@@ -100,6 +108,7 @@ beforeEach(() => {
   h.log.length = 0
   h.writes.length = 0
   h.offers.length = 0
+  h.followed.length = 0
   vi.clearAllMocks()
 })
 
@@ -139,5 +148,40 @@ describe('runScrimSync: opening an offer thread', () => {
 
     expect(createPrivateThread).not.toHaveBeenCalled()
     expect(sendMessage).not.toHaveBeenCalled()
+  })
+})
+
+describe("runScrimSync: refreshing an open thread's buttons", () => {
+  const booked = (version: number) =>
+    offer({
+      status: 'accepted',
+      discord_thread_id: 't1',
+      discord_message_id: 'm1',
+      discord_status: 'accepted',
+      discord_prompt_version: version,
+    })
+
+  it('rewrites an old prompt with Call a mod, without a new state note', async () => {
+    h.followed.push(booked(0))
+
+    await runScrimSync(CONFIG, 'https://site.test')
+
+    expect(editMessage).toHaveBeenCalledTimes(1)
+    const prompt = vi.mocked(editMessage).mock.calls[0]![3] as {
+      components: Array<{ components: Array<{ label: string }> }>
+    }
+    expect(prompt.components[0]!.components.map((b) => b.label)).toContain('Call a mod')
+    expect(sendMessage).not.toHaveBeenCalled()
+    expect(h.writes).toContainEqual(
+      expect.objectContaining({ discord_prompt_version: promptVersion() })
+    )
+  })
+
+  it('leaves an up-to-date prompt alone', async () => {
+    h.followed.push(booked(promptVersion()))
+
+    await runScrimSync(CONFIG, 'https://site.test')
+
+    expect(editMessage).not.toHaveBeenCalled()
   })
 })

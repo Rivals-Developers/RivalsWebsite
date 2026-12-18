@@ -33,6 +33,13 @@ import {
 
 /** The text channel the bot posts in and opens private threads under. */
 export const scrimsChannelId = () => env.DISCORD_SCRIMS_CHANNEL_ID?.trim() || null
+/**
+ * The layout of a thread's prompt: bump PROMPT_LAYOUT when its buttons or wording change, and
+ * the sync rewrites every open thread's prompt. Setting or clearing the mod roles counts too.
+ */
+const PROMPT_LAYOUT = 1
+export const promptVersion = () => PROMPT_LAYOUT * 2 + (scrimModRoleIds().length ? 1 : 0)
+
 /** Roles "Call a mod" pings in a scrim thread: DISCORD_SCRIMS_MOD_ROLE_IDS, comma-separated. */
 export const scrimModRoleIds = () =>
   (env.DISCORD_SCRIMS_MOD_ROLE_IDS ?? '')
@@ -67,7 +74,7 @@ export function kickScrimSync(origin: string) {
 const CLAIM_TIMEOUT_MS = 5 * 60_000
 
 const OFFER_COLUMNS = `id, team_id, profile_id, status, proposed_at, block_count, note, discord_thread_id,
-  discord_message_id, discord_status, thread_closed_at,
+  discord_message_id, discord_status, thread_closed_at, discord_prompt_version,
   request:scrim_requests!scrim_offers_request_id_fkey (team_id, profile_id, status, map_count, maps)`
 
 type OfferRow = SideRow & {
@@ -80,6 +87,7 @@ type OfferRow = SideRow & {
   discord_message_id: string | null
   discord_status: string | null
   thread_closed_at: string | null
+  discord_prompt_version: number
   request: SideRow & { status: string; map_count: number; maps: string[] | null }
 }
 
@@ -342,7 +350,7 @@ async function openThreads(ctx: Ctx) {
       check(
         await supabaseAdmin
           .from('scrim_offers')
-          .update({ discord_message_id: prompt.id })
+          .update({ discord_message_id: prompt.id, discord_prompt_version: promptVersion() })
           .eq('id', row.id)
           .select('id'),
         'save the prompt'
@@ -384,7 +392,11 @@ async function followOffers(ctx: Ctx) {
   const due = rows.map(normalize).filter((r) => {
     const { state, open } = threadState(r.status, new Date(r.proposed_at), ctx.now)
     return (
-      state !== r.discord_status || open !== !r.thread_closed_at || (open && !r.discord_message_id)
+      state !== r.discord_status ||
+      open !== !r.thread_closed_at ||
+      (open && !r.discord_message_id) ||
+      // An open thread whose buttons are out of date.
+      (open && r.discord_prompt_version !== promptVersion())
     )
   })
   if (!due.length) return
@@ -393,11 +405,20 @@ async function followOffers(ctx: Ctx) {
     const { open } = threadState(row.status, new Date(row.proposed_at), ctx.now)
     const v = view(ctx, row, info)
     const threadId = row.discord_thread_id!
-    const before = { discord_status: row.discord_status, thread_closed_at: row.thread_closed_at }
+    const before = {
+      discord_status: row.discord_status,
+      thread_closed_at: row.thread_closed_at,
+      discord_prompt_version: row.discord_prompt_version,
+    }
     let claim = supabaseAdmin
       .from('scrim_offers')
-      .update({ discord_status: v.state, thread_closed_at: open ? null : ctx.now.toISOString() })
+      .update({
+        discord_status: v.state,
+        thread_closed_at: open ? null : ctx.now.toISOString(),
+        discord_prompt_version: promptVersion(),
+      })
       .eq('id', row.id)
+      .eq('discord_prompt_version', row.discord_prompt_version)
     claim = row.discord_status
       ? claim.eq('discord_status', row.discord_status)
       : claim.is('discord_status', null)
@@ -448,7 +469,14 @@ async function followOffers(ctx: Ctx) {
       // A state note that already went out stays recorded, so a retry can't post it again.
       await supabaseAdmin
         .from('scrim_offers')
-        .update(noteSent ? { thread_closed_at: before.thread_closed_at } : before)
+        .update(
+          noteSent
+            ? {
+                thread_closed_at: before.thread_closed_at,
+                discord_prompt_version: before.discord_prompt_version,
+              }
+            : before
+        )
         .eq('id', row.id)
       throw err
     }
