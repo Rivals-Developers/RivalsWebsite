@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
+  import EmptyState from '$lib/components/EmptyState.svelte'
   import { MessageSquare, CalendarClock, Newspaper, Swords, User } from 'lucide-svelte'
   import type { RecentComment } from '$lib/server/comments/recent'
 
@@ -64,9 +65,11 @@
   </div>
 
   {#if comments.length === 0}
-    <p class="activity-empty">
-      No comments yet. Start a thread on a match, player or article page.
-    </p>
+    <EmptyState
+      size="sm"
+      title="No comments yet"
+      text="Start a thread on a match, player or article page."
+    />
   {:else}
     <ul class="activity-list">
       {#each comments as comment (comment.id)}

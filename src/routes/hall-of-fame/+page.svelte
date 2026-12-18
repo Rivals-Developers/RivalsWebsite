@@ -3,6 +3,8 @@
   import PageContainer from '$lib/components/PageContainer.svelte'
   import PageHeading from '$lib/components/PageHeading.svelte'
   import ClipPlayer from '$lib/components/ClipPlayer.svelte'
+  import EmptyState from '$lib/components/EmptyState.svelte'
+  import { Award } from 'lucide-svelte'
   import { resolve } from '$app/paths'
   import ExternalEventsToggle from '$lib/components/ExternalEventsToggle.svelte'
   import { externalEvents } from '$lib/stores/external-events.svelte'
@@ -239,22 +241,19 @@
     </PageHeading>
 
     {#if isEmpty && recordTrack.isSideLeague}
-      <div class="sheet">
-        <div class="empty-state">
-          <p class="empty-title">Nothing enshrined for {recordTrack.label} yet</p>
-        </div>
-      </div>
+      <EmptyState
+        icon={Award}
+        title="Nothing enshrined for {recordTrack.label} yet"
+        text="Its champions, records and moments show up here as they happen."
+        mark="Hall of fame"
+      />
     {:else if isEmpty}
-      <div class="sheet">
-        <div class="empty-state">
-          <p class="empty-title">Nothing enshrined yet</p>
-          <p class="empty-text">
-            Season champions appear here automatically once a winner is set on a season. Stat
-            records are tracked from Season 5 on and fill in as matches are imported. Moments are
-            added from the admin panel.
-          </p>
-        </div>
-      </div>
+      <EmptyState
+        icon={Award}
+        title="Nothing enshrined yet"
+        text="Season champions show up here once a season has a winner. Stat records start with Season 5 and fill in as matches are played."
+        mark="Hall of fame"
+      />
     {:else}
       <div class="sheet hof-sheet">
         <!-- Champions -->

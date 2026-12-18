@@ -1301,7 +1301,7 @@
     color: var(--gold-text, var(--gold));
   }
 
-  @media (max-width: 720px) {
+  @media (max-width: 900px) {
     .quick {
       padding: 12px;
     }

@@ -4,6 +4,7 @@
   import ArchiveBracket from '$lib/components/ArchiveBracket.svelte'
   import CommentThread from '$lib/components/CommentThread.svelte'
   import TeamSeed from '$lib/components/TeamSeed.svelte'
+  import EmptyState from '$lib/components/EmptyState.svelte'
   import { ArrowLeft, BookOpen, Calculator, ClipboardList, HelpCircle } from 'lucide-svelte'
   import { resolve } from '$app/paths'
   import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte'
@@ -420,7 +421,12 @@
 
         {#if !guide && !season.summary && teams.length === 0 && matches.length === 0}
           <section class="sheet-section">
-            <p class="empty-text">No data recorded for this season yet.</p>
+            <EmptyState
+              icon={ClipboardList}
+              title="Nothing recorded yet"
+              text="Teams, matches and results for this season show up here as they're added."
+              mark={season.name}
+            />
           </section>
         {/if}
       {:else if activeTab === 'bracket'}

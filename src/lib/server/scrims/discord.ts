@@ -12,6 +12,7 @@ import {
   DiscordApiError,
   discordConfig,
   editMessage,
+  pinMessage,
   sendMessage,
   updateThread,
   type DiscordConfig,
@@ -286,6 +287,17 @@ async function takeDownAnnouncements(ctx: Ctx) {
   })
 }
 
+/** Pin a thread's prompt so its buttons stay one click away; a missing permission isn't worth failing over. */
+async function pinPrompt(
+  config: DiscordConfig,
+  threadId: string,
+  messageId: string
+): Promise<void> {
+  await pinMessage(config, threadId, messageId).catch((err) =>
+    console.warn(`[scrims] could not pin the prompt in thread ${threadId}:`, err)
+  )
+}
+
 /** A live offer without a thread gets one, with both sides added and the prompt posted. */
 async function openThreads(ctx: Ctx) {
   const stale = new Date(+ctx.now - CLAIM_TIMEOUT_MS).toISOString()
@@ -347,6 +359,7 @@ async function openThreads(ctx: Ctx) {
         )
       )
       const prompt = await sendMessage(ctx.config, thread.id, offerPrompt(v))
+      await pinPrompt(ctx.config, thread.id, prompt.id)
       check(
         await supabaseAdmin
           .from('scrim_offers')
@@ -447,6 +460,7 @@ async function followOffers(ctx: Ctx) {
       }
       if (!promptId) {
         const prompt = await sendMessage(ctx.config, threadId, offerPrompt(v))
+        await pinPrompt(ctx.config, threadId, prompt.id)
         check(
           await supabaseAdmin
             .from('scrim_offers')

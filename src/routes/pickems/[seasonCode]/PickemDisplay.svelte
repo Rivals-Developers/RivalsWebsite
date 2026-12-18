@@ -2,6 +2,7 @@
   import { untrack, type Snippet } from 'svelte'
 
   import { resolve } from '$app/paths'
+  import EmptyState from '$lib/components/EmptyState.svelte'
   import pickemMedal from '$lib/assets/accolades/pickem_medal.svg'
   import {
     buildPickemSlots,
@@ -581,7 +582,11 @@
           </div>
         {/if}
         {#if boardRows.length === 0}
-          <p class="lb-empty">No {entryNounPlural} yet.</p>
+          <EmptyState
+            size="sm"
+            title="No {entryNounPlural} yet"
+            text="The board fills in as people make their picks."
+          />
         {:else}
           <div class="lb-list">
             {#each boardRows as row (row.key)}

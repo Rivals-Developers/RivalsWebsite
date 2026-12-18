@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { PageProps } from './$types'
   import PageContainer from '$lib/components/PageContainer.svelte'
-  import { ChevronRight } from 'lucide-svelte'
+  import { ChevronRight, Trophy } from 'lucide-svelte'
+  import EmptyState from '$lib/components/EmptyState.svelte'
   import { resolve } from '$app/paths'
   import ExternalEventsToggle from '$lib/components/ExternalEventsToggle.svelte'
   import { externalEvents } from '$lib/stores/external-events.svelte'
@@ -84,8 +85,8 @@
 <svelte:head><title>Events</title></svelte:head>
 
 <PageContainer>
-  <div class="page-content py-6">
-    <div class="sheet">
+  <div class="page-content ev-page py-6">
+    <div class="sheet ev-sheet">
       <header class="ev-head">
         <h1 class="ev-title">Events</h1>
         <p class="ev-sub">Every season, its champions, and how it played out.</p>
@@ -112,10 +113,24 @@
         {#if seasons.length === 0}
           <div class="ev-empty">
             {#if allSeasons.length === 0}
-              <p class="ev-empty-title">No seasons yet</p>
-              <p class="ev-empty-text">Once a season is created it will appear here.</p>
+              <EmptyState
+                icon={Trophy}
+                title="No seasons yet"
+                text="Each season shows up here with its champion and runner-up."
+                mark="No events"
+              />
             {:else}
-              <p class="ev-empty-text">Every event is external. Turn the switch on to show them.</p>
+              <EmptyState
+                size="sm"
+                title="Only external events so far"
+                text="Every event so far was external, and those are hidden."
+              >
+                {#snippet actions()}
+                  <button type="button" onclick={() => (externalEvents.show = true)}
+                    >Show external events</button
+                  >
+                {/snippet}
+              </EmptyState>
             {/if}
           </div>
         {:else}

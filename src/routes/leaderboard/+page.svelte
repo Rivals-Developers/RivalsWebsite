@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { PageProps } from './$types'
   import PageContainer from '$lib/components/PageContainer.svelte'
-  import { Search, Lock } from 'lucide-svelte'
+  import { Search, Lock, ListOrdered } from 'lucide-svelte'
+  import EmptyState from '$lib/components/EmptyState.svelte'
   import ArchiveBracket from '$lib/components/ArchiveBracket.svelte'
   import StandingsZonesEditor from '$lib/components/StandingsZonesEditor.svelte'
   import { resolve } from '$app/paths'
@@ -26,6 +27,8 @@
   const asOf = $derived(data.batch?.as_of_date ?? null)
   /** Set between seasons, when the table is the last finished season's final standings. */
   const archived = $derived(data.archived ?? null)
+  /** Set before the season's teams are in: its groups are drawn with empty slots. */
+  const upcoming = $derived(data.upcoming ?? null)
 
   /** "Jan 3", read as a calendar day. */
   function formatDay(dateKey: string) {
@@ -64,6 +67,7 @@
    */
   const seasonGroups = $derived((data.groups ?? []) as string[])
   const tables = $derived.by(() => {
+    if (upcoming) return seasonGroups.map((name) => ({ name, rows: [] as RankedRow[] }))
     const names: (string | null)[] = [...seasonGroups, null]
     return names
       .map((name) => ({ name, rows: ranked.filter((r) => r.group === name) }))
@@ -113,13 +117,19 @@
   )
 
   const metaLine = $derived(
-    [
-      asOfLabel ? `Standings as of ${asOfLabel}` : 'Standings',
-      allRanked.length ? `${allRanked.length} teams` : null,
-      bracket && !archived ? 'Playoffs in progress' : null,
-    ]
-      .filter(Boolean)
-      .join(' · ')
+    upcoming
+      ? [
+          upcoming.startsOn ? `Starts ${formatDay(upcoming.startsOn)}` : 'Starting soon',
+          `${seasonGroups.length} groups`,
+          'Teams to be announced',
+        ].join(' · ')
+      : [
+          asOfLabel ? `Standings as of ${asOfLabel}` : 'Standings',
+          allRanked.length ? `${allRanked.length} teams` : null,
+          bracket && !archived ? 'Playoffs in progress' : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
   )
 
   const playoffNote = $derived.by(() => {
@@ -170,6 +180,16 @@
   }
 
   const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0')
+
+  /** The running season's top five players over the past week, by ACS. */
+  const weekly = $derived(data.weeklyPerformers ?? null)
+  // The league week (Monday to Monday, as the standings post), updating as matches come in.
+  const weeklyNote = $derived(
+    weekly
+      ? `Week of ${weekly.weekOf} · ranked by ACS`
+      : 'Updated once matches are played · ranked by ACS'
+  )
+  const fixed = (n: number | null, digits = 0) => (n == null ? '–' : n.toFixed(digits))
 </script>
 
 <svelte:head><title>Leaderboard</title></svelte:head>
@@ -200,11 +220,12 @@
       {#if !season}
         <!-- Off-season: no standings, no roster, nothing to search. -->
         <div class="lb-empty sheet-section">
-          <p class="lb-empty-title">No season in progress</p>
-          <p>
-            Standings and teams appear here once the next season starts. Past seasons are on the
-            <a href={resolve('/events')}>events page</a>.
-          </p>
+          <EmptyState icon={ListOrdered} title="No season in progress" mark="Standings">
+            <p>
+              Standings and teams appear here once the next season starts. Past seasons are on the
+              <a href={resolve('/events')}>events page</a>.
+            </p>
+          </EmptyState>
         </div>
       {:else}
         {#if archived}
@@ -220,22 +241,23 @@
             Past seasons are on the <a href={resolve('/events')}>events page</a>.
           </div>
         {/if}
-        <div class="lb-bar">
-          <label class="lb-search">
-            <Search size={14} aria-hidden="true" />
-            <input
-              type="search"
-              bind:value={search}
-              placeholder="Search teams"
-              aria-label="Search teams"
-            />
-          </label>
-          {#if isAdmin && !editingZones && !archived}
-            <button type="button" class="zones-btn" onclick={() => (editingZones = true)}>
-              Edit zones
-            </button>
-          {/if}
-        </div>
+
+        {#if !upcoming}<div class="lb-bar">
+            <label class="lb-search">
+              <Search size={14} aria-hidden="true" />
+              <input
+                type="search"
+                bind:value={search}
+                placeholder="Search teams"
+                aria-label="Search teams"
+              />
+            </label>
+            {#if isAdmin && !editingZones && !archived}
+              <button type="button" class="zones-btn" onclick={() => (editingZones = true)}>
+                Edit zones
+              </button>
+            {/if}
+          </div>{/if}
 
         {#if isAdmin && editingZones}
           <div class="sheet-section sheet-body">
@@ -276,20 +298,45 @@
             >
           </div>
 
-          {#if rows.length === 0}
-            <p class="lb-empty">Approved teams and their standings will appear here.</p>
+          {#if upcoming}
+            <!-- Empty slots in the season's format until its teams are in. -->
+          {:else if rows.length === 0}
+            <div class="lb-empty">
+              <EmptyState
+                size="sm"
+                title="No teams yet"
+                text="Teams and their standings show up here once they're approved."
+              />
+            </div>
           {:else if allRanked.length === 0}
-            <p class="lb-empty">No standings yet.</p>
+            <div class="lb-empty">
+              <EmptyState
+                size="sm"
+                title="No standings yet"
+                text="Standings fill in once the first matches are played."
+              />
+            </div>
           {:else if ranked.length === 0}
-            <p class="lb-empty">No teams match “{search}”.</p>
-          {:else}
+            <div class="lb-empty">
+              <EmptyState size="sm" title="No teams match “{search}”">
+                {#snippet actions()}
+                  <button type="button" onclick={() => (search = '')}>Clear search</button>
+                {/snippet}
+              </EmptyState>
+            </div>
+          {/if}
+          {#if upcoming || ranked.length > 0}
             <!-- Groups sit side by side (up to three) where they fit, and stack where they don't. -->
             <div class="group-area">
               <div class="group-grid" data-cols={Math.min(tables.length, 3)}>
                 {#each tables as table (table.name ?? 'none')}
                   <div class="group-block">
                     {#if seasonGroups.length}
-                      <h3 class="group-title">{table.name ?? 'No group'}</h3>
+                      <!-- With column-group labels the name sits in their row instead;
+                           this copy shows only where those labels are hidden. -->
+                      <h3 class="group-title" class:has-spans={showOog}>
+                        {table.name ?? 'No group'}
+                      </h3>
                     {/if}
                     <div class="table-wrap">
                       <table class="standings">
@@ -298,13 +345,17 @@
                             <!-- Two span rows: a narrow table hides Maps and Rounds, so its
                            differential span covers two columns instead of four. -->
                             <tr class="head-spans head-spans-full">
-                              <th colspan={season.showPoints ? 3 : 2}></th>
+                              <th colspan={season.showPoints ? 3 : 2} class="group-th"
+                                >{#if seasonGroups.length}{table.name ?? 'No group'}{/if}</th
+                              >
                               <th class="span sep">In group</th>
                               <th colspan="2" class="span sep">Out of group</th>
                               <th colspan="4" class="span sep">Differential · in group</th>
                             </tr>
                             <tr class="head-spans head-spans-compact">
-                              <th colspan={season.showPoints ? 3 : 2}></th>
+                              <th colspan={season.showPoints ? 3 : 2} class="group-th"
+                                >{#if seasonGroups.length}{table.name ?? 'No group'}{/if}</th
+                              >
                               <th class="span sep">In group</th>
                               <th colspan="2" class="span sep">Out of group</th>
                               <th colspan="2" class="span sep">Diff · in group</th>
@@ -336,6 +387,31 @@
                             <th class="col-num" title="Round differential">RD</th>
                           </tr>
                         </thead>
+                        {#if upcoming}
+                          <tbody class="placeholder-body">
+                            {#each Array.from({ length: upcoming.slotsPerGroup }, (_, i) => i + 1) as slot (slot)}
+                              <tr>
+                                <td class="col-rank">{slot}</td>
+                                <td class="col-team">
+                                  <span class="team-cell">
+                                    <span class="team-logo team-logo-blank"></span>
+                                    <span class="team-name">TBD</span>
+                                  </span>
+                                </td>
+                                {#if season.showPoints}<td class="col-num muted">–</td>{/if}
+                                <td class="col-num sep muted">–</td>
+                                {#if showOog}
+                                  <td class="col-num sep col-oog muted">–</td>
+                                  <td class="col-num col-oog-pts muted">–</td>
+                                {/if}
+                                <td class="col-num sep col-maps muted">–</td>
+                                <td class="col-num muted">–</td>
+                                <td class="col-num col-rounds muted">–</td>
+                                <td class="col-num muted">–</td>
+                              </tr>
+                            {/each}
+                          </tbody>
+                        {/if}
                         {#each zoneSections(table.rows) as group (group.zone?.id ?? 'none')}
                           <tbody
                             class:dim={group.dim}
@@ -465,6 +541,116 @@
             </div>
           {/if}
         </section>
+
+        <!-- Shown before the first match too, with empty rows; not on a finished season's table. -->
+        {#if !archived}
+          <section class="sheet-section" aria-labelledby="performers-title">
+            <div class="sheet-head">
+              <h2 class="sheet-title" id="performers-title">Top performers</h2>
+              <span class="sheet-note">{weeklyNote}</span>
+            </div>
+            <div class="table-wrap performers-block">
+              <table class="standings performers">
+                <thead>
+                  <tr>
+                    <th class="col-rank">#</th>
+                    <th class="col-team">Player</th>
+                    <th class="col-pteam">Team</th>
+                    <th class="col-map sep col-maps">Map</th>
+                    <th class="col-num sep" title="Average combat score">ACS</th>
+                    <th class="col-num" title="Kills / deaths / assists">K/D/A</th>
+                    <th class="col-num" title="Average damage per round">ADR</th>
+                    <th class="col-num col-rounds" title="Kill, assist, survive or trade">KAST</th>
+                    <th class="col-num col-rounds" title="First kills">FK</th>
+                  </tr>
+                </thead>
+                {#if !weekly?.players.length}
+                  <tbody class="placeholder-body">
+                    {#each [1, 2, 3, 4, 5] as slot (slot)}
+                      <tr>
+                        <td class="col-rank">{slot}</td>
+                        <td class="col-team">
+                          <span class="team-cell">
+                            <span class="player-avatar team-logo-blank"></span>
+                            <span class="team-name">TBD</span>
+                          </span>
+                        </td>
+                        <td class="col-pteam">
+                          <span class="team-cell">
+                            <span class="team-logo team-logo-blank"></span>
+                          </span>
+                        </td>
+                        <td class="col-map sep col-maps muted">–</td>
+                        <td class="col-num sep muted">–</td>
+                        <td class="col-num muted">–</td>
+                        <td class="col-num muted">–</td>
+                        <td class="col-num col-rounds muted">–</td>
+                        <td class="col-num col-rounds muted">–</td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                {/if}
+                <tbody>
+                  {#each weekly?.players ?? [] as player, i (player.key)}
+                    <tr class:row-mine={myTeam != null && player.team?.id === myTeam.id}>
+                      <td class="col-rank">{i + 1}</td>
+                      <td class="col-team">
+                        <svelte:element
+                          this={player.profileId ? 'a' : 'span'}
+                          href={player.profileId
+                            ? resolve(`/players/${player.profileId}`)
+                            : undefined}
+                          class="team-cell"
+                        >
+                          {#if player.avatarUrl}
+                            <img src={player.avatarUrl} alt="" class="player-avatar" />
+                          {:else}
+                            <span class="player-avatar team-logo-blank"></span>
+                          {/if}
+                          <span class="team-name">{player.name}</span>
+                        </svelte:element>
+                      </td>
+                      <td class="col-pteam">
+                        {#if player.team}
+                          <a
+                            href={resolve(`/teams/${player.team.id}`)}
+                            class="team-cell"
+                            title={player.team.name}
+                          >
+                            {#if player.team.logo_url}
+                              <img src={player.team.logo_url} alt="" class="team-logo" />
+                            {:else}
+                              <span class="team-logo team-logo-blank"></span>
+                            {/if}
+                            <span class="team-tag"
+                              >{player.team.tag
+                                ? String(player.team.tag).toUpperCase()
+                                : player.team.name}</span
+                            >
+                          </a>
+                        {:else}
+                          <span class="muted">–</span>
+                        {/if}
+                      </td>
+                      <td class="col-map sep col-maps">
+                        <a href={resolve(`/matches/${player.matchId}`)} class="map-link"
+                          >{player.mapName ?? 'Map'}</a
+                        >
+                      </td>
+                      <td class="col-num sep col-points">{fixed(player.acs)}</td>
+                      <td class="col-num">{player.kills}/{player.deaths}/{player.assists}</td>
+                      <td class="col-num">{fixed(player.adr)}</td>
+                      <td class="col-num col-rounds muted"
+                        >{player.kast == null ? '–' : `${fixed(player.kast)}%`}</td
+                      >
+                      <td class="col-num col-rounds muted">{player.fk}</td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        {/if}
       {/if}
     </article>
   </div>

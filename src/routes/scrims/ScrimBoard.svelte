@@ -6,7 +6,8 @@
   import './board.css'
   import { onMount, tick } from 'svelte'
   import { SvelteMap } from 'svelte/reactivity'
-  import { Check, X } from 'lucide-svelte'
+  import { Check, Inbox, X } from 'lucide-svelte'
+  import EmptyState from '$lib/components/EmptyState.svelte'
   import ScrimChat from './ScrimChat.svelte'
   import TeamBadge from './TeamBadge.svelte'
   import CardBoard from './CardBoard.svelte'
@@ -466,7 +467,7 @@
   >
 {/snippet}
 
-{#snippet deskPanel()}
+{#snippet deskPanel(go: (view: 'browse' | 'post') => void)}
   <div class="rc-desk" id="scrim-desk">
     {#if featured}
       {@const o = featured.booked.offer}
@@ -559,7 +560,26 @@
         </h2>
       </div>
       {#if !waiting.length}
-        <p class="muted rc-empty-desk">No pending offers on your open windows.</p>
+        <EmptyState
+          size="sm"
+          icon={Inbox}
+          title="No offers yet"
+          fill={!mine.length && !sent.length && !resolved.length}
+          text={mine.length
+            ? `${mine.length === 1 ? 'Your open window is' : `Your ${mine.length} open windows are`} on the board. Offers land here as teams send them.`
+            : 'Post a time and other teams can offer to play you, or send an offer yourself from the board.'}
+        >
+          {#snippet actions()}
+            {#if mine.length}
+              <button type="button" onclick={() => go('browse')}>See the board</button>
+            {:else}
+              <button type="button" class="is-primary" onclick={() => go('post')}
+                >Post your time</button
+              >
+              <button type="button" onclick={() => go('browse')}>Browse windows</button>
+            {/if}
+          {/snippet}
+        </EmptyState>
       {/if}
       {#if waiting.length > 3 && !waitingAll}
         <p class="muted">Soonest to expire first.</p>

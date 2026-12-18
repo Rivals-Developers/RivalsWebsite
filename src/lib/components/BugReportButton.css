@@ -166,15 +166,17 @@
   cursor: default;
 }
 
-/* On small screens, drop the label so the pill doesn't crowd the corner. */
+/* On phones the floating button would sit on top of table rows, so it hides
+   and "Report a bug" lives in the header menu instead. */
 @media (max-width: 640px) {
-  .bug-fab-label {
+  .bug-fab:not(.bug-fab-inline) {
     display: none;
   }
+}
 
-  .bug-fab {
-    padding: 0.6rem;
-  }
+/* Out of the way while the header's phone menu is open. */
+:global(html[data-menu-open]) .bug-fab:not(.bug-fab-inline) {
+  display: none;
 }
 
 .bug-fab-inline {

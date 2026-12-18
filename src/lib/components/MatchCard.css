@@ -1,9 +1,9 @@
 .match-card {
   display: block;
   padding: 1rem 1.25rem;
-  border-radius: 0.625rem;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(0, 0, 0, 0.2);
+  border-radius: var(--surface-radius);
+  border: 1px solid var(--surface-border);
+  background: var(--surface);
   text-decoration: none;
   color: var(--text);
   transition:
@@ -12,8 +12,7 @@
 }
 
 .match-card:hover {
-  border-color: rgba(120, 67, 145, 0.45);
-  background: rgba(255, 255, 255, 0.03);
+  border-color: var(--surface-border-hover);
 }
 
 .designation {

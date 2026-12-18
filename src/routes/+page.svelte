@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { PageProps } from './$types'
   import { resolve } from '$app/paths'
+  import EmptyState from '$lib/components/EmptyState.svelte'
   import { AlertTriangle, ArrowRight } from 'lucide-svelte'
   import PageContainer from '$lib/components/PageContainer.svelte'
   import HomeHero from '$lib/components/home/HomeHero.svelte'
@@ -107,7 +108,11 @@
             {/each}
           </div>
         {:else if upNext.length === 0}
-          <p class="empty">No matches scheduled yet.</p>
+          <EmptyState
+            size="sm"
+            title="No matches scheduled yet"
+            text="The next matches show up here once they're set."
+          />
         {/if}
       </section>
 

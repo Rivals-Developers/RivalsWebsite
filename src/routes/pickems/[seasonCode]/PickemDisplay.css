@@ -670,12 +670,6 @@ p {
   color: var(--text);
 }
 
-.lb-empty {
-  padding: 0.5rem 1.5rem 1.25rem;
-  font-size: 0.8125rem;
-  color: rgba(255, 255, 255, 0.64);
-}
-
 .lb-list {
   display: flex;
   flex-direction: column;
@@ -746,14 +740,14 @@ p {
   padding-right: 0.75rem;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 901px) {
   :global(.page-container.pickem-page) {
     padding-left: 1.5rem;
     padding-right: 1.5rem;
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .pickem-wrap {
     padding-top: 1rem;
   }

@@ -35,7 +35,7 @@
 
 <div class="flex min-h-screen flex-col">
   <Header />
-  <main class="flex-1">
+  <main class="site-main flex-1">
     {@render children()}
   </main>
 </div>

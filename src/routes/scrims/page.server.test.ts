@@ -244,7 +244,17 @@ type Row = Record<string, unknown>
 function seed() {
   state.tables = {
     profiles: [
-      ...['p-cap-a', 'p-cap-b', 'p-cap-d', 'p-cap-old', 'p-cap-gone', 'p-player-a'].map((id) => ({
+      ...[
+        'p-cap-a',
+        'p-cap-b',
+        'p-cap-d',
+        'p-cap-old',
+        'p-cap-gone',
+        'p-player-a',
+        'p-free',
+        'p-left-a',
+        'p-last-a',
+      ].map((id) => ({
         id,
         auth0_sub: `auth0|${id}`,
         role: 'member',
@@ -264,6 +274,21 @@ function seed() {
       { id: 'team-old', season_id: 's-0', approval_status: 'approved', status: 'active' },
     ],
     team_memberships: [
+      // Left team-a this season, and played for team-a's id under a past season's team.
+      {
+        profile_id: 'p-left-a',
+        team_id: 'team-a',
+        role: 'player',
+        is_active: false,
+        left_at: '2026-12-01T00:00:00.000Z',
+      },
+      {
+        profile_id: 'p-last-a',
+        team_id: 'team-old',
+        role: 'player',
+        is_active: true,
+        left_at: null,
+      },
       { profile_id: 'p-cap-a', team_id: 'team-a', role: 'captain', is_active: true, left_at: null },
       { profile_id: 'p-cap-b', team_id: 'team-b', role: 'captain', is_active: true, left_at: null },
       { profile_id: 'p-cap-d', team_id: 'team-d', role: 'captain', is_active: true, left_at: null },
@@ -705,6 +730,68 @@ describe('offer: a captain may offer a half-hour slot on someone else’s open r
     }
   )
 
+  it('refuses a player’s offer on their own team’s request', async () => {
+    const result = await call(
+      'offer',
+      { request_id: '00000000-0000-4000-8000-000000000001', proposed_at: iso('14:30') },
+      'p-player-a'
+    )
+    expect(result).toMatchObject({
+      status: 409,
+      data: { error: expect.stringMatching(/same team/) },
+    })
+    expect(writes()).toHaveLength(0)
+  })
+
+  it.each(['p-left-a', 'p-last-a'])(
+    'lets %s, no longer on the team, offer and be booked',
+    async (player) => {
+      expect(
+        await call(
+          'offer',
+          { request_id: '00000000-0000-4000-8000-000000000001', proposed_at: iso('14:30') },
+          player
+        )
+      ).toEqual({ offered: true })
+      state.tables.scrim_offers.push({
+        id: '00000000-0000-4000-8000-000000000098',
+        request_id: '00000000-0000-4000-8000-000000000001',
+        team_id: null,
+        profile_id: player,
+        created_by: player,
+        proposed_at: iso('16:00'),
+        note: null,
+        status: 'pending',
+      })
+      expect(
+        await call('accept', { offer_id: '00000000-0000-4000-8000-000000000098' }, 'p-cap-a')
+      ).toEqual({ accepted: true })
+    }
+  )
+
+  it('refuses to book a teammate’s offer', async () => {
+    state.tables.scrim_offers.push({
+      id: '00000000-0000-4000-8000-000000000099',
+      request_id: '00000000-0000-4000-8000-000000000001',
+      team_id: null,
+      profile_id: 'p-player-a',
+      created_by: 'p-player-a',
+      proposed_at: iso('16:00'),
+      note: null,
+      status: 'pending',
+    })
+    const result = await call(
+      'accept',
+      { offer_id: '00000000-0000-4000-8000-000000000099' },
+      'p-cap-a'
+    )
+    expect(result).toMatchObject({
+      status: 409,
+      data: { error: expect.stringMatching(/same team/) },
+    })
+    expect(rowOf('scrim_requests', '00000000-0000-4000-8000-000000000001').status).toBe('open')
+  })
+
   it('records the offer under the offering captain’s team', async () => {
     const result = await call(
       'offer',
@@ -733,12 +820,12 @@ describe('offer: a captain may offer a half-hour slot on someone else’s open r
       await call(
         'offer',
         { request_id: '00000000-0000-4000-8000-000000000001', proposed_at: iso('14:30') },
-        'p-player-a'
+        'p-free'
       )
     ).toEqual({ offered: true })
     expect(writes()[0]!.values).toMatchObject({
       request_id: '00000000-0000-4000-8000-000000000001',
-      profile_id: 'p-player-a',
+      profile_id: 'p-free',
     })
     expect(writes()[0]!.values).not.toHaveProperty('team_id')
   })

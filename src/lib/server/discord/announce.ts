@@ -7,6 +7,7 @@ import type { PickemEvent } from '$lib/pickems'
 import { loadPickemFinal } from '$lib/server/og/pickem-card'
 import { loadStandings, saveAnnouncedOrder } from '$lib/server/leaderboard/standings'
 import { loadSeasonReplay } from '$lib/server/leaderboard/history'
+import { loadLeagueWeekPerformers } from '$lib/server/leaderboard/weekly-performers'
 import { ranksAsOf, seriesPlayedBetween } from '$lib/server/leaderboard/rank-history'
 import { cardVersion } from '$lib/meta'
 import {
@@ -636,7 +637,8 @@ export async function postPickemFinal(eventId: string, mode: UpsertMode = 'upser
 
 // ── Weekly standings ────────────────────────────────────────────────────────
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
+const WEEK_MS = 7 * DAY_MS
 
 /** Ping @Rivals Player on the weekly standings, like every other announcement. */
 const WEEKLY_STANDINGS_PING = true
@@ -686,6 +688,26 @@ export async function postWeeklyStandings(weekKey: string, now: number = Date.no
     }
   })
 
+  // The top performers of the league week that just ended (the post runs on its
+  // Monday), so a game on the last day is not lost when the page moves on.
+  // Best-effort: the standings still post if the stats fail to load.
+  const topPerformers = await loadLeagueWeekPerformers(season.id, new Date(now - DAY_MS))
+    .then((week) =>
+      week.players.map((p) => ({
+        name: p.name,
+        teamTag: p.team?.tag ?? p.team?.name ?? null,
+        mapName: p.mapName,
+        acs: p.acs,
+        kills: p.kills,
+        deaths: p.deaths,
+        assists: p.assists,
+      }))
+    )
+    .catch((err) => {
+      console.error('Failed to load the week’s top performers for the standings post:', err)
+      return []
+    })
+
   const origin = siteUrl()
   // Same version recipe as the /leaderboard page, so Discord shows this week's card.
   const version = cardVersion([
@@ -702,6 +724,7 @@ export async function postWeeklyStandings(weekKey: string, now: number = Date.no
       rows,
       seriesThisWeek,
       imageUrl: `${origin}/og/leaderboard.png?v=${version}`,
+      topPerformers,
     }),
     { mode: 'once', ping: WEEKLY_STANDINGS_PING }
   )

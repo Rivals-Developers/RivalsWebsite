@@ -10,7 +10,7 @@ import {
   sanitizeStandingsConfig,
   type StandingsConfig,
 } from '$lib/seasons/standingsZones'
-import { groupOrder, seasonGroupNames, teamGroup } from '$lib/seasons/groups'
+import { DEFAULT_GROUP_NAMES, groupOrder, seasonGroupNames, teamGroup } from '$lib/seasons/groups'
 
 type EntryRow = {
   team_id: string
@@ -239,13 +239,19 @@ export async function saveAnnouncedOrder(seasonId: string, rows: StandingsRow[])
 export function loadCurrentStandings() {
   return publicDataCache.wrap('leaderboard:standings', async () => {
     const standings = await loadStandings()
-    // Between seasons, and before the next season's teams are set, the page
-    // shows the last finished season's final table instead of nothing.
-    if (!standings.season?.id || standings.rows.length === 0) {
+    // Between seasons, and until the season's teams are placed in groups, the
+    // page shows the season's format with empty slots. Groups are picked
+    // outside the site and entered by hand, so newly approved teams never fill
+    // a slot on their own. With no season set up, the last finished season's
+    // final table shows instead of nothing.
+    const awaitingGroups = standings.batch == null && !standings.rows.some((r) => r.group != null)
+    if (!standings.season?.id || standings.rows.length === 0 || awaitingGroups) {
+      const upcoming = await loadUpcomingFormat()
+      if (upcoming) return upcoming
       const archived = await loadLastFinishedStandings()
       if (archived) return archived
     }
-    if (!standings.season?.id) return { ...standings, archived: null }
+    if (!standings.season?.id) return { ...standings, archived: null, upcoming: null }
     const announced = await loadAnnouncedRanks(standings.season.id)
     // `groups` is only the groups with teams; ordering needs the season's list,
     // which matches it for every team that has a group.
@@ -253,6 +259,7 @@ export function loadCurrentStandings() {
       ...standings,
       rows: applyAnnouncedOrder(standings.rows, standings.groups, announced),
       archived: null,
+      upcoming: null,
     }
   }) as Promise<CurrentStandings>
 }
@@ -263,6 +270,71 @@ export type CurrentStandings = Awaited<ReturnType<typeof loadStandings>> & {
     /** The season taking signups or starting next, for the "starts on" note. */
     nextSeason: { name: string; startsOn: string | null } | null
   } | null
+  /**
+   * Set before a season's teams are in: the table is the season's format with
+   * empty slots (`groups` lists every group, `rows` is empty).
+   */
+  upcoming: {
+    startsOn: string | null
+    /** Empty slots drawn in each group's table. */
+    slotsPerGroup: number
+  } | null
+}
+
+/** Teams a Rivals season fields; the empty preview splits them across its groups. */
+const UPCOMING_TEAM_COUNT = 16
+
+/**
+ * The next Rivals season's format — its groups, each with empty slots — for
+ * the stretch between seasons. That is the active season before any of its
+ * teams are approved, else the next season to start. Groups come from the
+ * season's settings, falling back to the default two until an admin sets them.
+ */
+async function loadUpcomingFormat(): Promise<CurrentStandings | null> {
+  const today = new Date().toISOString().slice(0, 10)
+  const select = 'id, name, starts_on, metadata'
+  const { data: active } = await supabaseAdmin
+    .from('seasons')
+    .select(select)
+    .eq('kind', 'rivals')
+    .eq('is_active', true)
+    .maybeSingle()
+  const season =
+    active ??
+    (
+      await supabaseAdmin
+        .from('seasons')
+        .select(select)
+        .eq('kind', 'rivals')
+        .gt('starts_on', today)
+        .order('starts_on', { ascending: true })
+        .limit(1)
+        .maybeSingle()
+    ).data
+  if (!season?.id) return null
+
+  const named = seasonGroupNames(season.metadata)
+  const groups = named.length > 0 ? named : DEFAULT_GROUP_NAMES
+  return {
+    rows: [],
+    groups,
+    seeds: {},
+    zones: EMPTY_STANDINGS_CONFIG as StandingsConfig,
+    bracket: null,
+    // Shaped like a calculated table, which is what the season will publish.
+    season: {
+      id: season.id as string,
+      name: (season.name as string | null) ?? null,
+      showPoints: true,
+      showOutOfGroup: true,
+    },
+    batch: null,
+    archived: null,
+    upcoming: {
+      startsOn: (season.starts_on as string | null) ?? null,
+      slotsPerGroup: Math.ceil(UPCOMING_TEAM_COUNT / groups.length),
+    },
+  }
 }
 
 /**
@@ -298,6 +370,7 @@ async function loadLastFinishedStandings(): Promise<CurrentStandings | null> {
   if (standings.rows.length === 0) return null
   return {
     ...standings,
+    upcoming: null,
     archived: {
       nextSeason: next?.name
         ? { name: next.name as string, startsOn: (next.starts_on as string | null) ?? null }

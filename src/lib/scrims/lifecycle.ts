@@ -1,7 +1,7 @@
 // The scrim lifecycle: every move a request or offer can make, who may make it, and when.
 // Pure: the optimistic board and the server actions both call these, so the rules live here once.
 // accept_scrim_offer (SQL) does the same accept atomically; keep its checks in step with `accept`.
-import { availableBlocks, slots, type Offer, type ScrimRequest } from './rules'
+import { availableBlocks, sameLeagueTeam, slots, type Offer, type ScrimRequest } from './rules'
 
 export type Refusal =
   | 'closed' // request no longer open (booked, withdrawn, or window over)
@@ -10,6 +10,7 @@ export type Refusal =
   | 'not-found'
   | 'forbidden' // wrong team for this move
   | 'own-request'
+  | 'same-team' // both sides play for the same league team
   | 'unavailable' // not a half-hour slot inside the window
 
 /** One row change the server must make; `from` guards against a concurrent change. */
@@ -38,6 +39,8 @@ export function accept(r: ScrimRequest, offerId: string, actor: string, now: Dat
   if (!isOpen(r, now)) return refuse('closed')
   if (offer.status !== 'pending') return refuse('not-pending')
   if (offer.proposed_at <= now) return refuse('elapsed')
+  // An offer sent before teams were set may now come from the poster's own teammate.
+  if (sameLeagueTeam(r.team, offer.team)) return refuse('same-team')
   const to = (o: Offer) => (o.id === offerId ? 'accepted' : 'declined')
   const offers = setOffers(r, to)
   return {
@@ -146,15 +149,20 @@ export function cancel(r: ScrimRequest, actor: string, now: Date): Transition {
   }
 }
 
-/** Whether `actor` may send an offer at `at`; the caller builds the offer itself. */
+/**
+ * Whether `actor` may send an offer at `at`; the caller builds the offer itself. `league` is
+ * the league team the actor plays for (see `Team.league`), so teammates can't offer each other.
+ */
 export function checkOffer(
   r: ScrimRequest,
   actor: string,
   at: Date,
   now: Date,
-  blocks?: number
+  blocks?: number,
+  league?: string | null
 ): Refusal | null {
   if (r.team.id === actor) return 'own-request'
+  if (league && r.team.league === league) return 'same-team'
   if (!isOpen(r, now)) return 'closed'
   if (at <= now) return 'elapsed'
   if (

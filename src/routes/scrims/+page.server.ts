@@ -15,7 +15,13 @@ import {
   REQUEST_COLUMNS,
   toScrimRequest,
 } from '$lib/server/scrims/store'
-import { sideForProfile, sideOf, type Side, type SideRow } from '$lib/server/scrims/sides'
+import {
+  leagueTeamOf,
+  sideForProfile,
+  sideOf,
+  type Side,
+  type SideRow,
+} from '$lib/server/scrims/sides'
 import { actorFor, makeMove, type Move } from '$lib/server/scrims/moves'
 import { inBackground } from '$lib/server/discord/announce'
 import { previewConfig, sendTestPreview } from '$lib/server/scrims/test-preview'
@@ -43,6 +49,7 @@ export const load = async ({ locals }) => {
         name: r.name,
         tag: r.tag,
         logo_url: r.logo_url,
+        league: r.id,
         standing:
           r.stats?.rank != null
             ? { rank: r.stats.rank, wins: r.stats.series_wins, losses: r.stats.series_losses }
@@ -64,13 +71,16 @@ export const load = async ({ locals }) => {
       signedIn: !!locals.user,
       publicRequests: await loadPublicRequests(teams),
     }
-  const me = side.column === 'team_id' ? teamOrUnknown(teams, side.id) : personalTeam(profile)
+  const me =
+    side.column === 'team_id'
+      ? teamOrUnknown(teams, side.id)
+      : personalTeam(profile, await leagueTeamOf(side))
   const [board, mapOptions] = await Promise.all([loadBoard(side, me, teams), loadScrimMapOptions()])
   return { art, board, mapOptions, signedIn: true, publicRequests: [] }
 }
 
 const teamOrUnknown = (teams: Map<string, Team>, id: string): Team =>
-  teams.get(id) ?? { id, name: 'Unknown team', tag: null, logo_url: null }
+  teams.get(id) ?? { id, name: 'Unknown team', tag: null, logo_url: null, league: id }
 
 /** League teams from the standings, pickup sides from their players' profiles. */
 async function namer(teams: Map<string, Team>, rows: SideRow[]) {
@@ -205,7 +215,9 @@ export const actions = {
       target.team.id === side.profileId ? side.profileId : side.id,
       parsed.value.proposed_at,
       new Date(),
-      parsed.value.block_count
+      parsed.value.block_count,
+      // A pickup player can't offer on their own league team's request, nor a captain on a player's.
+      await leagueTeamOf(side)
     )
     if (reason) {
       const { status, message } = refusal(reason)

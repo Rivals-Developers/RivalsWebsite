@@ -16,3 +16,49 @@ export function formatMatchTime(value: string | null | undefined, fallback = 'Da
     timeZoneName: 'short',
   })
 }
+
+/**
+ * The viewer's calendar day for a match, for grouping a list under day labels:
+ * "Sun, Aug 9", with the year for dates outside the current year. Null with no date.
+ */
+export function formatMatchDay(value: string | null | undefined): string | null {
+  if (!value) return null
+  const date = new Date(value)
+  if (!Number.isFinite(date.getTime())) return null
+  return date.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(date.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' as const } : {}),
+  })
+}
+
+/** Just the clock time, for a card under a day label: "8:00 PM CDT". */
+export function formatMatchClock(value: string | null | undefined, fallback = 'Time TBD'): string {
+  if (!value) return fallback
+  const date = new Date(value)
+  if (!Number.isFinite(date.getTime())) return fallback
+  return date.toLocaleTimeString(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  })
+}
+
+/**
+ * The viewer's week (Monday to Sunday) for a match, for grouping past results:
+ * "Week of Aug 3", with the year for weeks outside the current year. Null with no date.
+ */
+export function formatMatchWeek(value: string | null | undefined): string | null {
+  if (!value) return null
+  const date = new Date(value)
+  if (!Number.isFinite(date.getTime())) return null
+  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
+  const label = monday.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    ...(monday.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' as const } : {}),
+  })
+  return `Week of ${label}`
+}

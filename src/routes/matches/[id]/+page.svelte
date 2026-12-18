@@ -14,6 +14,7 @@
   import { resolve } from '$app/paths'
   import { displayPlayerName } from '$lib/stats/ui'
   import { agentIconUrl } from '$lib/icons'
+  import { wrapPoints } from '$lib/format/wrap-points'
 
   let { data }: PageProps = $props()
 
@@ -360,7 +361,10 @@
       <span class="sb-logo sb-logo-empty"></span>
     {/if}
     <span class="sb-name-block">
-      <span class="sb-name">{teamName(team)}</span>
+      <!-- <wbr> after each "." so a long name wraps there, not mid-word. -->
+      <span class="sb-name"
+        >{#each wrapPoints(teamName(team)) as part, i (i)}{#if i > 0}<wbr />{/if}{part}{/each}</span
+      >
       <TeamSeed seed={teamSeed(team)} label="Leaderboard rank" />
     </span>
   </a>

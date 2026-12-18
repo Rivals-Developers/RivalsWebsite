@@ -136,9 +136,13 @@ export function createBoard(initial: BoardData) {
         board.me.id,
         proposed_at,
         new Date(),
-        block_count
+        block_count,
+        board.me.league
       )
-      if (refusal) return refusal === 'closed' || refusal === 'elapsed' ? refusal : 'unavailable'
+      if (refusal)
+        return refusal === 'closed' || refusal === 'elapsed' || refusal === 'same-team'
+          ? refusal
+          : 'unavailable'
 
       const offer: Offer = {
         id: `pending-${+proposed_at}`,

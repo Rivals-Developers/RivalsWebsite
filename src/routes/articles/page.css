@@ -16,15 +16,6 @@
   filter: brightness(1.15);
 }
 
-.ar-empty {
-  padding: 3rem 1rem;
-  border-radius: 0.625rem;
-  border: 1px dashed rgba(255, 255, 255, 0.12);
-  text-align: center;
-  font-size: 0.875rem;
-  color: rgba(255, 255, 255, 0.55);
-}
-
 .ar-lead,
 .ar-card {
   display: flex;
@@ -156,7 +147,7 @@
   opacity: 0.5;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .ar-lead {
     flex-direction: column;
   }

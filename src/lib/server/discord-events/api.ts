@@ -258,6 +258,15 @@ export async function sendMessage(
   return sent
 }
 
+/** Pin a message in a channel or thread; the bot needs Pin Messages (or Manage Messages). */
+export async function pinMessage(
+  config: DiscordConfig,
+  channelId: string,
+  messageId: string
+): Promise<void> {
+  await call(config, 'PUT', `/channels/${channelId}/pins/${messageId}`)
+}
+
 /**
  * DM a user. Fails (403, code 50007) when they share no server with the bot
  * or have DMs from server members turned off.

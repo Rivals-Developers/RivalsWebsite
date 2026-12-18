@@ -13,6 +13,7 @@
     fmtLocalWindow,
     fmtStanding,
     fmtTime,
+    fmtDay,
     artFor,
     type Art,
   } from '$lib/scrims/format'
@@ -26,6 +27,7 @@
     board = null,
     signedIn,
     own = false,
+    teammate = false,
     offered = null,
     target = false,
     onOffer,
@@ -42,6 +44,8 @@
     board?: Board | null
     signedIn: boolean
     own?: boolean
+    /** Posted by my own league team (or a teammate): no offers, since teammates can't scrim. */
+    teammate?: boolean
     offered?: Offer | null
     target?: boolean
     onOffer?: (request: ScrimRequest, when: Date, blocks: number) => void | Promise<void>
@@ -63,6 +67,15 @@
   const blocks = $derived(Math.min(selectedBlocks ?? maxBlocks, maxBlocks))
   const live = $derived(r.window_start <= now)
   const ending = $derived(endsSoon(r, now))
+  const today = $derived(fmtDay(r.window_start) === fmtDay(now))
+  // "Starts in 2 h 40 min", only for today's windows that haven't opened yet.
+  const startsIn = $derived.by(() => {
+    if (!today || live) return ''
+    const mins = Math.max(1, Math.round((+r.window_start - +now) / 60_000))
+    const h = Math.floor(mins / 60)
+    const m = mins % 60
+    return `Starts in ${h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`}`
+  })
   const local = $derived(fmtLocalWindow(r.window_start, r.window_end))
   const standing = $derived(fmtStanding(r.team))
   const wildcards = $derived(Math.max(0, r.map_count - r.maps.length))
@@ -107,6 +120,9 @@
       composing = false
       note = ''
       await onOffer?.(r, when, count)
+    } else if (result === 'same-team') {
+      composing = false
+      error = 'You’re on the same team, so you can’t scrim each other.'
     } else if (result === 'closed') {
       composing = false
       error = 'This request has closed. Pick another team.'
@@ -123,10 +139,11 @@
   )
 </script>
 
-<article class="card" class:live class:own class:target data-request-id={r.id}>
+<article class="card" class:today class:live class:own class:target data-request-id={r.id}>
   <div class="when-col">
     <span class="t-start num">{fmtTime(r.window_start)}</span>
     <span class="t-end">to <b class="num">{fmtTime(r.window_end)}</b> CT</span>
+    {#if startsIn}<span class="t-soon">{startsIn}</span>{/if}
     {#if local}<span class="t-local">{local}</span>{/if}
   </div>
   <div class="head">
@@ -139,8 +156,10 @@
     </div>
     {#if own}
       <span class="badge own">Your request</span>
+    {:else if teammate}
+      <span class="badge own">Your team</span>
     {:else if live}
-      <span class="badge live">{ending || 'Live now'}</span>
+      <span class="badge live"><span class="live-dot"></span>{ending || 'Live now'}</span>
     {/if}
   </div>
 
@@ -171,7 +190,7 @@
   {#if r.note}<p class="note">“{r.note}”</p>{/if}
   {#if r.time_crunch}<p class="crunch" role="note"><b>Time crunch:</b> {r.time_crunch}</p>{/if}
 
-  {#if !own && !offered && slot && (board || !signedIn)}
+  {#if !own && !teammate && !offered && slot && (board || !signedIn)}
     <div class="picker">
       {#if starts.length > 1 || maxBlocks > 1}
         <strong>Choose your time (CT)</strong>
@@ -232,6 +251,8 @@
           onclick={() => onWithdrawMine?.(r)}>Withdraw<span class="sr-only"> request</span></button
         >
       </div>
+    {:else if teammate && !offered}
+      <span class="hint">Your team’s post. Scrims are between different teams.</span>
     {:else if board && offered}
       <span class="hint ok"
         >Offered {offerRange(offered.proposed_at, offered.block_count)} CT, waiting</span
@@ -296,23 +317,23 @@
   /* Schedule-board card: the window is the headline, so it gets its own column. */
   .card {
     --stripe: var(--line);
+    --edge: var(--scrim-border);
+    --when-bg: var(--scrim-surface-deep);
     display: grid;
     /* The team name keeps room; a long row of actions wraps instead of squeezing it. */
     grid-template-columns: 150px minmax(10rem, 1fr) minmax(0, max-content);
     container: scrim-card / inline-size;
     column-gap: 18px;
     padding: 16px 18px 16px 0;
-    border: 1px solid var(--scrim-border);
+    border: 1px solid var(--edge);
     border-radius: var(--scrim-radius);
     background: linear-gradient(
       90deg,
-      var(--scrim-surface-deep) 0 149px,
+      var(--when-bg) 0 149px,
       var(--scrim-border) 149px 150px,
       var(--scrim-panel) 150px
     );
-    box-shadow:
-      inset 3px 0 0 var(--stripe),
-      0 4px 12px rgb(12 8 28 / 16%);
+    box-shadow: inset 3px 0 0 var(--stripe);
     scroll-margin-top: 5rem;
     transition: border-color 160ms ease;
   }
@@ -357,12 +378,38 @@
   }
   @media (hover: hover) {
     .card:hover {
-      border-color: var(--line);
+      --edge: var(--surface-border-hover);
     }
   }
-  .card.live {
+  /* Today: teal edge and a teal-tinted time column. Live and your own cards override the stripe. */
+  .card.today {
     --stripe: var(--teal);
-    border-color: rgba(114, 235, 212, 0.227);
+    --edge: rgba(94, 234, 212, 0.32);
+    --when-bg: rgba(94, 234, 212, 0.08);
+  }
+  @media (hover: hover) {
+    .card.today:hover {
+      --edge: rgba(94, 234, 212, 0.55);
+    }
+  }
+  .today .t-start {
+    color: var(--teal-text);
+  }
+  .t-soon {
+    margin-top: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--teal-text);
+  }
+  /* Open right now: the same green as a live match card. */
+  .card.live {
+    --stripe: var(--good);
+    --edge: rgba(74, 222, 128, 0.35);
+  }
+  @media (hover: hover) {
+    .card.live:hover {
+      --edge: rgba(74, 222, 128, 0.55);
+    }
   }
   .card.own {
     --stripe: var(--accent-text);
@@ -384,7 +431,7 @@
     white-space: nowrap;
   }
   .live .t-start {
-    color: var(--teal-text);
+    color: var(--good-text);
   }
   .t-end {
     font-size: 13px;
@@ -402,7 +449,7 @@
   }
   .card.own {
     background: linear-gradient(90deg, var(--scrim-surface-deep) 0 150px, var(--scrim-panel) 150px);
-    border-color: var(--line-strong);
+    --edge: var(--line-strong);
   }
   .card.target {
     outline: 2px solid var(--accent-text);
@@ -450,9 +497,15 @@
     font-weight: 700;
     white-space: nowrap;
   }
+  /* Same pill as a live match card's. */
   .badge.live {
-    background: rgba(114, 235, 212, 0.091);
-    color: var(--teal-text);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border: 1px solid rgba(74, 222, 128, 0.4);
+    border-radius: 999px;
+    background: rgba(74, 222, 128, 0.12);
+    color: var(--good);
   }
   .badge.own {
     background: rgba(141, 107, 242, 0.24);
@@ -677,14 +730,18 @@
       border-radius: var(--scrim-radius) var(--scrim-radius) 0 0;
       background: var(--scrim-surface);
     }
+    .today .when-col {
+      background: var(--when-bg);
+    }
     .t-start {
       font-size: 20px;
     }
-    .t-local {
+    .t-local,
+    .t-soon {
       margin: 0;
     }
   }
-  @media (max-width: 560px) {
+  @media (max-width: 640px) {
     .chip {
       min-height: 40px;
       padding-inline: 7px;

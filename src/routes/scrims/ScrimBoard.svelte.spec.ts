@@ -125,3 +125,23 @@ it('updates the offer when a later start leaves just one hour', async () => {
     1
   )
 })
+
+describe('ScrimBoard incoming offers empty state', () => {
+  it('says there are no offers yet and links to posting and browsing', async () => {
+    render(ScrimBoard, { b: makeBoard(), art: {} })
+
+    await page.getByRole('tab', { name: /My scrims/ }).click()
+    await expect.element(page.getByText('No offers yet')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Post your time' }).click()
+    await expect
+      .element(page.getByRole('tab', { name: /Post your time/ }))
+      .toHaveAttribute('aria-selected', 'true')
+
+    await page.getByRole('tab', { name: /My scrims/ }).click()
+    await page.getByRole('button', { name: 'Browse windows' }).click()
+    await expect
+      .element(page.getByRole('tab', { name: /Looking for a scrim/ }))
+      .toHaveAttribute('aria-selected', 'true')
+  })
+})

@@ -335,8 +335,6 @@
 /* Empty */
 .lb-empty {
   padding: 1.5rem;
-  font-size: 0.8125rem;
-  color: rgba(255, 255, 255, 0.55);
 }
 
 .lb-archived {
@@ -355,17 +353,6 @@
 }
 
 .lb-archived a {
-  color: var(--accent-text);
-}
-
-.lb-empty-title {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--text);
-  margin-bottom: 0.375rem;
-}
-
-.lb-empty a {
   color: var(--accent-text);
 }
 
@@ -438,6 +425,22 @@
   margin-top: 0.25rem;
 }
 
+/* The column-group label row carries the group name, level with the other labels. */
+.group-title.has-spans {
+  display: none;
+}
+.standings .head-spans th.group-th {
+  text-align: left;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+}
+@container (max-width: 30rem) {
+  .group-title.has-spans {
+    display: block;
+  }
+}
+
 /*
  * Group tables sit side by side (two or three across) once the standings are
  * wide enough to give each a usable column; below that they stack. A lone
@@ -487,7 +490,8 @@
 }
 
 /* Each table sizes its columns to its own width, not the screen's. */
-.group-block {
+.group-block,
+.performers-block {
   container-type: inline-size;
   min-width: 0;
 }
@@ -614,7 +618,7 @@
   flex-wrap: wrap;
   gap: 0.5rem 1rem;
   margin: 0.5rem 0 0;
-  padding: 0.875rem 1.5rem 1.5rem;
+  padding: 0.75rem 1.5rem 0.75rem;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
   font-size: 0.75rem;
   line-height: 1.4;
@@ -637,7 +641,7 @@
   }
 
   .oog-legend {
-    padding: 0.75rem 0.875rem 1.25rem;
+    padding: 0.75rem 0.875rem;
   }
 
   /* Phones hide the dots too. */
@@ -662,4 +666,47 @@
   .lbl-narrow {
     display: inline;
   }
+}
+
+/* Empty slots before the season's teams are in. */
+.placeholder-body .team-name {
+  color: var(--text-muted, currentColor);
+  font-style: italic;
+  opacity: 0.7;
+}
+.placeholder-body .col-rank {
+  opacity: 0.6;
+}
+
+/* Top performers: a player table under the standings, in the same style. */
+.performers .player-avatar {
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 9999px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.performers .col-pteam {
+  padding-right: 1rem;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.performers .col-pteam .team-cell:hover .team-tag {
+  color: var(--accent-text);
+}
+
+.performers .col-map {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.performers .map-link {
+  color: rgba(255, 255, 255, 0.7);
+  text-decoration: none;
+}
+
+.performers .map-link:hover {
+  color: var(--accent-text);
 }

@@ -290,24 +290,41 @@
 }
 
 .ev-empty {
-  padding: 3rem 0 2.25rem;
-  text-align: center;
+  padding: 1rem;
 }
 
-.ev-empty-title {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.82);
-}
+/* On wider screens the card fills the window down to the bug-report
+   button's gutter and never grows past it; the season list scrolls inside.
+   Offset = header (4.5rem) + top padding (1.5rem) + site-main's bottom
+   gutter (3.5rem). Phones keep normal page scrolling. */
+@media (min-width: 641px) {
+  .ev-page {
+    padding-bottom: 0;
+  }
 
-.ev-empty-text {
-  margin-top: 0.375rem;
-  font-size: 0.8125rem;
-  color: rgba(255, 255, 255, 0.56);
+  .ev-sheet {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 9.5rem);
+    min-height: 24rem;
+  }
+
+  .ev-head,
+  .ev-bar {
+    flex-shrink: 0;
+  }
+
+  .ev-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  }
 }
 
 /* Below ~1100px the four podium columns get too narrow for team names. */
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
   .ev-th {
     display: none;
   }
