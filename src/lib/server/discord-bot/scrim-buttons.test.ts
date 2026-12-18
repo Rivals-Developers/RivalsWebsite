@@ -9,6 +9,8 @@ const m = vi.hoisted(() => ({
   makeMove: vi.fn(),
   sideForProfile: vi.fn(),
   kickScrimSync: vi.fn(),
+  modRoles: [] as string[],
+  rateLimit: vi.fn(),
 }))
 
 vi.mock('$lib/supabase/admin', () => {
@@ -22,7 +24,11 @@ vi.mock('$lib/supabase/admin', () => {
 vi.mock('$lib/server/scrims/sides', () => ({ sideForProfile: m.sideForProfile }))
 vi.mock('$lib/server/scrims/moves', () => ({ makeMove: m.makeMove }))
 vi.mock('$lib/server/scrims/store', () => ({ requestIdOfOffer: async () => 'req-1' }))
-vi.mock('$lib/server/scrims/discord', () => ({ kickScrimSync: m.kickScrimSync }))
+vi.mock('$lib/server/scrims/discord', () => ({
+  kickScrimSync: m.kickScrimSync,
+  scrimModRoleIds: () => m.modRoles,
+}))
+vi.mock('$lib/server/rate-limit', () => ({ enforceRateLimit: m.rateLimit }))
 
 import { handleInteraction } from './interactions'
 
@@ -44,6 +50,8 @@ beforeEach(() => {
   m.makeMove.mockReset().mockImplementation(async () => m.result)
   m.sideForProfile.mockReset().mockImplementation(async () => m.side)
   m.kickScrimSync.mockReset()
+  m.modRoles = []
+  m.rateLimit.mockReset().mockResolvedValue(undefined)
 })
 
 describe('scrim thread buttons', () => {
@@ -106,5 +114,41 @@ describe('scrim thread buttons', () => {
     )
     expect(String(res.data?.content)).toContain('isn’t supported')
     expect(m.makeMove).not.toHaveBeenCalled()
+  })
+})
+
+describe('Call a mod', () => {
+  it('pings the mod roles into the thread, naming but not pinging the caller', async () => {
+    m.modRoles = ['123456789012345678', '223456789012345678']
+    const res = await click('mod')
+    expect(res.data?.flags).toBeUndefined()
+    expect(String(res.data?.content)).toContain('<@&123456789012345678> <@&223456789012345678>')
+    expect(String(res.data?.content)).toContain('<@discord-1> asked for a moderator')
+    expect(res.data?.allowed_mentions).toEqual({
+      parse: [],
+      roles: ['123456789012345678', '223456789012345678'],
+    })
+    expect(m.rateLimit).toHaveBeenCalledWith(
+      `scrim-mod:${OFFER}`,
+      expect.objectContaining({ limit: 1 })
+    )
+    expect(m.makeMove).not.toHaveBeenCalled()
+  })
+
+  it('answers privately when a mod was already called recently', async () => {
+    m.modRoles = ['123456789012345678']
+    const { error } = await import('@sveltejs/kit')
+    m.rateLimit.mockImplementation(async () => {
+      throw error(429, 'Too many')
+    })
+    const res = await click('mod')
+    expect(res.data?.flags).toBe(64)
+    expect(String(res.data?.content)).toContain('already called')
+  })
+
+  it('says so privately when no mod role is set up', async () => {
+    const res = await click('mod')
+    expect(res.data?.flags).toBe(64)
+    expect(String(res.data?.content)).toContain('No moderator role')
   })
 })

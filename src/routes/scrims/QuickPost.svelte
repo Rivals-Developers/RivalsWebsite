@@ -1,6 +1,6 @@
 <!--
   Captain's composer: pick maps (or Any map as a wildcard, an hour each) to size a scrim block,
-  hover the 7-day evening calendar to preview a ghost block, click to place it, then post.
+  hover the 7-day calendar to preview a ghost block, click to place it, then post.
   Capacity is the 3-open cap, so the calendar stops you before the server would.
 -->
 <script lang="ts">
@@ -10,6 +10,7 @@
   import {
     CALENDAR_HOURS,
     CALENDAR_START_HOUR,
+    CALENDAR_FOCUS_HOUR,
     MAX_BLOCK_MAPS,
     calendarDays,
     centralTodayIso,
@@ -52,6 +53,17 @@
 
   // How many maps to play (the block's hours) and which maps; no maps means any map.
   let hours = $state(1)
+  // The map chips fold away to leave more room for the calendar.
+  let mapsOpen = $state(true)
+  let calScroll = $state<HTMLDivElement>()
+  // Open on the evening; the calendar scrolls up and down through all 24 hours.
+  $effect(() => {
+    if (calScroll && calScroll.dataset.placed !== '1') {
+      calScroll.dataset.placed = '1'
+      const row = calScroll.querySelector<HTMLElement>('.time-label')?.offsetHeight ?? 36
+      calScroll.scrollTop = (CALENDAR_FOCUS_HOUR - CALENDAR_START_HOUR) * row
+    }
+  })
   let picked = $state<string[]>([])
   let placed = $state<PlacedBlock[]>([])
   let hovered = $state<{ dayIso: string; hour: number } | null>(null)
@@ -72,6 +84,17 @@
   const capacity = $derived(Math.max(0, MAX_OPEN_REQUESTS - b.mine.length))
   const slotsSummary = $derived(formatMapsSummary(hours, picked))
   const canPlaceMore = $derived(placed.length < capacity)
+  // Time a new block can't cover: drafts placed here, your open requests and your booked scrims.
+  // The server refuses the same overlaps; this just stops the block before it's placed.
+  const taken = $derived([
+    ...placed,
+    ...b.mine.map((r) => ({ start: r.window_start, end: r.window_end })),
+    ...b.bookings.map((r) => {
+      const start = r.booked.offer.proposed_at
+      const hours = r.booked.offer.block_count ?? r.map_count
+      return { start, end: new Date(+start + hours * 3_600_000) }
+    }),
+  ])
   const remainingSlots = $derived(Math.max(0, capacity - placed.length))
 
   const ghost = $derived(
@@ -81,7 +104,7 @@
           hoveredHour: hovered.hour,
           duration: hours,
           now,
-          placed,
+          placed: taken,
         })
       : null
   )
@@ -157,7 +180,7 @@
       hoveredHour: hour,
       duration: hours,
       now,
-      placed,
+      placed: taken,
     })
     if (!target || target.blocked) return
     placed = [
@@ -193,11 +216,11 @@
       hoveredHour: hour,
       duration: hours,
       now,
-      placed,
+      placed: taken,
     })
     if (!target) return `${dayFull} ${timeLabel} CT (unavailable)`
     if (target.blocked)
-      return `${dayFull} ${formatHourRange(target.startHour, target.duration)} CT (overlaps placed block)`
+      return `${dayFull} ${formatHourRange(target.startHour, target.duration)} CT (overlaps a time you’ve posted or booked)`
     return `Place ${hours}-map block (${slotsSummary}) on ${dayFull}, ${formatHourRange(target.startHour, target.duration)} CT`
   }
 
@@ -282,42 +305,46 @@
     </div>
   {:else}
     <div class="picker">
-      <div class="map-bar" role="group" aria-label="Maps you would play">
-        <button
-          type="button"
-          class="chip chip-any"
-          aria-pressed={!picked.length}
-          onclick={clearMaps}
-          title="Play any map"
-        >
-          Any map
-        </button>
-
-        <span class="sep" aria-hidden="true"></span>
-
-        {#each poolMaps as m (m)}
-          {@const active = picked.includes(m)}
-          <button type="button" class="chip" aria-pressed={active} onclick={() => toggleMap(m)}
-            >{m}</button
+      {#if mapsOpen}
+        <div class="map-bar" id="scrim-map-bar" role="group" aria-label="Maps you would play">
+          <button
+            type="button"
+            class="chip chip-any"
+            aria-pressed={!picked.length}
+            onclick={clearMaps}
+            title="Play any map"
           >
-        {/each}
+            Any map
+          </button>
 
-        {#if otherMaps.length}
           <span class="sep" aria-hidden="true"></span>
-          <span class="off-pool-label">Not in pool</span>
-          {#each otherMaps as m (m)}
+
+          {#each poolMaps as m (m)}
             {@const active = picked.includes(m)}
-            <button
-              type="button"
-              class="chip chip-off-pool"
-              aria-pressed={active}
-              title={OFF_POOL_TITLE}
-              onclick={() => toggleMap(m)}
-              >{m}<span class="visually-hidden"> (not in the current season map pool)</span></button
+            <button type="button" class="chip" aria-pressed={active} onclick={() => toggleMap(m)}
+              >{m}</button
             >
           {/each}
-        {/if}
-      </div>
+
+          {#if otherMaps.length}
+            <span class="sep" aria-hidden="true"></span>
+            <span class="off-pool-label">Not in pool</span>
+            {#each otherMaps as m (m)}
+              {@const active = picked.includes(m)}
+              <button
+                type="button"
+                class="chip chip-off-pool"
+                aria-pressed={active}
+                title={OFF_POOL_TITLE}
+                onclick={() => toggleMap(m)}
+                >{m}<span class="visually-hidden">
+                  (not in the current season map pool)</span
+                ></button
+              >
+            {/each}
+          {/if}
+        </div>
+      {/if}
 
       <div class="tray" aria-live="polite">
         <div class="stepper" role="group" aria-label="Number of maps to play">
@@ -360,19 +387,31 @@
                 : `${hours - picked.length} maps are`} open.
             {/if}
           </span>
-          <button type="button" class="clear" onclick={clearMaps}>Clear</button>
         {:else}
           <span class="tray-hint">
-            Any map. Pick maps above to narrow it down, then click the calendar to place your block.
+            Any map. {mapsOpen ? 'Pick maps above to narrow it down, then click' : 'Click'} the calendar
+            to place your block.
           </span>
         {/if}
+        <span class="tray-end">
+          {#if picked.length}<button type="button" class="clear" onclick={clearMaps}>Clear</button
+            >{/if}
+          <button
+            type="button"
+            class="clear"
+            aria-expanded={mapsOpen}
+            aria-controls="scrim-map-bar"
+            onclick={() => (mapsOpen = !mapsOpen)}>{mapsOpen ? 'Hide maps' : 'Show maps'}</button
+          >
+        </span>
       </div>
     </div>
 
     <div
       class="cal-scroll"
       role="region"
-      aria-label="7-day evening calendar, Central time"
+      aria-label="7-day calendar, Central time"
+      bind:this={calScroll}
       onmouseleave={() => (hovered = null)}
       onfocusout={(e) => {
         const next = e.relatedTarget as Node | null
@@ -506,7 +545,7 @@
                       {formatHourRange(dayGhost.startHour, dayGhost.duration)}
                     </span>
                     <span class="block-maps">
-                      {dayGhost.blocked ? 'Overlaps placed block' : slotsSummary}
+                      {dayGhost.blocked ? 'Overlaps your time' : slotsSummary}
                     </span>
                   {/if}
                 </div>
@@ -827,7 +866,6 @@
     background: rgba(114, 235, 212, 0.143);
   }
   .clear {
-    margin-left: auto;
     padding: 2px 4px;
     border: 0;
     background: none;
@@ -841,9 +879,17 @@
     color: #fff;
   }
 
-  /* 7-day evening calendar */
+  /* 7-day calendar, 6 AM to 6 AM */
+  .tray-end {
+    display: inline-flex;
+    gap: 10px;
+    margin-left: auto;
+  }
+  /* Scrolls both ways: sideways through the week on narrow screens, and up and down through
+     the day, about ten hours at a time, with the day headers pinned. */
   .cal-scroll {
-    overflow-x: auto;
+    overflow: auto;
+    max-height: min(70vh, calc(var(--row-h) * 10 + 34px));
     border: 1px solid var(--line);
     border-radius: 8px;
     background: var(--scrim-surface-deep);
@@ -858,17 +904,20 @@
     grid-template-columns: 52px repeat(7, minmax(0, 1fr));
   }
   .cal-head {
+    position: sticky;
+    top: 0;
+    z-index: 6;
     border-bottom: 1px solid var(--line);
-    background: var(--scrim-surface);
+    background: #1a1030;
   }
   .axis-corner {
     position: sticky;
     left: 0;
-    z-index: 4;
+    z-index: 7;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--scrim-surface);
+    background: #1a1030;
     border-right: 1px solid var(--line);
     font-family: var(--font-display);
     font-size: 12px;

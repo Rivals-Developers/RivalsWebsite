@@ -155,3 +155,18 @@ it.each([1, 2])('preserves a later %i-hour selection through booking', (blockCou
   if (blockCount === 1) expect(offerPrompt(pending).content).not.toContain('Haven, Bind')
   expect(buttons(booked)).toEqual(['Cancel scrim'])
 })
+
+describe('Call a mod button', () => {
+  it('shows on live threads only when a mod role is set up', () => {
+    expect(buttons(view({ state: 'pending', modHelp: true }))).toContain('Call a mod')
+    expect(buttons(view({ state: 'accepted', modHelp: true }))).toContain('Call a mod')
+    expect(buttons(view({ state: 'declined', modHelp: true }))).not.toContain('Call a mod')
+    expect(buttons(view({ state: 'pending' }))).not.toContain('Call a mod')
+  })
+  it('round-trips its button id', () => {
+    expect(parseScrimButtonId(scrimButtonId('mod', OFFER_ID))).toEqual({
+      action: 'mod',
+      offerId: OFFER_ID,
+    })
+  })
+})

@@ -33,8 +33,9 @@ import {
 } from './set-time'
 import { loadVetoImportState, updateImportedVeto } from '$lib/server/matches/veto'
 import { isHttpError } from '@sveltejs/kit'
+import { enforceRateLimit } from '$lib/server/rate-limit'
 import { scrimsEnabled } from '$lib/scrims/enabled'
-import { kickScrimSync } from '$lib/server/scrims/discord'
+import { kickScrimSync, scrimModRoleIds } from '$lib/server/scrims/discord'
 import { makeMove, type Move } from '$lib/server/scrims/moves'
 import { sideForProfile } from '$lib/server/scrims/sides'
 import { requestIdOfOffer } from '$lib/server/scrims/store'
@@ -855,6 +856,42 @@ const SCRIM_DONE: Record<ScrimButton['action'], string> = {
   decline: '❌ Declined. The thread will close in a moment.',
   withdraw: '↩️ Offer withdrawn. The thread will close in a moment.',
   cancel: '🚫 Scrim cancelled. The thread will close in a moment.',
+  mod: '',
+}
+
+/** How often one scrim thread can call the mods. */
+const MOD_CALL_WINDOW_MS = 10 * 60_000
+
+/**
+ * "Call a mod": ping the moderator roles into the thread. Mods can already open private
+ * threads (Manage Threads) but aren't members, so nothing would tell them otherwise.
+ * The thread is private, so whoever can click is a side of the scrim or staff already.
+ */
+async function callScrimMods(
+  interaction: Interaction,
+  offerId: string
+): Promise<InteractionResponse> {
+  const roles = scrimModRoleIds()
+  if (!roles.length)
+    return reply('No moderator role is set up for scrims yet. Ask staff directly.', true)
+  try {
+    await enforceRateLimit(`scrim-mod:${offerId}`, { limit: 1, windowMs: MOD_CALL_WINDOW_MS })
+  } catch (err) {
+    if (isHttpError(err) && err.status === 429)
+      return reply('A mod was already called to this thread in the last 10 minutes.', true)
+    throw err
+  }
+  const by = interaction.member?.user?.id
+  return {
+    type: Response.Message,
+    data: {
+      content:
+        `🛡️ ${roles.map((id) => `<@&${id}>`).join(' ')} ` +
+        `${by ? `<@${by}>` : 'Someone'} asked for a moderator in this scrim thread.`,
+      // Ping the mod roles only; the caller is named, not notified.
+      allowed_mentions: { parse: [], roles },
+    },
+  }
 }
 
 /**
@@ -870,6 +907,7 @@ async function answerScrimButton(
   const button = parseScrimButtonId(interaction.data?.custom_id ?? '')
   if (!button) return reply('This button isn’t supported.', true)
   if (!scrimsEnabled()) return reply('Scrims are switched off on the website right now.', true)
+  if (button.action === 'mod') return callScrimMods(interaction, button.offerId)
   const discordId = interaction.member?.user?.id
   const { data: profile, error: profileError } = discordId
     ? await supabaseAdmin

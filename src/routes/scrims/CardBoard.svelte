@@ -6,7 +6,6 @@
   import CustomSelect from '$lib/components/CustomSelect.svelte'
   import { resolve } from '$app/paths'
   import { onMount, tick, type Snippet } from 'svelte'
-  import { CalendarPlus, Search } from 'lucide-svelte'
   import HowScrimsWork from './HowScrimsWork.svelte'
   import ScrimCard from './ScrimCard.svelte'
   import type { Board } from './board.svelte'
@@ -30,6 +29,7 @@
     art = {},
     composer,
     desk,
+    deskBadge = null,
     onOffer,
     onWithdrawOffer,
     onWithdrawMine,
@@ -43,6 +43,8 @@
     art?: Art
     composer?: Snippet
     desk?: Snippet
+    /** The My scrims tab's count; `alert` when something there needs an answer. */
+    deskBadge?: { n: number; alert: boolean } | null
     onOffer?: (request: ScrimRequest, when: Date, blocks: number) => void | Promise<void>
     onWithdrawOffer?: (request: ScrimRequest, offer: Offer) => void
     onWithdrawMine?: (request: ScrimRequest) => void
@@ -67,11 +69,27 @@
       .sort((a, b) => +a.r.window_start - +b.r.window_start)
   )
 
-  let view = $state<'browse' | 'post'>('browse')
-  let browseTab = $state<HTMLButtonElement>()
-  let postTab = $state<HTMLButtonElement>()
+  type View = 'browse' | 'post' | 'mine'
+  let view = $state<View>('browse')
+  const tabEls: Partial<Record<View, HTMLButtonElement>> = $state({})
+  const views = $derived<View[]>(
+    composer ? (desk ? ['browse', 'post', 'mine'] : ['browse', 'post']) : ['browse']
+  )
+  const activeView = $derived(views.includes(view) ? view : 'browse')
 
-  const activeView = $derived(composer ? view : 'browse')
+  function select(next: View, focusTab = false) {
+    view = next
+    if (focusTab) tabEls[next]?.focus()
+  }
+
+  /** "Review offers" on your own card: open My scrims at the incoming offers. */
+  async function showInbox() {
+    view = 'mine'
+    await tick()
+    const inbox = document.getElementById('scrim-inbox')
+    inbox?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    inbox?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
+  }
 
   function onTabKeydown(event: KeyboardEvent) {
     if (
@@ -83,16 +101,14 @@
       return
     }
     event.preventDefault()
-    if (event.key === 'Home') {
-      view = 'browse'
-      browseTab?.focus()
-    } else if (event.key === 'End') {
-      view = 'post'
-      postTab?.focus()
-    } else {
-      view = view === 'browse' ? 'post' : 'browse'
-      ;(view === 'browse' ? browseTab : postTab)?.focus()
-    }
+    const at = views.indexOf(activeView)
+    const next =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? views.length - 1
+          : (at + (event.key === 'ArrowRight' ? 1 : views.length - 1)) % views.length
+    select(views[next]!, true)
   }
 
   let day = $state('all')
@@ -209,7 +225,7 @@
   {#if composer}
     <div class="view-tabs" role="tablist" aria-label="Scrim finder views">
       <button
-        bind:this={browseTab}
+        bind:this={tabEls.browse}
         id="scrim-tab-browse"
         type="button"
         role="tab"
@@ -220,12 +236,11 @@
         onclick={() => (view = 'browse')}
         onkeydown={onTabKeydown}
       >
-        <Search size={15} aria-hidden="true" />
         Looking for a scrim
         {#if openCount > 0}<span class="tab-count num">{openCount}</span>{/if}
       </button>
       <button
-        bind:this={postTab}
+        bind:this={tabEls.post}
         id="scrim-tab-post"
         type="button"
         role="tab"
@@ -236,10 +251,30 @@
         onclick={() => (view = 'post')}
         onkeydown={onTabKeydown}
       >
-        <CalendarPlus size={15} aria-hidden="true" />
         Post your time
         <span class="tab-count num">{myWindows.length}/{MAX_OPEN_REQUESTS}</span>
       </button>
+      {#if desk}
+        <button
+          bind:this={tabEls.mine}
+          id="scrim-tab-mine"
+          type="button"
+          role="tab"
+          class="view-tab"
+          aria-selected={activeView === 'mine'}
+          aria-controls="scrim-panel-mine"
+          tabindex={activeView === 'mine' ? 0 : -1}
+          onclick={() => (view = 'mine')}
+          onkeydown={onTabKeydown}
+        >
+          My scrims
+          {#if deskBadge?.n}<span class="tab-count num" class:tab-alert={deskBadge.alert}
+              >{deskBadge.n}<span class="sr-only">
+                {deskBadge.alert ? 'offers waiting' : 'booked'}</span
+              ></span
+            >{/if}
+        </button>
+      {/if}
     </div>
   {/if}
 
@@ -247,11 +282,14 @@
     <div id="scrim-panel-post" class="post-view" role="tabpanel" aria-labelledby="scrim-tab-post">
       {@render composer()}
     </div>
+  {:else if activeView === 'mine' && desk}
+    <div id="scrim-panel-mine" class="mine-view" role="tabpanel" aria-labelledby="scrim-tab-mine">
+      {@render desk()}
+    </div>
   {:else}
     <div
       id="scrim-panel-browse"
       class="layout"
-      class:with-desk={!!desk}
       role={composer ? 'tabpanel' : undefined}
       aria-labelledby={composer ? 'scrim-tab-browse' : undefined}
     >
@@ -345,6 +383,7 @@
                 {onOffer}
                 {onWithdrawOffer}
                 {onWithdrawMine}
+                onReviewOffers={desk ? showInbox : undefined}
               />
             {/each}
           </section>
@@ -371,8 +410,6 @@
           </div>
         {/each}
       </main>
-
-      {@render desk?.()}
     </div>
   {/if}
 </div>
@@ -493,8 +530,41 @@
     gap: 16px;
     align-items: start;
   }
-  .layout.with-desk {
-    grid-template-columns: 220px minmax(0, 1fr) 21.5rem;
+  .tab-alert {
+    background: var(--gold-soft);
+    color: var(--gold-text);
+  }
+  .view-tab[aria-selected='true'] .tab-count.tab-alert {
+    background: var(--gold-soft);
+    color: var(--gold-text);
+  }
+  /* My scrims: the desk's boxes share the page width, side by side when there's room and stacked
+     full-width when not. auto-fit, so a lone box (no bookings yet) spans the whole page. */
+  .mine-view {
+    width: 100%;
+  }
+  .mine-view :global(.rc-desk) {
+    position: static;
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    align-items: stretch;
+    max-height: none;
+    overflow: visible;
+  }
+  /* Your scrims and the offers box are one size; anything longer scrolls inside its box. */
+  .mine-view :global(.rc-desk > .rc-box) {
+    height: min(70vh, 36rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  /* Stacked on a narrow screen, a short box shrinks to its content instead. */
+  @media (max-width: 54rem) {
+    .mine-view :global(.rc-desk > .rc-box) {
+      height: auto;
+      max-height: 70vh;
+    }
   }
   .filters {
     color-scheme: dark;
@@ -612,30 +682,18 @@
     margin: 0 0 10px;
   }
 
-  @media (max-width: 1180px) {
-    .layout.with-desk {
-      grid-template-columns: 220px minmax(0, 1fr);
-    }
-    /* The desk is the captain's to-do list, so it leads when the columns collapse. */
-    .layout.with-desk > :global(.rc-desk) {
-      order: -1;
-      grid-column: 1 / -1;
-      position: static;
-      max-height: none;
-    }
-  }
   @media (max-width: 820px) {
     .view-tabs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+      grid-auto-flow: column;
       width: 100%;
     }
     .view-tab {
       justify-content: center;
       padding-inline: 10px;
     }
-    .layout,
-    .layout.with-desk {
+    .layout {
       grid-template-columns: minmax(0, 1fr);
     }
     .filters {

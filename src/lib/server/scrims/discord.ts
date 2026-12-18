@@ -33,6 +33,12 @@ import {
 
 /** The text channel the bot posts in and opens private threads under. */
 export const scrimsChannelId = () => env.DISCORD_SCRIMS_CHANNEL_ID?.trim() || null
+/** Roles "Call a mod" pings in a scrim thread: DISCORD_SCRIMS_MOD_ROLE_IDS, comma-separated. */
+export const scrimModRoleIds = () =>
+  (env.DISCORD_SCRIMS_MOD_ROLE_IDS ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => /^\d{15,25}$/.test(id))
 export const scrimThreadsEnabled = () =>
   Boolean(scrimsEnabled() && discordConfig() && scrimsChannelId())
 
@@ -469,6 +475,7 @@ function view(ctx: Ctx, row: OfferRow, info: (id: string) => SideInfo): OfferThr
     requester: info(sideOf(row.request)),
     offerer: info(sideOf(row)),
     url: ctx.url,
+    modHelp: scrimModRoleIds().length > 0,
   }
 }
 

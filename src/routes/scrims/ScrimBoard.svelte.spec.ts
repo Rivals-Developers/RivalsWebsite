@@ -1,4 +1,4 @@
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { parseCentralDateTime } from '$lib/central-time'
@@ -59,7 +59,7 @@ describe('ScrimBoard view separation', () => {
     await expect.element(browseTab).toHaveAttribute('aria-selected', 'true')
     await expect.element(postTab).toHaveAttribute('aria-selected', 'false')
     expect(container.querySelector('aside[aria-label="Filters"]')).not.toBeNull()
-    expect(container.querySelector('#scrim-desk')).not.toBeNull()
+    expect(container.querySelector('#scrim-desk')).toBeNull()
     expect(container.querySelector('form[aria-label="Post your free times"]')).toBeNull()
 
     // Switch to Post your time: composer only (no filters, card list, or desk).
@@ -75,6 +75,24 @@ describe('ScrimBoard view separation', () => {
     await expect.element(browseTab).toHaveAttribute('aria-selected', 'true')
     expect(container.querySelector('form[aria-label="Post your free times"]')).toBeNull()
     expect(container.querySelector('aside[aria-label="Filters"]')).not.toBeNull()
+  })
+
+  it('shows offers and bookings in their own My scrims tab, not beside the board', async () => {
+    const { container } = render(ScrimBoard, { b: makeBoard(), art: {} })
+    const mineTab = page.getByRole('tab', { name: /My scrims/ })
+
+    await mineTab.click()
+    await expect.element(mineTab).toHaveAttribute('aria-selected', 'true')
+    expect(container.querySelector('#scrim-desk')).not.toBeNull()
+    expect(container.querySelector('#scrim-inbox')).not.toBeNull()
+    expect(container.querySelector('aside[aria-label="Filters"]')).toBeNull()
+    expect(container.querySelector('form[aria-label="Post your free times"]')).toBeNull()
+
+    // Arrow keys move between all three tabs.
+    await userEvent.keyboard('{ArrowRight}')
+    await expect
+      .element(page.getByRole('tab', { name: /Looking for a scrim/ }))
+      .toHaveAttribute('aria-selected', 'true')
   })
 })
 

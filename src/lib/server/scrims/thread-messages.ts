@@ -29,14 +29,17 @@ export function threadState(status: string, proposedAt: Date, now: Date) {
   return { state, open: state === 'pending' || state === 'accepted' }
 }
 
-export type ScrimButton = { action: 'accept' | 'decline' | 'withdraw' | 'cancel'; offerId: string }
+export type ScrimButton = {
+  action: 'accept' | 'decline' | 'withdraw' | 'cancel' | 'mod'
+  offerId: string
+}
 
 export const scrimButtonId = (action: ScrimButton['action'], offerId: string) =>
   `scrim:${action}:${offerId}`
 
 export function parseScrimButtonId(id: string): ScrimButton | null {
   const m =
-    /^scrim:(accept|decline|withdraw|cancel):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(
+    /^scrim:(accept|decline|withdraw|cancel|mod):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(
       id
     )
   return m ? { action: m[1] as ScrimButton['action'], offerId: m[2]! } : null
@@ -54,6 +57,8 @@ export type OfferThreadView = {
   offerer: SideInfo
   /** The scrim board. */
   url: string
+  /** Show "Call a mod": a moderator role is set up to ping. */
+  modHelp?: boolean
 }
 
 const unix = (d: Date) => Math.floor(+d / 1000)
@@ -113,6 +118,9 @@ export function offerPrompt(v: OfferThreadView): BotMessage {
       : v.state === 'accepted'
         ? [button(4, 'Cancel scrim', scrimButtonId('cancel', v.offerId))]
         : []
+  // While the thread is live, either side can pull a moderator in.
+  if (v.modHelp && actions.length)
+    actions.push(button(2, 'Call a mod', scrimButtonId('mod', v.offerId)))
   return {
     content:
       `${mention(v.offerer)} → ${mention(v.requester)}\n` +

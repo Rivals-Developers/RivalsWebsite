@@ -22,6 +22,7 @@ import { previewConfig, sendTestPreview } from '$lib/server/scrims/test-preview'
 import { kickScrimSync, refreshRequestAnnouncement } from '$lib/server/scrims/discord'
 import { loadStandings } from '$lib/server/leaderboard/standings'
 import { getValorantMapList } from '$lib/server/valorant/maps'
+import { findOwnOverlap, overlapMessage } from '$lib/server/scrims/overlap'
 import { loadScrimMapOptions } from '$lib/server/scrims/maps'
 import {
   personalTeam,
@@ -166,8 +167,11 @@ export const actions = {
       message: 'Too many scrim posts. Try again in a few minutes.',
     })
 
-    // The cap is checked and the row inserted under one lock, so parallel posts can't pass it.
     const v = parsed.value
+    const overlap = await findOwnOverlap(side, v.window_start, v.window_end, new Date())
+    if (overlap) return fail(409, { error: overlapMessage(overlap) })
+
+    // The cap is checked and the row inserted under one lock, so parallel posts can't pass it.
     const { error: e } = await supabaseAdmin.rpc('scrim_add_request', {
       p_team_id: side.column === 'team_id' ? side.id : null,
       p_profile_id: side.column === 'profile_id' ? side.id : null,
@@ -273,6 +277,10 @@ export const actions = {
       const { status, message } = refusal('forbidden')
       return fail(status, { error: message })
     }
+    // The request's own side: a captain's earlier pickup request is the profile's.
+    const owner = actor === side.id ? side : { ...side, column: 'profile_id' as const, id: actor }
+    const overlap = await findOwnOverlap(owner, v.window_start, v.window_end, new Date(), scrim.id)
+    if (overlap) return fail(409, { error: overlapMessage(overlap) })
     // Locks the request, checks it's still open and ours, and declines offers that no longer fit.
     const { data: declined, error: e } = await supabaseAdmin.rpc('scrim_edit_request', {
       p_request_id: scrim.id,
