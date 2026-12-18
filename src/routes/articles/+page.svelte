@@ -3,6 +3,7 @@
   import { Newspaper, Pin, PenLine } from 'lucide-svelte'
   import PageContainer from '$lib/components/PageContainer.svelte'
   import PageHeading from '$lib/components/PageHeading.svelte'
+  import EmptyState from '$lib/components/EmptyState.svelte'
   import { articleDate } from '$lib/components/articles/format-date'
   import type { PageProps } from './$types'
 
@@ -35,7 +36,16 @@
     </PageHeading>
 
     {#if !lead}
-      <div class="ar-empty">No articles have been published yet.</div>
+      <EmptyState
+        icon={Newspaper}
+        title="No articles yet"
+        text="Match recaps, previews and league news show up here once they're published."
+        mark="No articles"
+      >
+        {#snippet actions()}
+          {#if canWrite}<a href={resolve('/write')} class="is-primary">Write the first one</a>{/if}
+        {/snippet}
+      </EmptyState>
     {:else}
       <a href={resolve(`/articles/${lead.slug}`)} class="ar-lead">
         {#if lead.coverUrl}

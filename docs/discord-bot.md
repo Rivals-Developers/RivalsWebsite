@@ -204,7 +204,7 @@ A side is a team (its captains and managers, for an approved active-season team)
 ### Setup
 
 1. Create a `#scrims` text channel that players can view. Right-click it and choose **Copy Channel ID**.
-2. In the channel's **Permissions**, give the bot's role **View Channel**, **Send Messages**, **Create Private Threads**, **Send Messages in Threads**, **Manage Threads** and **Read Message History**.
+2. In the channel's **Permissions**, give the bot's role **View Channel**, **Send Messages**, **Create Private Threads**, **Send Messages in Threads**, **Manage Threads**, **Pin Messages** (to pin each thread's first message; without it the message just isn't pinned) and **Read Message History**.
 3. Set `DISCORD_SCRIMS_CHANNEL_ID` to the channel id and redeploy. Leave it unset to turn scrim posts and threads off.
 4. Optional: set `DISCORD_SCRIMS_MOD_ROLE_IDS` to your moderator role ids, comma-separated (right-click a role in **Server Settings → Roles** and choose **Copy Role ID**). Each live scrim thread then shows a **Call a mod** button that pings those roles into the thread, at most once every 10 minutes per thread. Give the roles **Manage Threads** and **View Channel** on `#scrims` so they can open private threads. In **Server Settings → Roles**, either turn on **Allow anyone to @mention this role** or make sure the bot's role has **Mention @everyone, @here, and All Roles**, or the ping won't notify anyone.
 

@@ -358,6 +358,8 @@
 }
 
 .agents-icons {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem;
@@ -942,7 +944,7 @@
 }
 
 /* Responsive */
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   /* Agents, KAST and HS% are the first to go when the row runs out of room. */
   .row-hide-sm {
     display: none;
@@ -999,7 +1001,9 @@
     font-size: 1.125rem;
   }
 
+  /* .kpi's 30% basis above would otherwise pull the pool back into the stat row. */
   .kpi-agents {
+    flex-basis: 100%;
     align-items: flex-start;
     border-bottom: 0;
   }

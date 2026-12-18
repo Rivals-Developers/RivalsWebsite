@@ -34,6 +34,7 @@ vi.mock('$lib/server/discord-events/api', () => ({
     h.log.push('editMessage')
   }),
   updateThread: vi.fn(async () => {}),
+  pinMessage: vi.fn(async () => {}),
   // The bot can create the thread but not post in it, which is the case that used to loop.
   sendMessage: vi.fn(async () => {
     h.log.push('sendMessage')

@@ -359,6 +359,7 @@
 /* Agents */
 .agents-icons {
   display: inline-flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.1875rem;
   vertical-align: middle;
@@ -411,6 +412,10 @@
   color: rgba(255, 255, 255, 0.6);
 }
 
+.agent-more-phone {
+  display: none;
+}
+
 .table-foot {
   display: flex;
   flex-wrap: wrap;
@@ -422,12 +427,8 @@
   color: rgba(255, 255, 255, 0.5);
 }
 
-.empty-text {
-  margin: 0;
-  padding: 2.5rem 1.5rem;
-  text-align: center;
-  font-size: 0.875rem;
-  color: rgba(255, 255, 255, 0.5);
+.empty-wrap {
+  padding: 1.5rem;
 }
 
 .chart-head {
@@ -496,6 +497,26 @@
 
   .stats-table td {
     height: 2.5rem;
+  }
+
+  /* One agent and a count, so the numbers aren't pushed off screen. */
+  .agent-extra,
+  .agent-more-wide {
+    display: none;
+  }
+
+  .agent-more-phone {
+    display: inline-flex;
+  }
+
+  .stats-table td.col-agents,
+  .stats-table thead th.col-agents {
+    padding-right: 0.75rem;
+  }
+
+  .stats-table td.col-agents + td,
+  .stats-table thead th.col-agents + th {
+    padding-left: 0.75rem;
   }
 
   .chart-toggle {

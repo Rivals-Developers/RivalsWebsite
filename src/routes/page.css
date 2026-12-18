@@ -95,16 +95,6 @@
   gap: 0.5rem;
 }
 
-.empty {
-  padding: 2.5rem 1rem;
-  text-align: center;
-  font-size: 0.875rem;
-  color: rgba(255, 255, 255, 0.5);
-  border-radius: 0.625rem;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(0, 0, 0, 0.15);
-}
-
 .discord-band {
   display: flex;
   align-items: center;
@@ -147,7 +137,7 @@
   background: #4752c4;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1200px) {
   .home-grid {
     grid-template-columns: minmax(0, 1fr);
   }

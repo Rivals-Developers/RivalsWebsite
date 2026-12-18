@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '$lib/supabase/admin'
 import { getTeamLogoUrl } from '$lib/server/teams/logo'
 import { loadCurrentStandings } from '$lib/server/leaderboard/standings'
+import { loadCurrentWeeklyPerformers } from '$lib/server/leaderboard/weekly-performers'
 import { cardVersion, STATIC_PAGE_META, type PageMeta } from '$lib/meta'
 
 export type { StandingsRow } from '$lib/server/leaderboard/standings'
@@ -53,7 +54,13 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
   const standings = await loadCurrentStandings()
 
   // A past season's final table has no "your team": memberships carry across seasons.
-  const myTeam = standings.archived ? null : await loadMyTeam(locals.user?.sub)
+  // Before a season's teams are in, an old membership would name last season's team.
+  const live = !standings.archived && !standings.upcoming && standings.season?.id
+  const [myTeam, weeklyPerformers] = await Promise.all([
+    live ? loadMyTeam(locals.user?.sub) : null,
+    // The running season's best players this week; none between seasons.
+    live ? loadCurrentWeeklyPerformers(standings.season!.id) : null,
+  ])
 
   // The generated standings card (/og/leaderboard.png). The `v` changes with
   // the table, so Discord fetches a fresh image.
@@ -76,7 +83,9 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
     zones: standings.zones,
     bracket: standings.bracket,
     archived: standings.archived,
+    upcoming: standings.upcoming,
     myTeam,
+    weeklyPerformers,
     viewer: { isAdmin: locals.user?.role === 'admin' },
   }
 }

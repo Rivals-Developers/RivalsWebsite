@@ -3,7 +3,11 @@
   (read-only, sign in to offer) and captains, who also get a composer above and a desk beside it.
 -->
 <script lang="ts">
+  import { scrollFade } from '$lib/actions/scroll-fade'
   import CustomSelect from '$lib/components/CustomSelect.svelte'
+  import PageHeading from '$lib/components/PageHeading.svelte'
+  import EmptyState from '$lib/components/EmptyState.svelte'
+  import { Crosshair } from 'lucide-svelte'
   import { resolve } from '$app/paths'
   import { onMount, tick, type Snippet } from 'svelte'
   import HowScrimsWork from './HowScrimsWork.svelte'
@@ -12,12 +16,13 @@
   import {
     availableBlocks,
     fitWithMine,
+    sameLeagueTeam,
     slots,
     type Offer,
     type ScrimRequest,
   } from '$lib/scrims/rules'
   import { MAX_OPEN_REQUESTS } from '$lib/scrims/input'
-  import { ctHour, fmtDay, type Art } from '$lib/scrims/format'
+  import { ctHour, fmtDay, fmtTime, type Art } from '$lib/scrims/format'
 
   let {
     requests,
@@ -42,7 +47,8 @@
     initialRequestId?: string | null
     art?: Art
     composer?: Snippet
-    desk?: Snippet
+    /** The My scrims panel; `go` switches to another tab, for its empty-state buttons. */
+    desk?: Snippet<[go: (view: 'browse' | 'post') => void]>
     /** The My scrims tab's count; `alert` when something there needs an answer. */
     deskBadge?: { n: number; alert: boolean } | null
     onOffer?: (request: ScrimRequest, when: Date, blocks: number) => void | Promise<void>
@@ -61,9 +67,11 @@
       .map((r) => {
         const starts = slots(r, now).filter((d) => availableBlocks(r, d) > 0)
         const own = r.team.id === me
-        const fits = board && !own ? fitWithMine(myWindows, r, now) : []
+        // A teammate's (or my team's) post: shown, but not ours to offer on.
+        const teammate = !own && !!board && sameLeagueTeam(r.team, board.board.me)
+        const fits = board && !own && !teammate ? fitWithMine(myWindows, r, now) : []
         const fitsFrom = starts.find((d) => fits.some((f) => d >= f.start && d < f.end)) ?? null
-        return { r, starts, own, fitsFrom, live: r.window_start <= now }
+        return { r, starts, own, teammate, fitsFrom, live: r.window_start <= now }
       })
       .filter((row) => row.starts.length || row.own)
       .sort((a, b) => +a.r.window_start - +b.r.window_start)
@@ -164,6 +172,10 @@
   const openCount = $derived(rows.filter((x) => !x.own).length)
   const liveCount = $derived(rows.filter((x) => x.live).length)
   const todayCount = $derived(rows.filter((x) => fmtDay(x.r.window_start) === today).length)
+  // A quiet today: nothing posted for it, but later days have windows. Shown as an empty Today
+  // row on top so the board still says what day it is and when the next window is.
+  const quietToday = $derived(!filtered && todayCount === 0 && shown.length > 0)
+  const nextOpen = $derived(shown[0]?.r.window_start ?? null)
 
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
   const summary = $derived(
@@ -196,40 +208,31 @@
 </script>
 
 <div class="proto board">
-  <header class="head">
-    <div>
-      <div class="title">
-        <h1>Scrim finder</h1>
-        <HowScrimsWork />
-      </div>
-      <p class="sub">
-        {#if activeView === 'post'}
-          Pick the maps you want to play (an hour each) and place your block on the calendar. Times
-          are Central.
-        {:else}
-          Open windows from league teams. Pick a start time and how many hours you want. Each offer
-          opens a private Discord thread. Times are Central.
-        {/if}
-      </p>
-    </div>
-    <div class="links">
+  <PageHeading
+    title="Scrim finder"
+    subtitle={activeView === 'post'
+      ? 'Pick the maps you want to play (an hour each) and place your block on the calendar. Times are Central.'
+      : 'Open windows from league teams. Pick a start time and how many hours you want. Each offer opens a private Discord thread. Times are Central.'}
+  >
+    {#snippet titleAside()}<HowScrimsWork />{/snippet}
+    {#snippet actions()}
       {#if !signedIn}
         <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- returnTo rides on the resolved login route -->
         <a class="btn btn-sm btn-primary" href="{resolve('/auth/login')}?returnTo=%2Fscrims"
           >Sign in</a
         >
       {/if}
-    </div>
-  </header>
+    {/snippet}
+  </PageHeading>
 
   {#if composer}
-    <div class="view-tabs" role="tablist" aria-label="Scrim finder views">
+    <div use:scrollFade class="seg-tabs view-tabs" role="tablist" aria-label="Scrim finder views">
       <button
         bind:this={tabEls.browse}
         id="scrim-tab-browse"
         type="button"
         role="tab"
-        class="view-tab"
+        class="seg-tab view-tab"
         aria-selected={activeView === 'browse'}
         aria-controls="scrim-panel-browse"
         tabindex={activeView === 'browse' ? 0 : -1}
@@ -237,14 +240,14 @@
         onkeydown={onTabKeydown}
       >
         Looking for a scrim
-        {#if openCount > 0}<span class="tab-count num">{openCount}</span>{/if}
+        {#if openCount > 0}<span class="seg-tab-count">{openCount}</span>{/if}
       </button>
       <button
         bind:this={tabEls.post}
         id="scrim-tab-post"
         type="button"
         role="tab"
-        class="view-tab"
+        class="seg-tab view-tab"
         aria-selected={activeView === 'post'}
         aria-controls="scrim-panel-post"
         tabindex={activeView === 'post' ? 0 : -1}
@@ -252,7 +255,7 @@
         onkeydown={onTabKeydown}
       >
         Post your time
-        <span class="tab-count num">{myWindows.length}/{MAX_OPEN_REQUESTS}</span>
+        <span class="seg-tab-count">{myWindows.length}/{MAX_OPEN_REQUESTS}</span>
       </button>
       {#if desk}
         <button
@@ -260,7 +263,7 @@
           id="scrim-tab-mine"
           type="button"
           role="tab"
-          class="view-tab"
+          class="seg-tab view-tab"
           aria-selected={activeView === 'mine'}
           aria-controls="scrim-panel-mine"
           tabindex={activeView === 'mine' ? 0 : -1}
@@ -268,7 +271,7 @@
           onkeydown={onTabKeydown}
         >
           My scrims
-          {#if deskBadge?.n}<span class="tab-count num" class:tab-alert={deskBadge.alert}
+          {#if deskBadge?.n}<span class="seg-tab-count" class:is-alert={deskBadge.alert}
               >{deskBadge.n}<span class="sr-only">
                 {deskBadge.alert ? 'offers waiting' : 'booked'}</span
               ></span
@@ -284,7 +287,7 @@
     </div>
   {:else if activeView === 'mine' && desk}
     <div id="scrim-panel-mine" class="mine-view" role="tabpanel" aria-labelledby="scrim-tab-mine">
-      {@render desk()}
+      {@render desk((next) => (view = next))}
     </div>
   {:else}
     <div
@@ -362,13 +365,27 @@
 
       <main class="list">
         <p class="count" aria-live="polite">{summary}</p>
+        {#if quietToday}
+          <section class="group">
+            <h2 class="feed-day is-today">
+              <span class="feed-day-today">Today</span>{today}
+              <span class="feed-day-n">0 open</span>
+            </h2>
+            <p class="quiet-day">
+              <span>Nothing posted for today yet.</span>
+              {#if nextOpen}<span class="quiet-next"
+                  >Next open: {fmtDay(nextOpen)}, {fmtTime(nextOpen)} CT</span
+                >{/if}
+            </p>
+          </section>
+        {/if}
         {#each groups as g (g.key)}
           <section class="group">
-            <h2>
-              {#if g.key === today}<span class="today">Today</span>{/if}{g.key}
-              <span class="group-n">{g.rows.length} open</span>
+            <h2 class="feed-day" class:is-today={g.key === today}>
+              {#if g.key === today}<span class="feed-day-today">Today</span>{/if}{g.key}
+              <span class="feed-day-n">{g.rows.length} open</span>
             </h2>
-            {#each g.rows as { r, starts, own, fitsFrom } (r.id)}
+            {#each g.rows as { r, starts, own, teammate, fitsFrom } (r.id)}
               <ScrimCard
                 {r}
                 {art}
@@ -378,6 +395,7 @@
                 {board}
                 {signedIn}
                 {own}
+                {teammate}
                 offered={sentByRequest?.get(r.id) ?? null}
                 target={target === r.id}
                 {onOffer}
@@ -388,26 +406,67 @@
             {/each}
           </section>
         {:else}
-          <div class="empty">
-            {#if fitsOn}
-              <p>Nothing overlaps the times you’ve posted.</p>
-              <button type="button" class="btn" onclick={() => (onlyFits = false)}
-                >Show all posts</button
-              >
-            {:else if filtered}
-              <p>No open requests match those filters.</p>
-              <button type="button" class="btn" onclick={reset}>Clear filters</button>
-            {:else}
-              <p>No open requests right now.</p>
+          {#if fitsOn}
+            <EmptyState
+              size="sm"
+              title="Nothing overlaps the times you’ve posted"
+              text="{plural(rows.length - shown.length, 'window')} hidden by this filter."
+            >
+              {#snippet actions()}
+                <button type="button" onclick={() => (onlyFits = false)}>Show all posts</button>
+              {/snippet}
+            </EmptyState>
+          {:else if filtered}
+            <EmptyState
+              size="sm"
+              title="No windows match those filters"
+              text="{plural(rows.length, 'open window')} {rows.length === 1
+                ? 'is'
+                : 'are'} hidden by your filters."
+            >
+              {#snippet actions()}
+                {#if query}<button type="button" onclick={() => (query = '')}>Clear search</button
+                  >{/if}
+                {#if day !== 'all'}<button type="button" onclick={() => (day = 'all')}
+                    >Clear day</button
+                  >{/if}
+                {#if time !== 'all'}<button type="button" onclick={() => (time = 'all')}
+                    >Clear time</button
+                  >{/if}
+                {#if map !== 'all'}<button type="button" onclick={() => (map = 'all')}
+                    >Clear map</button
+                  >{/if}
+                {#if format !== 'all'}<button type="button" onclick={() => (format = 'all')}
+                    >Clear length</button
+                  >{/if}
+                {#if onlyLive}<button type="button" onclick={() => (onlyLive = false)}
+                    >Show all times</button
+                  >{/if}
+              {/snippet}
+            </EmptyState>
+          {:else}
+            <EmptyState icon={Crosshair} title="The board is clear" mark="No scrims">
               {#if composer}
-                <button type="button" class="btn btn-primary" onclick={() => (view = 'post')}
-                  >Post your time</button
-                >
+                <p>No team has posted an open window yet. Post yours and it shows up here.</p>
+              {:else if !signedIn}
+                <p>No team has posted an open window yet. Captains can sign in to post one.</p>
               {:else}
-                <p class="muted">Sign in to post when your side is free.</p>
+                <p>No team has posted an open window yet. Check back later.</p>
               {/if}
-            {/if}
-          </div>
+              {#snippet actions()}
+                {#if composer}
+                  <button type="button" class="is-primary" onclick={() => (view = 'post')}
+                    >Post your time</button
+                  >
+                {:else if !signedIn}
+                  <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- returnTo rides on the resolved login route -->
+                  <a class="is-primary" href="{resolve('/auth/login')}?returnTo=%2Fscrims"
+                    >Sign in</a
+                  >
+                {/if}
+              {/snippet}
+            </EmptyState>
+          {/if}
         {/each}
       </main>
     </div>
@@ -419,50 +478,6 @@
     flex: 1;
     min-width: 0;
   }
-  .head {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px 20px;
-    margin-bottom: 14px;
-  }
-  .title {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  /* Same heading as the leaderboard and other sheet pages. */
-  h1 {
-    margin: 0;
-    font-size: 1.75rem;
-    font-weight: 700;
-    line-height: 1.1;
-    color: var(--text);
-  }
-  .sub {
-    max-width: 62ch;
-    margin: 0.5rem 0 0;
-    font-size: 0.8125rem;
-    line-height: 1.45;
-    color: rgba(255, 255, 255, 0.66);
-  }
-  .links {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .links > a:not(.btn) {
-    padding: 4px 8px;
-    border-radius: 5px;
-    color: var(--text-muted);
-    font-size: 13.5px;
-    text-decoration: none;
-  }
-  .links > a:not(.btn):hover {
-    background: var(--scrim-surface-raised);
-    color: #fff;
-  }
   a:focus-visible,
   button:focus-visible,
   input:focus-visible {
@@ -471,54 +486,7 @@
   }
 
   .view-tabs {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 4px;
-    margin-bottom: 16px;
-    border: 1px solid var(--scrim-border);
-    border-radius: var(--scrim-radius);
-    background: var(--scrim-surface-deep);
-  }
-  .view-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-height: 40px;
-    padding: 7px 14px;
-    border: 1px solid transparent;
-    border-radius: 7px;
-    background: transparent;
-    color: var(--text-muted);
-    font-family: var(--font-display);
-    font-size: 14.5px;
-    font-weight: 700;
-    cursor: pointer;
-    transition:
-      background-color 140ms ease,
-      border-color 140ms ease,
-      color 140ms ease;
-  }
-  .view-tab:hover {
-    color: #fff;
-    background: rgba(236, 228, 248, 0.06);
-  }
-  .view-tab[aria-selected='true'] {
-    background: var(--scrim-surface-raised);
-    border-color: var(--line-strong);
-    color: #fff;
-    box-shadow: inset 0 -2px var(--you);
-  }
-  .tab-count {
-    padding: 1px 7px;
-    border-radius: 999px;
-    background: rgba(236, 228, 248, 0.1);
-    color: var(--text-muted);
-    font-size: 12.5px;
-  }
-  .view-tab[aria-selected='true'] .tab-count {
-    background: rgba(114, 235, 212, 0.117);
-    color: var(--teal);
+    margin-bottom: 1rem;
   }
   .post-view {
     min-width: 0;
@@ -529,14 +497,6 @@
     grid-template-columns: 220px minmax(0, 1fr);
     gap: 16px;
     align-items: start;
-  }
-  .tab-alert {
-    background: var(--gold-soft);
-    color: var(--gold-text);
-  }
-  .view-tab[aria-selected='true'] .tab-count.tab-alert {
-    background: var(--gold-soft);
-    color: var(--gold-text);
   }
   /* My scrims: the desk's boxes share the page width, side by side when there's room and stacked
      full-width when not. auto-fit, so a lone box (no bookings yet) spans the whole page. */
@@ -560,7 +520,7 @@
     scrollbar-color: var(--line-strong) transparent;
   }
   /* Stacked on a narrow screen, a short box shrinks to its content instead. */
-  @media (max-width: 54rem) {
+  @media (max-width: 900px) {
     .mine-view :global(.rc-desk > .rc-box) {
       height: auto;
       max-height: 70vh;
@@ -644,45 +604,24 @@
     gap: 10px;
     margin-bottom: 22px;
   }
-  .group h2 {
-    position: sticky;
-    top: 3.5rem;
-    z-index: 2;
+  .quiet-day {
     display: flex;
-    align-items: baseline;
-    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 16px;
     margin: 0;
-    padding: 9px 14px;
-    border-radius: 5px;
-    background: rgb(25 21 43 / 92%);
-    backdrop-filter: blur(10px);
-    font-family: var(--font-display);
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--heading);
-  }
-  .today {
-    color: var(--teal);
-  }
-  .group-n {
-    margin-left: auto;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--scrim-muted);
-  }
-  .empty {
-    padding: 32px 20px;
-    border: 1px dashed var(--line);
+    padding: 12px 16px;
+    border: 1px dashed var(--line-strong);
     border-radius: var(--scrim-radius);
-    text-align: center;
+    font-size: var(--scrim-text-sm);
     color: var(--text-muted);
   }
-  .empty p {
-    margin: 0 0 10px;
+  .quiet-next {
+    font-weight: 600;
+    color: var(--teal-text);
   }
 
-  @media (max-width: 820px) {
+  @media (max-width: 900px) {
     .view-tabs {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
@@ -691,7 +630,6 @@
     }
     .view-tab {
       justify-content: center;
-      padding-inline: 10px;
     }
     .layout {
       grid-template-columns: minmax(0, 1fr);

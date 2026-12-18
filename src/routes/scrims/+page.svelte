@@ -34,7 +34,7 @@
 </svelte:head>
 
 <PageContainer>
-  <div class="page-content scrim-page scrim-shell py-6" class:scrim-shell-captain={!!b}>
+  <div class="feed-page scrim-page scrim-shell">
     {#if b}
       <ScrimBoard {b} art={data.art} mapOptions={data.mapOptions} {initialRequestId} />
     {:else}
@@ -51,13 +51,7 @@
 
 <style>
   .scrim-shell {
-    max-width: 1130px;
     display: flex;
-    padding-bottom: 3rem;
-  }
-
-  .scrim-shell-captain {
-    max-width: 1420px;
   }
 
   /* Keep the floating bug-report pill small so it never covers a card's action. */

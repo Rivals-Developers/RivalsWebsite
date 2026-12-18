@@ -1,0 +1,111 @@
+/* Empty states share one look across the site: a dashed frame reads as "nothing here yet"
+   rather than as missing content. No motion. */
+.empty-state-box {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 2.75rem 1.5rem;
+  border: 1px dashed rgba(236, 228, 248, 0.24);
+  border-radius: var(--surface-radius);
+  background: rgba(0, 0, 0, 0.15);
+  text-align: center;
+  color: var(--text-muted);
+}
+.empty-state-box.is-sm {
+  gap: 0.375rem;
+  padding: 1.5rem 1.25rem;
+}
+.empty-state-box.is-fill {
+  flex: 1;
+  justify-content: center;
+}
+
+.empty-state-box :global(.empty-state-icon) {
+  margin-bottom: 0.25rem;
+  color: var(--accent-text);
+  opacity: 0.75;
+}
+
+.empty-state-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--heading);
+}
+.is-sm .empty-state-title {
+  font-size: 1rem;
+}
+
+.empty-state-text {
+  max-width: 42ch;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.empty-state-text :global(a) {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+}
+/* Buttons and links passed as actions. Add class="is-primary" to the main one. */
+.empty-state-actions :global(:is(a, button)) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 1rem;
+  border: 1px solid rgba(236, 228, 248, 0.16);
+  border-radius: 6px;
+  background: rgba(236, 228, 248, 0.08);
+  color: var(--heading);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.empty-state-actions :global(:is(a, button).is-primary) {
+  border-color: transparent;
+  background: var(--hover);
+  color: #fff;
+}
+@media (hover: hover) {
+  .empty-state-actions :global(:is(a, button):hover) {
+    background: rgba(236, 228, 248, 0.15);
+  }
+  .empty-state-actions :global(:is(a, button).is-primary:hover) {
+    background: color-mix(in oklab, var(--hover) 82%, white);
+  }
+}
+
+/* Outlined display text bleeding off the bottom-right corner, as a watermark. */
+.empty-state-mark {
+  position: absolute;
+  right: -0.5rem;
+  bottom: -1.4rem;
+  font-family: var(--font-display);
+  font-size: 5.5rem;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(236, 228, 248, 0.08);
+  pointer-events: none;
+}
+@media (max-width: 640px) {
+  .empty-state-mark {
+    font-size: 3.5rem;
+    bottom: -0.9rem;
+  }
+}

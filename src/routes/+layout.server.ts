@@ -24,6 +24,9 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 
   return {
     user: locals.user,
+    // /account redirects to the viewer's own player page once their Riot
+    // account is linked; the header uses this to keep Account highlighted there.
+    navProfileId: viewerProfileId,
     hasActivePickem,
     activeSeasonKind,
     signupsOpen,

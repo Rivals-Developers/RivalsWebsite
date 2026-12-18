@@ -214,3 +214,38 @@ describe('checkOffer', () => {
     expect(checkOffer(r, actor, T(at), now)).toBe(why)
   })
 })
+
+describe('same league team', () => {
+  // A captain's team and one of its players on their pickup side, once teams are set.
+  const captainTeam: Team = { ...mk('team-a'), league: 'team-a' }
+  const player: Team = { ...mk('player'), league: 'team-a' }
+  const teammate: Team = { ...mk('teammate'), league: 'team-a' }
+  const outsider: Team = { ...mk('outsider'), league: 'team-b' }
+  const freeAgent: Team = { ...mk('free'), league: null }
+
+  it.each([
+    ['a player offering on their captain’s request', captainTeam, player],
+    ['the captain offering on a player’s request', player, captainTeam],
+    ['two teammates on pickup sides', player, teammate],
+  ])('refuses to book %s', (_, posterTeam, offerTeam) => {
+    const r = request({ team: posterTeam, offers: [offer('o1', '19:00', offerTeam)] })
+    expect(reason(accept(r, 'o1', posterTeam.id, now))).toBe('same-team')
+    expect(canBookOffer(r, r.offers[0], now)).toBe(false)
+  })
+
+  it.each([
+    ['another team', outsider],
+    ['a player on no team', freeAgent],
+    ['a side whose team is unknown', rival],
+  ])('still books %s', (_, offerTeam) => {
+    const r = request({ team: player, offers: [offer('o1', '19:00', offerTeam)] })
+    expect(accept(r, 'o1', 'player', now).ok).toBe(true)
+  })
+
+  it('refuses an offer on my own team’s request', () => {
+    const r = request({ team: player })
+    expect(checkOffer(r, 'captain', T('19:30'), now, undefined, 'team-a')).toBe('same-team')
+    expect(checkOffer(r, 'outsider', T('19:30'), now, undefined, 'team-b')).toBeNull()
+    expect(checkOffer(r, 'free', T('19:30'), now, undefined, null)).toBeNull()
+  })
+})

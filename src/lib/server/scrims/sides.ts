@@ -15,23 +15,72 @@ export type SideRow = { team_id: string | null; profile_id: string | null }
 /** The id of the side that owns a row; the schema guarantees exactly one of the two is set. */
 export const sideOf = (row: SideRow) => (row.team_id ?? row.profile_id)!
 
+/** The active season's id, or null between seasons. */
+async function activeSeasonId(): Promise<string | null> {
+  const { data, error: e } = await supabaseAdmin
+    .from('seasons')
+    .select('id')
+    .eq('is_active', true)
+    .maybeSingle()
+  if (e) throw error(500, 'Failed to load the season.')
+  return data?.id ?? null
+}
+
+/**
+ * The league team each player is rostered on this season (any role), by profile id. A player
+ * with no approved, active team this season is left out.
+ */
+export async function leagueTeamsOf(profileIds: string[]): Promise<Map<string, string>> {
+  const ids = [...new Set(profileIds)]
+  if (!ids.length) return new Map()
+  const [seasonId, { data: memberships, error: me }] = await Promise.all([
+    activeSeasonId(),
+    supabaseAdmin
+      .from('team_memberships')
+      .select('profile_id, team_id')
+      .in('profile_id', ids)
+      .eq('is_active', true)
+      .is('left_at', null),
+  ])
+  if (me) throw error(500, 'Failed to load team rosters.')
+  const rows = (memberships ?? []).filter(
+    (m): m is { profile_id: string; team_id: string } => !!m.profile_id && !!m.team_id
+  )
+  if (!seasonId || !rows.length) return new Map()
+  const { data: teams, error: te } = await supabaseAdmin
+    .from('teams')
+    .select('id')
+    .eq('season_id', seasonId)
+    .eq('approval_status', 'approved')
+    .neq('status', 'disbanded')
+    .in('id', [...new Set(rows.map((m) => m.team_id))])
+  if (te) throw error(500, 'Failed to load teams.')
+  const current = new Set((teams ?? []).map((t) => t.id))
+  return new Map(rows.filter((m) => current.has(m.team_id)).map((m) => [m.profile_id, m.team_id]))
+}
+
+/** The league team `side` plays for this season, or null for a player on no team. */
+export async function leagueTeamOf(side: Side): Promise<string | null> {
+  if (side.column === 'team_id') return side.id
+  return (await leagueTeamsOf([side.id])).get(side.id) ?? null
+}
+
 /** The side `profile` acts as, or null for a restricted or banned account. */
 export async function sideForProfile(profile: {
   id: string
   role?: string | null
 }): Promise<Side | null> {
   if (profile.role !== 'admin' && isRestrictedRole(profile.role)) return null
-  const [memberships, { data: season, error: se }] = await Promise.all([
+  const [memberships, seasonId] = await Promise.all([
     getActiveMemberships(profile.id),
-    supabaseAdmin.from('seasons').select('id').eq('is_active', true).maybeSingle(),
+    activeSeasonId(),
   ])
-  if (se) throw error(500, 'Failed to load the season.')
   const teamIds = memberships.filter((m) => isCaptainLike(m.role)).map((m) => m.team_id)
-  if (season && teamIds.length) {
+  if (seasonId && teamIds.length) {
     const { data: team, error: te } = await supabaseAdmin
       .from('teams')
       .select('id')
-      .eq('season_id', season.id)
+      .eq('season_id', seasonId)
       .eq('approval_status', 'approved')
       .neq('status', 'disbanded')
       .in('id', teamIds)

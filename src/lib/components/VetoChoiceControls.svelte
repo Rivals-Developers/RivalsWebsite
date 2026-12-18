@@ -219,7 +219,7 @@
     box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.45);
   }
   /* phone: pin the action to the thumb zone instead of leaving it mid-page */
-  @media (max-width: 38rem) {
+  @media (max-width: 640px) {
     .vp-actions {
       position: fixed;
       inset: auto 0.5rem calc(0.5rem + env(safe-area-inset-bottom)) 0.5rem;

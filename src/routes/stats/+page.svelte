@@ -2,6 +2,7 @@
   import { tick, untrack } from 'svelte'
   import type { PageProps } from './$types'
   import PageContainer from '$lib/components/PageContainer.svelte'
+  import EmptyState from '$lib/components/EmptyState.svelte'
   import { Search } from 'lucide-svelte'
   import { SvelteURLSearchParams } from 'svelte/reactivity'
   import { resolve } from '$app/paths'
@@ -629,7 +630,13 @@
       {/if}
 
       {#if sortedRows.length === 0}
-        <p class="empty-text">No players match the current filters.</p>
+        <div class="empty-wrap">
+          <EmptyState
+            size="sm"
+            title="No players match these filters"
+            text="Try another season, rank or search."
+          />
+        </div>
       {:else}
         <div class="stats-table-wrap">
           <table class="stats-table">
@@ -735,18 +742,30 @@
                             <span class="dash">—</span>
                           {:else}
                             <div class="agents-icons" title={agents.join(', ')}>
-                              {#each agents.slice(0, MAX_AGENT_ICONS) as agent (agent)}
+                              <!-- Phones show the top agent and a count; wider screens show up to four. -->
+                              {#each agents.slice(0, MAX_AGENT_ICONS) as agent, i (agent)}
                                 {@const url = agentIconUrl(agent)}
                                 {#if url}
-                                  <img src={url} alt={agent} class="agent-icon" />
+                                  <img
+                                    src={url}
+                                    alt={agent}
+                                    class="agent-icon"
+                                    class:agent-extra={i > 0}
+                                  />
                                 {:else}
-                                  <span class="agent-fallback">
+                                  <span class="agent-fallback" class:agent-extra={i > 0}>
                                     {agent.slice(0, 3).toUpperCase()}
                                   </span>
                                 {/if}
                               {/each}
                               {#if agents.length > MAX_AGENT_ICONS}
-                                <span class="agent-more">+{agents.length - MAX_AGENT_ICONS}</span>
+                                <span class="agent-more agent-more-wide"
+                                  >+{agents.length - MAX_AGENT_ICONS}</span
+                                >
+                              {/if}
+                              {#if agents.length > 1}
+                                <span class="agent-more agent-more-phone">+{agents.length - 1}</span
+                                >
                               {/if}
                             </div>
                           {/if}
@@ -785,7 +804,11 @@
           {#if showGraphs}
             <div class="sheet-body chart-body" id="stats-chart">
               {#if scatterPoints.length === 0}
-                <p class="empty-text">No players with ACS and KAST match the current filters.</p>
+                <EmptyState
+                  size="sm"
+                  title="Nothing to plot"
+                  text="No players with ACS and KAST match these filters."
+                />
               {:else}
                 <AcsKastScatter points={scatterPoints} highlightKey={foundPointKey} />
               {/if}

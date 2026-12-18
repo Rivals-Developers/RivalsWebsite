@@ -15,6 +15,7 @@ const DEMO_POOL = ['Ascent', 'Bind', 'Haven', 'Icebox', 'Lotus', 'Pearl', 'Split
 it('keeps captain roles distinct when their display names match', async () => {
   const data: PageData = {
     user: null,
+    navProfileId: null,
     activeSeasonKind: 'rivals',
     hasActivePickem: false,
     signupsOpen: false,

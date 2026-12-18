@@ -759,6 +759,17 @@ export type WeeklyStandingsRow = {
   group?: string | null
 }
 
+/** One line of the week's top performers: a player's best map. */
+export type WeeklyPerformerLine = {
+  name: string
+  teamTag: string | null
+  mapName: string | null
+  acs: number
+  kills: number
+  deaths: number
+  assists: number
+}
+
 /** Teams listed in the post; the rest are on the site. */
 export const WEEKLY_STANDINGS_SHOWN = 16
 
@@ -773,6 +784,19 @@ function moveLabel(move: number | null): string {
  * The Monday standings post: every team's rank, series record, map record and
  * round difference, with its movement over the week, and the standings card.
  */
+/** "**1.** Name (TAG) · 317 ACS · 21/11/5 on Ascent", one per performer. */
+function performerField(players: WeeklyPerformerLine[] | undefined) {
+  if (!players?.length) return undefined
+  const lines = players.map((p, i) => {
+    const who = p.teamTag
+      ? `${escapeMarkdown(p.name)} (${escapeMarkdown(p.teamTag)})`
+      : escapeMarkdown(p.name)
+    const map = p.mapName ? ` on ${escapeMarkdown(p.mapName)}` : ''
+    return `**${i + 1}.** ${who} · ${Math.round(p.acs)} ACS · ${p.kills}/${p.deaths}/${p.assists}${map}`
+  })
+  return [{ name: 'Top performers this week', value: truncate(lines.join('\n'), 1024) }]
+}
+
 export function weeklyStandingsPayload(input: {
   siteUrl: string
   season: string
@@ -780,6 +804,8 @@ export function weeklyStandingsPayload(input: {
   /** Standings series played over the past week. */
   seriesThisWeek: number
   imageUrl?: string | null
+  /** The week's best single-map performances, best first; left out when empty. */
+  topPerformers?: WeeklyPerformerLine[]
 }): WebhookPayload {
   const url = `${input.siteUrl}/leaderboard`
   // A season split into groups lists every group in full, or the last group
@@ -812,6 +838,7 @@ export function weeklyStandingsPayload(input: {
     url,
     color: COLORS.brand,
     description: truncate([intro, '', ...lines, '', `Full standings: ${url}`].join('\n'), 4096),
+    fields: performerField(input.topPerformers),
     image: input.imageUrl ? { url: input.imageUrl } : undefined,
     footer: { text: `${SITE_NAME} · Weekly standings` },
   })

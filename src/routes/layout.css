@@ -101,6 +101,15 @@
   --font-body: 'Barlow', system-ui, sans-serif;
 }
 
+/*
+ * Breakpoints. Media queries can't read custom properties, so these are a
+ * convention rather than variables. Use only these widths:
+ *   max-width: 640px  - phones
+ *   max-width: 900px  - tablets; the header switches to its phone menu here
+ *   max-width: 1200px - small laptops; wide multi-column layouts collapse
+ * (min-width uses 641px / 901px / 1201px.) A 480px or narrower query is fine
+ * for a small-phone tweak inside a 640px layout, never for a layout switch.
+ */
 :root {
   --background: #1a1b25;
   --secondary-background: #392061;
@@ -157,6 +166,13 @@
 
   /* Faint purple wash for hovered table and list rows. */
   --row-hover: rgba(192, 132, 252, 0.08);
+
+  /* The one card surface: sheets, list cards and side panels all sit on it,
+     so a match card, a scrim card and a match page read as the same thing. */
+  --surface: rgba(16, 6, 32, 0.32);
+  --surface-border: rgba(255, 255, 255, 0.1);
+  --surface-border-hover: rgba(192, 132, 252, 0.4);
+  --surface-radius: 0.875rem;
 }
 
 /* Keyboard focus ring. Elements that style their own :focus (the admin
@@ -188,6 +204,26 @@ body::before {
   background:
     radial-gradient(60rem 40rem at 0% 0%, rgba(232, 121, 249, 0.1), transparent 70%),
     radial-gradient(55rem 40rem at 100% 100%, rgba(94, 234, 212, 0.07), transparent 70%);
+}
+
+/*
+ * Background grid: a faint 32px grid over the whole site, strongest near the
+ * top and fading out lower down so it never sits hard behind long text.
+ * Its own layer, so the mask fades only the grid and not the glows above.
+ */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(236, 228, 248, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(236, 228, 248, 0.045) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: center top;
+  -webkit-mask-image: radial-gradient(ellipse 90% 75% at 50% 15%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 90% 75% at 50% 15%, #000 35%, transparent 100%);
 }
 
 nav {
@@ -321,10 +357,233 @@ nav {
    =========================================== */
 
 .sheet {
-  border-radius: 0.875rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(16, 6, 32, 0.32);
+  border-radius: var(--surface-radius);
+  border: 1px solid var(--surface-border);
+  background: var(--surface);
   overflow: hidden;
+}
+
+/* ===========================================
+   FEED PAGES
+   List pages (matches, scrims): same width, heading, tab strip, search box
+   and empty state, so moving between them feels like one site.
+   =========================================== */
+
+.feed-page {
+  @apply mx-auto w-full;
+  max-width: 80rem;
+  padding-block: 1.5rem 3rem;
+}
+
+/* Segmented tab strip under the page heading. */
+.seg-tabs {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.seg-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+
+.seg-tab:hover {
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.seg-tab.is-active,
+.seg-tab[aria-selected='true'] {
+  color: var(--text);
+  background: var(--accent);
+}
+
+.seg-tab.is-active:hover,
+.seg-tab[aria-selected='true']:hover {
+  background: var(--hover);
+}
+
+.seg-tab-count {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A count that needs an answer (offers waiting). */
+.seg-tab-count.is-alert {
+  opacity: 1;
+  color: var(--gold-text);
+}
+
+.feed-search {
+  width: 240px;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--text);
+  font-size: 0.8125rem;
+}
+
+.feed-search::placeholder {
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.feed-search:focus {
+  outline: none;
+  border-color: var(--hover);
+}
+
+.feed-empty {
+  padding: 3rem 1rem;
+  border-radius: var(--surface-radius);
+  border: 1px solid var(--surface-border);
+  background: var(--surface);
+  text-align: center;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.875rem;
+}
+
+/* Day label over a run of cards ("Today  Fri, Dec 18 ... 3 open"): a dark strip
+   with an accent bar on the left and its bottom-right corner cut at an angle,
+   labels in the display font. Opaque enough to stay readable while it sticks
+   under the header. The clipped corner is used here only: on buttons, cards
+   and badges it read as too much. */
+.feed-day {
+  position: sticky;
+  top: 3.5rem;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.6rem 0.85rem 0.5rem;
+  border-left: 3px solid var(--accent-text);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+  background: rgb(24 12 46 / 92%);
+  backdrop-filter: blur(10px);
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--title);
+}
+
+.feed-day-today {
+  color: var(--accent-text);
+}
+
+.feed-day-n {
+  margin-left: auto;
+  font-family: var(--font-display);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+/* Today (or this week): a teal bar, a solid TODAY chip and a teal count. */
+.feed-day.is-today {
+  border-left-color: var(--teal);
+}
+.feed-day.is-today .feed-day-today {
+  padding: 0.1rem 0.45rem;
+  border-radius: 3px;
+  background: var(--teal);
+  color: #06211c;
+}
+.feed-day.is-today .feed-day-n {
+  color: var(--teal-text);
+}
+
+/* Pulsing dot beside anything happening right now. */
+.live-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--good);
+  animation: pulse-live 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse-live {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (max-width: 640px) {
+  .feed-page {
+    padding-block: 1rem 2rem;
+  }
+
+  .seg-tabs {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .seg-tab {
+    padding: 0.4375rem 0.75rem;
+    font-size: 0.75rem;
+  }
+}
+
+/* Room under the last row of every page, so the floating "Report a bug"
+   button never covers it. Phones hide that button (it is in the menu). */
+@media (min-width: 641px) {
+  .site-main {
+    padding-bottom: 3.5rem;
+  }
+}
+
+/* Edge fades on sideways-scrolling strips (set by the scrollFade action). */
+[data-fade='end'] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+}
+
+[data-fade='start'] {
+  mask-image: linear-gradient(to left, #000 calc(100% - 2rem), transparent);
+}
+
+[data-fade='both'] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 2rem,
+    #000 calc(100% - 2rem),
+    transparent
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
 }
 
 .sheet-section {

@@ -695,7 +695,7 @@ button.seg-on:hover {
 /* ---------- Responsive ---------- */
 /* The header stacks before the rest of the page: side by side, a long team
  * name has no room beside its logo and rank below ~800px. */
-@media (max-width: 800px) {
+@media (max-width: 900px) {
   .sb-row {
     gap: 0.625rem;
     padding: 1rem 0.875rem 0.5rem;

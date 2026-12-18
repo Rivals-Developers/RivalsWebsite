@@ -489,6 +489,43 @@ describe('weeklyStandingsPayload', () => {
     expect(e.image).toEqual({ url: `${SITE}/og/leaderboard.png?v=1` })
   })
 
+  it('adds the week’s top performers as a field, and leaves it out when empty', () => {
+    const base = { siteUrl: SITE, season: 'S5', rows: [row(1, 'Alpha', 0)], seriesThisWeek: 1 }
+    const e = embed(
+      weeklyStandingsPayload({
+        ...base,
+        topPerformers: [
+          {
+            name: 'Zebra_1',
+            teamTag: 'VP',
+            mapName: 'Ascent',
+            acs: 316.6,
+            kills: 21,
+            deaths: 11,
+            assists: 5,
+          },
+          {
+            name: 'Solo',
+            teamTag: null,
+            mapName: null,
+            acs: 250,
+            kills: 18,
+            deaths: 14,
+            assists: 3,
+          },
+        ],
+      })
+    )
+    expect(e.fields).toEqual([
+      {
+        name: 'Top performers this week',
+        value:
+          '**1.** Zebra\\_1 (VP) · 317 ACS · 21/11/5 on Ascent\n**2.** Solo · 250 ACS · 18/14/3',
+      },
+    ])
+    expect(embed(weeklyStandingsPayload({ ...base, topPerformers: [] })).fields).toBeUndefined()
+  })
+
   it('caps the list and leaves out the climb when nobody moved up', () => {
     const rows = Array.from({ length: WEEKLY_STANDINGS_SHOWN + 3 }, (_, i) =>
       row(i + 1, `Team ${i + 1}`, 0)

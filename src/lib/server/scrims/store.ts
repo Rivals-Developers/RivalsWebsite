@@ -11,7 +11,7 @@ import {
   type Team,
 } from '$lib/scrims/rules'
 import { scrimThreadUrl, scrimThreadsEnabled } from './discord'
-import { sideOf, type SideRow } from './sides'
+import { leagueTeamsOf, sideOf, type SideRow } from './sides'
 
 export const REQUEST_COLUMNS =
   'id, team_id, profile_id, window_start, window_end, map_count, maps, note, time_crunch, status, accepted_offer_id'
@@ -40,16 +40,20 @@ type OfferRow = SideRow & {
   discord_thread_id: string | null
 }
 
+const profileIdsOf = (rows: SideRow[]) => [
+  ...new Set(rows.map((r) => r.profile_id).filter((id): id is string => !!id)),
+]
+
 /** Pickup sides by profile id, for every personal side among `rows`. */
 export async function loadPersonalTeams(rows: SideRow[]): Promise<Map<string, Team>> {
-  const ids = [...new Set(rows.map((r) => r.profile_id).filter((id): id is string => !!id))]
+  const ids = profileIdsOf(rows)
   if (!ids.length) return new Map()
-  const { data, error: e } = await supabaseAdmin
-    .from('profiles')
-    .select('id, display_name')
-    .in('id', ids)
+  const [{ data, error: e }, leagues] = await Promise.all([
+    supabaseAdmin.from('profiles').select('id, display_name').in('id', ids),
+    leagueTeamsOf(ids),
+  ])
   if (e) throw error(500, 'Failed to load scrim players.')
-  return new Map((data ?? []).map((p) => [p.id, personalTeam(p)]))
+  return new Map((data ?? []).map((p) => [p.id, personalTeam(p, leagues.get(p.id) ?? null)]))
 }
 
 /** A bot thread opening call times out in seconds; a claim this old without a thread failed. */
@@ -108,9 +112,7 @@ export function toScrimRequest(
   }
 }
 
-const stub = (id: string): Team => ({ id, name: '', tag: null, logo_url: null })
-
-/** A request with all its offers, for deciding a move (teams carry only their id). */
+/** A request with all its offers, for deciding a move (teams carry only their id and league). */
 export async function loadScrim(id: string): Promise<ScrimRequest> {
   if (!isUuid(id)) throw error(404, 'Scrim request not found.')
   const [{ data: row, error: e }, { data: offers, error: oe }] = await Promise.all([
@@ -119,7 +121,18 @@ export async function loadScrim(id: string): Promise<ScrimRequest> {
   ])
   if (e) throw error(500, 'Failed to load the scrim request.')
   if (oe) throw error(500, 'Failed to load the scrim offers.')
-  const request = row && toScrimRequest(row, offers ?? [], stub)
+  if (!row) throw error(404, 'Scrim request not found.')
+  const sides = [row, ...(offers ?? [])]
+  const leagues = await leagueTeamsOf(profileIdsOf(sides))
+  for (const s of sides) if (s.team_id) leagues.set(s.team_id, s.team_id)
+  const stub = (id: string): Team => ({
+    id,
+    name: '',
+    tag: null,
+    logo_url: null,
+    league: leagues.get(id) ?? null,
+  })
+  const request = toScrimRequest(row, offers ?? [], stub)
   if (!request) throw error(404, 'Scrim request not found.')
   return request
 }
@@ -173,6 +186,7 @@ const REFUSALS: Record<Refusal, [number, string]> = {
   'not-found': [404, 'This request or offer no longer exists.'],
   forbidden: [404, 'This request or offer no longer exists.'],
   'own-request': [400, "You can't offer on your own request."],
+  'same-team': [409, "You're on the same team, so you can't scrim each other."],
   unavailable: [400, 'Pick a half-hour slot inside the window.'],
 }
 export const refusal = (reason: Refusal, overrides: Partial<Record<Refusal, string>> = {}) => ({

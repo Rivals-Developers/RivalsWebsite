@@ -7,6 +7,11 @@ export type Team = {
   logo_url: string | null
   /** League place and series record; absent before the season's first results. */
   standing?: { rank: number; wins: number; losses: number } | null
+  /**
+   * The league team this side plays for this season: a league team's own id, or the team a
+   * pickup player is rostered on. Null for a player on no team; absent when not loaded.
+   */
+  league?: string | null
 }
 export type Offer = {
   id: string
@@ -50,13 +55,23 @@ export type ScrimAction =
  * A signed-in player's own pickup side, named after them. In preseason lineups are still
  * being trialled, so anyone signed in can scrim without a league team.
  */
-export const personalTeam = (profile: { id: string; display_name?: string | null }): Team => ({
+export const personalTeam = (
+  profile: { id: string; display_name?: string | null },
+  league: string | null = null
+): Team => ({
   id: profile.id,
   // Never the email: this name is shown to everyone on /scrims and in #scrims.
   name: `${profile.display_name?.trim() || 'Player'} Team`,
   tag: null,
   logo_url: null,
+  league,
 })
+
+/**
+ * Two sides that play for the same league team: a captain and one of their players, or two
+ * teammates on their pickup sides. Once teams are set they can't scrim each other.
+ */
+export const sameLeagueTeam = (a: Team, b: Team) => !!a.league && a.league === b.league
 
 /** Maps to offer when the map list can't be loaded. The real choices come from `MapOption`s. */
 export const MAP_POOL = ['Haven', 'Corrode', 'Breeze', 'Split', 'Abyss', 'Pearl', 'Bind'] as const

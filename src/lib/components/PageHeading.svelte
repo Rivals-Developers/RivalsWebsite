@@ -7,9 +7,11 @@
     subtitle?: string
     icon?: ComponentType
     actions?: Snippet
+    /** Inline beside the title, e.g. a help button. */
+    titleAside?: Snippet
   }
 
-  let { title, subtitle, icon: Icon, actions }: Props = $props()
+  let { title, subtitle, icon: Icon, actions, titleAside }: Props = $props()
 </script>
 
 <div class="page-header">
@@ -18,7 +20,14 @@
       <Icon size={32} style="color: var(--accent-text); flex-shrink: 0;" />
     {/if}
     <div class="min-w-0">
-      <h1 class="heading-title">{title}</h1>
+      {#if titleAside}
+        <div class="heading-title-row">
+          <h1 class="heading-title">{title}</h1>
+          {@render titleAside()}
+        </div>
+      {:else}
+        <h1 class="heading-title">{title}</h1>
+      {/if}
       {#if subtitle}
         <p class="heading-subtitle">{subtitle}</p>
       {/if}

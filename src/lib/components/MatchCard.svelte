@@ -1,7 +1,7 @@
 <script lang="ts">
   import TeamSeed from '$lib/components/TeamSeed.svelte'
   import { resolve } from '$app/paths'
-  import { formatMatchTime } from '$lib/format/match-time'
+  import { formatMatchClock, formatMatchTime } from '$lib/format/match-time'
 
   type CardTeam = { id?: string; name?: string; tag?: string | null; logo_url?: string | null }
 
@@ -24,9 +24,11 @@
      * start time still has a stored status of "scheduled".
      */
     live?: boolean
+    /** Show only the time: the card sits under a label that already gives the day. */
+    timeOnly?: boolean
   }
 
-  let { match, seeds = {}, live = false }: Props = $props()
+  let { match, seeds = {}, live = false, timeOnly = false }: Props = $props()
 
   const isLive = $derived(live && match.status !== 'completed' && match.status !== 'cancelled')
 
@@ -92,7 +94,9 @@
   <div class="match-meta">
     <span class="match-format">BO{match.best_of}</span>
     <span class="meta-dot">·</span>
-    <span>{formatMatchTime(match.scheduled_at)}</span>
+    <span
+      >{timeOnly ? formatMatchClock(match.scheduled_at) : formatMatchTime(match.scheduled_at)}</span
+    >
   </div>
 </a>
 

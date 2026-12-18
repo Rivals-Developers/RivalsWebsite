@@ -4,6 +4,7 @@
   import AdminEditLink from '$lib/components/AdminEditLink.svelte'
   import { Users, ChevronRight } from 'lucide-svelte'
   import TeamSeed from '$lib/components/TeamSeed.svelte'
+  import EmptyState from '$lib/components/EmptyState.svelte'
   import RankHistoryChart from '$lib/components/RankHistoryChart.svelte'
   import { resolve } from '$app/paths'
   import { formatLeftDay } from '$lib/players/roster-dates'
@@ -265,7 +266,12 @@
 
             <div class="sheet-body">
               {#if roster.length === 0}
-                <p class="empty">No active players on this roster.</p>
+                <EmptyState
+                  size="sm"
+                  icon={Users}
+                  title="No active players"
+                  text="Players show up here once they're on this team's roster."
+                />
               {:else}
                 <div class="roster-head" aria-hidden="true">
                   <span>Player</span>
@@ -380,7 +386,11 @@
             <div class="sheet-body">
               <h3 class="group">Upcoming</h3>
               {#if upcomingMatches.length === 0}
-                <p class="empty">No matches scheduled.</p>
+                <EmptyState
+                  size="sm"
+                  title="No matches scheduled"
+                  text="Upcoming matches show up here once they're set."
+                />
               {:else}
                 <div class="match-rows">
                   {#each upcomingMatches as match (match.id)}
@@ -410,7 +420,11 @@
 
               <h3 class="group">Results</h3>
               {#if matchHistory.length === 0}
-                <p class="empty">No completed matches yet.</p>
+                <EmptyState
+                  size="sm"
+                  title="No results yet"
+                  text="Finished matches show up here with their scores."
+                />
               {:else}
                 <div class="match-rows">
                   {#each shownResults as match (match.id)}

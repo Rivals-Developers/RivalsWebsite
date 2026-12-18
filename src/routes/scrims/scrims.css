@@ -28,13 +28,13 @@
   --line: rgba(236, 228, 248, 0.12);
   --line-strong: rgba(236, 228, 248, 0.24);
   /* Site surfaces (layout.css .sheet / .info-card), so the board sits in the same palette. */
-  --scrim-panel: rgba(16, 6, 32, 0.32);
-  --scrim-border: rgba(255, 255, 255, 0.1);
+  --scrim-panel: var(--surface);
+  --scrim-border: var(--surface-border);
   --scrim-muted: var(--text-muted);
   --scrim-surface: rgba(0, 0, 0, 0.15);
   --scrim-surface-raised: rgba(255, 255, 255, 0.05);
   --scrim-surface-deep: rgba(0, 0, 0, 0.3);
-  --scrim-radius: 0.875rem;
+  --scrim-radius: var(--surface-radius);
   --brand: var(--hover);
   --brand-hover: color-mix(in oklab, var(--hover) 82%, white);
   --brand-edge: var(--accent);

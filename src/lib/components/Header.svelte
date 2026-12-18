@@ -1,7 +1,7 @@
 <script lang="ts">
   import { scrimsEnabled } from '$lib/scrims/enabled'
   import { page } from '$app/stores'
-  import { invalidateAll } from '$app/navigation'
+  import { afterNavigate, invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
   import {
     Menu,
@@ -14,28 +14,35 @@
     BarChart3,
     Calendar,
     CalendarClock,
+    ChevronDown,
     HelpCircle,
     User,
-    UserCog,
     Target,
     ClipboardList,
     Award,
+    PenLine,
+    UserCog,
+    Bug,
     Search,
     Newspaper,
-    PenLine,
     Swords,
   } from 'lucide-svelte'
   import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte'
   import NotificationBell from '$lib/components/NotificationBell.svelte'
   import SearchPalette, { prefetchSearchIndex } from '$lib/components/SearchPalette.svelte'
   import { searchPalette } from '$lib/stores/search.svelte'
+  import { bugReport } from '$lib/stores/bug-report.svelte'
   import rivalsLogo from '$lib/assets/rivals_logo.webp'
 
+  const DISCORD_URL = 'https://discord.gg/JpTYg2662C'
+
   let isMobileMenuOpen = $state(false)
-  let isBrandHovered = $state(false)
+  /** Which desktop dropdown is open: a group label, 'account', or none. */
+  let openMenu = $state<string | null>(null)
+  let navEl: HTMLElement | undefined = $state()
 
   function openSearch() {
-    isMobileMenuOpen = false
+    closeMenus()
     searchPalette.open = true
   }
 
@@ -44,6 +51,7 @@
   }
 
   const user = $derived($page.data.user)
+  const navProfileId = $derived($page.data.navProfileId ?? null)
   const isAdmin = $derived(user?.role === 'admin')
   const isWriter = $derived(isAdmin || user?.role === 'writer')
   const hasActivePickem = $derived($page.data.hasActivePickem ?? false)
@@ -51,9 +59,9 @@
   // (Rulebook, FAQ, Signup) — that event hosts them elsewhere.
   const isExternalSeason = $derived($page.data.activeSeasonKind === 'external')
   // Signups for the next season can open while an external event is active, so
-  // the Signup tab follows the signup season instead.
+  // the Signup button follows the signup season instead.
   const signupsOpen = $derived($page.data.signupsOpen ?? false)
-  // The Calculator tab appears once the signup season's calculator opens
+  // The Calculator appears once the signup season's calculator opens
   // (scheduled or opened by hand on the admin Seasons tab).
   const calculatorOpen = $derived($page.data.calculatorOpen ?? false)
   // Rulebook and FAQ stay out of the nav until an admin publishes them.
@@ -84,37 +92,55 @@
     | '/write'
 
   type NavItem = { href: NavHref; label: string; icon: typeof Trophy }
+  type NavGroup = { label: string; items: NavItem[] }
 
-  /** Main navigation — rendered flat, no grouping. */
-  const navItems = $derived.by<NavItem[]>(() => [
-    { href: '/matches', label: 'Matches', icon: Calendar },
-    ...(scrimsEnabled() ? [{ href: '/scrims' as NavHref, label: 'Scrims', icon: Swords }] : []),
-    { href: '/leaderboard', label: 'Leaderboard', icon: Trophy },
-    ...(hasActivePickem ? [{ href: '/pickems' as NavHref, label: "Pick'ems", icon: Target }] : []),
-    { href: '/events', label: 'Events', icon: CalendarClock },
-    { href: '/hall-of-fame', label: 'Hall of Fame', icon: Award },
-    { href: '/stats', label: 'Stats', icon: BarChart3 },
-    ...(articlesPublished
-      ? [{ href: '/articles' as NavHref, label: 'Articles', icon: Newspaper }]
-      : []),
-    ...(calculatorOpen
-      ? [{ href: '/team-balance' as NavHref, label: 'Calculator', icon: Calculator }]
-      : []),
-    ...(isExternalSeason
-      ? []
-      : [
-          ...(rulebookPublished
-            ? [{ href: '/rulebook' as NavHref, label: 'Rulebook', icon: BookOpen }]
-            : []),
-          ...(faqPublished ? [{ href: '/faq' as NavHref, label: 'FAQ', icon: HelpCircle }] : []),
-        ]),
-    ...(isExternalSeason && !signupsOpen
-      ? []
-      : [{ href: '/signup' as NavHref, label: 'Signup', icon: ClipboardList }]),
-  ])
+  /**
+   * Main navigation. Matches stands alone; everything else sits in a group.
+   * A group with one item renders as a plain link, and an empty one is dropped.
+   */
+  const navGroups = $derived.by<NavGroup[]>(() => {
+    const compete: NavItem[] = [
+      ...(scrimsEnabled() ? [{ href: '/scrims' as NavHref, label: 'Scrims', icon: Swords }] : []),
+      ...(hasActivePickem
+        ? [{ href: '/pickems' as NavHref, label: "Pick'ems", icon: Target }]
+        : []),
+      { href: '/events', label: 'Events', icon: CalendarClock },
+      ...(calculatorOpen
+        ? [{ href: '/team-balance' as NavHref, label: 'Calculator', icon: Calculator }]
+        : []),
+    ]
+    const stats: NavItem[] = [
+      { href: '/leaderboard', label: 'Leaderboard', icon: Trophy },
+      { href: '/stats', label: 'Stats', icon: BarChart3 },
+      { href: '/hall-of-fame', label: 'Hall of Fame', icon: Award },
+    ]
+    const league: NavItem[] = [
+      ...(articlesPublished
+        ? [{ href: '/articles' as NavHref, label: 'Articles', icon: Newspaper }]
+        : []),
+      ...(!isExternalSeason && rulebookPublished
+        ? [{ href: '/rulebook' as NavHref, label: 'Rulebook', icon: BookOpen }]
+        : []),
+      ...(!isExternalSeason && faqPublished
+        ? [{ href: '/faq' as NavHref, label: 'FAQ', icon: HelpCircle }]
+        : []),
+      // While signups are closed the page still explains the next season, so it
+      // stays reachable here; once they open it moves to the Sign up button.
+      ...(!isExternalSeason && !signupsOpen
+        ? [{ href: '/signup' as NavHref, label: 'Signup', icon: ClipboardList }]
+        : []),
+    ]
+    const groups: NavGroup[] = [
+      { label: 'Matches', items: [{ href: '/matches', label: 'Matches', icon: Calendar }] },
+      { label: 'Compete', items: compete },
+      { label: 'Stats', items: stats },
+      { label: 'League', items: league },
+    ]
+    return groups.filter((group) => group.items.length > 0)
+  })
 
-  /** Icon-only items pinned to the right of the nav. */
-  const utilityItems = $derived.by<NavItem[]>(() => {
+  /** Signed-in items, gathered under the account button. */
+  const accountItems = $derived.by<NavItem[]>(() => {
     const items: NavItem[] = []
     if (user) items.push({ href: '/account', label: 'Account', icon: User })
     if (isWriter) items.push({ href: '/write', label: 'Write', icon: PenLine })
@@ -122,229 +148,347 @@
     return items
   })
 
-  /** Mobile menu shows everything in one list. */
-  const mobileItems = $derived([...navItems, ...utilityItems])
+  const accountName = $derived(user?.discord_username || user?.name || 'Account')
 
   function handleLogin() {
     window.location.href = '/auth/login'
   }
 
   async function handleLogout() {
+    closeMenus()
     await window.fetch('/auth/logout')
     await invalidateAll()
   }
 
   function isPathActive(href: string) {
     const path = $page.url.pathname
-    if (href === '/matches') return path.startsWith('/matches')
-    if (href === '/pickems') return path.startsWith('/pickems')
-    if (href === '/events') return path.startsWith('/events')
-    if (href === '/articles') return path.startsWith('/articles')
-    if (href === '/write') return path.startsWith('/write')
-    return path === href
+    if (href === '/') return path === '/'
+    // A linked account's /account redirects to its own player page.
+    if (href === '/account' && navProfileId && path === `/players/${navProfileId}`) return true
+    return path === href || path.startsWith(`${href}/`)
   }
 
-  function toggleMobileMenu() {
-    isMobileMenuOpen = !isMobileMenuOpen
+  function isGroupActive(group: NavGroup) {
+    return group.items.some((item) => isPathActive(item.href))
   }
 
-  function closeMobileMenu() {
+  function toggleMenu(name: string) {
+    openMenu = openMenu === name ? null : name
+  }
+
+  function closeMenus() {
+    openMenu = null
     isMobileMenuOpen = false
   }
+
+  function onWindowClick(event: MouseEvent) {
+    if (openMenu && navEl && !navEl.contains(event.target as Node)) openMenu = null
+  }
+
+  function onWindowKeydown(event: KeyboardEvent) {
+    if (event.key === 'Escape' && (openMenu || isMobileMenuOpen)) closeMenus()
+  }
+
+  // Any navigation (a link, the back button) closes whatever is open.
+  afterNavigate(() => closeMenus())
+
+  // Keep the page behind the phone menu from scrolling while it is open.
+  $effect(() => {
+    if (!isMobileMenuOpen) return
+    const root = document.documentElement
+    const previous = root.style.overflow
+    root.style.overflow = 'hidden'
+    root.dataset.menuOpen = ''
+    return () => {
+      root.style.overflow = previous
+      delete root.dataset.menuOpen
+    }
+  })
 </script>
 
-<nav class="site-nav">
+<svelte:window onclick={onWindowClick} onkeydown={onWindowKeydown} />
+
+<nav class="site-nav" bind:this={navEl}>
   <div class="nav-inner">
-    <!-- Brand -->
-    <a
-      href={resolve('/')}
-      class="brand"
-      onmouseenter={() => (isBrandHovered = true)}
-      onmouseleave={() => (isBrandHovered = false)}
-    >
+    <a href={resolve('/')} class="brand">
       <img src={rivalsLogo} alt="Rivals logo" class="brand-logo" />
-      <span class="brand-name" style={isBrandHovered ? 'color: var(--accent-text);' : ''}
-        >Rivals</span
-      >
+      <span class="brand-name">Rivals</span>
     </a>
 
     <!-- Desktop navigation -->
-    <div class="desktop-nav">
-      <ul class="nav-links">
-        {#each navItems as item (item.href)}
-          <li>
+    <ul class="nav-links">
+      {#each navGroups as group (group.label)}
+        <li class="nav-item">
+          {#if group.items.length === 1}
+            {@const item = group.items[0]}
             <a
               href={resolve(item.href)}
               class="nav-link"
               class:nav-link-active={isPathActive(item.href)}
+              aria-current={isPathActive(item.href) ? 'page' : undefined}
             >
               {item.label}
             </a>
-          </li>
-        {/each}
-      </ul>
-
-      <div class="nav-utility">
-        <button
-          type="button"
-          class="icon-btn"
-          title="Search (Ctrl K)"
-          aria-label="Search players and teams"
-          onclick={openSearch}
-          onmouseenter={warmSearch}
-          onfocus={warmSearch}
-        >
-          <Search class="h-5 w-5" />
-        </button>
-
-        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-        <a
-          href="https://discord.gg/JpTYg2662C"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="icon-btn"
-          title="Discord"
-          aria-label="Discord"
-        >
-          <DiscordIcon size={19} />
-        </a>
-
-        {#if user}
-          <NotificationBell initialUnread={unreadNotifications} initialAdminQueue={adminQueue} />
-        {/if}
-
-        {#each utilityItems as item (item.href)}
-          {@const Icon = item.icon}
+          {:else}
+            <button
+              type="button"
+              class="nav-link nav-trigger"
+              class:nav-link-active={isGroupActive(group)}
+              class:nav-trigger-open={openMenu === group.label}
+              aria-expanded={openMenu === group.label}
+              aria-haspopup="true"
+              onclick={() => toggleMenu(group.label)}
+            >
+              {group.label}
+              <ChevronDown class="nav-chevron h-3.5 w-3.5" />
+            </button>
+            {#if openMenu === group.label}
+              <ul class="dropdown">
+                {#each group.items as item (item.href)}
+                  {@const Icon = item.icon}
+                  <li>
+                    <a
+                      href={resolve(item.href)}
+                      class="dropdown-link"
+                      class:dropdown-link-active={isPathActive(item.href)}
+                      aria-current={isPathActive(item.href) ? 'page' : undefined}
+                    >
+                      <Icon class="h-4 w-4" />
+                      <span>{item.label}</span>
+                    </a>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          {/if}
+        </li>
+      {/each}
+      {#if signupsOpen}
+        <li class="nav-item">
           <a
-            href={resolve(item.href)}
-            class="icon-btn"
-            class:icon-btn-active={isPathActive(item.href)}
-            title={item.label}
-            aria-label={item.label}
+            href={resolve('/signup')}
+            class="nav-link"
+            class:nav-link-active={isPathActive('/signup')}
+            aria-current={isPathActive('/signup') ? 'page' : undefined}
           >
-            <Icon class="h-5 w-5" />
+            Signup
           </a>
-        {/each}
+        </li>
+      {/if}
+    </ul>
 
-        {#if user}
-          <button
-            type="button"
-            class="icon-btn icon-btn-auth"
-            title="Logout"
-            aria-label="Logout"
-            onclick={handleLogout}
-          >
-            <LogOut class="h-5 w-5" />
-          </button>
-        {:else}
-          <button
-            type="button"
-            class="icon-btn icon-btn-auth"
-            title="Login"
-            aria-label="Login"
-            onclick={handleLogin}
-          >
-            <LogIn class="h-5 w-5" />
-          </button>
-        {/if}
-      </div>
-    </div>
-
-    <!-- Mobile cluster: search and the bell (when signed in) sit beside the menu toggle. -->
-    <div class="mobile-bell">
+    <div class="nav-utility">
       <button
         type="button"
         class="icon-btn"
+        title="Search (Ctrl K)"
         aria-label="Search players and teams"
         onclick={openSearch}
+        onmouseenter={warmSearch}
+        onfocus={warmSearch}
         ontouchstart={warmSearch}
       >
         <Search class="h-5 w-5" />
       </button>
+
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+      <a
+        href={DISCORD_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="icon-btn desktop-only"
+        title="Discord"
+        aria-label="Discord"
+      >
+        <DiscordIcon size={19} />
+      </a>
+
       {#if user}
         <NotificationBell initialUnread={unreadNotifications} initialAdminQueue={adminQueue} />
+
+        <div class="nav-item desktop-only">
+          <button
+            type="button"
+            class="account-btn"
+            class:account-btn-active={accountItems.some((item) => isPathActive(item.href))}
+            aria-label="Account menu"
+            aria-expanded={openMenu === 'account'}
+            aria-haspopup="true"
+            onclick={() => toggleMenu('account')}
+          >
+            {#if user.picture}
+              <img src={user.picture} alt="" class="account-avatar" referrerpolicy="no-referrer" />
+            {:else}
+              <User class="h-5 w-5" />
+            {/if}
+          </button>
+          {#if openMenu === 'account'}
+            <ul class="dropdown dropdown-right">
+              <li class="dropdown-heading">{accountName}</li>
+              {#each accountItems as item (item.href)}
+                {@const Icon = item.icon}
+                <li>
+                  <a
+                    href={resolve(item.href)}
+                    class="dropdown-link"
+                    class:dropdown-link-active={isPathActive(item.href)}
+                  >
+                    <Icon class="h-4 w-4" />
+                    <span>{item.label}</span>
+                  </a>
+                </li>
+              {/each}
+              <li class="dropdown-divider" role="separator"></li>
+              <li>
+                <button type="button" class="dropdown-link" onclick={handleLogout}>
+                  <LogOut class="h-4 w-4" />
+                  <span>Log out</span>
+                </button>
+              </li>
+            </ul>
+          {/if}
+        </div>
+      {:else}
+        <button
+          type="button"
+          class="signin-btn desktop-only"
+          title="Sign in"
+          aria-label="Sign in"
+          onclick={handleLogin}
+        >
+          <LogIn class="h-4 w-4" />
+          <span class="signin-label">Sign in</span>
+        </button>
+      {/if}
+
+      <button
+        type="button"
+        class="icon-btn mobile-menu-toggle"
+        aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
+        aria-expanded={isMobileMenuOpen}
+        aria-controls="mobile-menu"
+        onclick={() => {
+          openMenu = null
+          isMobileMenuOpen = !isMobileMenuOpen
+        }}
+      >
+        {#if isMobileMenuOpen}
+          <X class="h-6 w-6" />
+        {:else}
+          <Menu class="h-6 w-6" />
+        {/if}
+      </button>
+    </div>
+  </div>
+</nav>
+
+<!-- Phone menu: a panel that slides over the page, below the sticky header. -->
+{#if isMobileMenuOpen}
+  <button
+    type="button"
+    class="mobile-backdrop"
+    aria-label="Close menu"
+    tabindex="-1"
+    onclick={closeMenus}
+  ></button>
+  <div id="mobile-menu" class="mobile-panel" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="mobile-account">
+      {#if user}
+        <div class="mobile-account-head">
+          {#if user.picture}
+            <img src={user.picture} alt="" class="account-avatar" referrerpolicy="no-referrer" />
+          {:else}
+            <span class="mobile-account-icon"><User class="h-5 w-5" /></span>
+          {/if}
+          <span class="mobile-account-name">{accountName}</span>
+        </div>
+        <ul class="mobile-list">
+          {#each accountItems as item (item.href)}
+            {@const Icon = item.icon}
+            <li>
+              <a
+                href={resolve(item.href)}
+                class="mobile-link"
+                class:mobile-link-active={isPathActive(item.href)}
+              >
+                <Icon class="h-5 w-5" />
+                <span>{item.label}</span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <button type="button" class="mobile-cta" onclick={handleLogin}>
+          <LogIn class="h-5 w-5" />
+          <span>Sign in</span>
+        </button>
+      {/if}
+      {#if signupsOpen}
+        <a href={resolve('/signup')} class="mobile-cta mobile-cta-signup">
+          <ClipboardList class="h-5 w-5" />
+          <span>Sign up for the season</span>
+        </a>
       {/if}
     </div>
 
-    <!-- Mobile menu button -->
-    <button
-      type="button"
-      class="mobile-menu-toggle"
-      aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
-      onclick={toggleMobileMenu}
-    >
-      {#if isMobileMenuOpen}
-        <X class="h-6 w-6" />
-      {:else}
-        <Menu class="h-6 w-6" />
-      {/if}
-    </button>
-  </div>
+    {#each navGroups as group (group.label)}
+      <section class="mobile-group">
+        {#if group.items.length > 1}
+          <h2 class="mobile-group-heading">{group.label}</h2>
+        {/if}
+        <ul class="mobile-list">
+          {#each group.items as item (item.href)}
+            {@const Icon = item.icon}
+            <li>
+              <a
+                href={resolve(item.href)}
+                class="mobile-link"
+                class:mobile-link-active={isPathActive(item.href)}
+                aria-current={isPathActive(item.href) ? 'page' : undefined}
+              >
+                <Icon class="h-5 w-5" />
+                <span>{item.label}</span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/each}
 
-  <!-- Mobile menu -->
-  {#if isMobileMenuOpen}
-    <div class="mobile-menu-panel">
+    <section class="mobile-group">
       <ul class="mobile-list">
-        {#each mobileItems as item (item.href)}
-          {@const Icon = item.icon}
-          <li>
-            <a
-              href={resolve(item.href)}
-              class="mobile-link"
-              class:mobile-link-active={isPathActive(item.href)}
-              onclick={closeMobileMenu}
-            >
-              <Icon class="h-5 w-5" />
-              <span>{item.label}</span>
-            </a>
-          </li>
-        {/each}
-
         <li>
           <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-          <a
-            href="https://discord.gg/JpTYg2662C"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="mobile-link"
-            onclick={closeMobileMenu}
-          >
+          <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" class="mobile-link">
             <DiscordIcon size={19} />
             <span>Discord</span>
           </a>
         </li>
-
         <li>
-          {#if user}
-            <button
-              type="button"
-              class="mobile-link mobile-link-auth"
-              onclick={() => {
-                closeMobileMenu()
-                handleLogout()
-              }}
-            >
-              <LogOut class="h-5 w-5" />
-              <span>Logout</span>
-            </button>
-          {:else}
-            <button
-              type="button"
-              class="mobile-link mobile-link-auth"
-              onclick={() => {
-                closeMobileMenu()
-                handleLogin()
-              }}
-            >
-              <LogIn class="h-5 w-5" />
-              <span>Login</span>
-            </button>
-          {/if}
+          <button
+            type="button"
+            class="mobile-link"
+            onclick={() => {
+              closeMenus()
+              bugReport.open = true
+            }}
+          >
+            <Bug class="h-5 w-5" />
+            <span>Report a bug</span>
+          </button>
         </li>
+        {#if user}
+          <li>
+            <button type="button" class="mobile-link" onclick={handleLogout}>
+              <LogOut class="h-5 w-5" />
+              <span>Log out</span>
+            </button>
+          </li>
+        {/if}
       </ul>
-    </div>
-  {/if}
-</nav>
+    </section>
+  </div>
+{/if}
 
 <SearchPalette bind:open={searchPalette.open} />
 

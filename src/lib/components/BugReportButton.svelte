@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Bug, X } from 'lucide-svelte'
   import { page } from '$app/stores'
+  import { bugReport } from '$lib/stores/bug-report.svelte'
 
   interface Props {
     /** Whether a viewer is signed in — bug reports require an account. */
@@ -10,7 +11,6 @@
 
   let { signedIn, inline = false }: Props = $props()
 
-  let open = $state(false)
   let description = $state('')
   let busy = $state(false)
   let notice = $state<string | null>(null)
@@ -18,15 +18,20 @@
   let textarea = $state<HTMLTextAreaElement | null>(null)
 
   function openForm() {
-    open = true
-    notice = null
-    // Focus the textarea once the panel is in the DOM.
-    queueMicrotask(() => textarea?.focus())
+    bugReport.open = true
   }
 
   function closeForm() {
-    open = false
+    bugReport.open = false
   }
+
+  // Opened from here or from the phone menu: reset the notice and focus the
+  // textarea once the panel is in the DOM.
+  $effect(() => {
+    if (!bugReport.open) return
+    notice = null
+    queueMicrotask(() => textarea?.focus())
+  })
 
   function onKeydown(event: KeyboardEvent) {
     if (event.key === 'Escape') closeForm()
@@ -85,7 +90,7 @@
   <span class="bug-fab-label">Report a bug</span>
 </button>
 
-{#if open}
+{#if bugReport.open}
   <!-- Backdrop -->
   <div
     class="bug-backdrop"

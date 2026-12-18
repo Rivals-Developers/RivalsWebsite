@@ -191,28 +191,6 @@
     }
   }
 
-  /** Deal the unassigned teams into the groups, smallest group first. */
-  async function fillGroups() {
-    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch map
-    const counts = new Map(groups.map((g) => [g, 0]))
-    for (const row of data.standings?.rows ?? []) {
-      if (row.group) counts.set(row.group, (counts.get(row.group) ?? 0) + 1)
-    }
-    const assignments: Record<string, string> = {}
-    for (const row of data.standings?.rows ?? []) {
-      if (row.group) continue
-      const [smallest] = [...counts.entries()].sort((a, b) => a[1] - b[1])
-      assignments[row.team_id] = smallest[0]
-      counts.set(smallest[0], smallest[1] + 1)
-    }
-    savingGroups = true
-    try {
-      await patchGroups({ assignments }, 'Unassigned teams split across the groups.')
-    } finally {
-      savingGroups = false
-    }
-  }
-
   /** Table columns: Rank, Team, [Group], Points, Series, Maps, RD, Correction, edit. */
   const colCount = $derived(8 + (groups.length ? 1 : 0))
 
@@ -342,7 +320,8 @@
               <p class="admin-hint">
                 {#if groups.length}
                   Each group has its own table on the leaderboard and ranks start at 1 in each. Pick
-                  a team's group in the table below.
+                  a team's group in the table below once the group selection is done; teams are
+                  never placed automatically.
                   {#if unassignedCount > 0}
                     {unassignedCount} team{unassignedCount === 1 ? ' has' : 's have'} no group yet.
                   {/if}
@@ -354,17 +333,6 @@
             </div>
             {#if !groupDraft}
               <div class="flex flex-shrink-0 flex-wrap gap-2">
-                {#if groups.length && unassignedCount > 0}
-                  <button
-                    type="button"
-                    class="admin-btn admin-btn-neutral"
-                    disabled={savingGroups}
-                    onclick={fillGroups}
-                    title="Spread the teams with no group evenly across the groups"
-                  >
-                    Auto-fill unassigned
-                  </button>
-                {/if}
                 <button
                   type="button"
                   class="admin-btn admin-btn-neutral"

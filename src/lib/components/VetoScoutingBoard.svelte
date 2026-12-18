@@ -488,7 +488,7 @@
     }
   }
 
-  @media (max-width: 38rem),
+  @media (max-width: 640px),
     (max-width: 60rem) and (max-height: 28rem) and (orientation: landscape) {
     .scouting-board > .scouting-pool {
       grid-row: auto;
