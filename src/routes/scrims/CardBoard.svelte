@@ -3,6 +3,7 @@
   (read-only, sign in to offer) and captains, who also get a composer above and a desk beside it.
 -->
 <script lang="ts">
+  import CustomSelect from '$lib/components/CustomSelect.svelte'
   import { resolve } from '$app/paths'
   import { onMount, tick, type Snippet } from 'svelte'
   import { CalendarPlus, Search } from 'lucide-svelte'
@@ -194,9 +195,6 @@
       </p>
     </div>
     <div class="links">
-      <a href="https://discord.gg/JpTYg2662C" target="_blank" rel="noopener noreferrer"
-        >League Discord</a
-      >
       {#if !signedIn}
         <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- returnTo rides on the resolved login route -->
         <a class="btn btn-sm btn-primary" href="{resolve('/auth/login')}?returnTo=%2Fscrims"
@@ -259,22 +257,51 @@
         {#if filtered}<button type="button" class="reset" onclick={reset}>Reset filters</button
           >{/if}
         <input type="search" aria-label="Search" placeholder="Team or map" bind:value={query} />
-        <select aria-label="Day" bind:value={day}>
-          <option value="all">All days</option>
-          {#each days as d (d)}<option value={d}>{d === today ? `Today (${d})` : d}</option>{/each}
-        </select>
-        <select aria-label="Start time (CT)" bind:value={time}>
-          <option value="all">Any start time</option>
-          {#each hours as h (h)}<option value={h}>{hourLabel(h)}</option>{/each}
-        </select>
-        <select aria-label="Map" bind:value={map}>
-          <option value="all">Any map</option>
-          {#each mapNames as m (m)}<option value={m}>{m}</option>{/each}
-        </select>
-        <select aria-label="Format" bind:value={format}>
-          <option value="all">Any length</option>
-          {#each formats as n (n)}<option value={n}>{n} {n === 1 ? 'map' : 'maps'}</option>{/each}
-        </select>
+        <!-- The site's own dropdown, as on the admin and player pages. -->
+        <div class="filter-field" aria-label="Day">
+          <CustomSelect
+            compact
+            bind:value={day}
+            options={[
+              { value: 'all', label: 'All days' },
+              ...days.map((d) => ({ value: d, label: d === today ? `Today (${d})` : d })),
+            ]}
+          />
+        </div>
+        <div class="filter-field" aria-label="Start time (CT)">
+          <CustomSelect
+            compact
+            bind:value={time}
+            options={[
+              { value: 'all', label: 'Any start time' },
+              ...hours.map((h) => ({ value: String(h), label: hourLabel(h) })),
+            ]}
+          />
+        </div>
+        <div class="filter-field" aria-label="Map">
+          <CustomSelect
+            compact
+            searchable={false}
+            bind:value={map}
+            options={[
+              { value: 'all', label: 'Any map' },
+              ...mapNames.map((m) => ({ value: m, label: m })),
+            ]}
+          />
+        </div>
+        <div class="filter-field" aria-label="Format">
+          <CustomSelect
+            compact
+            bind:value={format}
+            options={[
+              { value: 'all', label: 'Any length' },
+              ...formats.map((n) => ({
+                value: String(n),
+                label: `${n} ${n === 1 ? 'map' : 'maps'}`,
+              })),
+            ]}
+          />
+        </div>
         <label class="check"><input type="checkbox" bind:checked={onlyLive} />Happening now</label>
         {#if board}
           <label class="check"
@@ -351,21 +378,20 @@
     align-items: center;
     gap: 6px;
   }
+  /* Same heading as the leaderboard and other sheet pages. */
   h1 {
     margin: 0;
-    font-family: var(--font-display);
-    font-size: clamp(30px, 3vw, 40px);
+    font-size: 1.75rem;
     font-weight: 700;
-    letter-spacing: -0.035em;
     line-height: 1.1;
-    color: #fff;
+    color: var(--text);
   }
   .sub {
     max-width: 62ch;
-    margin: 6px 0 0;
-    font-size: 15px;
+    margin: 0.5rem 0 0;
+    font-size: 0.8125rem;
     line-height: 1.45;
-    color: #d9cfea;
+    color: rgba(255, 255, 255, 0.66);
   }
   .links {
     display: flex;
@@ -375,18 +401,17 @@
   .links > a:not(.btn) {
     padding: 4px 8px;
     border-radius: 5px;
-    color: #c5bbda;
+    color: var(--text-muted);
     font-size: 13.5px;
     text-decoration: none;
   }
   .links > a:not(.btn):hover {
-    background: #2b2440;
+    background: var(--scrim-surface-raised);
     color: #fff;
   }
   a:focus-visible,
   button:focus-visible,
-  input:focus-visible,
-  select:focus-visible {
+  input:focus-visible {
     outline: 2px solid #fff;
     outline-offset: 2px;
   }
@@ -398,8 +423,8 @@
     padding: 4px;
     margin-bottom: 16px;
     border: 1px solid var(--scrim-border);
-    border-radius: 10px;
-    background: #1a172a;
+    border-radius: var(--scrim-radius);
+    background: var(--scrim-surface-deep);
   }
   .view-tab {
     display: inline-flex;
@@ -410,7 +435,7 @@
     border: 1px solid transparent;
     border-radius: 7px;
     background: transparent;
-    color: #c5bbda;
+    color: var(--text-muted);
     font-family: var(--font-display);
     font-size: 14.5px;
     font-weight: 700;
@@ -425,8 +450,8 @@
     background: rgba(236, 228, 248, 0.06);
   }
   .view-tab[aria-selected='true'] {
-    background: #352d52;
-    border-color: #6b5a97;
+    background: var(--scrim-surface-raised);
+    border-color: var(--line-strong);
     color: #fff;
     box-shadow: inset 0 -2px var(--you);
   }
@@ -434,12 +459,12 @@
     padding: 1px 7px;
     border-radius: 999px;
     background: rgba(236, 228, 248, 0.1);
-    color: #d9cfea;
+    color: var(--text-muted);
     font-size: 12.5px;
   }
   .view-tab[aria-selected='true'] .tab-count {
-    background: rgba(114, 235, 212, 0.18);
-    color: #72ebd4;
+    background: rgba(114, 235, 212, 0.117);
+    color: var(--teal);
   }
   .post-view {
     min-width: 0;
@@ -463,7 +488,7 @@
     gap: 12px;
     padding: 14px;
     border: 1px solid var(--scrim-border);
-    border-radius: 10px;
+    border-radius: var(--scrim-radius);
     background: var(--scrim-panel);
   }
   .reset {
@@ -480,13 +505,12 @@
   .reset:hover {
     color: #fff;
   }
-  .filters input:not([type='checkbox']),
-  .filters select {
+  .filters input:not([type='checkbox']) {
     width: 100%;
     min-height: 40px;
     font-size: max(0.9375rem, 1em);
     font-weight: 500;
-    color: #f6f1ff;
+    color: var(--heading);
   }
   .filters input::placeholder {
     color: var(--scrim-muted);
@@ -497,7 +521,7 @@
     gap: 8px;
     font-size: 14px;
     font-weight: 600;
-    color: #d9cfea;
+    color: var(--text-muted);
     cursor: pointer;
   }
   .check input {
@@ -507,7 +531,7 @@
     border: 0;
     appearance: auto;
     background: none;
-    accent-color: #72ebd4;
+    accent-color: var(--teal);
   }
 
   .list {
@@ -539,24 +563,24 @@
     font-family: var(--font-display);
     font-size: 18px;
     font-weight: 700;
-    color: #f6f1ff;
+    color: var(--heading);
   }
   .today {
-    color: #72ebd4;
+    color: var(--teal);
   }
   .group-n {
     margin-left: auto;
-    font-family: var(--font-body);
+    font-family: inherit;
     font-size: 13px;
     font-weight: 500;
     color: var(--scrim-muted);
   }
   .empty {
     padding: 32px 20px;
-    border: 1px dashed #54486b;
-    border-radius: 10px;
+    border: 1px dashed var(--line);
+    border-radius: var(--scrim-radius);
     text-align: center;
-    color: #d9cfea;
+    color: var(--text-muted);
   }
   .empty p {
     margin: 0 0 10px;

@@ -215,6 +215,7 @@ vi.mock('$app/environment', () => ({
 const discord = vi.hoisted(() => ({ kickScrimSync: vi.fn() }))
 vi.mock('$lib/server/scrims/discord', () => ({
   kickScrimSync: discord.kickScrimSync,
+  refreshRequestAnnouncement: async () => undefined,
   scrimThreadUrl: () => null,
   scrimThreadsEnabled: () => false,
 }))
@@ -383,6 +384,7 @@ type Action =
   | 'withdraw'
   | 'withdrawOffer'
   | 'cancel'
+  | 'edit'
 const ALL_ACTIONS: Action[] = [
   'post',
   'offer',
@@ -392,6 +394,7 @@ const ALL_ACTIONS: Action[] = [
   'withdraw',
   'withdrawOffer',
   'cancel',
+  'edit',
 ]
 
 /** Call an action as `who` (a profile id, or null for signed out) with form fields. */
@@ -483,12 +486,8 @@ describe('post: validation rejects bad input before writing', () => {
       { window_start: iso('08:00'), window_end: iso('09:00') },
       'The window is already over.',
     ],
-    ['a map count of 6', { map_count: '6' }, 'Choose 1 to 5 maps.'],
-    [
-      'an unknown map',
-      { map_count: '1', maps: ['Not A Map'] },
-      'Choose maps from the current map pool.',
-    ],
+    ['a map count of 11', { map_count: '11' }, 'Choose 1 to 10 maps.'],
+    ['an unknown map', { map_count: '1', maps: ['Not A Map'] }, 'Choose maps from the map list.'],
     [
       'a note over 500 characters',
       { note: 'x'.repeat(501) },
@@ -500,11 +499,12 @@ describe('post: validation rejects bad input before writing', () => {
     expect(writes()).toHaveLength(0)
   })
 
-  it('refuses a fourth open request for the team, with no insert', async () => {
-    // r-open and r-soon are already open; two more reach the cap of three.
+  it('refuses a seventh open request for the team, with no insert', async () => {
+    // r-open and r-soon are already open; four more reach the cap of six.
     state.tables.scrim_requests.push(
-      request('team-a', { id: '00000000-0000-4000-8000-000000000011' }),
-      request('team-a', { id: '00000000-0000-4000-8000-000000000012' })
+      ...[11, 12, 13, 14].map((n) =>
+        request('team-a', { id: `00000000-0000-4000-8000-0000000000${n}` })
+      )
     )
     const result = await outcome(() => call('post', validPost()))
     expect(result).toMatchObject({ status: 400 })
@@ -782,6 +782,48 @@ describe('decline and withdrawOffer: only the right team may move an offer', () 
     ).toEqual({
       status: 404,
     })
+  })
+})
+
+describe('edit: only the poster changes an open request', () => {
+  const R1 = '00000000-0000-4000-8000-000000000001'
+  const edit = (over: Record<string, string | string[]> = {}) =>
+    validPost({ request_id: R1, map_count: '2', maps: ['Haven'], note: 'Later?', ...over })
+
+  it('refuses another team editing the request, without calling the edit RPC', async () => {
+    expect(await outcome(() => call('edit', edit(), 'p-cap-b'))).toMatchObject({ status: 404 })
+    expect(fake.state.rpcCalls).toHaveLength(0)
+  })
+
+  it('refuses bad input before the RPC', async () => {
+    expect(await outcome(() => call('edit', edit({ map_count: '11' })))).toMatchObject({
+      status: 400,
+      error: 'Choose 1 to 10 maps.',
+    })
+    expect(fake.state.rpcCalls).toHaveLength(0)
+  })
+
+  it('saves through the locked edit RPC as the poster’s side, reporting declined offers', async () => {
+    fake.state.rpcResult = { data: 2, error: null }
+    expect(await call('edit', edit())).toEqual({ edited: true, declined: 2 })
+    expect(fake.state.rpcCalls).toEqual([
+      {
+        name: 'scrim_edit_request',
+        args: expect.objectContaining({
+          p_request_id: R1,
+          p_side: 'team-a',
+          p_map_count: 2,
+          p_maps: ['Haven'],
+          p_note: 'Later?',
+          p_time_crunch: null,
+        }),
+      },
+    ])
+  })
+
+  it('answers 409 when the request booked or closed while editing', async () => {
+    fake.state.rpcResult = { data: null, error: { message: 'scrim_conflict' } }
+    expect(await outcome(() => call('edit', edit()))).toMatchObject({ status: 409 })
   })
 })
 

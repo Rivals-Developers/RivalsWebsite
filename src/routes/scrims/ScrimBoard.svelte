@@ -11,11 +11,15 @@
   import TeamBadge from './TeamBadge.svelte'
   import CardBoard from './CardBoard.svelte'
   import QuickPost from './QuickPost.svelte'
+  import EditRequest from './EditRequest.svelte'
+  import { MAX_OPEN_REQUESTS } from '$lib/scrims/input'
   import {
     SCRIM_THREAD_WINDOW_MS,
     type Offer,
     type ScrimRequest,
     type ScrimAction,
+    type MapOption,
+    FALLBACK_MAP_OPTIONS,
     slots,
   } from '$lib/scrims/rules'
   import { canBookOffer, canCancelScrim } from '$lib/scrims/lifecycle'
@@ -36,10 +40,13 @@
   let {
     b,
     art,
+    mapOptions = FALLBACK_MAP_OPTIONS,
     initialRequestId = null,
-  }: { b: Board; art: Art; initialRequestId?: string | null } = $props()
+  }: { b: Board; art: Art; mapOptions?: MapOption[]; initialRequestId?: string | null } = $props()
 
   let now = $state(new Date())
+  let editor = $state<EditRequest>()
+  const editMine = (r: ScrimRequest) => editor?.open(r)
   let actionDialog = $state<HTMLDialogElement>()
   let action = $state.raw<ScrimAction>()
   let notice = $state('')
@@ -504,7 +511,9 @@
     {/if}
 
     {#if postLimit}
-      <p class="muted rc-limit-note">3 of 3 requests open. Withdraw one to post again.</p>
+      <p class="muted rc-limit-note">
+        {MAX_OPEN_REQUESTS} of {MAX_OPEN_REQUESTS} requests open. Withdraw one to post again.
+      </p>
     {/if}
     {#if b.board.draftsBlocked}
       <p class="muted rc-limit-note">
@@ -569,7 +578,7 @@
     {/if}
 
     {#if mine.length}
-      <h3 class="rc-section">Your requests ({mine.length} of 3)</h3>
+      <h3 class="rc-section">Your requests ({mine.length} of {MAX_OPEN_REQUESTS})</h3>
       {#each mine as r (r.id)}
         {@const pending = r.offers.filter((offer) => canBookOffer(r, offer, now)).length}
         <div class="rc-line">
@@ -582,6 +591,15 @@
             </p>
             {#if r.note}<p class="rc-note">{r.note}</p>{/if}
           </div>
+          <button
+            type="button"
+            class="btn btn-sm btn-ghost"
+            onclick={() => editMine(r)}
+            disabled={!!b.board.pending}
+            >Edit<span class="sr-only">
+              request {fmtWindow(r.window_start, r.window_end)}</span
+            ></button
+          >
           <button
             type="button"
             class="btn btn-sm btn-ghost btn-danger"
@@ -672,7 +690,14 @@
     desk={deskPanel}
   >
     {#snippet composer()}
-      <QuickPost {b} {now} {onPosted} onWithdrawMine={withdrawMine} />
+      <QuickPost
+        {b}
+        {now}
+        {mapOptions}
+        {onPosted}
+        onWithdrawMine={withdrawMine}
+        onEditMine={editMine}
+      />
     {/snippet}
   </CardBoard>
 
@@ -804,3 +829,5 @@
     {/if}
   </dialog>
 </div>
+
+<EditRequest bind:this={editor} {b} {mapOptions} />

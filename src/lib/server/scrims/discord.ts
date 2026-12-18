@@ -208,6 +208,44 @@ async function announceRequests(ctx: Ctx) {
   })
 }
 
+/**
+ * Rewrite a request's #scrims post after the poster edits it. Never throws. A request not yet
+ * announced needs nothing: the next sync posts it with the new details.
+ */
+export async function refreshRequestAnnouncement(requestId: string, origin: string): Promise<void> {
+  const config = discordConfig()
+  const channelId = scrimsChannelId()
+  if (!config || !channelId || !scrimThreadsEnabled()) return
+  try {
+    const { data: row, error } = await supabaseAdmin
+      .from('scrim_requests')
+      .select(
+        'id, team_id, profile_id, window_start, window_end, map_count, maps, note, status, discord_message_id'
+      )
+      .eq('id', requestId)
+      .maybeSingle()
+    if (error) throw new Error(error.message)
+    if (!row?.discord_message_id || row.status !== 'open') return
+    const info = await loadSideInfo([row])
+    await editMessage(
+      config,
+      channelId,
+      row.discord_message_id,
+      requestAnnouncement({
+        side: info(sideOf(row)),
+        windowStart: new Date(row.window_start),
+        windowEnd: new Date(row.window_end),
+        mapCount: row.map_count,
+        maps: row.maps ?? [],
+        note: row.note ?? '',
+        url: `${siteOrigin(origin)}/scrims`,
+      })
+    )
+  } catch (err) {
+    console.warn('Scrim announcement edit failed:', (err as Error).message)
+  }
+}
+
 /** A request that's booked, withdrawn or past its window comes off #scrims. */
 async function takeDownAnnouncements(ctx: Ctx) {
   const rows = (check(

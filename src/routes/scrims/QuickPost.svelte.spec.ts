@@ -29,24 +29,23 @@ function makeBoard(overrides: Partial<Board> = {}) {
 describe('QuickPost calendar composer', () => {
   const now = parseCentralDateTime('2026-12-16T16:30')! // Wed Dec 16, 4:30 PM CT
 
-  it('replaces day, map count, and start-time inputs with map picker + calendar ghost placement', async () => {
+  it('sets the block length from the map count, not from how many maps are picked', async () => {
     const { board, post } = makeBoard()
     const onPosted = vi.fn()
     const { container } = render(QuickPost, { b: board, now, onPosted })
 
     // Old inputs are gone.
     expect(container.querySelector('select')).toBeNull()
-    expect(container.querySelector('[aria-label="Maps to play"]')).toBeNull()
     expect(container.querySelector('[aria-label="Start times, Central"]')).toBeNull()
 
-    // Pick 1 concrete map + 1 wildcard = 2-hour block.
+    // Two maps to play, with Haven named and the other open.
     await page.getByRole('button', { name: 'Haven', exact: true }).click()
-    await page.getByRole('button', { name: /Any map/ }).click()
+    await page.getByRole('button', { name: 'One map more' }).click()
     await expect.element(page.getByText('2 maps (2h)')).toBeVisible()
 
     // Hovering Thu Dec 17 at 7 PM renders the ghost block before placement.
     const cell = page.getByRole('button', {
-      name: /Place 2-map block \(Haven · Any|Place 2-map block \(Haven \+ 1 any.*Thu, Dec 17, 7–9 PM CT/,
+      name: /Place 2-map block \(Haven \+ 1 any\) on Thu, Dec 17, 7–9 PM CT/,
     })
     await cell.hover()
 
@@ -73,15 +72,38 @@ describe('QuickPost calendar composer', () => {
     expect(onPosted).toHaveBeenCalledWith(1)
   })
 
-  it('supports multiple wildcards and removing a placed block before submitting', async () => {
+  it('posts one map chosen from several picked maps', async () => {
+    const { board, post } = makeBoard()
+    render(QuickPost, { b: board, now, onPosted: vi.fn() })
+
+    for (const m of ['Haven', 'Bind', 'Split'])
+      await page.getByRole('button', { name: m, exact: true }).click()
+    await expect.element(page.getByText('1 map (1h)')).toBeVisible()
+
+    await page
+      .getByRole('button', {
+        name: /Place 1-map block \(1 of Haven \/ Bind \/ Split\) on Thu, Dec 17, 7–8 PM CT/,
+      })
+      .click()
+    await page.getByRole('button', { name: 'Post 1 window' }).click()
+
+    expect(post).toHaveBeenCalledWith({
+      start: parseCentralDateTime('2026-12-17T19:00')!,
+      end: parseCentralDateTime('2026-12-17T20:00')!,
+      map_count: 1,
+      maps: ['Haven', 'Bind', 'Split'],
+      note: '',
+      time_crunch: '',
+    })
+  })
+
+  it('places an any-map block and removes a placed block before submitting', async () => {
     const { board, post } = makeBoard()
     const onPosted = vi.fn()
     const { container } = render(QuickPost, { b: board, now, onPosted })
 
-    // Pick 2 wildcards ("Any map ×2") -> 2-hour any-map block.
-    const anyBtn = page.getByRole('button', { name: /^Any map/ })
-    await anyBtn.click()
-    await anyBtn.click()
+    // No maps picked means any map; two maps to play makes a 2-hour block.
+    await page.getByRole('button', { name: 'One map more' }).click()
     await expect.element(page.getByText('2 maps (2h)')).toBeVisible()
 
     // Place on Fri Dec 18 8–10 PM, then remove it via the block's remove button.

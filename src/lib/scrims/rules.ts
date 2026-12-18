@@ -58,7 +58,11 @@ export const personalTeam = (profile: { id: string; display_name?: string | null
   logo_url: null,
 })
 
+/** Maps to offer when the map list can't be loaded. The real choices come from `MapOption`s. */
 export const MAP_POOL = ['Haven', 'Corrode', 'Breeze', 'Split', 'Abyss', 'Pearl', 'Bind'] as const
+/** A map a request may ask for; `inPool` is false for maps outside the season's current pool. */
+export type MapOption = { name: string; inPool: boolean }
+export const FALLBACK_MAP_OPTIONS: MapOption[] = MAP_POOL.map((name) => ({ name, inPool: true }))
 export const SCRIM_THREAD_WINDOW_MS = 6 * 3_600_000
 export const blockEnd = (start: Date, count: number) => new Date(+start + count * 3_600_000)
 export const availableBlocks = (r: ScrimRequest, start: Date) =>

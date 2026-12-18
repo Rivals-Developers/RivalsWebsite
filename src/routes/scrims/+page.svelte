@@ -10,6 +10,7 @@
   import { createBoard } from './board.svelte'
   import PublicBoard from './PublicBoard.svelte'
   import ScrimBoard from './ScrimBoard.svelte'
+  import PageContainer from '$lib/components/PageContainer.svelte'
 
   let { data } = $props()
   // Created once so drafts and focus survive reloads; server data replaces its state after each action.
@@ -32,33 +33,27 @@
   <title>Scrim finder</title>
 </svelte:head>
 
-<div class="scrim-page scrim-shell" class:scrim-shell-captain={!!b}>
-  {#if b}
-    <ScrimBoard {b} art={data.art} {initialRequestId} />
-  {:else}
-    <PublicBoard
-      requests={data.publicRequests}
-      art={data.art}
-      signedIn={data.signedIn}
-      now={pageNow}
-      {initialRequestId}
-    />
-  {/if}
-</div>
+<PageContainer>
+  <div class="page-content scrim-page scrim-shell py-6" class:scrim-shell-captain={!!b}>
+    {#if b}
+      <ScrimBoard {b} art={data.art} mapOptions={data.mapOptions} {initialRequestId} />
+    {:else}
+      <PublicBoard
+        requests={data.publicRequests}
+        art={data.art}
+        signedIn={data.signedIn}
+        now={pageNow}
+        {initialRequestId}
+      />
+    {/if}
+  </div>
+</PageContainer>
 
 <style>
-  :global(body:has(.scrim-shell)) {
-    background: linear-gradient(145deg, #30204e, #171528 65%);
-  }
-
   .scrim-shell {
     max-width: 1130px;
-    width: 100%;
-    margin: 0 auto;
-    padding: 18px clamp(8px, 2vw, 24px) 48px;
     display: flex;
-    font-family: var(--font-body);
-    font-synthesis: none;
+    padding-bottom: 3rem;
   }
 
   .scrim-shell-captain {

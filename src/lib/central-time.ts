@@ -64,6 +64,13 @@ const CLOCK = new Intl.DateTimeFormat('sv-SE', {
   timeStyle: 'short',
 })
 
+/** `date` as a Central wall-clock `YYYY-MM-DDTHH:MM`, the value a datetime-local input takes. */
+export function centralInputValue(date: Date): string {
+  const c = centralClock(date)
+  const p2 = (n: number) => String(n).padStart(2, '0')
+  return `${c.year}-${p2(c.month)}-${p2(c.day)}T${p2(c.hour)}:${p2(c.minute)}`
+}
+
 export function parseCentralDateTime(value: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value)
   if (!match) return null

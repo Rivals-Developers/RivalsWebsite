@@ -1,7 +1,9 @@
 // Form parsing for the scrim server actions. Pure, so it is unit-tested.
 import { MAP_POOL } from './rules'
 
-export const MAX_OPEN_REQUESTS = 3
+export const MAX_OPEN_REQUESTS = 6
+/** Maps a request can ask for, and hours an offer can take (one map an hour). */
+export const MAX_MAPS = 10
 export const MAX_WINDOW_MS = 12 * 3_600_000
 export const MAX_ADVANCE_MS = 14 * 86_400_000
 const MAX_NOTE = 500
@@ -15,9 +17,11 @@ const date = (form: FormData, key: string) => {
   return Number.isNaN(+d) ? null : d
 }
 
+/** `allowedMaps`: every map a request may ask for, in the season pool or not. */
 export function parsePost(
   form: FormData,
-  now: Date
+  now: Date,
+  allowedMaps: readonly string[] = MAP_POOL
 ): Parsed<{
   window_start: Date
   window_end: Date
@@ -37,13 +41,13 @@ export function parsePost(
   if (+window_start - +now > MAX_ADVANCE_MS)
     return { ok: false, error: 'Post requests within the next 14 days.' }
   const map_count = Number(text(form, 'map_count'))
-  if (!Number.isInteger(map_count) || map_count < 1 || map_count > 5)
-    return { ok: false, error: 'Choose 1 to 5 maps.' }
+  if (!Number.isInteger(map_count) || map_count < 1 || map_count > MAX_MAPS)
+    return { ok: false, error: `Choose 1 to ${MAX_MAPS} maps.` }
   const maps = form.getAll('maps').map(String)
-  if (maps.some((m) => !(MAP_POOL as readonly string[]).includes(m)))
-    return { ok: false, error: 'Choose maps from the current map pool.' }
-  if (new Set(maps).size !== maps.length || maps.length > map_count)
-    return { ok: false, error: 'Choose at most one map for each map to play.' }
+  if (maps.some((m) => !allowedMaps.includes(m)))
+    return { ok: false, error: 'Choose maps from the map list.' }
+  // More maps than map_count is allowed: they're the choices the scrim's maps come from.
+  if (new Set(maps).size !== maps.length) return { ok: false, error: 'Choose each map once.' }
   const note = text(form, 'note')
   if (note.length > MAX_NOTE)
     return { ok: false, error: 'Keep the note to 500 characters or fewer.' }
@@ -51,6 +55,14 @@ export function parsePost(
   if (time_crunch.length > MAX_CRUNCH)
     return { ok: false, error: 'Keep the time crunch note to 200 characters or fewer.' }
   return { ok: true, value: { window_start, window_end, map_count, maps, note, time_crunch } }
+}
+
+/** An edit is a full repost of an open request's fields, plus which request it is. */
+export function parseEdit(form: FormData, now: Date, allowedMaps: readonly string[] = MAP_POOL) {
+  const request_id = text(form, 'request_id')
+  if (!request_id) return { ok: false, error: 'Choose a request to edit.' } as const
+  const parsed = parsePost(form, now, allowedMaps)
+  return parsed.ok ? ({ ok: true, value: { ...parsed.value, request_id } } as const) : parsed
 }
 
 export function parseOffer(
@@ -65,8 +77,8 @@ export function parseOffer(
   const block_count = form.has('block_count') ? Number(text(form, 'block_count')) : undefined
   if (
     block_count !== undefined &&
-    (!Number.isInteger(block_count) || block_count < 1 || block_count > 5)
+    (!Number.isInteger(block_count) || block_count < 1 || block_count > MAX_MAPS)
   )
-    return { ok: false, error: 'Choose 1 to 5 hours.' }
+    return { ok: false, error: `Choose 1 to ${MAX_MAPS} hours.` }
   return { ok: true, value: { request_id, proposed_at, block_count, note } }
 }

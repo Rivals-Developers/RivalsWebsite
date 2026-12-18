@@ -87,7 +87,7 @@
     padding: 1.5rem;
     border-radius: 0;
     border: 1px solid var(--line-strong);
-    background: #131022;
+    background: var(--scrim-surface-deep);
     color: var(--text-muted);
     font-size: var(--scrim-text-sm);
     box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);

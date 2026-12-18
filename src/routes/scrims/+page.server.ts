@@ -5,7 +5,7 @@ import { error, fail, type Actions } from '@sveltejs/kit'
 import { requireProfile } from '$lib/server/auth/profile'
 import { enforceRateLimit } from '$lib/server/rate-limit'
 import { supabaseAdmin } from '$lib/supabase/admin'
-import { MAX_OPEN_REQUESTS, parseOffer, parsePost } from '$lib/scrims/input'
+import { MAX_OPEN_REQUESTS, parseEdit, parseOffer, parsePost } from '$lib/scrims/input'
 import * as lifecycle from '$lib/scrims/lifecycle'
 import {
   loadPersonalTeams,
@@ -16,12 +16,13 @@ import {
   toScrimRequest,
 } from '$lib/server/scrims/store'
 import { sideForProfile, sideOf, type Side, type SideRow } from '$lib/server/scrims/sides'
-import { makeMove, type Move } from '$lib/server/scrims/moves'
+import { actorFor, makeMove, type Move } from '$lib/server/scrims/moves'
 import { inBackground } from '$lib/server/discord/announce'
 import { previewConfig, sendTestPreview } from '$lib/server/scrims/test-preview'
-import { kickScrimSync } from '$lib/server/scrims/discord'
+import { kickScrimSync, refreshRequestAnnouncement } from '$lib/server/scrims/discord'
 import { loadStandings } from '$lib/server/leaderboard/standings'
 import { getValorantMapList } from '$lib/server/valorant/maps'
+import { loadScrimMapOptions } from '$lib/server/scrims/maps'
 import {
   personalTeam,
   SCRIM_THREAD_WINDOW_MS,
@@ -58,11 +59,13 @@ export const load = async ({ locals }) => {
     return {
       art,
       board: null,
+      mapOptions: [],
       signedIn: !!locals.user,
       publicRequests: await loadPublicRequests(teams),
     }
   const me = side.column === 'team_id' ? teamOrUnknown(teams, side.id) : personalTeam(profile)
-  return { art, board: await loadBoard(side, me, teams), signedIn: true, publicRequests: [] }
+  const [board, mapOptions] = await Promise.all([loadBoard(side, me, teams), loadScrimMapOptions()])
+  return { art, board, mapOptions, signedIn: true, publicRequests: [] }
 }
 
 const teamOrUnknown = (teams: Map<string, Team>, id: string): Team =>
@@ -153,7 +156,8 @@ export const actions = {
   post: async ({ request, locals, url }) => {
     if (!scrimsEnabled()) throw error(404)
     const side = await requireSide(locals.user)
-    const parsed = parsePost(await request.formData(), new Date())
+    const allowedMaps = (await loadScrimMapOptions()).map((m) => m.name)
+    const parsed = parsePost(await request.formData(), new Date(), allowedMaps)
     if (!parsed.ok) return fail(400, { error: parsed.error })
 
     await enforceRateLimit(`scrim-post:${side.profileId}`, {
@@ -247,6 +251,47 @@ export const actions = {
       )
     } else kickScrimSync(url.origin)
     return { offered: true }
+  },
+
+  edit: async ({ request, locals, url }) => {
+    if (!scrimsEnabled()) throw error(404)
+    const side = await requireSide(locals.user)
+    const allowedMaps = (await loadScrimMapOptions()).map((m) => m.name)
+    const parsed = parseEdit(await request.formData(), new Date(), allowedMaps)
+    if (!parsed.ok) return fail(400, { error: parsed.error })
+    const v = parsed.value
+
+    await enforceRateLimit(`scrim-post:${side.profileId}`, {
+      limit: 10,
+      windowMs: 10 * 60_000,
+      message: 'Too many scrim changes. Try again in a few minutes.',
+    })
+
+    const scrim = await loadScrim(v.request_id)
+    const actor = actorFor(side, scrim)
+    if (scrim.team.id !== actor) {
+      const { status, message } = refusal('forbidden')
+      return fail(status, { error: message })
+    }
+    // Locks the request, checks it's still open and ours, and declines offers that no longer fit.
+    const { data: declined, error: e } = await supabaseAdmin.rpc('scrim_edit_request', {
+      p_request_id: scrim.id,
+      p_side: actor,
+      p_window_start: v.window_start.toISOString(),
+      p_window_end: v.window_end.toISOString(),
+      p_map_count: v.map_count,
+      p_maps: v.maps,
+      p_note: v.note || null,
+      p_time_crunch: v.time_crunch || null,
+    })
+    if (e?.message?.includes('scrim_conflict')) {
+      const closed = refusal('closed')
+      return fail(closed.status, { error: closed.message })
+    }
+    if (e) throw error(500, 'Failed to save the scrim request.')
+    inBackground('scrim announcement', () => refreshRequestAnnouncement(scrim.id, url.origin))
+    kickScrimSync(url.origin)
+    return { edited: true, declined: Number(declined ?? 0) }
   },
 
   withdraw: async (event) => {

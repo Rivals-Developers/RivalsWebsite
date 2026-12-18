@@ -141,6 +141,11 @@
     {/if}
   </div>
 
+  {#if r.maps.length > r.map_count}
+    <p class="map-choice">
+      {r.map_count === 1 ? 'One map' : `${r.map_count} maps`}, chosen from {r.maps.length}:
+    </p>
+  {/if}
   <div class="maps">
     {#if r.maps.length}
       {#each r.maps as m (m)}
@@ -280,18 +285,20 @@
 <style>
   /* Schedule-board card: the window is the headline, so it gets its own column. */
   .card {
-    --stripe: #54486b;
+    --stripe: var(--line);
     display: grid;
-    grid-template-columns: 150px minmax(0, 1fr) auto;
+    /* The team name keeps room; a long row of actions wraps instead of squeezing it. */
+    grid-template-columns: 150px minmax(10rem, 1fr) minmax(0, max-content);
+    container: scrim-card / inline-size;
     column-gap: 18px;
     padding: 16px 18px 16px 0;
     border: 1px solid var(--scrim-border);
-    border-radius: 10px;
+    border-radius: var(--scrim-radius);
     background: linear-gradient(
       90deg,
-      #19172a 0 149px,
+      var(--scrim-surface-deep) 0 149px,
       var(--scrim-border) 149px 150px,
-      #28243e 150px
+      var(--scrim-panel) 150px
     );
     box-shadow:
       inset 3px 0 0 var(--stripe),
@@ -306,23 +313,49 @@
   .card > .head {
     grid-column: 2;
   }
+  /* One card among many: its action is a tint, so a full board isn't a wall of solid buttons. */
+  .foot .btn-primary {
+    border: 1px solid var(--pick-border);
+    background: var(--brand-soft);
+    box-shadow: none;
+    color: var(--heading);
+  }
+  @media (hover: hover) {
+    .foot .btn-primary:hover {
+      background: var(--pick-bg);
+      color: #fff;
+    }
+  }
   .card > .foot {
     grid-column: 3;
     grid-row: 1;
     align-self: center;
+    justify-content: flex-end;
     margin-top: 0;
+  }
+  /* A narrow card (the board between its filters and desk) puts its actions under the name. */
+  @container scrim-card (max-width: 36rem) {
+    .card > .head {
+      grid-column: 2 / -1;
+    }
+    .card > .foot {
+      grid-column: 2 / -1;
+      grid-row: auto;
+      justify-content: flex-start;
+      margin-top: 12px;
+    }
   }
   @media (hover: hover) {
     .card:hover {
-      border-color: #54486b;
+      border-color: var(--line);
     }
   }
   .card.live {
-    --stripe: #72ebd4;
-    border-color: rgba(114, 235, 212, 0.35);
+    --stripe: var(--teal);
+    border-color: rgba(114, 235, 212, 0.227);
   }
   .card.own {
-    --stripe: #a78bfa;
+    --stripe: var(--accent-text);
   }
   .when-col {
     grid-column: 1;
@@ -337,11 +370,11 @@
     font-family: var(--font-display);
     font-size: 25px;
     line-height: 1.05;
-    color: #f6f1ff;
+    color: var(--heading);
     white-space: nowrap;
   }
   .live .t-start {
-    color: #b7fff3;
+    color: var(--teal-text);
   }
   .t-end {
     font-size: 13px;
@@ -350,7 +383,7 @@
   .t-end b {
     font-family: var(--font-display);
     font-weight: 700;
-    color: #d9cfea;
+    color: var(--text-muted);
   }
   .t-local {
     margin-top: 4px;
@@ -358,21 +391,23 @@
     color: var(--scrim-muted);
   }
   .card.own {
-    background: linear-gradient(90deg, #231d3d 0 150px, #2a2348 150px);
-    border-color: #6b5a97;
+    background: linear-gradient(90deg, var(--scrim-surface-deep) 0 150px, var(--scrim-panel) 150px);
+    border-color: var(--line-strong);
   }
   .card.target {
-    outline: 2px solid #bcacff;
+    outline: 2px solid var(--accent-text);
     outline-offset: 2px;
   }
   .head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 6px 10px;
   }
+  /* Room for the name before the badge; when tight, the badge drops below it. */
   .who {
     min-width: 0;
-    flex: 1;
+    flex: 1 1 7rem;
   }
   h3 {
     margin: 0;
@@ -380,7 +415,7 @@
     font-size: 19px;
     font-weight: 700;
     line-height: 1.2;
-    color: #f6f1ff;
+    color: var(--heading);
     overflow-wrap: anywhere;
   }
   .you,
@@ -389,7 +424,7 @@
     color: var(--scrim-muted);
   }
   .you {
-    font-family: var(--font-body);
+    font-family: inherit;
     font-size: 13px;
     font-weight: 500;
   }
@@ -406,12 +441,20 @@
     white-space: nowrap;
   }
   .badge.live {
-    background: rgba(114, 235, 212, 0.14);
-    color: #b7fff3;
+    background: rgba(114, 235, 212, 0.091);
+    color: var(--teal-text);
   }
   .badge.own {
     background: rgba(141, 107, 242, 0.24);
-    color: #eadfff;
+    color: var(--heading);
+  }
+  .map-choice {
+    margin: 10px 0 0;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+  .map-choice + .maps {
+    margin-top: 6px;
   }
   .maps {
     display: flex;
@@ -425,7 +468,7 @@
     align-items: center;
     margin: 0;
     padding: 5px 10px;
-    background: #34304e;
+    background: var(--scrim-surface-raised);
     border-radius: 4px;
     font-family: var(--font-display);
     font-size: 14px;
@@ -465,17 +508,17 @@
     top: 0;
     font-size: 36px;
     font-weight: 700;
-    color: #8276ac;
+    color: var(--line-strong);
     z-index: -1;
   }
   .crunch {
     margin: 6px 0 0;
     padding: 6px 10px;
-    border-left: 3px solid #fcd34d;
+    border-left: 3px solid var(--gold);
     border-radius: 4px;
     background: rgb(252 211 77 / 0.12);
     font-size: 14px;
-    color: #fde68a;
+    color: var(--gold-text);
   }
   .note {
     margin: 4px 0 0;
@@ -498,7 +541,7 @@
     display: grid;
     grid-template-columns: 76px minmax(0, 1fr);
     align-items: baseline;
-    color: #d9cfea;
+    color: var(--text-muted);
   }
   .chips span {
     line-height: 32px;
@@ -511,10 +554,10 @@
   .chip {
     min-height: 38px;
     padding: 6px 11px;
-    border: 1px solid #54486b;
+    border: 1px solid var(--line);
     border-radius: 6px;
-    background: #19172a;
-    color: #d9cfea;
+    background: var(--scrim-surface-deep);
+    color: var(--text-muted);
     font-family: var(--font-display);
     font-size: 14px;
     font-weight: 700;
@@ -525,13 +568,13 @@
       border-color 140ms ease;
   }
   .chip:hover {
-    border-color: #8d7bb8;
+    border-color: var(--accent-text);
     color: #fff;
   }
   .chip[aria-pressed='true'] {
-    background: #72ebd4;
-    border-color: #72ebd4;
-    color: #0f2522;
+    background: var(--pick-bg);
+    border-color: var(--pick-border);
+    color: #fff;
   }
   .chip:focus-visible,
   .offer input:focus-visible {
@@ -554,7 +597,7 @@
     font-size: 13px;
   }
   .hint.ok {
-    color: #72ebd4;
+    color: var(--teal);
     font-weight: 600;
   }
   .actions {
@@ -584,7 +627,7 @@
     width: 100%;
     font-size: 13px;
     font-weight: 600;
-    color: #72ebd4;
+    color: var(--teal);
   }
   .offer input {
     flex: 1 1 220px;
@@ -594,17 +637,17 @@
     width: 100%;
     margin: 6px 0 0;
     font-size: 13px;
-    color: var(--gold-text, #fcd34d);
+    color: var(--gold-text, var(--gold));
   }
 
   @media (max-width: 640px) {
     .card {
       grid-template-columns: minmax(0, 1fr);
       padding: 0 12px 12px;
-      background: #28243e;
+      background: var(--scrim-surface-raised);
     }
     .card.own {
-      background: #2a2348;
+      background: var(--scrim-surface-raised);
     }
     .card > :is(*, .head, .foot) {
       grid-column: 1;
@@ -621,8 +664,8 @@
       gap: 4px 8px;
       margin: 0 -12px 12px;
       padding: 10px 12px;
-      border-radius: 10px 10px 0 0;
-      background: #1e1a2f;
+      border-radius: var(--scrim-radius) var(--scrim-radius) 0 0;
+      background: var(--scrim-surface);
     }
     .t-start {
       font-size: 20px;

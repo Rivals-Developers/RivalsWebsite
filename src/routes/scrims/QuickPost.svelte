@@ -4,11 +4,10 @@
   Capacity is the 3-open cap, so the calendar stops you before the server would.
 -->
 <script lang="ts">
-  import { Clock, MessageSquare, Plus, X } from 'lucide-svelte'
+  import { Clock, MessageSquare, Minus, Plus, X } from 'lucide-svelte'
   import { parseCentralDateTime } from '$lib/central-time'
   import { LEAGUE_TIME_ZONE } from '$lib/meta'
   import {
-    ANY_MAP,
     CALENDAR_HOURS,
     CALENDAR_START_HOUR,
     MAX_BLOCK_MAPS,
@@ -17,7 +16,7 @@
     clipToDayTrack,
     formatHourRange,
     formatHourShort,
-    formatSlotsSummary,
+    formatMapsSummary,
     nowTrackRow,
     resolveGhostPlacement,
     slotDate,
@@ -26,19 +25,23 @@
   } from '$lib/scrims/composer'
   import { fmtDay, fmtWindow, formatLabel } from '$lib/scrims/format'
   import { MAX_OPEN_REQUESTS } from '$lib/scrims/input'
-  import { MAP_POOL, type ScrimRequest } from '$lib/scrims/rules'
+  import { FALLBACK_MAP_OPTIONS, type MapOption, type ScrimRequest } from '$lib/scrims/rules'
   import type { Board } from './board.svelte'
 
   let {
     b,
     now,
+    mapOptions = FALLBACK_MAP_OPTIONS,
     onPosted,
     onWithdrawMine,
+    onEditMine,
   }: {
     b: Board
     now: Date
+    mapOptions?: MapOption[]
     onPosted: (n: number) => void
     onWithdrawMine?: (request: ScrimRequest) => void
+    onEditMine?: (request: ScrimRequest) => void
   } = $props()
 
   // Bucket `now` to the minute for calendar layout derivations so the 1s board clock doesn't churn.
@@ -47,12 +50,11 @@
   const today = $derived(centralTodayIso(clockNow))
   const days = $derived(calendarDays(clockNow, 7))
 
-  let slots = $state<string[]>([])
+  // How many maps to play (the block's hours) and which maps; no maps means any map.
+  let hours = $state(1)
+  let picked = $state<string[]>([])
   let placed = $state<PlacedBlock[]>([])
   let hovered = $state<{ dayIso: string; hour: number } | null>(null)
-  let nudgeMaps = $state(false)
-  let nudgeTimer: ReturnType<typeof setTimeout> | null = null
-  let anyBtn = $state<HTMLButtonElement>()
 
   let showNote = $state(false)
   let note = $state('')
@@ -61,18 +63,23 @@
   let error = $state('')
   let nextBlockId = 0
 
+  // Every map can be asked for; ones outside the season's current pool come last, flagged.
+  const poolMaps = $derived(mapOptions.filter((m) => m.inPool).map((m) => m.name))
+  const otherMaps = $derived(mapOptions.filter((m) => !m.inPool).map((m) => m.name))
+  const offPool = $derived(new Set(otherMaps))
+  const OFF_POOL_TITLE = 'Not in the current season map pool'
+
   const capacity = $derived(Math.max(0, MAX_OPEN_REQUESTS - b.mine.length))
-  const anyCount = $derived(slots.filter((s) => s === ANY_MAP).length)
-  const slotsSummary = $derived(formatSlotsSummary(slots))
+  const slotsSummary = $derived(formatMapsSummary(hours, picked))
   const canPlaceMore = $derived(placed.length < capacity)
   const remainingSlots = $derived(Math.max(0, capacity - placed.length))
 
   const ghost = $derived(
-    hovered && slots.length > 0 && canPlaceMore
+    hovered && canPlaceMore
       ? resolveGhostPlacement({
           dayIso: hovered.dayIso,
           hoveredHour: hovered.hour,
-          duration: slots.length,
+          duration: hours,
           now,
           placed,
         })
@@ -127,47 +134,28 @@
     }
   })
 
-  function addWildcard() {
-    error = ''
-    if (slots.length >= MAX_BLOCK_MAPS) return
-    slots = [...slots, ANY_MAP]
-  }
-
   function toggleMap(map: string) {
     error = ''
-    if (slots.includes(map)) {
-      slots = slots.filter((s) => s !== map)
-    } else if (slots.length < MAX_BLOCK_MAPS) {
-      slots = [...slots, map]
-    }
+    picked = picked.includes(map) ? picked.filter((m) => m !== map) : [...picked, map]
   }
 
-  function removeSlotAt(index: number) {
-    slots = slots.filter((_, i) => i !== index)
+  function clearMaps() {
+    error = ''
+    picked = []
   }
 
-  function clearSlots() {
-    slots = []
-  }
-
-  function triggerMapNudge() {
-    nudgeMaps = true
-    if (nudgeTimer) clearTimeout(nudgeTimer)
-    nudgeTimer = setTimeout(() => (nudgeMaps = false), 700)
-    anyBtn?.focus()
+  function setHours(n: number) {
+    error = ''
+    hours = Math.min(MAX_BLOCK_MAPS, Math.max(1, n))
   }
 
   function placeAt(dayIso: string, hour: number) {
     error = ''
-    if (!slots.length) {
-      triggerMapNudge()
-      return
-    }
     if (!canPlaceMore) return
     const target = resolveGhostPlacement({
       dayIso,
       hoveredHour: hour,
-      duration: slots.length,
+      duration: hours,
       now,
       placed,
     })
@@ -180,7 +168,8 @@
         startHour: target.startHour,
         start: target.start,
         end: target.end,
-        slots: [...slots],
+        hours,
+        maps: [...picked],
       },
     ]
   }
@@ -198,19 +187,18 @@
   function cellAriaLabel(dayFull: string, dayIso: string, hour: number): string {
     const timeLabel = formatHourShort(hour)
     if (isCellPast(dayIso, hour)) return `${dayFull} ${timeLabel} CT (past)`
-    if (!slots.length) return `${dayFull} ${timeLabel} CT — pick maps above first`
     if (!canPlaceMore) return `${dayFull} ${timeLabel} CT — request limit reached`
     const target = resolveGhostPlacement({
       dayIso,
       hoveredHour: hour,
-      duration: slots.length,
+      duration: hours,
       now,
       placed,
     })
     if (!target) return `${dayFull} ${timeLabel} CT (unavailable)`
     if (target.blocked)
       return `${dayFull} ${formatHourRange(target.startHour, target.duration)} CT (overlaps placed block)`
-    return `Place ${slots.length}-map block (${slotsSummary}) on ${dayFull}, ${formatHourRange(target.startHour, target.duration)} CT`
+    return `Place ${hours}-map block (${slotsSummary}) on ${dayFull}, ${formatHourRange(target.startHour, target.duration)} CT`
   }
 
   function placedShortDay(dayIso: string): string {
@@ -225,7 +213,7 @@
     error = ''
     let posted = 0
     for (const block of [...placed]) {
-      const { map_count, maps } = toPostMaps(block.slots)
+      const { map_count, maps } = toPostMaps(block.hours, block.maps)
       const ok = await b.post({
         start: block.start,
         end: block.end,
@@ -273,73 +261,109 @@
                 <b>{fmtWindow(r.window_start, r.window_end)}</b>
                 <span>{formatLabel(r)} · {r.maps.length ? r.maps.join(', ') : 'Any map'}</span>
               </div>
-              <button
-                type="button"
-                class="btn btn-sm btn-ghost btn-danger"
-                disabled={!!b.board.pending}
-                onclick={() => onWithdrawMine(r)}>Withdraw</button
-              >
+              <span class="full-actions">
+                {#if onEditMine}<button
+                    type="button"
+                    class="btn btn-sm btn-ghost"
+                    disabled={!!b.board.pending}
+                    onclick={() => onEditMine(r)}>Edit</button
+                  >{/if}
+                <button
+                  type="button"
+                  class="btn btn-sm btn-ghost btn-danger"
+                  disabled={!!b.board.pending}
+                  onclick={() => onWithdrawMine(r)}>Withdraw</button
+                >
+              </span>
             </li>
           {/each}
         </ul>
       {/if}
     </div>
   {:else}
-    <div class="picker" class:nudge={nudgeMaps}>
-      <div class="map-bar" role="group" aria-label="Build your scrim block by picking maps">
+    <div class="picker">
+      <div class="map-bar" role="group" aria-label="Maps you would play">
         <button
-          bind:this={anyBtn}
           type="button"
           class="chip chip-any"
-          class:has-any={anyCount > 0}
-          disabled={slots.length >= MAX_BLOCK_MAPS}
-          onclick={addWildcard}
-          title="Add a wildcard hour for any map"
+          aria-pressed={!picked.length}
+          onclick={clearMaps}
+          title="Play any map"
         >
-          <Plus size={14} aria-hidden="true" />
           Any map
-          {#if anyCount > 0}<span class="badge-n">×{anyCount}</span>{/if}
         </button>
 
         <span class="sep" aria-hidden="true"></span>
 
-        {#each MAP_POOL as m (m)}
-          {@const active = slots.includes(m)}
-          <button
-            type="button"
-            class="chip"
-            aria-pressed={active}
-            disabled={!active && slots.length >= MAX_BLOCK_MAPS}
-            onclick={() => toggleMap(m)}>{m}</button
+        {#each poolMaps as m (m)}
+          {@const active = picked.includes(m)}
+          <button type="button" class="chip" aria-pressed={active} onclick={() => toggleMap(m)}
+            >{m}</button
           >
         {/each}
+
+        {#if otherMaps.length}
+          <span class="sep" aria-hidden="true"></span>
+          <span class="off-pool-label">Not in pool</span>
+          {#each otherMaps as m (m)}
+            {@const active = picked.includes(m)}
+            <button
+              type="button"
+              class="chip chip-off-pool"
+              aria-pressed={active}
+              title={OFF_POOL_TITLE}
+              onclick={() => toggleMap(m)}
+              >{m}<span class="visually-hidden"> (not in the current season map pool)</span></button
+            >
+          {/each}
+        {/if}
       </div>
 
       <div class="tray" aria-live="polite">
-        {#if slots.length}
-          <span class="tray-label num">
-            {slots.length}
-            {slots.length === 1 ? 'map' : 'maps'} ({slots.length}h)
-          </span>
+        <div class="stepper" role="group" aria-label="Number of maps to play">
+          <button
+            type="button"
+            class="step"
+            aria-label="One map fewer"
+            disabled={hours <= 1}
+            onclick={() => setHours(hours - 1)}><Minus size={14} aria-hidden="true" /></button
+          >
+          <span class="tray-label num">{hours} {hours === 1 ? 'map' : 'maps'} ({hours}h)</span>
+          <button
+            type="button"
+            class="step"
+            aria-label="One map more"
+            disabled={hours >= MAX_BLOCK_MAPS}
+            onclick={() => setHours(hours + 1)}><Plus size={14} aria-hidden="true" /></button
+          >
+        </div>
+        {#if picked.length}
           <div class="tray-pills">
-            {#each slots as s, i (`${s}-${i}`)}
+            {#each picked as m (m)}
               <button
                 type="button"
                 class="pill"
-                class:pill-any={s === ANY_MAP}
-                onclick={() => removeSlotAt(i)}
-                aria-label="Remove {s === ANY_MAP ? 'Any map' : s} from block"
+                class:pill-off-pool={offPool.has(m)}
+                title={offPool.has(m) ? OFF_POOL_TITLE : undefined}
+                onclick={() => toggleMap(m)}
+                aria-label="Remove {m}"
               >
-                {s === ANY_MAP ? 'Any map' : s}
+                {m}
                 <X size={12} aria-hidden="true" />
               </button>
             {/each}
           </div>
-          <button type="button" class="clear" onclick={clearSlots}>Clear</button>
+          <span class="tray-hint">
+            {#if picked.length > hours}Pick {hours} of these with your opponent.
+            {:else if picked.length < hours}The other {hours - picked.length === 1
+                ? 'map is'
+                : `${hours - picked.length} maps are`} open.
+            {/if}
+          </span>
+          <button type="button" class="clear" onclick={clearMaps}>Clear</button>
         {:else}
           <span class="tray-hint">
-            Pick 1–{MAX_BLOCK_MAPS} maps (or Any map) to size your block, then click the calendar to place
-            it.
+            Any map. Pick maps above to narrow it down, then click the calendar to place your block.
           </span>
         {/if}
       </div>
@@ -383,7 +407,7 @@
                   type="button"
                   class="cell"
                   class:past
-                  class:ready={slots.length > 0 && canPlaceMore && !past}
+                  class:ready={canPlaceMore && !past}
                   disabled={past}
                   aria-label={cellAriaLabel(d.fullLabel, d.iso, h)}
                   onmouseenter={() => !past && (hovered = { dayIso: d.iso, hour: h })}
@@ -433,14 +457,14 @@
               {#each dayPlaced as p (p.id)}
                 <div
                   class="block-placed block"
-                  class:block-single={p.slots.length === 1}
+                  class:block-single={p.hours === 1}
                   style:top="calc({p.startHour - CALENDAR_START_HOUR} * var(--row-h) + 2px)"
-                  style:height="calc({p.slots.length} * var(--row-h) - 4px)"
+                  style:height="calc({p.hours} * var(--row-h) - 4px)"
                 >
                   <div class="block-top">
                     <span class="block-time num">
-                      {formatHourRange(p.startHour, p.slots.length)}{#if p.slots.length === 1}
-                        <span class="block-inline-map">· {formatSlotsSummary(p.slots)}</span>
+                      {formatHourRange(p.startHour, p.hours)}{#if p.hours === 1}
+                        <span class="block-inline-map">· {formatMapsSummary(p.hours, p.maps)}</span>
                       {/if}
                     </span>
                     <button
@@ -448,15 +472,15 @@
                       class="block-rm"
                       aria-label="Remove {placedShortDay(p.dayIso)} {formatHourRange(
                         p.startHour,
-                        p.slots.length
+                        p.hours
                       )} block"
                       onclick={() => removePlaced(p.id)}
                     >
                       <X size={13} aria-hidden="true" />
                     </button>
                   </div>
-                  {#if p.slots.length >= 2}
-                    <span class="block-maps">{formatSlotsSummary(p.slots)}</span>
+                  {#if p.hours >= 2}
+                    <span class="block-maps">{formatMapsSummary(p.hours, p.maps)}</span>
                   {/if}
                 </div>
               {/each}
@@ -498,16 +522,13 @@
         {#each placed as p (p.id)}
           <span class="placed-chip">
             <span class="num"
-              >{placedShortDay(p.dayIso)} {formatHourRange(p.startHour, p.slots.length)}</span
+              >{placedShortDay(p.dayIso)} {formatHourRange(p.startHour, p.hours)}</span
             >
-            <span class="placed-chip-maps">{formatSlotsSummary(p.slots)}</span>
+            <span class="placed-chip-maps">{formatMapsSummary(p.hours, p.maps)}</span>
             <button
               type="button"
               class="placed-chip-rm"
-              aria-label="Remove {placedShortDay(p.dayIso)} {formatHourRange(
-                p.startHour,
-                p.slots.length
-              )}"
+              aria-label="Remove {placedShortDay(p.dayIso)} {formatHourRange(p.startHour, p.hours)}"
               onclick={() => removePlaced(p.id)}
             >
               <X size={12} aria-hidden="true" />
@@ -598,7 +619,7 @@
     gap: 12px;
     padding: 16px 18px;
     border: 1px solid var(--scrim-border);
-    border-radius: 10px;
+    border-radius: var(--scrim-radius);
     background: var(--scrim-panel);
   }
 
@@ -618,17 +639,17 @@
   .title b {
     font-family: var(--font-display);
     font-size: 17px;
-    color: #f6f1ff;
+    color: var(--heading);
   }
   .title span,
   .hint,
   .tray-hint {
     font-size: 13px;
-    color: #b1a5cc;
+    color: var(--text-muted);
   }
   .tz {
     font-size: 13px;
-    color: #b1a5cc;
+    color: var(--text-muted);
   }
 
   /* Map picker & active block tray */
@@ -639,11 +660,8 @@
     padding: 10px 12px;
     border: 1px solid rgba(236, 228, 248, 0.1);
     border-radius: 8px;
-    background: #1b182c;
+    background: var(--scrim-surface);
     transition: border-color 180ms ease;
-  }
-  .picker.nudge {
-    border-color: #72ebd4;
   }
   .map-bar {
     display: flex;
@@ -663,10 +681,10 @@
     gap: 5px;
     min-height: 34px;
     padding: 5px 11px;
-    border: 1px solid #54486b;
+    border: 1px solid var(--line);
     border-radius: 6px;
-    background: #242037;
-    color: #d9cfea;
+    background: var(--scrim-surface);
+    color: var(--text-muted);
     font-family: var(--font-display);
     font-size: 13.5px;
     font-weight: 700;
@@ -677,37 +695,66 @@
       color 130ms ease;
   }
   .chip:hover:not(:disabled) {
-    border-color: #8d7bb8;
+    border-color: var(--accent-text);
     color: #fff;
   }
   .chip[aria-pressed='true'] {
-    background: #72ebd4;
-    border-color: #72ebd4;
-    color: #0f2522;
+    background: var(--pick-bg);
+    border-color: var(--pick-border);
+    color: #fff;
   }
   .chip-any {
     border-style: dashed;
-    border-color: #7a68a6;
+    border-color: var(--line-strong);
     background: rgba(124, 58, 237, 0.14);
-    color: #ede7ff;
+    color: var(--heading);
   }
   .chip-any:hover:not(:disabled) {
-    border-color: #72ebd4;
-    background: rgba(114, 235, 212, 0.14);
+    border-color: var(--teal);
+    background: rgba(114, 235, 212, 0.091);
     color: #fff;
   }
-  .chip-any.has-any {
-    border-color: #72ebd4;
-    background: rgba(114, 235, 212, 0.16);
-    color: #b7fff3;
+  .chip-any[aria-pressed='true'] {
+    border-color: var(--pick-border);
+    background: var(--pick-bg);
+    color: #fff;
   }
-  .badge-n {
-    padding: 0 5px;
-    border-radius: 999px;
-    background: #72ebd4;
-    color: #0f2522;
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
+  .full-actions {
+    display: inline-flex;
+    gap: 0.25rem;
+  }
+  /* Starts its own row, so the out-of-pool maps read as a separate group. */
+  .off-pool-label {
+    flex-basis: 100%;
+    margin-top: 0.25rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .chip-off-pool {
+    border-style: dashed;
+    color: var(--text-muted);
+  }
+  .chip-off-pool[aria-pressed='true'] {
+    border-color: var(--gold);
+    background: var(--gold-soft);
+    color: var(--gold-text);
+  }
+  .pill-off-pool {
+    border-style: dashed;
+    border-color: var(--gold);
+    background: var(--gold-soft);
+    color: var(--gold-text);
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
   .chip:disabled {
     opacity: 0.4;
@@ -722,9 +769,39 @@
     min-height: 26px;
   }
   .tray-label {
+    min-width: 7.5ch;
     font-size: 13px;
-    color: #72ebd4;
+    font-weight: 700;
+    color: var(--heading);
+    text-align: center;
     white-space: nowrap;
+  }
+  .stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--scrim-surface-deep);
+  }
+  .step {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--heading);
+    cursor: pointer;
+  }
+  .step:hover:not(:disabled) {
+    background: var(--scrim-surface-raised);
+  }
+  .step:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
   }
   .tray-pills {
     display: flex;
@@ -736,28 +813,25 @@
     align-items: center;
     gap: 4px;
     padding: 2px 8px;
-    border: 1px solid rgba(114, 235, 212, 0.42);
+    border: 1px solid rgba(114, 235, 212, 0.273);
     border-radius: 999px;
-    background: rgba(114, 235, 212, 0.12);
-    color: #e6fffa;
+    background: rgba(114, 235, 212, 0.078);
+    color: var(--teal-text);
     font-family: var(--font-display);
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
   }
   .pill:hover {
-    border-color: #72ebd4;
-    background: rgba(114, 235, 212, 0.22);
-  }
-  .pill-any {
-    border-style: dashed;
+    border-color: var(--teal);
+    background: rgba(114, 235, 212, 0.143);
   }
   .clear {
     margin-left: auto;
     padding: 2px 4px;
     border: 0;
     background: none;
-    color: #b1a5cc;
+    color: var(--text-muted);
     font-size: 13px;
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -770,10 +844,10 @@
   /* 7-day evening calendar */
   .cal-scroll {
     overflow-x: auto;
-    border: 1px solid #403657;
+    border: 1px solid var(--line);
     border-radius: 8px;
-    background: #171525;
-    scrollbar-color: #6b5a97 #171525;
+    background: var(--scrim-surface-deep);
+    scrollbar-color: var(--line-strong) var(--scrim-surface-deep);
   }
   .cal {
     min-width: 640px;
@@ -784,8 +858,8 @@
     grid-template-columns: 52px repeat(7, minmax(0, 1fr));
   }
   .cal-head {
-    border-bottom: 1px solid #3c3252;
-    background: #1e1a30;
+    border-bottom: 1px solid var(--line);
+    background: var(--scrim-surface);
   }
   .axis-corner {
     position: sticky;
@@ -794,12 +868,12 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #1e1a30;
-    border-right: 1px solid #3c3252;
+    background: var(--scrim-surface);
+    border-right: 1px solid var(--line);
     font-family: var(--font-display);
     font-size: 12px;
     font-weight: 700;
-    color: #9e91bc;
+    color: var(--text-muted);
   }
   .day-head {
     display: flex;
@@ -810,7 +884,7 @@
     border-right: 1px solid rgba(236, 228, 248, 0.07);
     font-family: var(--font-display);
     font-size: 13px;
-    color: #d9cfea;
+    color: var(--text-muted);
   }
   .day-head:last-child {
     border-right: 0;
@@ -820,14 +894,14 @@
   }
   .day-head .dom {
     font-size: 12.5px;
-    color: #9e91bc;
+    color: var(--text-muted);
   }
   .day-head.is-today {
-    background: rgba(114, 235, 212, 0.08);
-    color: #72ebd4;
+    background: rgba(114, 235, 212, 0.052);
+    color: var(--teal);
   }
   .day-head.is-today .dom {
-    color: #b7fff3;
+    color: var(--teal-text);
   }
 
   .time-axis {
@@ -836,8 +910,8 @@
     z-index: 3;
     display: flex;
     flex-direction: column;
-    background: #1a1729;
-    border-right: 1px solid #3c3252;
+    background: var(--scrim-surface-deep);
+    border-right: 1px solid var(--line);
   }
   .time-label {
     height: var(--row-h);
@@ -847,7 +921,7 @@
     padding: 3px 6px 0 2px;
     border-bottom: 1px solid rgba(236, 228, 248, 0.06);
     font-size: 12px;
-    color: #9e91bc;
+    color: var(--text-muted);
     line-height: 1;
     white-space: nowrap;
   }
@@ -865,7 +939,7 @@
     border-right: 0;
   }
   .day-col.is-today {
-    background: rgba(114, 235, 212, 0.025);
+    background: rgba(114, 235, 212, 0.016);
   }
 
   .cell {
@@ -898,7 +972,7 @@
   .cell:focus-visible {
     position: relative;
     z-index: 5;
-    outline: 2px solid #72ebd4;
+    outline: 2px solid var(--teal);
     outline-offset: -2px;
   }
 
@@ -907,7 +981,7 @@
     left: 0;
     right: 0;
     height: 2px;
-    background: #72ebd4;
+    background: var(--teal);
     pointer-events: none;
     z-index: 2;
   }
@@ -919,7 +993,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #72ebd4;
+    background: var(--teal);
   }
 
   /* Calendar overlay blocks */
@@ -938,16 +1012,16 @@
   }
   .block-open {
     z-index: 1;
-    border: 1px solid #6b5a97;
+    border: 1px solid var(--line-strong);
     background: rgba(124, 58, 237, 0.18);
-    color: #d9cfea;
+    color: var(--text-muted);
     pointer-events: none;
   }
   .block-booked {
     z-index: 1;
-    border: 1px solid rgba(252, 211, 77, 0.45);
-    background: rgba(252, 211, 77, 0.12);
-    color: #fde68a;
+    border: 1px solid rgba(252, 211, 77, 0.293);
+    background: rgba(252, 211, 77, 0.078);
+    color: var(--gold-text);
     pointer-events: none;
   }
   .block-tag {
@@ -961,26 +1035,26 @@
 
   .block-ghost {
     z-index: 3;
-    border: 1.5px dashed #72ebd4;
-    background: rgba(114, 235, 212, 0.16);
-    color: #d6fff7;
+    border: 1.5px dashed var(--teal);
+    background: rgba(114, 235, 212, 0.104);
+    color: var(--teal-text);
     pointer-events: none;
     transition:
       top 75ms ease-out,
       height 120ms ease-out;
   }
   .block-ghost.blocked {
-    border-color: #fcd34d;
-    background: rgba(252, 211, 77, 0.14);
-    color: #fde68a;
+    border-color: var(--gold);
+    background: rgba(252, 211, 77, 0.091);
+    color: var(--gold-text);
   }
 
   .block-placed {
     z-index: 4;
-    border: 1.5px solid #72ebd4;
+    border: 1.5px solid var(--teal);
     border-left-width: 3px;
     background: rgba(19, 64, 62, 0.94);
-    color: #f0fffc;
+    color: var(--teal-text);
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.34);
   }
   .block-top {
@@ -998,24 +1072,24 @@
   }
   .block-maps {
     font-size: 12px;
-    color: #b7fff3;
+    color: var(--teal-text);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .block-ghost.blocked .block-maps {
-    color: #fde68a;
+    color: var(--gold-text);
   }
   .block-single {
     justify-content: center;
   }
   .block-inline-map {
-    font-family: var(--font-body);
+    font-family: inherit;
     font-weight: 500;
-    color: #b7fff3;
+    color: var(--teal-text);
   }
   .block-ghost.blocked .block-inline-map {
-    color: #fde68a;
+    color: var(--gold-text);
   }
   .block-rm {
     flex-shrink: 0;
@@ -1028,7 +1102,7 @@
     border: 0;
     border-radius: 4px;
     background: rgba(255, 255, 255, 0.12);
-    color: #ecfffb;
+    color: var(--teal-text);
     cursor: pointer;
   }
   .block-rm:hover {
@@ -1047,14 +1121,14 @@
     align-items: center;
     gap: 6px;
     padding: 4px 8px 4px 10px;
-    border: 1px solid rgba(114, 235, 212, 0.45);
+    border: 1px solid rgba(114, 235, 212, 0.293);
     border-radius: 6px;
-    background: rgba(114, 235, 212, 0.12);
-    color: #f0fffc;
+    background: rgba(114, 235, 212, 0.078);
+    color: var(--teal-text);
     font-size: 13px;
   }
   .placed-chip-maps {
-    color: #b7fff3;
+    color: var(--teal-text);
   }
   .placed-chip-rm {
     display: inline-flex;
@@ -1066,7 +1140,7 @@
     border: 0;
     border-radius: 4px;
     background: rgba(255, 255, 255, 0.08);
-    color: #e6fffa;
+    color: var(--teal-text);
     cursor: pointer;
   }
   .placed-chip-rm:hover {
@@ -1086,7 +1160,7 @@
     gap: 4px;
     font-size: 13px;
     font-weight: 600;
-    color: #d9cfea;
+    color: var(--text-muted);
   }
   .extra-field input {
     width: 100%;
@@ -1115,7 +1189,7 @@
     border: 1px solid rgba(236, 228, 248, 0.14);
     border-radius: 6px;
     background: transparent;
-    color: #c5bbda;
+    color: var(--text-muted);
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
@@ -1125,15 +1199,15 @@
     color: #fff;
   }
   .toggle-btn[aria-pressed='true'] {
-    border-color: rgba(114, 235, 212, 0.55);
-    background: rgba(114, 235, 212, 0.12);
-    color: #b7fff3;
+    border-color: rgba(114, 235, 212, 0.358);
+    background: rgba(114, 235, 212, 0.078);
+    color: var(--teal-text);
   }
   .dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #72ebd4;
+    background: var(--teal);
   }
 
   .full-wrap {
@@ -1158,24 +1232,24 @@
     padding: 10px 12px;
     border: 1px solid rgba(236, 228, 248, 0.1);
     border-radius: 8px;
-    background: #1b182c;
+    background: var(--scrim-surface);
   }
   .full-list li > div {
     display: flex;
     flex-direction: column;
     gap: 2px;
     font-size: 13.5px;
-    color: #f6f1ff;
+    color: var(--heading);
   }
   .full-list li span {
     font-size: 13px;
-    color: #b1a5cc;
+    color: var(--text-muted);
   }
   .full,
   .err {
     margin: 0;
     font-size: 14px;
-    color: var(--gold-text, #fcd34d);
+    color: var(--gold-text, var(--gold));
   }
 
   @media (max-width: 720px) {

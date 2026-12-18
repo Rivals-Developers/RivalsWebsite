@@ -16,23 +16,23 @@
   max-height: calc(100dvh - 5.5rem);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-color: #78649b #201c30;
+  scrollbar-color: var(--line-strong) var(--scrim-surface);
   padding: 14px 16px;
   background: var(--scrim-panel);
   border: 1px solid var(--scrim-border);
-  border-radius: 10px;
+  border-radius: var(--scrim-radius);
   font-size: var(--scrim-text-sm);
-  color: #f6f1ff;
+  color: var(--heading);
 }
 
 .rc .rc-hero {
-  --tier: #72ebd4;
+  --tier: var(--teal);
   display: flex;
   flex-direction: column;
   gap: 6px;
   padding: 12px;
   margin-bottom: 12px;
-  border: 1px solid #4b3d66;
+  border: 1px solid var(--scrim-border);
   border-radius: 7px;
   background:
     linear-gradient(
@@ -127,7 +127,7 @@
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: #f6f1ff;
+  color: var(--heading);
   margin: 0;
 }
 
@@ -154,8 +154,8 @@
   padding: 10px;
   margin-bottom: 8px;
   border-radius: 6px;
-  border: 1px solid rgba(252, 211, 77, 0.22);
-  background: rgba(252, 211, 77, 0.06);
+  border: 1px solid rgba(252, 211, 77, 0.143);
+  background: rgba(252, 211, 77, 0.039);
 }
 
 .rc .rc-ask-time {
@@ -191,14 +191,14 @@
 
 .rc .rc-section {
   margin: 14px 0 6px;
-  border-top: 1px solid #403651;
+  border-top: 1px solid var(--line);
   padding-top: 10px;
   font-family: var(--font-display);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #c5bbda;
+  color: var(--text-muted);
 }
 
 .rc .rc-line {
@@ -254,7 +254,7 @@
   width: max-content;
   max-width: calc(100% - 2rem);
   padding: 0.625rem 0.875rem;
-  border: 1px solid #54486b;
+  border: 1px solid var(--line);
   border-radius: 6px;
   background: rgba(25, 23, 42, 0.96);
   backdrop-filter: blur(8px);
@@ -265,7 +265,7 @@
 
 .rc .rc-feedback-open svg {
   flex-shrink: 0;
-  color: #72ebd4;
+  color: var(--teal);
 }
 
 .rc .rc-feedback-error.rc-feedback-open svg {
@@ -277,9 +277,9 @@
   width: min(28rem, calc(100% - 2rem));
   margin: auto;
   padding: 1.5rem;
-  border: 1px solid #54486b;
-  border-radius: 10px;
-  background: #201c30;
+  border: 1px solid var(--line);
+  border-radius: var(--scrim-radius);
+  background: var(--scrim-surface);
   color: var(--heading);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
 }
@@ -314,7 +314,7 @@
   gap: 0.25rem;
   padding: 0.75rem 0.875rem;
   border-radius: 6px;
-  background: #19172a;
+  background: var(--scrim-surface-deep);
   color: var(--heading);
   font-size: var(--scrim-text-sm);
   overflow-wrap: anywhere;

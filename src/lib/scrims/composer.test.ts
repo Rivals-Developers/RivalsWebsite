@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { parseCentralDateTime } from '$lib/central-time'
 import {
-  ANY_MAP,
   addDaysIso,
   calendarDays,
   clipToDayTrack,
   formatHourRange,
   formatHourShort,
-  formatSlotsSummary,
+  formatMapsSummary,
   nowTrackRow,
   resolveGhostPlacement,
   slotDate,
@@ -128,16 +127,21 @@ describe('resolveGhostPlacement', () => {
 
 describe('map & formatting helpers', () => {
   it('converts mixed concrete maps and wildcards into valid server payloads', () => {
-    expect(toPostMaps(['Haven', ANY_MAP])).toEqual({ map_count: 2, maps: ['Haven'] })
-    expect(toPostMaps([ANY_MAP, ANY_MAP, ANY_MAP])).toEqual({ map_count: 3, maps: [] })
-    expect(toPostMaps(['Bind', 'Split'])).toEqual({ map_count: 2, maps: ['Bind', 'Split'] })
+    expect(toPostMaps(2, ['Haven'])).toEqual({ map_count: 2, maps: ['Haven'] })
+    expect(toPostMaps(3, [])).toEqual({ map_count: 3, maps: [] })
+    // One scrim map, picked from several the poster is happy with.
+    expect(toPostMaps(1, ['Bind', 'Split', 'Haven'])).toEqual({
+      map_count: 1,
+      maps: ['Bind', 'Split', 'Haven'],
+    })
   })
 
   it('formats block map summaries concisely', () => {
-    expect(formatSlotsSummary([ANY_MAP])).toBe('Any map')
-    expect(formatSlotsSummary([ANY_MAP, ANY_MAP])).toBe('Any map ×2')
-    expect(formatSlotsSummary(['Haven', 'Split'])).toBe('Haven · Split')
-    expect(formatSlotsSummary(['Haven', ANY_MAP])).toBe('Haven + 1 any')
+    expect(formatMapsSummary(1, [])).toBe('Any map')
+    expect(formatMapsSummary(2, [])).toBe('Any map ×2')
+    expect(formatMapsSummary(2, ['Haven', 'Split'])).toBe('Haven · Split')
+    expect(formatMapsSummary(2, ['Haven'])).toBe('Haven + 1 any')
+    expect(formatMapsSummary(1, ['Haven', 'Bind', 'Pearl'])).toBe('1 of Haven / Bind / Pearl')
   })
 
   it('formats hour labels and compact ranges across midnight', () => {
