@@ -203,15 +203,16 @@ describe('cancel', () => {
 describe('checkOffer', () => {
   const r = request()
   it('allows a half-hour slot inside the window', () => {
-    expect(checkOffer(r, 'rival', T('19:30'), now)).toBeNull()
+    expect(checkOffer(r, 'rival', T('19:30'), now, 1)).toBeNull()
   })
   it.each([
     ['my own request', 'poster', '19:30', 'own-request'],
     ['a past time', 'rival', '17:30', 'elapsed'],
     ['the end of the window', 'rival', '22:00', 'unavailable'],
     ['an off-slot time', 'rival', '19:15', 'unavailable'],
+    ['an hour that runs past the window', 'rival', '21:30', 'unavailable'],
   ] as const)('refuses %s', (_, actor, at, why) => {
-    expect(checkOffer(r, actor, T(at), now)).toBe(why)
+    expect(checkOffer(r, actor, T(at), now, 1)).toBe(why)
   })
 })
 
@@ -244,8 +245,8 @@ describe('same league team', () => {
 
   it('refuses an offer on my own team’s request', () => {
     const r = request({ team: player })
-    expect(checkOffer(r, 'captain', T('19:30'), now, undefined, 'team-a')).toBe('same-team')
-    expect(checkOffer(r, 'outsider', T('19:30'), now, undefined, 'team-b')).toBeNull()
-    expect(checkOffer(r, 'free', T('19:30'), now, undefined, null)).toBeNull()
+    expect(checkOffer(r, 'captain', T('19:30'), now, 1, 'team-a')).toBe('same-team')
+    expect(checkOffer(r, 'outsider', T('19:30'), now, 1, 'team-b')).toBeNull()
+    expect(checkOffer(r, 'free', T('19:30'), now, 1, null)).toBeNull()
   })
 })

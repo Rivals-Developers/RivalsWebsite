@@ -145,3 +145,43 @@ describe('ScrimBoard incoming offers empty state', () => {
       .toHaveAttribute('aria-selected', 'true')
   })
 })
+
+/** The default board, with req-1's window moved to start/end minutes from now. */
+function boardAt(startMin: number, endMin: number) {
+  const b = makeBoard()
+  const r = b.open[0]
+  r.window_start = new Date(Date.now() + startMin * 60_000)
+  r.window_end = new Date(Date.now() + endMin * 60_000)
+  return b
+}
+
+it('lets a captain re-pick once their offered time has passed', async () => {
+  const b = boardAt(-60, 240)
+  const r = b.open[0]
+  const offer = {
+    id: 'off-1',
+    team: b.board.me,
+    proposed_at: new Date(+r.window_start + 30 * 60_000),
+    block_count: 2,
+    note: '',
+    status: 'pending' as const,
+  }
+  r.offers.push(offer)
+  b.board.sent.push({ requestId: r.id, offer })
+  render(ScrimBoard, { b, art: {} })
+  await expect.element(page.getByText(/Your offered start, .* CT, has passed/)).toBeVisible()
+  await expect.element(page.getByText(/waiting/)).not.toBeInTheDocument()
+  await expect
+    .element(page.getByRole('button', { name: /Withdraw and pick a new time/ }))
+    .toBeVisible()
+})
+
+it('says a deep-linked request is gone when under an hour is left to book', async () => {
+  history.replaceState(null, '', '?request=req-1')
+  try {
+    render(ScrimBoard, { b: boardAt(-50, 40), art: {} })
+    await expect.element(page.getByText(/no longer available to offer on/)).toBeVisible()
+  } finally {
+    history.replaceState(null, '', location.pathname)
+  }
+})
