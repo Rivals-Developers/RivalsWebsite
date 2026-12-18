@@ -253,6 +253,16 @@
       </div>
     {:else if teammate && !offered}
       <span class="hint">Your team’s post. Scrims are between different teams.</span>
+    {:else if board && offered && offered.proposed_at <= now}
+      <!-- The poster can no longer book it, and it holds this side's one pending offer here. -->
+      <span class="hint">Your offered start, {fmtTime(offered.proposed_at)} CT, has passed</span>
+      <button
+        type="button"
+        class="btn btn-sm btn-primary"
+        disabled={!!board.board.pending}
+        onclick={() => onWithdrawOffer?.(r, offered)}
+        >Withdraw and pick a new time<span class="sr-only"> for {r.team.name}</span></button
+      >
     {:else if board && offered}
       <span class="hint ok"
         >Offered {offerRange(offered.proposed_at, offered.block_count)} CT, waiting</span

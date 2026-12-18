@@ -625,7 +625,11 @@ describe('offer: a captain may offer a half-hour slot on someone else’s open r
     const result = await outcome(() =>
       call(
         'offer',
-        { request_id: '00000000-0000-4000-8000-000000000001', proposed_at: iso('14:00') },
+        {
+          request_id: '00000000-0000-4000-8000-000000000001',
+          proposed_at: iso('14:00'),
+          block_count: '1',
+        },
         'p-cap-a'
       )
     )
@@ -637,7 +641,11 @@ describe('offer: a captain may offer a half-hour slot on someone else’s open r
     const result = await outcome(() =>
       call(
         'offer',
-        { request_id: '00000000-0000-4000-8000-000000000001', proposed_at: iso('14:15') },
+        {
+          request_id: '00000000-0000-4000-8000-000000000001',
+          proposed_at: iso('14:15'),
+          block_count: '1',
+        },
         'p-cap-b'
       )
     )
@@ -649,7 +657,11 @@ describe('offer: a captain may offer a half-hour slot on someone else’s open r
     const result = await outcome(() =>
       call(
         'offer',
-        { request_id: '00000000-0000-4000-8000-000000000001', proposed_at: iso('11:30') },
+        {
+          request_id: '00000000-0000-4000-8000-000000000001',
+          proposed_at: iso('11:30'),
+          block_count: '1',
+        },
         'p-cap-b'
       )
     )
@@ -661,7 +673,11 @@ describe('offer: a captain may offer a half-hour slot on someone else’s open r
     const result = await outcome(() =>
       call(
         'offer',
-        { request_id: '00000000-0000-4000-8000-000000000007', proposed_at: iso('11:30') },
+        {
+          request_id: '00000000-0000-4000-8000-000000000007',
+          proposed_at: iso('11:30'),
+          block_count: '1',
+        },
         'p-cap-b'
       )
     )
@@ -685,7 +701,11 @@ describe('offer: a captain may offer a half-hour slot on someone else’s open r
     const result = await outcome(() =>
       call(
         'offer',
-        { request_id: '00000000-0000-4000-8000-000000000001', proposed_at: iso('14:00') },
+        {
+          request_id: '00000000-0000-4000-8000-000000000001',
+          proposed_at: iso('14:00'),
+          block_count: '1',
+        },
         'p-cap-b'
       )
     )
@@ -733,7 +753,11 @@ describe('offer: a captain may offer a half-hour slot on someone else’s open r
   it('refuses a player’s offer on their own team’s request', async () => {
     const result = await call(
       'offer',
-      { request_id: '00000000-0000-4000-8000-000000000001', proposed_at: iso('14:30') },
+      {
+        request_id: '00000000-0000-4000-8000-000000000001',
+        proposed_at: iso('14:30'),
+        block_count: '1',
+      },
       'p-player-a'
     )
     expect(result).toMatchObject({
@@ -749,7 +773,11 @@ describe('offer: a captain may offer a half-hour slot on someone else’s open r
       expect(
         await call(
           'offer',
-          { request_id: '00000000-0000-4000-8000-000000000001', proposed_at: iso('14:30') },
+          {
+            request_id: '00000000-0000-4000-8000-000000000001',
+            proposed_at: iso('14:30'),
+            block_count: '1',
+          },
           player
         )
       ).toEqual({ offered: true })
@@ -798,6 +826,7 @@ describe('offer: a captain may offer a half-hour slot on someone else’s open r
       {
         request_id: '00000000-0000-4000-8000-000000000001',
         proposed_at: iso('14:00'),
+        block_count: '1',
         team_id: 'team-d',
         note: ' fine ',
       },
@@ -819,7 +848,11 @@ describe('offer: a captain may offer a half-hour slot on someone else’s open r
     expect(
       await call(
         'offer',
-        { request_id: '00000000-0000-4000-8000-000000000001', proposed_at: iso('14:30') },
+        {
+          request_id: '00000000-0000-4000-8000-000000000001',
+          proposed_at: iso('14:30'),
+          block_count: '1',
+        },
         'p-free'
       )
     ).toEqual({ offered: true })

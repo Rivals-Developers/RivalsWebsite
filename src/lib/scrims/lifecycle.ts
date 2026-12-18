@@ -158,17 +158,14 @@ export function checkOffer(
   actor: string,
   at: Date,
   now: Date,
-  blocks?: number,
+  blocks: number,
   league?: string | null
 ): Refusal | null {
   if (r.team.id === actor) return 'own-request'
   if (league && r.team.league === league) return 'same-team'
   if (!isOpen(r, now)) return 'closed'
   if (at <= now) return 'elapsed'
-  if (
-    blocks !== undefined &&
-    (!Number.isInteger(blocks) || blocks < 1 || blocks > availableBlocks(r, at))
-  )
+  if (!Number.isInteger(blocks) || blocks < 1 || blocks > availableBlocks(r, at))
     return 'unavailable'
   if (!slots(r, now).some((slot) => +slot === +at)) return 'unavailable'
   return null

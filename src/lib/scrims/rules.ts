@@ -93,6 +93,10 @@ export function slots(r: ScrimRequest, after: Date) {
   return out
 }
 
+/** Upcoming starts with at least one hour left in the window: the times anyone can still offer. */
+export const bookableStarts = (r: ScrimRequest, now: Date) =>
+  slots(r, now).filter((d) => availableBlocks(r, d) > 0)
+
 export type AvailabilityRange = { start: Date; end: Date }
 export const isFittingStart = (time: Date, ranges: AvailabilityRange[]) =>
   ranges.some(({ start, end }) => time >= start && time < end)
