@@ -17,12 +17,25 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-color: var(--line-strong) var(--scrim-surface);
+  gap: 12px;
+  font-size: var(--scrim-text-sm);
+  color: var(--heading);
+}
+/* The desk is two boxes: booked scrims, then offers and requests. */
+.rc .rc-box {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
   padding: 14px 16px;
   background: var(--scrim-panel);
   border: 1px solid var(--scrim-border);
   border-radius: var(--scrim-radius);
-  font-size: var(--scrim-text-sm);
-  color: var(--heading);
+}
+.rc .rc-scrims .rc-hero {
+  margin-bottom: 0;
+}
+.rc .rc-n-booked {
+  color: var(--teal-text);
 }
 
 .rc .rc-hero {
@@ -85,16 +98,34 @@
   gap: 6px 10px;
   margin-top: 2px;
 }
+/* Cancelling is the rare move: pinned in the card's bottom-right corner, beside the last row
+   rather than on a row of its own. The actions row keeps clear of it. */
+.rc .rc-scrims .rc-hero {
+  position: relative;
+}
+.rc .rc-hero-cancel {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+}
+.rc .rc-hero:has(.rc-hero-cancel) .rc-hero-actions {
+  padding-right: 7.5rem;
+}
 
 .rc .rc-thread {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   color: var(--heading);
   font-size: 12.5px;
 }
-
+/* Chat and Discord thread buttons share a row, sized to their labels. */
+.rc .rc-thread > :is(.btn, button) {
+  flex: 0 0 auto;
+}
 .rc .rc-thread p {
+  flex-basis: 100%;
   margin: 0;
 }
 

@@ -466,9 +466,10 @@ describe('scrim actions: who may act', () => {
   })
 })
 
+// Clear of team-a's seeded open and booked times (10:00–19:00), so the overlap check passes.
 const validPost = (over: Record<string, string | string[]> = {}) => ({
-  window_start: iso('13:00'),
-  window_end: iso('16:00'),
+  window_start: iso('20:00'),
+  window_end: iso('23:00'),
   map_count: '1',
   ...over,
 })
@@ -512,6 +513,62 @@ describe('post: validation rejects bad input before writing', () => {
   })
 })
 
+describe('post and edit: no overlap with your own posted or booked time', () => {
+  it('refuses a post over one of your open requests, with no insert', async () => {
+    const result = await outcome(() =>
+      call('post', validPost({ window_start: iso('13:00'), window_end: iso('16:00') }))
+    )
+    expect(result).toEqual({
+      status: 409,
+      error: 'You already have a request open at that time. Edit it instead of posting another.',
+    })
+    expect(writes()).toHaveLength(0)
+  })
+
+  it('refuses a post over a scrim you booked as the poster', async () => {
+    // team-a's request booked team-b's offer at 18:00 for one map.
+    const result = await outcome(() =>
+      call('post', validPost({ window_start: iso('18:30'), window_end: iso('19:30') }))
+    )
+    expect(result).toEqual({ status: 409, error: 'You have a scrim booked at that time.' })
+    expect(writes()).toHaveLength(0)
+  })
+
+  it('refuses a post over a scrim you booked by offering, and allows the hour after it', async () => {
+    const clash = await outcome(() =>
+      call('post', validPost({ window_start: iso('18:00'), window_end: iso('20:00') }), 'p-cap-b')
+    )
+    expect(clash).toEqual({ status: 409, error: 'You have a scrim booked at that time.' })
+    expect(writes()).toHaveLength(0)
+    expect(
+      await call(
+        'post',
+        validPost({ window_start: iso('19:00'), window_end: iso('21:00') }),
+        'p-cap-b'
+      )
+    ).toEqual({ posted: true })
+  })
+
+  it('lets an edit overlap the request being edited, but not your other requests', async () => {
+    const R = '00000000-0000-4000-8000-000000000020'
+    state.tables.scrim_requests.push(
+      request('team-b', { id: R, window_start: iso('20:00'), window_end: iso('21:00') })
+    )
+    const fields = {
+      request_id: R,
+      window_start: iso('20:00'),
+      window_end: iso('21:30'),
+      map_count: '1',
+    }
+    expect(await call('edit', fields, 'p-cap-b')).toMatchObject({ edited: true })
+    expect(
+      await outcome(() =>
+        call('edit', { ...fields, window_start: iso('17:30'), window_end: iso('19:00') }, 'p-cap-b')
+      )
+    ).toEqual({ status: 409, error: 'You have a scrim booked at that time.' })
+  })
+})
+
 describe('post: main write path', () => {
   it('posts for the captain’s own team, not one named in the form', async () => {
     const result = await call(
@@ -528,8 +585,8 @@ describe('post: main write path', () => {
     expect(inserted).toMatchObject({
       team_id: 'team-a',
       created_by: 'p-cap-a',
-      window_start: iso('13:00'),
-      window_end: iso('16:00'),
+      window_start: iso('20:00'),
+      window_end: iso('23:00'),
       map_count: 1,
       note: 'Scrim?',
       time_crunch: 'Out by 3:30',

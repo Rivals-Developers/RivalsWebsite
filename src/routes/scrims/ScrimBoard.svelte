@@ -467,211 +467,220 @@
 {/snippet}
 
 {#snippet deskPanel()}
-  <aside class="rc-desk" id="scrim-desk" aria-label="Your scrim desk">
+  <div class="rc-desk" id="scrim-desk">
     {#if featured}
       {@const o = featured.booked.offer}
       {@const started = o.proposed_at <= now}
       {@const opp = opponent(featured)}
       {@const img = thumb(featured.maps[0])}
-      <section
-        class="rc-hero"
-        id="scrim-next"
-        style:--art={img ? `url(${img})` : null}
-        aria-label={started ? 'Current scrim' : 'Next scrim'}
-        data-tier={started ? 'live' : tier}
-      >
-        <p class="rc-hero-label">
-          <span class="rc-tab">{started ? 'Live' : 'Next scrim'}</span>
-          <span class="num">{offerWhen(o)}</span>
-          {#if !started}<span class="muted">{startsIn(o.proposed_at, now)}</span>{/if}
-        </p>
-        <div class="rc-versus">
-          <span class="rc-team"><TeamBadge team={me} size={22} /><b>{me.name}</b></span>
-          <span class="muted">vs</span>
-          <span class="rc-team"><TeamBadge team={opp} size={22} /><b>{opp.name}</b></span>
+      <section class="rc-box rc-scrims" aria-labelledby="scrim-booked-title">
+        <div class="rc-desk-head">
+          <h2 id="scrim-booked-title">
+            Your scrims <span class="rc-n rc-n-booked num">{bookings.length}</span>
+          </h2>
         </div>
-        <p class="muted rc-hero-sub">
-          {formatLabel({ map_count: o.block_count ?? featured.map_count })}{featured.maps.length &&
-          (!o.block_count || o.block_count === featured.map_count)
-            ? `, ${featured.maps.join(', ')}`
-            : ''}
-        </p>
-        <div class="rc-hero-actions">
-          {@render threadAction(featured)}
+        <section
+          class="rc-hero"
+          id="scrim-next"
+          style:--art={img ? `url(${img})` : null}
+          aria-label={started ? 'Current scrim' : 'Next scrim'}
+          data-tier={started ? 'live' : tier}
+        >
+          <p class="rc-hero-label">
+            <span class="rc-tab">{started ? 'Live' : 'Next scrim'}</span>
+            <span class="num">{offerWhen(o)}</span>
+            {#if !started}<span class="muted">{startsIn(o.proposed_at, now)}</span>{/if}
+          </p>
+          <div class="rc-versus">
+            <span class="rc-team"><TeamBadge team={me} size={22} /><b>{me.name}</b></span>
+            <span class="muted">vs</span>
+            <span class="rc-team"><TeamBadge team={opp} size={22} /><b>{opp.name}</b></span>
+          </div>
+          <p class="muted rc-hero-sub">
+            {formatLabel({ map_count: o.block_count ?? featured.map_count })}{featured.maps
+              .length &&
+            (!o.block_count || o.block_count === featured.map_count)
+              ? `, ${featured.maps.join(', ')}`
+              : ''}
+          </p>
+          <div class="rc-hero-actions">
+            {@render threadAction(featured)}
+          </div>
           {#if canCancelScrim(featured, now)}
             <button
               type="button"
-              class="btn btn-sm btn-ghost btn-danger"
+              class="btn btn-sm btn-ghost btn-danger rc-hero-cancel"
               disabled={!!b.board.pending}
               onclick={() => confirm({ kind: 'cancel', request: featured })}>Cancel scrim</button
             >
           {/if}
-        </div>
+        </section>
+        {#if otherBookings.length}
+          <h3 class="rc-section">Also booked</h3>
+          {#each otherBookings as r (r.id)}
+            {@const o = r.booked.offer}
+            <div class="rc-line">
+              <div class="rc-line-copy">
+                <p title={fmtLocal(o.proposed_at) || undefined}>
+                  {o.proposed_at <= now ? 'Started, ' : ''}vs {opponent(r).name}: {offerWhen(o)}
+                </p>
+                {@render threadAction(r)}
+              </div>
+              {#if canCancelScrim(r, now)}
+                <button
+                  type="button"
+                  class="btn btn-sm btn-ghost btn-danger"
+                  disabled={!!b.board.pending}
+                  onclick={() => confirm({ kind: 'cancel', request: r })}>Cancel</button
+                >
+              {/if}
+            </div>
+          {/each}
+        {/if}
       </section>
     {/if}
 
-    {#if postLimit}
-      <p class="muted rc-limit-note">
-        {MAX_OPEN_REQUESTS} of {MAX_OPEN_REQUESTS} requests open. Withdraw one to post again.
-      </p>
-    {/if}
-    {#if b.board.draftsBlocked}
-      <p class="muted rc-limit-note">
-        Draft saving is off in this browser. Drafts won’t survive a reload.
-      </p>
-    {/if}
+    <section class="rc-box" aria-label="Offers and requests">
+      {#if postLimit}
+        <p class="muted rc-limit-note">
+          {MAX_OPEN_REQUESTS} of {MAX_OPEN_REQUESTS} requests open. Withdraw one to post again.
+        </p>
+      {/if}
+      {#if b.board.draftsBlocked}
+        <p class="muted rc-limit-note">
+          Draft saving is off in this browser. Drafts won’t survive a reload.
+        </p>
+      {/if}
 
-    <div class="rc-desk-head" id="scrim-inbox">
-      <h2 bind:this={inboxHeading} tabindex="-1">
-        Incoming offers
-        <span class="rc-n num" class:rc-zero={!waiting.length}>{waiting.length}</span>
-      </h2>
-    </div>
-    {#if !waiting.length}
-      <p class="muted rc-empty-desk">No pending offers on your open windows.</p>
-    {/if}
-    {#if waiting.length > 3 && !waitingAll}
-      <p class="muted">Soonest to expire first.</p>
-    {/if}
-    {#each shownWaiting as { r, o } (o.id)}
-      <div class="rc-ask">
-        <span class="num rc-ask-time"
-          >{offerRange(o.proposed_at, o.block_count)} <small>CT</small></span
-        >
-        <div class="rc-ask-main">
-          <span class="rc-row"><TeamBadge team={o.team} size={20} /><b>{o.team.name}</b></span>
-          <span class="muted">
-            {fmtDay(o.proposed_at)}, {formatLabel({
-              map_count: o.block_count ?? r.map_count,
-            })}{fmtLocal(o.proposed_at) ? `, ${fmtLocal(o.proposed_at)}` : ''}{o.note
-              ? `, “${o.note}”`
-              : ''}
-          </span>
-        </div>
-        <div class="rc-row">
-          {#if o.chat}<ScrimChat offerId={o.id} team={o.team.name} />{/if}
-          <button
-            type="button"
-            class="btn btn-sm btn-primary"
-            disabled={!!b.board.pending}
-            aria-label="Book scrim with {o.team.name}"
-            onclick={() => confirm({ kind: 'accept', request: r, offer: o })}>Book scrim</button
-          >
-          <button
-            type="button"
-            class="btn btn-sm btn-ghost"
-            disabled={!!b.board.pending}
-            aria-label="Decline {o.team.name}"
-            onclick={() => declineOffer(r, o)}>Decline</button
-          >
-        </div>
+      <div class="rc-desk-head" id="scrim-inbox">
+        <h2 bind:this={inboxHeading} tabindex="-1">
+          Incoming offers
+          <span class="rc-n num" class:rc-zero={!waiting.length}>{waiting.length}</span>
+        </h2>
       </div>
-    {/each}
-    {#if waiting.length > 3}
-      <button
-        type="button"
-        class="btn btn-sm btn-ghost"
-        aria-expanded={waitingAll}
-        onclick={() => (waitingAll = !waitingAll)}
-        >{waitingAll ? 'Show fewer offers' : `Show all ${waiting.length} offers`}</button
-      >
-    {/if}
-
-    {#if mine.length}
-      <h3 class="rc-section">Your requests ({mine.length} of {MAX_OPEN_REQUESTS})</h3>
-      {#each mine as r (r.id)}
-        {@const pending = r.offers.filter((offer) => canBookOffer(r, offer, now)).length}
-        <div class="rc-line">
-          <div class="rc-line-copy">
-            <p>{fmtWindow(r.window_start, r.window_end)}</p>
-            <p class="muted">
-              {formatLabel(r)}, {r.maps.length ? r.maps.join(', ') : 'Any map'}, {pending
-                ? `${pending} ${pending === 1 ? 'offer' : 'offers'}`
-                : 'Waiting'}
-            </p>
-            {#if r.note}<p class="rc-note">{r.note}</p>{/if}
+      {#if !waiting.length}
+        <p class="muted rc-empty-desk">No pending offers on your open windows.</p>
+      {/if}
+      {#if waiting.length > 3 && !waitingAll}
+        <p class="muted">Soonest to expire first.</p>
+      {/if}
+      {#each shownWaiting as { r, o } (o.id)}
+        <div class="rc-ask">
+          <span class="num rc-ask-time"
+            >{offerRange(o.proposed_at, o.block_count)} <small>CT</small></span
+          >
+          <div class="rc-ask-main">
+            <span class="rc-row"><TeamBadge team={o.team} size={20} /><b>{o.team.name}</b></span>
+            <span class="muted">
+              {fmtDay(o.proposed_at)}, {formatLabel({
+                map_count: o.block_count ?? r.map_count,
+              })}{fmtLocal(o.proposed_at) ? `, ${fmtLocal(o.proposed_at)}` : ''}{o.note
+                ? `, “${o.note}”`
+                : ''}
+            </span>
           </div>
-          <button
-            type="button"
-            class="btn btn-sm btn-ghost"
-            onclick={() => editMine(r)}
-            disabled={!!b.board.pending}
-            >Edit<span class="sr-only">
-              request {fmtWindow(r.window_start, r.window_end)}</span
-            ></button
-          >
-          <button
-            type="button"
-            class="btn btn-sm btn-ghost btn-danger"
-            onclick={() => withdrawMine(r)}
-            disabled={!!b.board.pending}
-            >Withdraw<span class="sr-only">
-              request {fmtWindow(r.window_start, r.window_end)}</span
-            ></button
-          >
+          <div class="rc-row">
+            {#if o.chat}<ScrimChat offerId={o.id} team={o.team.name} />{/if}
+            <button
+              type="button"
+              class="btn btn-sm btn-primary"
+              disabled={!!b.board.pending}
+              aria-label="Book scrim with {o.team.name}"
+              onclick={() => confirm({ kind: 'accept', request: r, offer: o })}>Book scrim</button
+            >
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost"
+              disabled={!!b.board.pending}
+              aria-label="Decline {o.team.name}"
+              onclick={() => declineOffer(r, o)}>Decline</button
+            >
+          </div>
         </div>
       {/each}
-    {/if}
-
-    {#if sent.length || resolved.length}
-      <h3 class="rc-section">Your offers ({sent.length} waiting)</h3>
-      {#each shownSent as { request, offer } (offer.id)}
-        <div class="rc-line">
-          <div class="rc-line-copy" title={fmtLocal(offer.proposed_at) || undefined}>
-            <p>{request.team.name}: {offerWhen(offer)}</p>
-            <small class="muted rc-offer-hint">
-              Expires {fmtTime(request.window_end)} CT
-            </small>
-          </div>
-          <span class="rc-row">
-            <span class="tag tag-wait">Waiting</span>
-            {#if offer.chat}<ScrimChat offerId={offer.id} team={request.team.name} />{/if}
-            {@render withdrawOfferBtn(request, offer)}
-          </span>
-        </div>
-      {/each}
-      {#if sent.length > 5}
+      {#if waiting.length > 3}
         <button
           type="button"
           class="btn btn-sm btn-ghost"
-          aria-expanded={sentAll}
-          onclick={() => (sentAll = !sentAll)}
-          >{sentAll ? 'Show fewer sent offers' : `Show all ${sent.length} sent offers`}</button
+          aria-expanded={waitingAll}
+          onclick={() => (waitingAll = !waitingAll)}
+          >{waitingAll ? 'Show fewer offers' : `Show all ${waiting.length} offers`}</button
         >
       {/if}
-      {#each resolved as { request, offer, status } (offer.id)}
-        <div class="rc-line rc-answered">
-          <span class="rc-line-copy" title={fmtLocal(offer.proposed_at) || undefined}
-            >{request.team.name}: {offerWhen(offer)}</span
-          >
-          <span class="tag" class:tag-on={status === 'accepted'}>{outgoingLabels[status]}</span>
-        </div>
-      {/each}
-    {/if}
 
-    {#if otherBookings.length}
-      <h3 class="rc-section">Other booked scrims</h3>
-      {#each otherBookings as r (r.id)}
-        {@const o = r.booked.offer}
-        <div class="rc-line">
-          <div class="rc-line-copy">
-            <p title={fmtLocal(o.proposed_at) || undefined}>
-              {o.proposed_at <= now ? 'Started, ' : ''}vs {opponent(r).name}: {offerWhen(o)}
-            </p>
-            {@render threadAction(r)}
-          </div>
-          {#if canCancelScrim(r, now)}
+      {#if mine.length}
+        <h3 class="rc-section">Your requests ({mine.length} of {MAX_OPEN_REQUESTS})</h3>
+        {#each mine as r (r.id)}
+          {@const pending = r.offers.filter((offer) => canBookOffer(r, offer, now)).length}
+          <div class="rc-line">
+            <div class="rc-line-copy">
+              <p>{fmtWindow(r.window_start, r.window_end)}</p>
+              <p class="muted">
+                {formatLabel(r)}, {r.maps.length ? r.maps.join(', ') : 'Any map'}, {pending
+                  ? `${pending} ${pending === 1 ? 'offer' : 'offers'}`
+                  : 'Waiting'}
+              </p>
+              {#if r.note}<p class="rc-note">{r.note}</p>{/if}
+            </div>
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost"
+              onclick={() => editMine(r)}
+              disabled={!!b.board.pending}
+              >Edit<span class="sr-only">
+                request {fmtWindow(r.window_start, r.window_end)}</span
+              ></button
+            >
             <button
               type="button"
               class="btn btn-sm btn-ghost btn-danger"
+              onclick={() => withdrawMine(r)}
               disabled={!!b.board.pending}
-              onclick={() => confirm({ kind: 'cancel', request: r })}>Cancel</button
+              >Withdraw<span class="sr-only">
+                request {fmtWindow(r.window_start, r.window_end)}</span
+              ></button
             >
-          {/if}
-        </div>
-      {/each}
-    {/if}
-  </aside>
+          </div>
+        {/each}
+      {/if}
+
+      {#if sent.length || resolved.length}
+        <h3 class="rc-section">Your offers ({sent.length} waiting)</h3>
+        {#each shownSent as { request, offer } (offer.id)}
+          <div class="rc-line">
+            <div class="rc-line-copy" title={fmtLocal(offer.proposed_at) || undefined}>
+              <p>{request.team.name}: {offerWhen(offer)}</p>
+              <small class="muted rc-offer-hint">
+                Expires {fmtTime(request.window_end)} CT
+              </small>
+            </div>
+            <span class="rc-row">
+              <span class="tag tag-wait">Waiting</span>
+              {#if offer.chat}<ScrimChat offerId={offer.id} team={request.team.name} />{/if}
+              {@render withdrawOfferBtn(request, offer)}
+            </span>
+          </div>
+        {/each}
+        {#if sent.length > 5}
+          <button
+            type="button"
+            class="btn btn-sm btn-ghost"
+            aria-expanded={sentAll}
+            onclick={() => (sentAll = !sentAll)}
+            >{sentAll ? 'Show fewer sent offers' : `Show all ${sent.length} sent offers`}</button
+          >
+        {/if}
+        {#each resolved as { request, offer, status } (offer.id)}
+          <div class="rc-line rc-answered">
+            <span class="rc-line-copy" title={fmtLocal(offer.proposed_at) || undefined}
+              >{request.team.name}: {offerWhen(offer)}</span
+            >
+            <span class="tag" class:tag-on={status === 'accepted'}>{outgoingLabels[status]}</span>
+          </div>
+        {/each}
+      {/if}
+    </section>
+  </div>
 {/snippet}
 
 <div class="proto rc rc-shell">
@@ -688,6 +697,9 @@
       withdrawSent(req.id, off.id, +off.proposed_at, off.note, req.team.name)}
     onWithdrawMine={withdrawMine}
     desk={deskPanel}
+    deskBadge={waiting.length
+      ? { n: waiting.length, alert: true }
+      : { n: bookings.length, alert: false }}
   >
     {#snippet composer()}
       <QuickPost

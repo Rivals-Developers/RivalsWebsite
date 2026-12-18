@@ -69,17 +69,40 @@ describe('resolveGhostPlacement', () => {
     expect(+ghost!.end).toBe(+ct('2026-12-16T21:00'))
   })
 
-  it('clamps multi-hour blocks so they do not extend past 1 AM', () => {
+  it('lets a late block run past midnight in the same column', () => {
     const ghost = resolveGhostPlacement({
       dayIso: '2026-12-17',
-      hoveredHour: 24,
+      hoveredHour: 23,
       duration: 3,
       now,
       placed: [],
     })
-    expect(ghost).toMatchObject({ startHour: 22, duration: 3, blocked: false })
-    expect(+ghost!.start).toBe(+ct('2026-12-17T22:00'))
-    expect(+ghost!.end).toBe(+ct('2026-12-18T01:00'))
+    expect(ghost).toMatchObject({ startHour: 23, duration: 3, blocked: false })
+    expect(+ghost!.end).toBe(+ct('2026-12-18T02:00'))
+  })
+
+  it('clamps multi-hour blocks so they do not extend past 6 AM, the column’s end', () => {
+    const ghost = resolveGhostPlacement({
+      dayIso: '2026-12-17',
+      hoveredHour: 29,
+      duration: 3,
+      now,
+      placed: [],
+    })
+    expect(ghost).toMatchObject({ startHour: 27, duration: 3, blocked: false })
+    expect(+ghost!.start).toBe(+ct('2026-12-18T03:00'))
+    expect(+ghost!.end).toBe(+ct('2026-12-18T06:00'))
+  })
+
+  it('offers morning hours too', () => {
+    const ghost = resolveGhostPlacement({
+      dayIso: '2026-12-17',
+      hoveredHour: 9,
+      duration: 1,
+      now,
+      placed: [],
+    })
+    expect(+ghost!.start).toBe(+ct('2026-12-17T09:00'))
   })
 
   it('returns null when the slot is in the past', () => {
@@ -151,11 +174,14 @@ describe('map & formatting helpers', () => {
     expect(formatHourRange(23, 2)).toBe('11 PM–1 AM')
   })
 
-  it('clips existing windows onto the evening track and computes the now line', () => {
+  it('clips existing windows onto the 6 AM–6 AM track and computes the now line', () => {
     const clip = clipToDayTrack(ct('2026-12-16T19:00'), ct('2026-12-16T21:00'), '2026-12-16')
-    expect(clip).toEqual({ startRow: 4, spanRows: 2 })
+    expect(clip).toEqual({ startRow: 13, spanRows: 2 })
     expect(clipToDayTrack(ct('2026-12-17T19:00'), ct('2026-12-17T21:00'), '2026-12-16')).toBeNull()
-    expect(nowTrackRow(ct('2026-12-16T16:30'), '2026-12-16')).toBe(1.5)
-    expect(nowTrackRow(ct('2026-12-16T12:00'), '2026-12-16')).toBeNull()
+    expect(nowTrackRow(ct('2026-12-16T16:30'), '2026-12-16')).toBe(10.5)
+    expect(nowTrackRow(ct('2026-12-16T12:00'), '2026-12-16')).toBe(6)
+    // 5 AM belongs to the previous day's column.
+    expect(nowTrackRow(ct('2026-12-16T05:00'), '2026-12-16')).toBeNull()
+    expect(nowTrackRow(ct('2026-12-17T05:00'), '2026-12-16')).toBe(23)
   })
 })

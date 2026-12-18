@@ -31,6 +31,7 @@
     onOffer,
     onWithdrawOffer,
     onWithdrawMine,
+    onReviewOffers,
   }: {
     r: ScrimRequest
     art?: Art
@@ -46,6 +47,8 @@
     onOffer?: (request: ScrimRequest, when: Date, blocks: number) => void | Promise<void>
     onWithdrawOffer?: (request: ScrimRequest, offer: Offer) => void
     onWithdrawMine?: (request: ScrimRequest) => void
+    /** Opens wherever incoming offers are answered; without it the link jumps to #scrim-inbox. */
+    onReviewOffers?: () => void
   } = $props()
 
   let pickedMs = $state<number | null>(null)
@@ -214,7 +217,14 @@
           : 'Waiting for offers'}</span
       >
       <div class="actions">
-        {#if pendingOffers}<a class="btn btn-sm btn-primary" href="#scrim-inbox">Review offers</a
+        {#if pendingOffers}<a
+            class="btn btn-sm btn-primary"
+            href="#scrim-inbox"
+            onclick={(e) => {
+              if (!onReviewOffers) return
+              e.preventDefault()
+              onReviewOffers()
+            }}>Review offers</a
           >{/if}
         <button
           type="button"

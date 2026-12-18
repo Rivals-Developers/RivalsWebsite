@@ -4,9 +4,14 @@ import { centralClock, centralToUtc, parseCentralDateTime } from '$lib/central-t
 import { MAX_MAPS } from './input'
 
 export const MAX_BLOCK_MAPS = MAX_MAPS
-/** Evening calendar hours in Central time: 3 PM through 12 AM (ending 1 AM, 10 one-hour rows). */
-export const CALENDAR_START_HOUR = 15
-export const CALENDAR_END_HOUR = 25
+/**
+ * Calendar hours in Central time: each day column runs 6 AM to 6 AM the next morning, so every
+ * hour can be picked and a late block (11 PM–1 AM) stays in one column. 24 one-hour rows.
+ */
+export const CALENDAR_START_HOUR = 6
+export const CALENDAR_END_HOUR = 30
+/** The row the calendar opens scrolled to: 3 PM, where most scrims are. */
+export const CALENDAR_FOCUS_HOUR = 15
 export const CALENDAR_HOURS = Array.from(
   { length: CALENDAR_END_HOUR - CALENDAR_START_HOUR },
   (_, i) => CALENDAR_START_HOUR + i
@@ -66,7 +71,7 @@ export function slotDate(dayIso: string, hour: number): Date | null {
 
 /**
  * The 7 upcoming days shown in the composer calendar. Skips today once its last
- * calendar row (`CALENDAR_END_HOUR - 1`, midnight CT) has already started.
+ * calendar row (`CALENDAR_END_HOUR - 1`, 5 AM CT the next morning) has already started.
  */
 export function calendarDays(now: Date, count = 7): string[] {
   const today = centralTodayIso(now)
@@ -75,7 +80,7 @@ export function calendarDays(now: Date, count = 7): string[] {
   return Array.from({ length: count }, (_, i) => addDaysIso(startDay, i))
 }
 
-/** Format an integer hour (`15..25`) as a short Central label ("3 PM", "12 AM", "1 AM"). */
+/** Format an integer hour (`6..30`) as a short Central label ("3 PM", "12 AM", "1 AM"). */
 export function formatHourShort(hour: number): string {
   const h = ((hour % 24) + 24) % 24
   if (h === 0) return '12 AM'
