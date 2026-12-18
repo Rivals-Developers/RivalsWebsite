@@ -8,6 +8,7 @@ on:
       - 'scripts/check-migrations.mjs'
       - 'scripts/apply-migrations.mjs'
       - 'scripts/new-migration.mjs'
+      - 'scripts/legacy-migrations.txt'
       - '.github/workflows/supabase-migrations-*.yml'
 
 permissions:

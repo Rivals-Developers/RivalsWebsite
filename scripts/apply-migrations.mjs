@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { NEW_MIGRATION_PATTERN, stripSqlComments } from './check-migrations.mjs'
+import { stripSqlComments } from './check-migrations.mjs'
 
 export const LEDGER_SCHEMA = 'supabase_migrations'
 export const LEDGER_TABLE = `${LEDGER_SCHEMA}.applied_files`
@@ -57,11 +57,16 @@ export function listLocalMigrations(dir) {
     })
 }
 
-export function selectBaselineFiles(localFiles) {
-  // Only baseline historical pre-automation migrations (non-14-digit names).
-  // Newly added YYYYMMDDHHMMSS_ migrations stay pending so running baseline
-  // after merging a new migration never silently skips it.
-  return localFiles.filter((file) => !NEW_MIGRATION_PATTERN.test(file.filename))
+export function loadLegacyNames() {
+  const path = fileURLToPath(new URL('./legacy-migrations.txt', import.meta.url))
+  return new Set(readFileSync(path, 'utf8').split('\n').filter(Boolean))
+}
+
+export function selectBaselineFiles(localFiles, legacyNames) {
+  // Baseline only the frozen pre-automation snapshot (scripts/legacy-migrations.txt).
+  // Anything else, including a hand-named file merged later, stays pending so
+  // baseline never marks an unrun migration as applied.
+  return localFiles.filter((file) => legacyNames.has(file.filename))
 }
 
 export function computePendingMigrations(localFiles, appliedMap) {
@@ -106,8 +111,8 @@ export function buildLedgerInitSql() {
   ].join('\n')
 }
 
-export function buildBaselineSql(localFiles) {
-  const legacyFiles = selectBaselineFiles(localFiles)
+export function buildBaselineSql(localFiles, legacyNames) {
+  const legacyFiles = selectBaselineFiles(localFiles, legacyNames)
   const lines = ['BEGIN;', buildLedgerInitSql()]
   for (const file of legacyFiles) {
     const nameSql = sqlLiteral(file.filename, SAFE_FILENAME_PATTERN, 'filename')
@@ -126,8 +131,11 @@ export function buildRecordAppliedSql(file) {
   return `INSERT INTO ${LEDGER_TABLE} (filename, sha256) VALUES (${nameSql}, ${shaSql}) ON CONFLICT (filename) DO NOTHING;\n`
 }
 
+// Fail fast instead of queueing every prod query behind a migration waiting on a lock.
+const LOCK_TIMEOUT_SQL = `SET lock_timeout = '5s';\n`
+
 export function buildAtomicApplySql(file) {
-  return `BEGIN;\n${file.content}\n;\n${buildRecordAppliedSql(file)}COMMIT;\n`
+  return `BEGIN;\n${LOCK_TIMEOUT_SQL}${file.content}\n;\n${buildRecordAppliedSql(file)}COMMIT;\n`
 }
 
 function runPsql(pgEnv, sql, { query = false } = {}) {
@@ -215,13 +223,14 @@ function main() {
   const summary = [`### Supabase Migrations (\`${mode}\`)`]
 
   if (mode === 'baseline') {
-    const legacyFiles = selectBaselineFiles(localFiles)
+    const legacyNames = loadLegacyNames()
+    const legacyFiles = selectBaselineFiles(localFiles, legacyNames)
     const remaining = localFiles.length - legacyFiles.length
     const before = ledgerExists(pgEnv) ? fetchAppliedMap(pgEnv).size : 0
-    runPsql(pgEnv, buildBaselineSql(localFiles))
+    runPsql(pgEnv, buildBaselineSql(localFiles, legacyNames))
     const after = fetchAppliedMap(pgEnv).size
     const added = after - before
-    const msg = `Baselined ${added} legacy migration(s) (${after} total recorded in ${LEDGER_TABLE}; ${remaining} new 14-digit migration(s) left pending). No migration SQL was executed.`
+    const msg = `Baselined ${added} legacy migration(s) (${after} total recorded in ${LEDGER_TABLE}; ${remaining} non-legacy migration(s) left pending). No migration SQL was executed.`
     console.log(msg)
     summary.push(msg)
     writeSummary(summary)
@@ -274,7 +283,7 @@ function main() {
   for (const file of pending) {
     console.log(`\n--> Applying ${file.filename}`)
     if (usesConcurrently(file.content)) {
-      runPsql(pgEnv, file.content)
+      runPsql(pgEnv, LOCK_TIMEOUT_SQL + file.content)
       runPsql(pgEnv, buildRecordAppliedSql(file))
     } else {
       runPsql(pgEnv, buildAtomicApplySql(file))

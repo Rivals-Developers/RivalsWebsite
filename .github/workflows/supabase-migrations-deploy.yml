@@ -28,6 +28,11 @@ jobs:
   migrate:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Vercel deploys on push independently of this job, so a code change that needs a
+    # new migration can go live first (or ship even if the migration fails). Keep
+    # migrations backward compatible (expand-and-contract). The 10 min cap stops a
+    # stuck lock from holding the prod concurrency group for hours.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 

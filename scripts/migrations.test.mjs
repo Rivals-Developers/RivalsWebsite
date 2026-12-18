@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  NEW_MIGRATION_PATTERN,
   parseNameStatus,
   scanDestructiveSql,
   stripSqlComments,
@@ -11,6 +12,7 @@ import {
   buildBaselineSql,
   computePendingMigrations,
   dbUrlToPgEnv,
+  loadLegacyNames,
   selectBaselineFiles,
   sha256Hex,
   usesConcurrently,
@@ -185,14 +187,28 @@ describe('apply-migrations', () => {
       sha256: sha256Hex('select 2;'),
     }
 
+    const handNamed = {
+      filename: '20261219_002_hand_named.sql',
+      content: 'select 3;',
+      sha256: sha256Hex('select 3;'),
+    }
+    const legacyNames = new Set([legacy.filename])
+
     assert.deepEqual(
-      selectBaselineFiles([legacy, fresh]).map((f) => f.filename),
+      selectBaselineFiles([legacy, fresh, handNamed], legacyNames).map((f) => f.filename),
       [legacy.filename]
     )
 
-    const baseline = buildBaselineSql([legacy, fresh])
+    const baseline = buildBaselineSql([legacy, fresh, handNamed], legacyNames)
     assert.match(baseline, /20261218_001_legacy\.sql/)
     assert.doesNotMatch(baseline, /20261218153000_new_feature\.sql/)
+    assert.doesNotMatch(baseline, /hand_named/)
+  })
+
+  it('ships a legacy snapshot that matches the 119 pre-automation files', () => {
+    const names = loadLegacyNames()
+    assert.equal(names.size, 119)
+    assert.ok(![...names].some((n) => NEW_MIGRATION_PATTERN.test(n)))
   })
 
   it('parses SUPABASE_DB_URL into PG* env vars without exposing credentials in argv', () => {
@@ -226,7 +242,7 @@ describe('apply-migrations', () => {
     }
 
     const atomic = buildAtomicApplySql(file)
-    assert.match(atomic, /^BEGIN;/)
+    assert.match(atomic, /^BEGIN;\nSET lock_timeout = '5s';\n/)
     assert.match(atomic, /create table if not exists public\.x/)
     assert.match(atomic, /INSERT INTO supabase_migrations\.applied_files/)
     assert.match(atomic, /COMMIT;\n$/)
