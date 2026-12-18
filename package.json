@@ -27,7 +27,10 @@
     "storage:seed-local": "tsx --tsconfig scripts/tsconfig.json scripts/seed-local-storage.ts",
     "scrims:seed-local": "tsx --tsconfig scripts/tsconfig.json scripts/seed-local-scrims.ts",
     "discord:register": "tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/discord-register-commands.ts",
-    "discord:sync-ratings": "tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/sync-ratings.ts"
+    "discord:sync-ratings": "tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/sync-ratings.ts",
+    "db:new": "node scripts/new-migration.mjs",
+    "db:check": "node scripts/check-migrations.mjs",
+    "db:migrate:dry-run": "node scripts/apply-migrations.mjs --mode dry-run"
   },
   "devDependencies": {
     "@eslint/compat": "^1.4.0",

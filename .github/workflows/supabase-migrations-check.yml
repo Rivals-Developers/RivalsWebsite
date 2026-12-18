@@ -1,0 +1,32 @@
+name: Supabase Migrations Check
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'scripts/check-migrations.mjs'
+      - 'scripts/apply-migrations.mjs'
+      - 'scripts/new-migration.mjs'
+      - '.github/workflows/supabase-migrations-*.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check-migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Validate migration diff
+        run: node scripts/check-migrations.mjs --base origin/${{ github.base_ref }}
+
+      - name: Run migration script tests
+        run: node --test scripts/migrations.test.mjs
