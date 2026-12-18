@@ -102,6 +102,8 @@
   let query = $state('')
   let onlyLive = $state(false)
   let onlyFits = $state(false)
+  // Only meaningful once you have a posted time to compare against.
+  const fitsOn = $derived(onlyFits && myWindows.length > 0)
 
   const days = $derived([...new Set(rows.map((x) => fmtDay(x.r.window_start)))])
   const hours = $derived(
@@ -120,7 +122,7 @@
         (map === 'all' || !r.maps.length || r.maps.includes(map)) &&
         (format === 'all' || r.map_count === +format) &&
         (!onlyLive || live) &&
-        (!onlyFits || fitsFrom) &&
+        (!fitsOn || fitsFrom) &&
         (!q || `${r.team.name} ${r.maps.join(' ')}`.toLowerCase().includes(q))
     )
   })
@@ -141,7 +143,7 @@
       format !== 'all' ||
       query ||
       onlyLive ||
-      onlyFits
+      fitsOn
   )
   const openCount = $derived(rows.filter((x) => !x.own).length)
   const liveCount = $derived(rows.filter((x) => x.live).length)
@@ -304,9 +306,19 @@
         </div>
         <label class="check"><input type="checkbox" bind:checked={onlyLive} />Happening now</label>
         {#if board}
-          <label class="check"
-            ><input type="checkbox" bind:checked={onlyFits} />Fits your windows</label
+          <label class="check" class:off={!myWindows.length}
+            ><input
+              type="checkbox"
+              bind:checked={onlyFits}
+              disabled={!myWindows.length}
+              aria-describedby="fits-hint"
+            />Overlaps your posted times</label
           >
+          <p id="fits-hint" class="check-hint">
+            {myWindows.length
+              ? 'Only posts that overlap a time you’ve posted.'
+              : 'Post a time first to compare against it.'}
+          </p>
         {/if}
       </aside>
 
@@ -338,7 +350,12 @@
           </section>
         {:else}
           <div class="empty">
-            {#if filtered}
+            {#if fitsOn}
+              <p>Nothing overlaps the times you’ve posted.</p>
+              <button type="button" class="btn" onclick={() => (onlyFits = false)}
+                >Show all posts</button
+              >
+            {:else if filtered}
               <p>No open requests match those filters.</p>
               <button type="button" class="btn" onclick={reset}>Clear filters</button>
             {:else}
@@ -523,6 +540,15 @@
     font-weight: 600;
     color: var(--text-muted);
     cursor: pointer;
+  }
+  .check.off {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .check-hint {
+    margin: -4px 0 0 24px;
+    font-size: 13px;
+    color: var(--text-muted);
   }
   .check input {
     width: 16px;
