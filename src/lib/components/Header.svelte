@@ -104,22 +104,22 @@
       ...(hasActivePickem
         ? [{ href: '/pickems' as NavHref, label: "Pick'ems", icon: Target }]
         : []),
-      { href: '/events', label: 'Events', icon: CalendarClock },
-      ...(calculatorOpen
-        ? [{ href: '/team-balance' as NavHref, label: 'Calculator', icon: Calculator }]
-        : []),
-    ]
-    const stats: NavItem[] = [
       { href: '/leaderboard', label: 'Leaderboard', icon: Trophy },
       { href: '/stats', label: 'Stats', icon: BarChart3 },
-      { href: '/hall-of-fame', label: 'Hall of Fame', icon: Award },
     ]
-    const league: NavItem[] = [
+    const community: NavItem[] = [
+      { href: '/events', label: 'Events', icon: CalendarClock },
+      { href: '/hall-of-fame', label: 'Hall of Fame', icon: Award },
       ...(articlesPublished
         ? [{ href: '/articles' as NavHref, label: 'Articles', icon: Newspaper }]
         : []),
+    ]
+    const info: NavItem[] = [
       ...(!isExternalSeason && rulebookPublished
         ? [{ href: '/rulebook' as NavHref, label: 'Rulebook', icon: BookOpen }]
+        : []),
+      ...(calculatorOpen
+        ? [{ href: '/team-balance' as NavHref, label: 'Calculator', icon: Calculator }]
         : []),
       ...(!isExternalSeason && faqPublished
         ? [{ href: '/faq' as NavHref, label: 'FAQ', icon: HelpCircle }]
@@ -133,8 +133,8 @@
     const groups: NavGroup[] = [
       { label: 'Matches', items: [{ href: '/matches', label: 'Matches', icon: Calendar }] },
       { label: 'Compete', items: compete },
-      { label: 'Stats', items: stats },
-      { label: 'League', items: league },
+      { label: 'Community', items: community },
+      { label: 'Info', items: info },
     ]
     return groups.filter((group) => group.items.length > 0)
   })
