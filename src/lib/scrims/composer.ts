@@ -1,9 +1,9 @@
 // Pure calendar & block-placement logic for the scrim finder's QuickPost composer.
 import { centralClock, centralToUtc, parseCentralDateTime } from '$lib/central-time'
-import { MAP_POOL } from './rules'
 
-export const ANY_MAP = '*'
-export const MAX_BLOCK_MAPS = 5
+import { MAX_MAPS } from './input'
+
+export const MAX_BLOCK_MAPS = MAX_MAPS
 /** Evening calendar hours in Central time: 3 PM through 12 AM (ending 1 AM, 10 one-hour rows). */
 export const CALENDAR_START_HOUR = 15
 export const CALENDAR_END_HOUR = 25
@@ -18,7 +18,10 @@ export type PlacedBlock = {
   startHour: number
   start: Date
   end: Date
-  slots: string[]
+  /** Maps to play: the block is this many hours long. */
+  hours: number
+  /** Maps the poster would play; empty means any. May list more maps than `hours`. */
+  maps: string[]
 }
 
 export type GhostPlacement = {
@@ -117,20 +120,20 @@ export function resolveGhostPlacement(params: {
   return { dayIso, startHour, duration, start, end, blocked }
 }
 
-/** Convert block slots (concrete map names + `ANY_MAP` wildcards) into the server `post` payload. */
-export function toPostMaps(slots: string[]): { map_count: number; maps: string[] } {
-  const maps = slots.filter((s) => s !== ANY_MAP && (MAP_POOL as readonly string[]).includes(s))
-  return { map_count: slots.length, maps }
+/** A block's maps as the server `post` payload. The server checks the names against the map list. */
+export function toPostMaps(hours: number, maps: string[]): { map_count: number; maps: string[] } {
+  return { map_count: hours, maps: [...maps] }
 }
 
-/** Compact label for a block's map list, handling wildcards cleanly. */
-export function formatSlotsSummary(slots: string[]): string {
-  const concrete = slots.filter((s) => s !== ANY_MAP)
-  const anyCount = slots.length - concrete.length
-  if (!slots.length) return ''
-  if (!concrete.length) return anyCount === 1 ? 'Any map' : `Any map ×${anyCount}`
-  if (!anyCount) return concrete.join(' · ')
-  return `${concrete.join(' · ')} + ${anyCount} any`
+/**
+ * Compact label for what a block plays. Fewer maps than hours leaves the rest open ("+ 1 any");
+ * more maps than hours are choices ("1 of Haven / Bind / Pearl").
+ */
+export function formatMapsSummary(hours: number, maps: string[]): string {
+  if (!maps.length) return hours === 1 ? 'Any map' : `Any map ×${hours}`
+  if (maps.length > hours) return `${hours} of ${maps.join(' / ')}`
+  if (maps.length === hours) return maps.join(' · ')
+  return `${maps.join(' · ')} + ${hours - maps.length} any`
 }
 
 /**

@@ -63,7 +63,9 @@ const mention = (side: SideInfo) =>
 const quote = (note: string) =>
   note.trim() ? `\n${escapeMarkdown(note.trim()).replace(/^/gm, '> ')}` : ''
 const mapLine = (count: number, maps: string[]) =>
-  `${count} map${count === 1 ? '' : 's'}${maps.length ? ` (${maps.join(', ')})` : ''}`
+  `${count} map${count === 1 ? '' : 's'}${
+    !maps.length ? '' : maps.length > count ? ` from ${maps.join(', ')}` : ` (${maps.join(', ')})`
+  }`
 const button = (style: number, label: string, custom_id: string) => ({
   type: 2,
   style,
@@ -126,10 +128,30 @@ export function offerPrompt(v: OfferThreadView): BotMessage {
   }
 }
 
+/** `@` mentions for a side's linked Discord accounts, then a space; '' when none are linked. */
+const ping = (...sides: SideInfo[]) => {
+  const ids = sides.flatMap((side) => side.discordIds)
+  return ids.length ? `${ids.map((id) => `<@${id}>`).join(' ')} ` : ''
+}
+
+/**
+ * Who each note is for. Players may never open the site, so every change that needs them to
+ * act or plan pings them on Discord: the side it happened to, or both when it's the booking.
+ */
+const NOTIFY: Record<ThreadState, (v: OfferThreadView) => SideInfo[]> = {
+  pending: (v) => [v.offerer],
+  accepted: (v) => [v.offerer, v.requester],
+  declined: (v) => [v.offerer],
+  withdrawn: (v) => [v.requester],
+  cancelled: (v) => [v.offerer, v.requester],
+  expired: (v) => [v.offerer, v.requester],
+  finished: () => [],
+}
+
 const NOTE: Record<ThreadState, (v: OfferThreadView) => string> = {
   pending: (v) => `↩️ ${bold(v.requester)} put this offer back on the table.`,
   accepted: (v) =>
-    `✅ ${mention(v.offerer)} ${mention(v.requester)} you're booked for ${offerTime(v)}. ` +
+    `✅ You're booked for ${offerTime(v)}. ` +
     'Sort out the lobby here; this thread closes 6 hours after the start.',
   declined: (v) => `❌ ${bold(v.requester)} declined this offer. Closing the thread.`,
   withdrawn: (v) => `↩️ ${bold(v.offerer)} withdrew this offer. Closing the thread.`,
@@ -138,14 +160,12 @@ const NOTE: Record<ThreadState, (v: OfferThreadView) => string> = {
   finished: () => '🏁 Scrim time is over. Closing the thread. GGs!',
 }
 
-/** Posted in the thread when the offer moves to `v.state`; only a booking pings. */
+/** Posted in the thread when the offer moves to `v.state`, pinging the side(s) it concerns. */
 export function stateNote(v: OfferThreadView): BotMessage {
+  const notify = NOTIFY[v.state](v)
   return {
-    content: NOTE[v.state](v),
-    allowed_mentions: {
-      parse: [],
-      users: v.state === 'accepted' ? [...v.offerer.discordIds, ...v.requester.discordIds] : [],
-    },
+    content: ping(...notify) + NOTE[v.state](v),
+    allowed_mentions: { parse: [], users: notify.flatMap((side) => side.discordIds) },
   }
 }
 

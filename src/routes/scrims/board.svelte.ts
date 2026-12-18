@@ -218,6 +218,28 @@ export function createBoard(initial: BoardData) {
         time_crunch: input.time_crunch,
       })
     },
+    /** Save new details for one of my open requests; the reload brings any declined offers. */
+    async edit(
+      rid: string,
+      input: {
+        start: Date
+        end: Date
+        map_count: number
+        maps: string[]
+        note: string
+        time_crunch: string
+      }
+    ) {
+      return send('edit', {
+        request_id: rid,
+        window_start: input.start.toISOString(),
+        window_end: input.end.toISOString(),
+        map_count: String(input.map_count),
+        maps: input.maps,
+        note: input.note,
+        time_crunch: input.time_crunch,
+      })
+    },
     get canPost() {
       return this.mine.length < MAX_OPEN_REQUESTS
     },

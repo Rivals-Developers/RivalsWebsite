@@ -252,9 +252,9 @@
   dialog {
     margin: auto;
     width: min(480px, 94vw);
-    background: #28243e;
+    background: var(--scrim-surface-raised);
     color: white;
-    border: 1px solid #54486b;
+    border: 1px solid var(--line);
     border-radius: 14px;
     padding: 18px;
     text-align: left;
@@ -276,34 +276,35 @@
   }
   small {
     font-size: 12px;
-    color: #c4b9da;
+    color: var(--text-muted);
   }
   .pause-notice {
     display: flex;
     align-items: center;
     gap: 12px;
     justify-content: space-between;
-    border: 1px solid #bc904c;
+    border: 1px solid var(--gold);
     border-radius: 8px;
     padding: 12px;
     margin-bottom: 12px;
-    background: #413126;
-    color: #ffda93;
+    background: var(--gold-soft);
+    color: var(--gold-text);
     font-size: 14px;
     line-height: 1.4;
   }
   .pause-notice p {
     margin: 4px 0 0;
-    color: #fff3df;
+    color: var(--heading);
   }
   .pause-notice button {
-    background: #ffda93;
-    color: #322012;
+    border: 1px solid var(--gold);
+    background: var(--gold-soft);
+    color: var(--gold-text);
   }
   .messages {
     height: min(42dvh, 360px);
     overflow: auto;
-    background: #19172a;
+    background: var(--scrim-surface-deep);
     padding: 14px;
     margin: 14px 0;
     border-radius: 8px;
@@ -314,7 +315,7 @@
   }
   b,
   a {
-    color: #72ebd4;
+    color: var(--teal);
   }
   dialog p {
     white-space: pre-wrap;
@@ -324,8 +325,8 @@
   input {
     min-width: 0;
     flex: 1;
-    background: #19172a;
-    border: 1px solid #786998;
+    background: var(--scrim-surface-deep);
+    border: 1px solid var(--line-strong);
     color: white;
     border-radius: 6px;
     padding: 10px;

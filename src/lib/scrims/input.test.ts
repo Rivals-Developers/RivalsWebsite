@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseOffer, parsePost } from './input'
+import { parseEdit, parseOffer, parsePost } from './input'
 
 const now = new Date('2026-12-10T12:00:00Z')
 const form = (entries: [string, string][]) => {
@@ -47,11 +47,23 @@ describe('parsePost', () => {
   })
   it('rejects bad map counts and maps', () => {
     expect(post({ map_count: '0' }).ok).toBe(false)
-    expect(post({ map_count: '6' }).ok).toBe(false)
+    expect(post({ map_count: '11' }).ok).toBe(false)
+    expect(post({ map_count: '10' }).ok).toBe(true)
     expect(post({ map_count: '1.5' }).ok).toBe(false)
     expect(post({}, ['Dust2']).ok).toBe(false)
     expect(post({}, ['Bind', 'Bind']).ok).toBe(false)
-    expect(post({ map_count: '1' }, ['Bind', 'Haven']).ok).toBe(false)
+    expect(post({ map_count: '1' }, ['Bind', 'Haven']).ok).toBe(true)
+  })
+  it('accepts any map in the given map list, in the pool or not', () => {
+    const f = form([
+      ['window_start', '2026-12-10T18:00:00Z'],
+      ['window_end', '2026-12-10T22:00:00Z'],
+      ['map_count', '2'],
+      ['maps', 'Ascent'],
+      ['maps', 'Bind'],
+    ])
+    expect(parsePost(f, now, ['Ascent', 'Bind', 'Haven']).ok).toBe(true)
+    expect(parsePost(f, now, ['Bind', 'Haven']).ok).toBe(false)
   })
   it('caps the note', () => {
     expect(post({ note: 'x'.repeat(501) }).ok).toBe(false)
@@ -84,5 +96,48 @@ describe('parseOffer', () => {
       ).ok
     ).toBe(false)
     expect(parseOffer(form([['proposed_at', '2026-12-10T19:00:00Z']])).ok).toBe(false)
+  })
+})
+
+describe('parseEdit', () => {
+  const edit = (entries: [string, string][]) =>
+    parseEdit(
+      form([
+        ['window_start', '2026-12-10T18:00:00Z'],
+        ['window_end', '2026-12-10T22:00:00Z'],
+        ['map_count', '10'],
+        ...entries,
+      ]),
+      now
+    )
+  it('needs the request and keeps the post checks, with the doubled map limit', () => {
+    const r = edit([['request_id', 'abc']])
+    expect(r.ok && r.value.request_id).toBe('abc')
+    expect(r.ok && r.value.map_count).toBe(10)
+    expect(edit([]).ok).toBe(false)
+    expect(
+      edit([
+        ['request_id', 'abc'],
+        ['maps', 'Dust2'],
+      ]).ok
+    ).toBe(false)
+  })
+})
+
+describe('parsePost map choices', () => {
+  it('accepts more maps than the map count, as choices, but not a map twice', () => {
+    const f = (maps: string[]) =>
+      parsePost(
+        form([
+          ['window_start', '2026-12-10T18:00:00Z'],
+          ['window_end', '2026-12-10T20:00:00Z'],
+          ['map_count', '1'],
+          ...maps.map((m): [string, string] => ['maps', m]),
+        ]),
+        now
+      )
+    const ok = f(['Haven', 'Bind', 'Split'])
+    expect(ok.ok && ok.value).toMatchObject({ map_count: 1, maps: ['Haven', 'Bind', 'Split'] })
+    expect(f(['Haven', 'Haven']).ok).toBe(false)
   })
 })

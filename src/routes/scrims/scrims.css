@@ -11,26 +11,37 @@
 
   --num: var(--font-display);
   --on-teal: #06211c;
+  /* The site's teal and gold, eased toward its lavender. The board uses them for status and
+     "you" marks far more than other pages do, so full strength reads loud here. */
+  --teal: color-mix(in oklab, #5eead4 72%, #8a76a8);
+  --teal-text: color-mix(in oklab, #99f6e4 58%, #ece4f8);
+  --teal-soft: rgba(94, 234, 212, 0.09);
+  --gold: color-mix(in oklab, #fcd34d 72%, #8a76a8);
+  --gold-text: color-mix(in oklab, #fde68a 58%, #ece4f8);
+  --gold-soft: rgba(252, 211, 77, 0.1);
   --you: var(--teal);
-  font-family: var(--font-body);
   font-size: var(--scrim-text-body);
   font-synthesis: none;
-  --you-soft: rgba(94, 234, 212, 0.14);
-  --you-glow: rgba(94, 234, 212, 0.24);
+  --you-soft: rgba(94, 234, 212, 0.09);
+  --you-glow: rgba(94, 234, 212, 0.14);
   --them: var(--accent-text);
   --line: rgba(236, 228, 248, 0.12);
   --line-strong: rgba(236, 228, 248, 0.24);
-  --scrim-panel: #211e35;
-  --scrim-border: #494161;
-  --scrim-muted: #c3bbd9;
-  --scrim-surface: #1d1e25;
-  --scrim-surface-raised: #25262f;
-  --scrim-surface-deep: #151427;
-  --scrim-radius: 10px;
-  --brand: #7040dc;
-  --brand-hover: #7950dd;
-  --brand-edge: #5b21b6;
-  --brand-soft: rgba(124, 58, 237, 0.18);
+  /* Site surfaces (layout.css .sheet / .info-card), so the board sits in the same palette. */
+  --scrim-panel: rgba(16, 6, 32, 0.32);
+  --scrim-border: rgba(255, 255, 255, 0.1);
+  --scrim-muted: var(--text-muted);
+  --scrim-surface: rgba(0, 0, 0, 0.15);
+  --scrim-surface-raised: rgba(255, 255, 255, 0.05);
+  --scrim-surface-deep: rgba(0, 0, 0, 0.3);
+  --scrim-radius: 0.875rem;
+  --brand: var(--hover);
+  --brand-hover: color-mix(in oklab, var(--hover) 82%, white);
+  --brand-edge: var(--accent);
+  --brand-soft: rgba(192, 132, 252, 0.16);
+  /* A picked chip: clearly on, but a tint rather than a solid fill. */
+  --pick-bg: rgba(120, 67, 145, 0.5);
+  --pick-border: rgba(192, 132, 252, 0.45);
   --cut: none;
   --cut-sm: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
 }
@@ -56,6 +67,23 @@
   transition:
     border-color 160ms var(--scrim-ease),
     background-color 160ms var(--scrim-ease);
+}
+/* The base reset hides the native arrow; draw one so a select reads as a dropdown. */
+.proto select,
+.post-dialog select {
+  appearance: none;
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23c084fc' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  color-scheme: dark;
+  cursor: pointer;
+}
+/* The open list is drawn by the browser: give it a solid dark face so options stay readable. */
+.proto select option,
+.post-dialog select option {
+  background: #241540;
+  color: var(--text);
 }
 .proto :is(input, select, textarea):hover,
 .post-dialog :is(input, select, textarea):hover {
@@ -84,7 +112,7 @@
   border-radius: 6px;
   background: rgba(236, 228, 248, 0.08);
   color: var(--heading);
-  font-family: var(--font-body);
+  font-family: inherit;
   font-size: var(--scrim-text-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -189,6 +217,6 @@
 @media (hover: hover) {
   .proto .btn-ghost.btn-danger:hover:not(:disabled) {
     background: color-mix(in oklab, var(--bad) 24%, var(--background));
-    color: #fecaca;
+    color: var(--bad-text);
   }
 }

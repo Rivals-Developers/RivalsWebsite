@@ -92,13 +92,26 @@ describe('offerPrompt', () => {
 })
 
 describe('stateNote', () => {
-  it('pings both sides only when the scrim is booked', () => {
-    expect(stateNote(view({ state: 'accepted' })).allowed_mentions.users).toEqual([
-      '200',
-      '201',
-      '100',
-    ])
-    expect(stateNote(view({ state: 'declined' })).allowed_mentions.users).toEqual([])
+  it('pings the side each change concerns', () => {
+    const users = (state: OfferThreadView['state']) =>
+      stateNote(view({ state })).allowed_mentions.users
+    expect(users('accepted')).toEqual(['200', '201', '100'])
+    expect(users('cancelled')).toEqual(['200', '201', '100'])
+    expect(users('expired')).toEqual(['200', '201', '100'])
+    expect(users('declined')).toEqual(['200', '201'])
+    expect(users('pending')).toEqual(['200', '201'])
+    expect(users('withdrawn')).toEqual(['100'])
+    expect(users('finished')).toEqual([])
+  })
+  it('puts the mentions in the text, so the ping actually fires', () => {
+    expect(stateNote(view({ state: 'declined' })).content).toMatch(/^<@200> <@201> ❌/)
+    expect(stateNote(view({ state: 'withdrawn' })).content).toMatch(/^<@100> ↩️/)
+  })
+  it('names a side with no linked Discord account without a stray mention', () => {
+    const offerer = { name: 'Alex Team', discordIds: [] }
+    const note = stateNote(view({ state: 'declined', offerer }))
+    expect(note.content.startsWith('❌')).toBe(true)
+    expect(note.allowed_mentions.users).toEqual([])
   })
 })
 
