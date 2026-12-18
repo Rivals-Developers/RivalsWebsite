@@ -67,18 +67,15 @@ export function parseEdit(form: FormData, now: Date, allowedMaps: readonly strin
 
 export function parseOffer(
   form: FormData
-): Parsed<{ request_id: string; proposed_at: Date; block_count?: number; note: string }> {
+): Parsed<{ request_id: string; proposed_at: Date; block_count: number; note: string }> {
   const request_id = text(form, 'request_id')
   const proposed_at = date(form, 'proposed_at')
   if (!request_id || !proposed_at) return { ok: false, error: 'Pick a time.' }
   const note = text(form, 'note')
   if (note.length > MAX_NOTE)
     return { ok: false, error: 'Keep the note to 500 characters or fewer.' }
-  const block_count = form.has('block_count') ? Number(text(form, 'block_count')) : undefined
-  if (
-    block_count !== undefined &&
-    (!Number.isInteger(block_count) || block_count < 1 || block_count > MAX_MAPS)
-  )
+  const block_count = Number(text(form, 'block_count'))
+  if (!Number.isInteger(block_count) || block_count < 1 || block_count > MAX_MAPS)
     return { ok: false, error: `Choose 1 to ${MAX_MAPS} hours.` }
   return { ok: true, value: { request_id, proposed_at, block_count, note } }
 }

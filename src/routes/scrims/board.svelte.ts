@@ -129,8 +129,10 @@ export function createBoard(initial: BoardData) {
           isBooked(r) && (r.team.id === board.me.id || r.booked.offer.team.id === board.me.id)
       )
     },
-    async sendOffer(rid: string, proposed_at: Date, note = '', block_count?: number) {
+    async sendOffer(rid: string, proposed_at: Date, note = '', blocks?: number) {
       const request = find(rid)
+      // An offer with no length (made before offers had one) runs the request's full map count.
+      const block_count = blocks ?? request.map_count
       const refusal = lifecycle.checkOffer(
         request,
         board.me.id,
@@ -157,7 +159,7 @@ export function createBoard(initial: BoardData) {
       const ok = await send('offer', {
         request_id: rid,
         proposed_at: proposed_at.toISOString(),
-        ...(block_count ? { block_count: String(block_count) } : {}),
+        block_count: String(block_count),
         note,
       })
       if (!ok) {

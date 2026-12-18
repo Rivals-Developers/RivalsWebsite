@@ -14,10 +14,9 @@
   import ScrimCard from './ScrimCard.svelte'
   import type { Board } from './board.svelte'
   import {
-    availableBlocks,
+    bookableStarts,
     fitWithMine,
     sameLeagueTeam,
-    slots,
     type Offer,
     type ScrimRequest,
   } from '$lib/scrims/rules'
@@ -65,7 +64,7 @@
   const rows = $derived(
     requests
       .map((r) => {
-        const starts = slots(r, now).filter((d) => availableBlocks(r, d) > 0)
+        const starts = bookableStarts(r, now)
         const own = r.team.id === me
         // A teammate's (or my team's) post: shown, but not ours to offer on.
         const teammate = !own && !!board && sameLeagueTeam(r.team, board.board.me)
