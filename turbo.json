@@ -7,12 +7,8 @@
     "check": {
       "tags": ["ci"]
     },
-    "test:browsers": {
-      "cache": false
-    },
-    "test:unit": {
-      "tags": ["ci"],
-      "dependsOn": ["test:browsers"]
+    "test:server": {
+      "tags": ["ci"]
     },
     "db:check": {
       "tags": ["ci"],
