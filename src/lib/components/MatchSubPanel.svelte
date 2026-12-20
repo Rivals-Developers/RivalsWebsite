@@ -27,6 +27,7 @@
 
   // One entry per distinct source account in the match.
   const roster = $derived.by(() => {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch set
     const seen = new Set<string>()
     const out: RosterPlayer[] = []
     for (const p of players) {

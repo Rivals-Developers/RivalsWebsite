@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Bug, X } from 'lucide-svelte'
+  import { resolve } from '$app/paths'
   import { page } from '$app/stores'
   import { bugReport } from '$lib/stores/bug-report.svelte'
 
@@ -144,7 +145,7 @@
       <p class="bug-panel-hint">Please sign in to report a bug so we can follow up with you.</p>
       <div class="bug-panel-foot">
         <span></span>
-        <a href="/auth/login" class="bug-submit">Sign in</a>
+        <a href={resolve('/auth/login')} class="bug-submit">Sign in</a>
       </div>
     {/if}
   </div>
