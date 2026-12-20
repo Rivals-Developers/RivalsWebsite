@@ -31,13 +31,13 @@ The site already knows the teams, captains, rosters, standings and Discord roles
 
 ## Capabilities and Constraints
 
-- Only captains or managers of current-season teams can post, offer, accept, withdraw or cancel, always on behalf of their team.
-- The board of open requests is public with no login. Offers, booked scrims and thread links are visible only to the two teams' captains. Server loads must never put private fields in a public payload.
-- Max 3 open requests per team. Requests leave the pool on accept, on withdraw, or when their window ends (filtered at read time).
-- Accepting declines the other pending offers. Cancelling a booked scrim reopens the request if its window is still running.
-- Double-booking within 2 hours warns but is allowed.
-- Terminology (GLOSSARY.md): Captain, Scrim request, Scrim offer, Booked scrim, Reopen. Avoid listing, ad, post, bid, challenge, match and fixture for these. "Match" means a league match.
-- Open at the time of writing: Discord threads are not live yet.
+- Anyone signed in can use the scrim finder. Captains and managers of approved active-season teams act on behalf of their team; everyone else acts as a pickup side named after them (`"<Name> Team"`).
+- The board of open requests is public with no login. Offers, booked scrims, live thread chat, and Discord thread links are visible only to the two participating sides (and admins). Server loads must never put private fields in a public payload.
+- Max 6 open requests per side (`MAX_OPEN_REQUESTS = 6` in `src/lib/scrims/input.ts`). Requests leave the pool on accept, on withdraw, or when their window ends (filtered at read time).
+- A side cannot post a window that overlaps one of its own open requests or booked scrims (`src/lib/server/scrims/overlap.ts`).
+- Accepting an offer declines the other pending offers. Cancelling a booked scrim reopens the request if its window is still running.
+- Discord threads and website thread chat are live: the bot opens a private `#scrims` thread for every offer, with interactive buttons shared with the site's move path (`docs/discord-bot.md#scrim-threads`).
+- Terminology (`GLOSSARY.md`): Captain, Pickup side, Scrim request, Scrim offer, Booked scrim, Reopen. Avoid listing, ad, post, bid, challenge, match and fixture for these. "Match" means a league match.
 
 ## Brand Commitments
 

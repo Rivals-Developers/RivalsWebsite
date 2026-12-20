@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run check*)",
+      "Bash(npm run lint*)",
+      "Bash(npm run verify*)",
+      "Bash(npm run test*)",
+      "Bash(npm run build*)",
+      "Bash(npx vitest *)",
+      "Bash(npx svelte-check *)",
+      "Bash(npx eslint *)",
+      "Bash(npx prettier --check *)",
+      "Bash(npx tsc --noEmit *)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git branch*)"
+    ]
+  }
+}

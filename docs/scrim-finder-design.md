@@ -1,4 +1,6 @@
-# Scrim finder: design
+# Scrim finder: design (Historical)
+
+> **Status: Historical design record.** Parts of the original plan below were changed during implementation (e.g., pickup sides, max 6 open requests, per-offer private `#scrims` threads, no `DISCORD_WEBHOOK_SCRIMS` webhook, no `season_id`). For current behavior, see [PRODUCT.md](../PRODUCT.md), [docs/domain-invariants.md](./domain-invariants.md), and [docs/discord-bot.md#scrim-threads](./discord-bot.md#scrim-threads).
 
 A public `/scrims` page that works as a constant pool of **scrim requests**. A **captain** (team role captain or manager) of a current-season team posts a request with an availability window, map count, optional maps, and a note. Other captains send **scrim offers** naming an exact time inside that window, and the poster accepts one. Accepting turns the request into a **booked scrim**: the Discord bot opens a private thread for the two teams in a new `#scrims` channel and closes it 6 hours after the scrim time. Each new request is announced in Discord through the existing webhook system. Offers are announced through on-site notifications. Requests leave the pool when an offer is accepted, when the poster withdraws them, or when their window ends (filtered at read time, no cron).
 

@@ -4,19 +4,25 @@ SvelteKit app for Throw City Rivals standings, match pages, pickems, player stat
 
 ## Getting Started
 
+Requires Node 24 (see `.nvmrc`). Copy `.env.example` to `.env` (and `.env.development.local` for local Supabase overrides):
+
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 
 Useful checks:
 
 ```sh
-npm run check
-npm run lint
-npm run test:unit -- --run
-npm run test:e2e
+npm run verify              # check + lint + unit/component tests
+npm run check               # svelte-check
+npm run lint                # prettier --check . && eslint .
+npm test                    # Vitest (server + browser component tests)
+npm run build               # production build
+npm run test:e2e            # Playwright E2E (builds + previews)
 ```
+
+For full contributor/agent conventions, worktree setup, and documentation links, see [CLAUDE.md](./CLAUDE.md) and [docs/README.md](./docs/README.md).
 
 ## Key Areas
 
