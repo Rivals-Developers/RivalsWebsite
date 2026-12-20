@@ -265,11 +265,14 @@ function ensureMergeBase(base) {
   const [remote, ...branch] = base.split('/')
   if (branch.length > 0) {
     const shallow = git('rev-parse', '--is-shallow-repository').stdout.trim() === 'true'
+    // Vercel CI clones without `origin`: its only remote is named by the repo URL.
+    const remotes = git('remote').stdout.split('\n').filter(Boolean)
+    const source = remotes.length === 1 && !remotes.includes(remote) ? remotes[0] : remote
     const fetchResult = git(
       'fetch',
       '--no-tags',
       ...(shallow ? ['--unshallow'] : []),
-      remote,
+      source,
       `+refs/heads/${branch.join('/')}:refs/remotes/${base}`
     )
     if (git('merge-base', base, 'HEAD').status === 0) return
