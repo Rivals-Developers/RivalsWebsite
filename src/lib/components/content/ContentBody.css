@@ -166,17 +166,29 @@
   border-left: 3px solid var(--hover);
 }
 
-/* |===|===| tables: one small table per group, two or more across when there is room. */
+/*
+ * |===|===| tables: one small table per group, flowing down two (or more)
+ * columns like a newspaper, so each starts right under the one above it
+ * whatever their lengths. Phones get one column.
+ */
 .cb-table-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-  align-items: start;
-  gap: 0.75rem;
+  columns: 2 17rem;
+  column-gap: 0.75rem;
   margin-bottom: 0.875rem;
 }
 
 .cb-table-card {
-  margin-bottom: 0;
+  margin-bottom: 0.75rem;
+  break-inside: avoid;
+}
+
+.cb-table-card-title {
+  padding: 0.5rem 0.875rem;
+  text-align: left;
+  font-weight: 700;
+  color: var(--title);
+  background: rgba(120, 67, 145, 0.22);
+  border-left: 3px solid var(--hover);
 }
 
 /* Equal columns so neighbouring cards line up; long cells wrap instead of scrolling. */
@@ -187,15 +199,6 @@
 .cb-table-card td {
   white-space: normal;
   overflow-wrap: anywhere;
-}
-
-.cb-table-card-title {
-  padding: 0.5rem 0.875rem;
-  text-align: left;
-  font-weight: 700;
-  color: var(--title);
-  background: rgba(120, 67, 145, 0.22);
-  border-left: 3px solid var(--hover);
 }
 
 .content-body :global(strong) {
