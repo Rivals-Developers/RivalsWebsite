@@ -11,13 +11,16 @@
  *   1. item      -> numbered list
  *   > text       -> highlighted note
  *   | a | b |    -> table row; a following |---|---| row makes the first row
- *                   the header, and | == Title | is a full-width group row
+ *                   the header, and | == Title | is a full-width group row;
+ *                   |===|===| instead of |---|---| puts each group in its own
+ *                   small table, side by side where there is room
  *   ![caption](https://…/image.png) -> image, caption optional
  *   a YouTube / Twitch / Streamable link alone on a line -> embedded clip
  *   ---          -> divider
  *
  * Inline syntax: **bold**, *italic*, [link text](https://..., /path or #anchor),
- * and a bare https:// address becomes a link.
+ * {green: coloured text} from a fixed palette (CONTENT_COLORS), and a bare
+ * https:// address becomes a link.
  */
 
 import { parseClipUrl } from '$lib/media/clip-embed'
@@ -27,6 +30,25 @@ export type InlineSegment =
   | { type: 'bold'; text: string }
   | { type: 'italic'; text: string }
   | { type: 'link'; text: string; href: string; external: boolean }
+  | { type: 'color'; color: ContentColor; text: string; inline: InlineSegment[] }
+
+/**
+ * Colours an author can name. A fixed list mapped to theme colours, never a raw
+ * CSS value, so text stays readable on the site's background.
+ */
+export const CONTENT_COLOR_VALUES = {
+  red: 'var(--bad-text)',
+  orange: '#fdba74',
+  yellow: 'var(--gold-text)',
+  green: 'var(--good-text)',
+  teal: 'var(--teal-text)',
+  blue: 'var(--info)',
+  purple: 'var(--accent-text)',
+  pink: 'var(--magenta)',
+  gray: 'var(--text-muted)',
+} as const
+export type ContentColor = keyof typeof CONTENT_COLOR_VALUES
+export const CONTENT_COLORS = Object.keys(CONTENT_COLOR_VALUES) as ContentColor[]
 
 /** `## Heading` is 2, `### Heading` (or deeper) is 3. */
 export type HeadingLevel = 2 | 3
@@ -36,7 +58,14 @@ export type ContentBlock =
   | { type: 'h'; level: HeadingLevel; inline: InlineSegment[] }
   | { type: 'note'; lines: InlineSegment[][] }
   | { type: 'ul' | 'ol'; items: InlineSegment[][] }
-  | { type: 'table'; columns: number; head: InlineSegment[][] | null; rows: TableRow[] }
+  | {
+      type: 'table'
+      columns: number
+      head: InlineSegment[][] | null
+      rows: TableRow[]
+      /** Each group is shown as its own small table, side by side (`|===|===|`). */
+      split: boolean
+    }
   | { type: 'image'; src: string; caption: InlineSegment[]; alt: string }
   | { type: 'clip'; url: string }
   | { type: 'divider' }
@@ -55,7 +84,9 @@ export const FORMAT_HELP = [
   ['| Week | Dates |', 'table row'],
   ['|---|---|', 'under the first row: makes it the header'],
   ['| == Playoffs |', 'full-width group row in a table'],
+  ['|===|===|', 'in place of |---|---|: each group becomes its own table, side by side'],
   ['**bold** / *italic*', 'emphasis'],
+  ['{green: text}', `coloured text: ${CONTENT_COLORS.join(', ')}`],
   ['[text](https://…)', 'link'],
   ['[text](#map-veto)', 'link to a rulebook section or ### heading (🔗 on the page copies it)'],
   ['https://…', 'a bare address becomes a link'],
@@ -65,7 +96,12 @@ export const FORMAT_HELP = [
   ['blank line', 'new paragraph'],
 ] as const
 
-const INLINE = /\*\*(.+?)\*\*|\*(.+?)\*|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()]+)/g
+const COLOR_NAMES = CONTENT_COLORS.join('|')
+const INLINE = new RegExp(
+  String.raw`\*\*(.+?)\*\*|\*(.+?)\*|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()]+)` +
+    String.raw`|\{(${COLOR_NAMES})\s*:\s*([^{}]*?)\s*\}`,
+  'gi'
+)
 
 /** Trailing punctuation that ends a sentence rather than a bare URL. */
 const URL_TRAILING = /[.,;:!?'"]+$/
@@ -132,7 +168,16 @@ export function parseInline(source: string): InlineSegment[] {
   for (const match of source.matchAll(INLINE)) {
     const index = match.index ?? 0
     if (index > last) out.push({ type: 'text', text: source.slice(last, index) })
-    if (match[1] !== undefined) out.push({ type: 'bold', text: match[1] })
+    if (match[6] !== undefined) {
+      // Colour wraps other inline formatting: {green: **Signed**}.
+      const inline = parseInline(match[7])
+      out.push({
+        type: 'color',
+        color: match[6].toLowerCase() as ContentColor,
+        text: inlineText(inline),
+        inline,
+      })
+    } else if (match[1] !== undefined) out.push({ type: 'bold', text: match[1] })
     else if (match[2] !== undefined) out.push({ type: 'italic', text: match[2] })
     else if (match[5] !== undefined) {
       // A bare address: leave trailing sentence punctuation outside the link.
@@ -161,11 +206,14 @@ function splitCells(line: string): string[] {
 }
 
 const TABLE_SEPARATOR = /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$/
+/** `|===|===|`: like the header separator, and splits the table by group. */
+const TABLE_SPLIT_SEPARATOR = /^\|?\s*={3,}\s*(\|\s*={3,}\s*)*\|?$/
 const TABLE_GROUP = /^\|\s*==\s*(.*?)\s*\|?$/
 
 type TableDraft = {
   type: 'table-draft'
   head: string[] | null
+  split: boolean
   rows: ({ type: 'cells'; cells: string[] } | { type: 'group'; text: string })[]
 }
 
@@ -181,6 +229,7 @@ function finishTable(draft: TableDraft): ContentBlock {
     type: 'table',
     columns,
     head: draft.head ? pad(draft.head) : null,
+    split: draft.split,
     rows: draft.rows.map((r) =>
       r.type === 'group'
         ? { type: 'group', inline: parseInline(r.text) }
@@ -215,13 +264,17 @@ export function parseContent(body: string): ContentBlock[] {
 
     if (line.startsWith('|')) {
       const table: TableDraft =
-        current?.type === 'table-draft' ? current : { type: 'table-draft', head: null, rows: [] }
+        current?.type === 'table-draft'
+          ? current
+          : { type: 'table-draft', head: null, split: false, rows: [] }
       if (table !== current) {
         flush()
         open.block = table
       }
       const group = TABLE_GROUP.exec(line)
-      if (TABLE_SEPARATOR.test(line)) {
+      const splitSeparator = TABLE_SPLIT_SEPARATOR.test(line)
+      if (splitSeparator) table.split = true
+      if (splitSeparator || TABLE_SEPARATOR.test(line)) {
         // Only right under the first row does a separator mean "that row is the header".
         const first = table.rows[0]
         if (!table.head && table.rows.length === 1 && first.type === 'cells') {
@@ -290,12 +343,34 @@ export function parseContent(body: string): ContentBlock[] {
   return blocks
 }
 
+export type TableCard = {
+  title: InlineSegment[] | null
+  rows: InlineSegment[][][]
+}
+
+/**
+ * A split table's rows as one small table per group. Rows before the first
+ * group row form a card with no title, left out when there are none.
+ */
+export function splitTableRows(rows: TableRow[]): TableCard[] {
+  const cards: TableCard[] = []
+  for (const row of rows) {
+    if (row.type === 'group') cards.push({ title: row.inline, rows: [] })
+    else {
+      if (cards.length === 0) cards.push({ title: null, rows: [] })
+      cards[cards.length - 1].rows.push(row.cells)
+    }
+  }
+  return cards.filter((card) => card.title || card.rows.length > 0)
+}
+
 /** Plain text of a body, for search matching. */
 export function contentPlainText(body: string): string {
   return body
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/^\s*\|?[\s|:-]*-{3,}[\s|:-]*$/gm, '')
+    .replace(/^\s*\|?[\s|:=-]*(-{3,}|={3,})[\s|:=-]*$/gm, '')
+    .replace(new RegExp(String.raw`\{(?:${COLOR_NAMES})\s*:\s*([^{}]*?)\s*\}`, 'gi'), '$1')
     .replace(/==/g, '')
     .replace(/\|/g, ' ')
     .replace(/[*#>]/g, '')

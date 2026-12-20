@@ -290,6 +290,19 @@
   background: rgba(94, 52, 114, 0.12);
 }
 
+.ed-swatch {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.ed-swatch:hover,
+.ed-swatch:focus-visible {
+  border-color: #fff;
+}
+
 .ed-panel-url {
   flex: 2 1 16rem;
 }

@@ -148,3 +148,39 @@ export function imageMarkup(url: string, caption = ''): string {
 }
 
 export const TABLE_TEMPLATE = '| Column | Column |\n|---|---|\n| Cell | Cell |'
+
+/**
+ * `{green: text}`: colour the selection, or a placeholder to type over. When
+ * the selection is already the inside of a colour tag, the tag is swapped for
+ * `color`, or taken off when `color` is null.
+ */
+export function colorSelection(
+  value: string,
+  start: number,
+  end: number,
+  color: string | null
+): TextEdit {
+  const selected = value.slice(start, end)
+  const before = /\{([a-z]+)\s*:\s*$/i.exec(value.slice(0, start))
+  const after = /^\s*\}/.exec(value.slice(end))
+  if (selected && before && after) {
+    const open = color ? `{${color}: ` : ''
+    const close = color ? '}' : ''
+    const tagStart = start - before[0].length
+    return {
+      start: tagStart,
+      end: end + after[0].length,
+      text: `${open}${selected}${close}`,
+      select: [tagStart + open.length, tagStart + open.length + selected.length],
+    }
+  }
+  if (!color) return { start, end, text: selected, select: [start, end] }
+  const inner = selected || 'coloured text'
+  const open = `{${color}: `
+  return {
+    start,
+    end,
+    text: `${open}${inner}}`,
+    select: [start + open.length, start + open.length + inner.length],
+  }
+}
