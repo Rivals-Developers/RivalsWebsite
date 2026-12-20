@@ -58,7 +58,7 @@
 
   // Navigating to a different entity drops any locally-held thread.
   $effect(() => {
-    entityId
+    void entityId
     localThread = null
   })
 

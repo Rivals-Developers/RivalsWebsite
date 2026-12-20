@@ -24,6 +24,7 @@
 
   // Distinct source accounts across all maps, for the admin reassignment panel.
   const reassignRoster = $derived.by(() => {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch set
     const seen = new Set<string>()
     const out: Array<{
       puuid: string | null
@@ -53,6 +54,7 @@
 
   // Forced overrides, keyed the same way the panel keys players (puuid ?? name).
   const subOverrideByKey = $derived.by(() => {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch map
     const map = new Map<string, boolean>()
     for (const o of (match?.sub_overrides ?? []) as Array<{
       puuid: string | null

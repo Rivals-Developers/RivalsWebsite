@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { resolve } from '$app/paths'
 
   type PendingAccount = {
     id: string
@@ -73,7 +74,9 @@
     {#each accounts as account (account.id)}
       <div class="row">
         <div class="row-main">
-          <a class="player" href={`/players/${account.profile.id}`}>{account.profile.name}</a>
+          <a class="player" href={resolve('/players/[id]', { id: account.profile.id })}
+            >{account.profile.name}</a
+          >
           <span class="riot">
             {account.riot_name}{#if account.riot_tag}<span class="tag">#{account.riot_tag}</span
               >{/if}
