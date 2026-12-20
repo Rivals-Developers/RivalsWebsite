@@ -30,7 +30,8 @@
     "discord:sync-ratings": "tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/sync-ratings.ts",
     "db:new": "node scripts/new-migration.mjs",
     "db:check": "node scripts/check-migrations.mjs",
-    "db:migrate:dry-run": "node scripts/apply-migrations.mjs --mode dry-run"
+    "db:migrate:dry-run": "node scripts/apply-migrations.mjs --mode dry-run",
+    "db:test": "node --test scripts/migrations.test.mjs"
   },
   "devDependencies": {
     "@eslint/compat": "^1.4.0",
@@ -63,6 +64,7 @@
     "svelte-check": "^4.3.4",
     "tailwindcss": "^4.1.18",
     "tsx": "^4.19.2",
+    "turbo": "^2.11.17",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.53.1",
     "vite": "^7.2.6",
@@ -85,5 +87,6 @@
   },
   "lint-staged": {
     "*.{js,ts,svelte,md}": "prettier --write"
-  }
+  },
+  "packageManager": "npm@11.21.3"
 }

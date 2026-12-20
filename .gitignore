@@ -37,3 +37,6 @@ scripts/backups/
 .gemini/
 .hallmark/
 .impeccable/
+
+# Turborepo
+.turbo
