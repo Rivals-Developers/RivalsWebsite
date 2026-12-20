@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const NEW_MIGRATION_PATTERN = /^\d{14}_[a-z0-9_]+\.sql$/
@@ -36,11 +36,105 @@ export function parseNameStatus(output) {
     })
 }
 
+function scanSql(sql, mask) {
+  const token =
+    /--[^\r\n]*|\/\*|[eE]'(?:\\[\s\S]|''|[^'\\])*'|'(?:''|[^'])*'|"(?:""|[^"])*"|\$(?:[\p{L}_][\p{L}\p{N}_]*)?\$|[\p{L}_][\p{L}\p{N}_$]*|[\s\S]/guy
+  let result = ''
+  while (token.lastIndex < sql.length) {
+    const start = token.lastIndex
+    const [part] = token.exec(sql)
+    if (part === '/*') {
+      let depth = 1
+      while (depth && token.lastIndex < sql.length) {
+        const pair = sql.slice(token.lastIndex, token.lastIndex + 2)
+        if (pair === '/*') depth++
+        if (pair === '*/') depth--
+        token.lastIndex += pair === '/*' || pair === '*/' ? 2 : 1
+      }
+      result += ' '
+    } else if (part.startsWith('--')) {
+      result += ' '
+    } else if (part.startsWith('$') && part.length > 1) {
+      const end = sql.indexOf(part, token.lastIndex)
+      token.lastIndex = end < 0 ? sql.length : end + part.length
+      result += mask ? "''" : sql.slice(start, token.lastIndex)
+    } else if (mask && part.startsWith('"')) {
+      result += 'quoted_identifier'
+    } else {
+      result += mask && part.includes("'") ? "''" : part
+    }
+  }
+  return result
+}
+
 export function stripSqlComments(sql) {
-  // Preserve single-quoted string literals so '--' or '/*' inside strings do not eat SQL.
-  return sql.replace(/'(?:''|[^'])*'|\/\*[\s\S]*?\*\/|--[^\n]*/g, (match) =>
-    match.startsWith("'") ? match : ''
+  return scanSql(sql, false)
+}
+
+function statements(sql) {
+  const parts = scanSql(sql, true)
+    .split(';')
+    .map((s) => s.trim())
+    .filter(Boolean)
+  const result = []
+  let atomicBody = false
+  for (const part of parts) {
+    if (atomicBody && /^end$/i.test(part)) {
+      atomicBody = false
+      continue
+    }
+    if (
+      /^create\s+(?:or\s+replace\s+)?(?:function|procedure)\b[\s\S]*\bbegin\s+atomic\b/i.test(part)
+    )
+      atomicBody = true
+    result.push(part)
+  }
+  return result
+}
+
+const TRANSACTION_CONTROL =
+  /^(?:begin|start\s+transaction|commit|end|rollback|abort|savepoint|release|prepare\s+transaction)\b/i
+
+function isConcurrent(statement) {
+  return (
+    /^(?:create\s+(?:unique\s+)?index|drop\s+index)\s+concurrently\b/i.test(statement) ||
+    /^reindex\s*(?:\([^)]*\)\s*)?(?:index|table|schema|database|system)\s+concurrently\b/i.test(
+      statement
+    ) ||
+    /^alter\s+table\b[\s\S]*\bdetach\s+partition\s+[^\s.]+(?:\s*\.\s*[^\s.]+)*\s+concurrently\b/i.test(
+      statement
+    )
   )
+}
+
+export function usesConcurrently(sql) {
+  return statements(sql).some(isConcurrent)
+}
+
+export function inspectMigration(filename, sql) {
+  const parts = statements(sql)
+  const errors = []
+  const warnings = []
+  if (!parts.length) errors.push(filename + ': no executable SQL statements.')
+  const control = parts
+    .filter((s) => TRANSACTION_CONTROL.test(s))
+    .map((s) => s.split(/\s+/)[0].toUpperCase())
+  if (control.length)
+    errors.push(
+      filename + ': remove transaction control (' + [...new Set(control)].join(', ') + ').'
+    )
+  if (parts.some((s) => s.includes('\\')))
+    errors.push(filename + ': psql commands are unsupported.')
+  const concurrent = parts.some(isConcurrent)
+  if (concurrent) {
+    if (parts.length !== 1)
+      errors.push(filename + ': isolate CONCURRENTLY in a single-statement migration.')
+    warnings.push(
+      filename +
+        ': runs outside a transaction. Check for partial changes or invalid indexes before retrying if execution or ledger recording fails.'
+    )
+  }
+  return { errors, warnings, concurrent }
 }
 
 export function scanDestructiveSql(sql) {
@@ -54,7 +148,12 @@ export function scanDestructiveSql(sql) {
   return hits
 }
 
-export function validateMigrationDiff({ changes, allMigrationFiles, readSql }) {
+export function validateMigrationDiff({
+  changes,
+  allMigrationFiles,
+  readSql,
+  dir = 'supabase/migrations',
+}) {
   const errors = []
   const warnings = []
   const addedFiles = []
@@ -83,8 +182,8 @@ export function validateMigrationDiff({ changes, allMigrationFiles, readSql }) {
       continue
     }
 
-    const relative = path.replace(/^supabase\/migrations\//, '')
-    if (relative.includes('/')) {
+    const migrationPath = relative(dir, path)
+    if (migrationPath !== basename(path)) {
       errors.push(`Nested migration path is not allowed: ${path}`)
       continue
     }
@@ -112,10 +211,9 @@ export function validateMigrationDiff({ changes, allMigrationFiles, readSql }) {
     }
 
     const sql = readSql(path)
-    if (stripSqlComments(sql).trim().length === 0) {
-      errors.push(`Migration file "${file}" has no executable SQL statements.`)
-      continue
-    }
+    const inspection = inspectMigration(file, sql)
+    errors.push(...inspection.errors)
+    warnings.push(...inspection.warnings)
 
     const destructive = scanDestructiveSql(sql)
     if (destructive.length > 0) {
@@ -148,14 +246,51 @@ function parseArgs(argv) {
   return { base, dir }
 }
 
-function writeSummary(lines) {
+export function writeSummary(lines) {
   const summaryPath = process.env.GITHUB_STEP_SUMMARY
   if (!summaryPath) return
   appendFileSync(summaryPath, `${lines.join('\n')}\n`)
 }
 
+const git = (...args) => spawnSync('git', args, { encoding: 'utf8' })
+export const annotate = (level, msg) =>
+  process.env.GITHUB_ACTIONS === 'true' ? `::${level}::${msg}` : msg
+
+// CI checkouts (Vercel CI, shallow Actions clones) may lack the base ref or enough
+// history for `base...HEAD`. Fetch it once, then fail with a clear message.
+function ensureMergeBase(base) {
+  if (git('merge-base', base, 'HEAD').status === 0) return
+
+  let fetchDetail = ''
+  const [remote, ...branch] = base.split('/')
+  if (branch.length > 0) {
+    const shallow = git('rev-parse', '--is-shallow-repository').stdout.trim() === 'true'
+    const fetchResult = git(
+      'fetch',
+      '--no-tags',
+      ...(shallow ? ['--unshallow'] : []),
+      remote,
+      `+refs/heads/${branch.join('/')}:refs/remotes/${base}`
+    )
+    if (git('merge-base', base, 'HEAD').status === 0) return
+    fetchDetail = (fetchResult.stderr || fetchResult.error?.message || '').trim()
+  }
+
+  console.error(
+    annotate(
+      'error',
+      `No merge base between ${base} and HEAD. Fetch the base branch with full history (git fetch --unshallow) or pass --base <ref>.`
+    )
+  )
+  if (fetchDetail) {
+    console.error(`git fetch details:\n${fetchDetail}`)
+  }
+  process.exit(1)
+}
+
 function main() {
   const { base, dir } = parseArgs(process.argv.slice(2))
+  ensureMergeBase(base)
 
   const diffOutput = execFileSync(
     'git',
@@ -172,6 +307,7 @@ function main() {
 
   const result = validateMigrationDiff({
     changes,
+    dir,
     allMigrationFiles,
     readSql: (filePath) => readFileSync(join(process.cwd(), filePath), 'utf8'),
   })
@@ -197,7 +333,7 @@ function main() {
     console.log('\nWarnings:')
     summary.push('\n#### Warnings (expand-and-contract check)')
     for (const warning of result.warnings) {
-      console.warn(`::warning::${warning}`)
+      console.warn(annotate('warning', warning))
       summary.push(`- ${warning}`)
     }
   }
@@ -206,7 +342,7 @@ function main() {
     console.error('\nErrors:')
     summary.push('\n#### Errors')
     for (const err of result.errors) {
-      console.error(`::error::${err}`)
+      console.error(annotate('error', err))
       summary.push(`- ${err}`)
     }
     writeSummary(summary)
