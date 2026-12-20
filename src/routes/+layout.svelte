@@ -10,6 +10,12 @@
   import { compareTray } from '$lib/stores/search.svelte'
   import { onMount } from 'svelte'
   import { rememberTimeZone } from '$lib/time-zone'
+  import { dev } from '$app/environment'
+  import { injectAnalytics } from '@vercel/analytics/sveltekit'
+  import { injectSpeedInsights } from '@vercel/speed-insights/sveltekit'
+
+  injectAnalytics({ mode: dev ? 'development' : 'production' })
+  injectSpeedInsights()
 
   let { children, data } = $props()
 
