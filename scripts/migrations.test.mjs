@@ -407,22 +407,35 @@ it('fetches a missing or shallow base ref and fails clearly when it cannot', (t)
   git(up, 'add', '.')
   git(up, 'commit', '-q', '-m', 'c')
 
-  const clone = join(root, 'clone')
-  git(root, 'clone', '-q', '--depth', '1', '--branch', 'feature', `file://${up}`, clone)
-  const run = (base) =>
+  const shallowClone = (name) => {
+    const dir = join(root, name)
+    git(root, 'clone', '-q', '--depth', '1', '--branch', 'feature', `file://${up}`, dir)
+    return dir
+  }
+  const run = (base, cwd) =>
     spawnSync(
       process.execPath,
       [join(process.cwd(), 'scripts/check-migrations.mjs'), '--base', base],
       {
-        cwd: clone,
+        cwd,
         encoding: 'utf8',
       }
     )
 
-  const ok = run('origin/main')
+  const clone = shallowClone('clone')
+  const ok = run('origin/main', clone)
   assert.equal(ok.status, 0, ok.stderr)
   assert.match(ok.stdout, /Checked 1 new migration\(s\):[\s\S]*20261218153000_valid\.sql/)
-  const bad = run('origin/missing')
+
+  // Vercel CI's checkout: no `origin`, only a remote named by the repository URL.
+  const vercel = shallowClone('vercel')
+  git(vercel, 'remote', 'remove', 'origin')
+  git(vercel, 'config', `remote.file://${up}.promisor`, 'true')
+  const noOrigin = run('origin/main', vercel)
+  assert.equal(noOrigin.status, 0, noOrigin.stderr)
+  assert.match(noOrigin.stdout, /20261218153000_valid\.sql/)
+
+  const bad = run('origin/missing', clone)
   assert.equal(bad.status, 1)
   assert.match(bad.stderr, /No merge base between origin\/missing and HEAD/)
   assert.match(bad.stderr, /git fetch details:[\s\S]*missing/)
