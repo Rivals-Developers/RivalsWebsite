@@ -578,7 +578,9 @@ export const actions: Actions = {
         for (const name of namesByProfile.get(pid) ?? []) {
           try {
             await rematchPlayerMatchMapStatsForBase(pid, name, () => leagueIndex, rosterScope)
-          } catch {}
+          } catch {
+            // Best-effort per-alias rematch; keep processing remaining names.
+          }
         }
       }
     }

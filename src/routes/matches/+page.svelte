@@ -175,9 +175,9 @@
 
   // Changing the filter gives a different list, so collapse it again.
   $effect(() => {
-    activeTab
-    searchQuery
-    externalEvents.show
+    void activeTab
+    void searchQuery
+    void externalEvents.show
     untrack(() => (showAllOnMobile = false))
   })
 </script>

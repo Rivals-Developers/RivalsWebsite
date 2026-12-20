@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { SvelteSet } from 'svelte/reactivity'
   import { invalidateAll } from '$app/navigation'
   import CustomSelect from '$lib/components/CustomSelect.svelte'
   import { ArrowRightLeft, ChevronDown } from 'lucide-svelte'
@@ -29,7 +30,7 @@
 
   // One entry per distinct source account in the match.
   const roster = $derived.by(() => {
-    const seen = new Set<string>()
+    const seen = new SvelteSet<string>()
     const out: RosterPlayer[] = []
     for (const p of players) {
       const key = p.puuid ?? p.playerName

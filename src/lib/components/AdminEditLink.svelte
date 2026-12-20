@@ -17,6 +17,7 @@
   space is tightest, and every destination they lead to is a management screen
   meant for a large display — on a phone they only crowded the content.
 -->
+<!-- eslint-disable svelte/no-navigation-without-resolve -- caller passes a resolved href -->
 <a
   {href}
   class="admin-edit-link {className}"
@@ -24,5 +25,7 @@
 >
   {label}
 </a>
+
+<!-- eslint-enable svelte/no-navigation-without-resolve -->
 
 <style src="./AdminEditLink.css"></style>

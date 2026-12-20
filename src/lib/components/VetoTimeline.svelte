@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { ChevronDown } from 'lucide-svelte'
   import { teamAbbreviation, type VetoTimelineStep } from './vetoPresentation'
 
@@ -27,7 +28,7 @@
   })
   // Open beside the board on wide screens; on phones the action bar and board come first.
   let open = $state(true)
-  $effect(() => {
+  onMount(() => {
     open = !matchMedia('(max-width: 38rem)').matches
   })
 </script>

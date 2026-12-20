@@ -145,6 +145,7 @@
               · {formatDate(report.created_at)}
             </span>
             {#if report.page_path}
+              <!-- eslint-disable svelte/no-navigation-without-resolve -- stored arbitrary path -->
               <a
                 href={report.page_path}
                 class="ml-auto text-xs font-semibold"
@@ -154,6 +155,7 @@
               >
                 {report.page_path} →
               </a>
+              <!-- eslint-enable svelte/no-navigation-without-resolve -->
             {/if}
           </div>
 
@@ -241,6 +243,7 @@
               >
               · {formatDate(flag.created_at)}
             </span>
+            <!-- eslint-disable svelte/no-navigation-without-resolve -- flagHref builds on resolve() -->
             <a
               href={flagHref(flag)}
               class="ml-auto text-xs font-semibold"
@@ -250,6 +253,7 @@
             >
               {flag.entity_label} →
             </a>
+            <!-- eslint-enable svelte/no-navigation-without-resolve -->
           </div>
 
           <div
@@ -338,6 +342,7 @@
               · {formatDate(report.created_at)}
             </span>
             {#if href}
+              <!-- eslint-disable svelte/no-navigation-without-resolve -- entityHref builds on resolve() -->
               <a
                 {href}
                 class="ml-auto text-xs font-semibold"
@@ -347,6 +352,7 @@
               >
                 View in context →
               </a>
+              <!-- eslint-enable svelte/no-navigation-without-resolve -->
             {/if}
           </div>
 

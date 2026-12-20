@@ -75,6 +75,7 @@
       {#each comments as comment (comment.id)}
         {@const Icon = ENTITY_ICONS[comment.entityType] ?? MessageSquare}
         <li>
+          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- threadHref builds on resolve() -->
           <a href={threadHref(comment)} class="activity-item">
             <div class="activity-meta">
               <Icon size={12} class="activity-icon" />

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity'
   import type { PageProps } from './$types'
   import PageContainer from '$lib/components/PageContainer.svelte'
   import AdminEditLink from '$lib/components/AdminEditLink.svelte'
@@ -24,7 +25,7 @@
 
   // Distinct source accounts across all maps, for the admin reassignment panel.
   const reassignRoster = $derived.by(() => {
-    const seen = new Set<string>()
+    const seen = new SvelteSet<string>()
     const out: Array<{
       puuid: string | null
       playerName: string
@@ -53,7 +54,7 @@
 
   // Forced overrides, keyed the same way the panel keys players (puuid ?? name).
   const subOverrideByKey = $derived.by(() => {
-    const map = new Map<string, boolean>()
+    const map = new SvelteMap<string, boolean>()
     for (const o of (match?.sub_overrides ?? []) as Array<{
       puuid: string | null
       player_name: string | null

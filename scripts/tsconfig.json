@@ -19,5 +19,5 @@
     "../src/routes/api/admin/leaderboard/import/+server.ts",
     "../src/routes/api/admin/stats/+server.ts"
   ],
-  "exclude": ["out", ".cache"]
+  "exclude": ["out", ".cache", "../src/**/*.test.ts"]
 }
