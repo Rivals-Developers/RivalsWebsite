@@ -21,6 +21,7 @@
     ListOrdered,
     Loader2,
     Minus,
+    Palette,
     PenLine,
     Quote,
     RotateCcw,
@@ -33,7 +34,7 @@
   } from 'lucide-svelte'
   import PageContainer from '$lib/components/PageContainer.svelte'
   import ContentBody from '$lib/components/content/ContentBody.svelte'
-  import { FORMAT_HELP } from '$lib/content/format'
+  import { CONTENT_COLOR_VALUES, CONTENT_COLORS, FORMAT_HELP } from '$lib/content/format'
   import {
     articleSlug,
     normalizeArticleInput,
@@ -50,6 +51,7 @@
   } from '$lib/content/article-media'
   import {
     TABLE_TEMPLATE,
+    colorSelection,
     imageMarkup,
     insertBlock,
     insertLink,
@@ -166,12 +168,21 @@
   const bold = () => act((v, s, e) => wrapSelection(v, s, e, '**', 'bold text'))
   const italic = () => act((v, s, e) => wrapSelection(v, s, e, '*', 'italic text'))
 
+  /** The row of colour swatches under the toolbar. */
+  let colorsOpen = $state(false)
+  const toggleColors = () => {
+    panel = null
+    colorsOpen = !colorsOpen
+  }
+  const color = (c: string | null) => act((v, s, e) => colorSelection(v, s, e, c))
+
   type Tool = { label: string; icon: typeof Bold; run: () => void; shortcut?: string }
 
   const tools: Tool[][] = [
     [
       { label: 'Bold', icon: Bold, run: bold, shortcut: 'Ctrl+B' },
       { label: 'Italic', icon: Italic, run: italic, shortcut: 'Ctrl+I' },
+      { label: 'Text colour', icon: Palette, run: toggleColors },
     ],
     [
       {
@@ -240,6 +251,7 @@
     panelRange = selection()
     panelUrl = ''
     panelText = kind === 'link' ? draft.body.slice(panelRange[0], panelRange[1]) : ''
+    colorsOpen = false
     panel = kind
   }
 
@@ -706,6 +718,28 @@
           >
         </div>
       </div>
+
+      {#if colorsOpen && mode !== 'preview'}
+        <div class="ed-panel ed-colors" role="group" aria-label="Text colour">
+          {#each CONTENT_COLORS as c (c)}
+            <button
+              type="button"
+              class="ed-swatch"
+              style:background={CONTENT_COLOR_VALUES[c]}
+              title={c}
+              aria-label="Colour {c}"
+              onmousedown={(e) => e.preventDefault()}
+              onclick={() => color(c)}
+            ></button>
+          {/each}
+          <button
+            type="button"
+            class="admin-btn admin-btn-sm ed-inline-btn"
+            onmousedown={(e) => e.preventDefault()}
+            onclick={() => color(null)}>No colour</button
+          >
+        </div>
+      {/if}
 
       {#if panel}
         <form class="ed-panel" onsubmit={submitPanel}>
