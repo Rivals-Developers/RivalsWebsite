@@ -1,6 +1,15 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
+    "lint": {
+      "tags": ["ci"]
+    },
+    "check": {
+      "tags": ["ci"]
+    },
+    "test:unit": {
+      "tags": ["ci"]
+    },
     "db:check": {
       "tags": ["ci"],
       "cache": false
