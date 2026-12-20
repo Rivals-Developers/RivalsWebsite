@@ -76,8 +76,8 @@
     },
 
     "seed": {
-      // If enabled, seeds the database after migrations during a db reset.
-      "enabled": true,
+      // Off: no supabase/seed.sql exists yet. Use `npm run storage:seed-local` and `npm run scrims:seed-local` after starting local Supabase.
+      "enabled": false,
       // Specifies an ordered list of seed files to load during db reset.
       // Supports glob patterns relative to supabase directory: "./seeds/*.sql"
       "sql_paths": ["./seed.sql"],

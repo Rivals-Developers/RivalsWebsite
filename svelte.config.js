@@ -25,7 +25,7 @@ const config = {
     // Deployed on Vercel. Functions are serverless, so per-process memory
     // (caches, the HenrikDev pacer) is per instance; durable limits live in
     // Postgres (see $lib/server/rate-limit).
-    adapter: adapter(),
+    adapter: adapter({ runtime: 'nodejs24.x' }),
   },
 
   preprocess: [mdsvex(), externalStyles],
