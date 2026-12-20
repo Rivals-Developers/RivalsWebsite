@@ -1,16 +1,37 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { env } from '$env/dynamic/public'
 import { browser } from '$app/environment'
 
-function createSupabaseClient() {
-  if (!browser) {
-    return null as unknown as ReturnType<typeof createClient>
+let cached: SupabaseClient | null = null
+
+function getSupabaseClient(): SupabaseClient {
+  if (cached) return cached
+
+  const supabaseUrl = env.PUBLIC_SUPABASE_URL?.trim()
+  const anonKey = env.PUBLIC_SUPABASE_ANON_KEY?.trim()
+  if (!supabaseUrl || !anonKey) {
+    throw new Error(
+      'Missing PUBLIC_SUPABASE_URL or PUBLIC_SUPABASE_ANON_KEY. ' +
+        'Configure them in .env / .env.development.local (see .env.example).'
+    )
   }
 
-  return createClient(
-    env.PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321',
-    env.PUBLIC_SUPABASE_ANON_KEY || 'missing-anon-key'
-  )
+  cached = createClient(supabaseUrl, anonKey)
+  return cached
 }
 
-export const supabase = createSupabaseClient()
+function createBrowserProxy(): SupabaseClient {
+  if (!browser) {
+    return null as unknown as SupabaseClient
+  }
+
+  return new Proxy({} as SupabaseClient, {
+    get(_target, prop) {
+      const client = getSupabaseClient()
+      const value = Reflect.get(client, prop, client)
+      return typeof value === 'function' ? value.bind(client) : value
+    },
+  })
+}
+
+export const supabase = createBrowserProxy()

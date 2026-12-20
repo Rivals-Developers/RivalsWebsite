@@ -10,12 +10,14 @@
  * sit on top of the stored score.
  */
 import { supabaseAdmin as db } from './lib/db'
+import { assertWriteAllowed } from './lib/guard'
 import { computeSignupValue } from '$lib/server/signups'
 import { loadScoringContext } from '$lib/server/signups/performance'
 import { loadPlayerDirectory } from '$lib/server/players/directory'
 
 const args = process.argv.slice(2)
 const apply = args.includes('--apply')
+if (apply) assertWriteAllowed('recalculate-signup-scores --apply')
 const seasonCode = args.find((a) => !a.startsWith('--')) ?? 'rivals5'
 
 const { data: season, error: seasonError } = await db

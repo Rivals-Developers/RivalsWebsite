@@ -8,6 +8,7 @@
  * `clean` deletes them (matched by their `dummy-ratings|` auth0_sub) and syncs again.
  */
 import { supabaseAdmin as db } from './lib/db'
+import { assertWriteAllowed } from './lib/guard'
 import { loadSignupSeason } from '$lib/server/signups/season'
 import { syncRatingsList } from '$lib/server/discord/ratings'
 
@@ -21,6 +22,10 @@ const DUMMIES = [
 ]
 
 const mode = process.argv[2]
+if (mode !== 'seed' && mode !== 'clean') {
+  throw new Error('Usage: dummy-ratings.ts seed|clean [--prod]')
+}
+assertWriteAllowed(`dummy-ratings ${mode}`)
 const season = await loadSignupSeason()
 if (!season) throw new Error('No signup season')
 

@@ -1,6 +1,7 @@
 import { existsSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { supabaseAdmin, resolveAdminUserId } from './lib/db'
+import { assertWriteAllowed } from './lib/guard'
 import { OUT_DIR, DATA_DIR, readJson, readTeamAliases, argValue, type TeamAlias } from './lib/cli'
 import { importCompletedSeries } from '../src/lib/server/matches/import-lifecycle'
 import type { ImportSeriesPayload } from './04-join-map-stats'
@@ -163,6 +164,8 @@ async function main() {
     )
     return
   }
+
+  assertWriteAllowed('sheets:apply')
 
   const only = argValue('--only')
   const limitRaw = argValue('--limit')

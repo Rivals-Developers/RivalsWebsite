@@ -12,6 +12,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { supabaseAdmin } from './lib/db'
+import { assertWriteAllowed } from './lib/guard'
 import { roundStartTime } from '../src/lib/server/riot/round-start-time'
 
 const TIME_ZONE = 'America/Chicago'
@@ -25,6 +26,7 @@ type Change = {
 }
 
 async function main() {
+  if (APPLY) assertWriteAllowed('round-scheduled-at --apply')
   const { data, error } = await supabaseAdmin
     .from('matches')
     .select('id, scheduled_at, ended_at')
