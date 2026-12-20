@@ -124,16 +124,30 @@
     }
   })
 
-  // Poll while mounted, and whenever the tab regains focus, so the badge stays
-  // current without the user opening the panel. There is no realtime channel
-  // for the viewer (auth is not Supabase-auth), so polling is the mechanism.
+  // Poll while the tab is visible, and catch up when it becomes visible again,
+  // so the badge stays current without the user opening the panel. There is no
+  // realtime channel for the viewer (auth is not Supabase-auth), so polling is
+  // the mechanism. Hidden tabs skip the poll: each one is a billed function
+  // call, and a tab left open in the background would otherwise poll all day.
   $effect(() => {
-    const id = setInterval(refresh, 45_000)
-    const onFocus = () => refresh()
-    window.addEventListener('focus', onFocus)
+    const POLL_MS = 45_000
+    // Quick tab flips shouldn't each cost a request.
+    const CATCH_UP_AFTER_MS = 15_000
+    let lastPoll = Date.now()
+    const poll = () => {
+      lastPoll = Date.now()
+      refresh()
+    }
+    const id = setInterval(() => {
+      if (!document.hidden) poll()
+    }, POLL_MS)
+    const onVisibility = () => {
+      if (!document.hidden && Date.now() - lastPoll >= CATCH_UP_AFTER_MS) poll()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
     return () => {
       clearInterval(id)
-      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onVisibility)
     }
   })
 
