@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { stripSqlComments } from './check-migrations.mjs'
+import { annotate, inspectMigration, writeSummary } from './check-migrations.mjs'
 
 export const LEDGER_SCHEMA = 'supabase_migrations'
 export const LEDGER_TABLE = `${LEDGER_SCHEMA}.applied_files`
@@ -16,24 +16,27 @@ export function sha256Hex(content) {
   return createHash('sha256').update(content, 'utf8').digest('hex')
 }
 
-export function usesConcurrently(sql) {
-  return /\bconcurrently\b/i.test(stripSqlComments(sql))
-}
-
 export function dbUrlToPgEnv(dbUrl) {
-  const parsed = new URL(dbUrl)
+  let parsed
+  try {
+    parsed = new URL(dbUrl)
+  } catch {
+    throw new Error('Invalid SUPABASE_DB_URL. Percent-encode special characters in credentials.')
+  }
   if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') {
     throw new Error('SUPABASE_DB_URL must use postgres:// or postgresql://')
   }
   const env = {}
-  if (parsed.hostname) env.PGHOST = parsed.hostname
+  if (parsed.hostname) env.PGHOST = parsed.hostname.replace(/^\[|\]$/g, '')
   if (parsed.port) env.PGPORT = parsed.port
   if (parsed.username) env.PGUSER = decodeURIComponent(parsed.username)
   if (parsed.password) env.PGPASSWORD = decodeURIComponent(parsed.password)
   const dbName = parsed.pathname.replace(/^\//, '')
   if (dbName) env.PGDATABASE = decodeURIComponent(dbName)
   const sslmode = parsed.searchParams.get('sslmode')
-  if (sslmode) env.PGSSLMODE = sslmode
+  env.PGSSLMODE = sslmode || 'require'
+  const root = parsed.searchParams.get('sslrootcert')
+  if (root) env.PGSSLROOTCERT = root
   return env
 }
 
@@ -202,12 +205,6 @@ function parseArgs(argv) {
   return { mode, dir }
 }
 
-function writeSummary(lines) {
-  const summaryPath = process.env.GITHUB_STEP_SUMMARY
-  if (!summaryPath) return
-  appendFileSync(summaryPath, `${lines.join('\n')}\n`)
-}
-
 function main() {
   const { mode, dir } = parseArgs(process.argv.slice(2))
   const dbUrl = process.env.SUPABASE_DB_URL?.trim()
@@ -254,7 +251,10 @@ function main() {
 
   for (const item of drifted) {
     console.warn(
-      `::warning::Already-applied migration "${item.filename}" differs from recorded checksum (skipping).`
+      annotate(
+        'warning',
+        `Already-applied migration "${item.filename}" differs from recorded checksum (skipping).`
+      )
     )
   }
 
@@ -265,6 +265,13 @@ function main() {
     writeSummary(summary)
     return
   }
+
+  const plan = pending.map((file) => {
+    const inspection = inspectMigration(file.filename, file.content)
+    for (const warning of inspection.warnings) console.warn(annotate('warning', warning))
+    if (inspection.errors.length) throw new Error(inspection.errors.join('\n'))
+    return { file, concurrent: inspection.concurrent }
+  })
 
   if (mode === 'dry-run') {
     console.log(`Pending migrations (${pending.length}):`)
@@ -280,9 +287,9 @@ function main() {
   console.log(`Applying ${pending.length} pending migration(s)...`)
   summary.push(`Applied **${pending.length}** migration(s):`)
 
-  for (const file of pending) {
+  for (const { file, concurrent } of plan) {
     console.log(`\n--> Applying ${file.filename}`)
-    if (usesConcurrently(file.content)) {
+    if (concurrent) {
       runPsql(pgEnv, LOCK_TIMEOUT_SQL + file.content)
       runPsql(pgEnv, buildRecordAppliedSql(file))
     } else {
@@ -292,6 +299,7 @@ function main() {
     summary.push(`- \`${file.filename}\``)
   }
 
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'applied=true\n')
   console.log(`\nDone. Applied ${pending.length} migration(s) (${skipped.length} already applied).`)
   writeSummary(summary)
 }

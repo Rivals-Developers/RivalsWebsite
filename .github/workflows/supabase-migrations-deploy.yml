@@ -48,13 +48,14 @@ jobs:
           fi
 
       - name: Run migrations
+        id: migrations
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'apply' }}
         run: node scripts/apply-migrations.mjs --mode "$MODE"
 
       - name: Trigger Vercel Deploy Hook (optional)
-        if: ${{ success() && (github.event_name == 'push' || inputs.mode == 'apply') }}
+        if: ${{ success() && steps.migrations.outputs.applied == 'true' }}
         env:
           VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
         run: |

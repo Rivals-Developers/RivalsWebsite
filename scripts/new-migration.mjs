@@ -2,18 +2,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-function utcTimestamp(date = new Date()) {
-  const pad = (n) => String(n).padStart(2, '0')
-  return (
-    String(date.getUTCFullYear()) +
-    pad(date.getUTCMonth() + 1) +
-    pad(date.getUTCDate()) +
-    pad(date.getUTCHours()) +
-    pad(date.getUTCMinutes()) +
-    pad(date.getUTCSeconds())
-  )
-}
-
 const rawName = process.argv.slice(2).join('_').trim()
 if (!rawName) {
   console.error('Usage: npm run db:new <migration_name>')
@@ -33,7 +21,7 @@ if (!slug) {
 const dir = join(process.cwd(), 'supabase', 'migrations')
 mkdirSync(dir, { recursive: true })
 
-const filename = `${utcTimestamp()}_${slug}.sql`
+const filename = `${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}_${slug}.sql`
 const target = join(dir, filename)
 
 if (existsSync(target)) {

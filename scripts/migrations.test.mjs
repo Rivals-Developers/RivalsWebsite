@@ -1,3 +1,7 @@
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
@@ -5,6 +9,7 @@ import {
   parseNameStatus,
   scanDestructiveSql,
   stripSqlComments,
+  usesConcurrently,
   validateMigrationDiff,
 } from './check-migrations.mjs'
 import {
@@ -15,7 +20,6 @@ import {
   loadLegacyNames,
   selectBaselineFiles,
   sha256Hex,
-  usesConcurrently,
 } from './apply-migrations.mjs'
 
 describe('check-migrations', () => {
@@ -132,6 +136,41 @@ describe('check-migrations', () => {
       []
     )
     assert.equal(stripSqlComments("select 'a--b'; -- comment").trim(), "select 'a--b';")
+    // A quote inside a $$ body must not pair with a later string and swallow the comments.
+    assert.deepEqual(scanDestructiveSql("select $$don't$$;\n-- DROP TABLE users\nselect 'x';"), [])
+  })
+
+  it('rejects transaction control in new migrations but not inside function bodies', () => {
+    const check = (sql) =>
+      validateMigrationDiff({
+        changes: [
+          { status: 'A', path: 'supabase/migrations/20261218153002_tx.sql', newPath: null },
+        ],
+        allMigrationFiles: ['20261218153002_tx.sql'],
+        readSql: () => sql,
+      }).errors
+
+    for (const sql of [
+      'begin;\ncreate table t (id int);\ncommit;',
+      'create table t (id int); COMMIT;',
+      'START TRANSACTION;\ncreate table t (id int);',
+      'create table t (id int);\nrollback;',
+      'create table t (id int);\nEND WORK;',
+      'create table t (id int);\nabort;',
+    ]) {
+      const errors = check(sql)
+      assert.equal(errors.length, 1, sql)
+      assert.match(errors[0], /transaction control/)
+    }
+
+    for (const sql of [
+      'create function f() returns void language plpgsql as $$\nbegin\n  perform 1;\nend;\n$$;',
+      'CREATE FUNCTION f() RETURNS int LANGUAGE SQL BEGIN ATOMIC SELECT 1; END;',
+      'create procedure p() language plpgsql as $body$ begin commit; end $body$;',
+      "-- commit;\ninsert into notes values ('commit; rollback;');",
+    ]) {
+      assert.deepEqual(check(sql), [], sql)
+    }
   })
 })
 
@@ -226,12 +265,24 @@ describe('apply-migrations', () => {
     assert.throws(() => dbUrlToPgEnv('https://example.com'), /postgres:\/\//)
   })
 
-  it('detects CONCURRENTLY only outside SQL comments', () => {
-    assert.equal(usesConcurrently('CREATE INDEX CONCURRENTLY idx_x ON t(a);'), true)
-    assert.equal(
-      usesConcurrently('-- CREATE INDEX CONCURRENTLY\nCREATE INDEX idx_x ON t(a);'),
-      false
-    )
+  it('detects only CONCURRENTLY statements that cannot run in a transaction', () => {
+    for (const sql of [
+      'CREATE INDEX CONCURRENTLY idx_x ON t(a);',
+      'create unique index concurrently if not exists idx_x on t(a);',
+      'DROP INDEX CONCURRENTLY idx_x;',
+      'REINDEX (VERBOSE) INDEX CONCURRENTLY idx_x;',
+      'ALTER TABLE t DETACH PARTITION t_2025 CONCURRENTLY;',
+    ]) {
+      assert.equal(usesConcurrently(sql), true, sql)
+    }
+    for (const sql of [
+      '-- CREATE INDEX CONCURRENTLY\nCREATE INDEX idx_x ON t(a);',
+      "create function f() returns void language plpgsql as $$ begin raise exception 'cannot update concurrently'; end $$;",
+      "comment on table t is 'index concurrently';",
+      'REFRESH MATERIALIZED VIEW CONCURRENTLY public.mv;',
+    ]) {
+      assert.equal(usesConcurrently(sql), false, sql)
+    }
   })
 
   it('builds atomic apply SQL wrapping migration and ledger insert', () => {
@@ -247,4 +298,132 @@ describe('apply-migrations', () => {
     assert.match(atomic, /INSERT INTO supabase_migrations\.applied_files/)
     assert.match(atomic, /COMMIT;\n$/)
   })
+})
+
+it('checks custom directories, nested comments and quoted identifiers', () => {
+  const file = '20261218153002_tx.sql'
+  const check = (sql) =>
+    validateMigrationDiff({
+      dir: 'db/sql',
+      changes: [{ status: 'A', path: 'db/sql/' + file }],
+      allMigrationFiles: [file],
+      readSql: () => sql,
+    })
+  assert.deepEqual(check('SELECT 1 AS "commit; rollback;";').errors, [])
+  for (const sql of [
+    'SELECT 1 AS "--"; COMMIT;',
+    '/* outer /* inner */ note */ ROLLBACK;',
+    "SELECT E'it\\'s'; COMMIT;",
+  ])
+    assert.match(check(sql).errors[0], /transaction control/)
+  assert.equal(usesConcurrently('COMMENT ON COLUMN t."index concurrently" IS \'ok\';'), false)
+  const detach = 'ALTER TABLE t DETACH PARTITION "old data" CONCURRENTLY;'
+  assert.equal(usesConcurrently(detach), true)
+  assert.match(check(detach).warnings[0], /outside a transaction/)
+  assert.match(check(detach + ' SELECT 1;').errors[0], /single-statement/)
+})
+
+it('redacts invalid URLs and honors explicit connection settings', () => {
+  assert.throws(
+    () => dbUrlToPgEnv('postgres://user:fake#password@localhost/db'),
+    (e) => !JSON.stringify(e).includes('fake') && /Invalid SUPABASE_DB_URL/.test(e.message)
+  )
+  assert.equal(dbUrlToPgEnv('postgres://localhost/db').PGSSLMODE, 'require')
+  assert.deepEqual(dbUrlToPgEnv('postgres://[::1]/db?sslmode=verify-full&sslrootcert=root.crt'), {
+    PGHOST: '::1',
+    PGDATABASE: 'db',
+    PGSSLMODE: 'verify-full',
+    PGSSLROOTCERT: 'root.crt',
+  })
+})
+
+it('preflights all pending files and signals only completed applies', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'migration-test-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const output = join(dir, 'output')
+  const log = join(dir, 'log')
+  writeFileSync(
+    join(dir, 'psql'),
+    '#!/bin/sh\ncase "$*" in\n *to_regclass*) echo t;;\n *SELECT*) exit 0;;\n *) cat >> "$LOG"; exit "$STATUS";;\nesac\n',
+    { mode: 0o700 }
+  )
+  const run = (mode = 'apply', status = 0) =>
+    spawnSync(process.execPath, ['scripts/apply-migrations.mjs', '--mode', mode, '--dir', dir], {
+      encoding: 'utf8',
+      env: {
+        PATH: dir + ':/usr/bin',
+        LOG: log,
+        STATUS: String(status),
+        SUPABASE_DB_URL: 'postgres://localhost/db',
+        GITHUB_OUTPUT: output,
+      },
+    })
+  assert.equal(run().status, 0)
+  assert.equal(existsSync(output), false)
+  writeFileSync(join(dir, '20261218153001_a.sql'), 'SELECT 1;')
+  const second = join(dir, '20261218153002_b.sql')
+  writeFileSync(second, 'ROLLBACK;')
+  assert.match(run().stderr, /transaction control/)
+  assert.equal(existsSync(log), false)
+  writeFileSync(second, 'CREATE INDEX CONCURRENTLY idx ON t(a);')
+  assert.match(run('dry-run').stderr, /outside a transaction/)
+  assert.equal(existsSync(log), false)
+  assert.equal(run('apply', 1).status, 1)
+  assert.equal(existsSync(output), false)
+  const result = run()
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(
+    readFileSync(log, 'utf8'),
+    /COMMIT;[\s\S]*CREATE INDEX CONCURRENTLY[\s\S]*INSERT INTO/
+  )
+  assert.equal(readFileSync(output, 'utf8'), 'applied=true\n')
+})
+
+it('fetches a missing or shallow base ref and fails clearly when it cannot', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'migration-git-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const git = (cwd, ...args) =>
+    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+      cwd,
+      encoding: 'utf8',
+    })
+  const up = join(root, 'up')
+  git(root, 'init', '-q', '-b', 'main', up)
+  writeFileSync(join(up, 'a'), 'a')
+  git(up, 'add', '.')
+  git(up, 'commit', '-q', '-m', 'a')
+
+  git(up, 'checkout', '-q', '-b', 'feature')
+  mkdirSync(join(up, 'supabase/migrations'), { recursive: true })
+  writeFileSync(join(up, 'supabase/migrations/20261218153000_valid.sql'), 'select 1;\n')
+  git(up, 'add', '.')
+  git(up, 'commit', '-q', '-m', 'add migration')
+  writeFileSync(join(up, 'b'), 'b')
+  git(up, 'add', '.')
+  git(up, 'commit', '-q', '-m', 'later commit')
+
+  git(up, 'checkout', '-q', 'main')
+  writeFileSync(join(up, 'c'), 'c')
+  git(up, 'add', '.')
+  git(up, 'commit', '-q', '-m', 'c')
+
+  const clone = join(root, 'clone')
+  git(root, 'clone', '-q', '--depth', '1', '--branch', 'feature', `file://${up}`, clone)
+  const run = (base) =>
+    spawnSync(
+      process.execPath,
+      [join(process.cwd(), 'scripts/check-migrations.mjs'), '--base', base],
+      {
+        cwd: clone,
+        encoding: 'utf8',
+      }
+    )
+
+  const ok = run('origin/main')
+  assert.equal(ok.status, 0, ok.stderr)
+  assert.match(ok.stdout, /Checked 1 new migration\(s\):[\s\S]*20261218153000_valid\.sql/)
+  const bad = run('origin/missing')
+  assert.equal(bad.status, 1)
+  assert.match(bad.stderr, /No merge base between origin\/missing and HEAD/)
+  assert.match(bad.stderr, /git fetch details:[\s\S]*missing/)
 })
