@@ -31,7 +31,8 @@
     "db:new": "node scripts/new-migration.mjs",
     "db:check": "node scripts/check-migrations.mjs",
     "db:migrate:dry-run": "node scripts/apply-migrations.mjs --mode dry-run",
-    "db:test": "node --test scripts/migrations.test.mjs"
+    "db:test": "node --test scripts/migrations.test.mjs",
+    "test:browsers": "playwright install --only-shell chromium"
   },
   "devDependencies": {
     "@eslint/compat": "^1.4.0",
