@@ -310,6 +310,8 @@ it('checks custom directories, nested comments and quoted identifiers', () => {
       readSql: () => sql,
     })
   assert.deepEqual(check('SELECT 1 AS "commit; rollback;";').errors, [])
+  assert.deepEqual(check("SELECT E'a\\\\b', 'c\\d';").errors, [])
+  assert.match(check('\\i other.sql\nSELECT 1;').errors[0], /psql commands/)
   for (const sql of [
     'SELECT 1 AS "--"; COMMIT;',
     '/* outer /* inner */ note */ ROLLBACK;',
@@ -324,6 +326,10 @@ it('checks custom directories, nested comments and quoted identifiers', () => {
 })
 
 it('redacts invalid URLs and honors explicit connection settings', () => {
+  assert.throws(
+    () => dbUrlToPgEnv('postgres://user:100%pass@localhost/db'),
+    /Invalid SUPABASE_DB_URL/
+  )
   assert.throws(
     () => dbUrlToPgEnv('postgres://user:fake#password@localhost/db'),
     (e) => !JSON.stringify(e).includes('fake') && /Invalid SUPABASE_DB_URL/.test(e.message)
@@ -370,13 +376,42 @@ it('preflights all pending files and signals only completed applies', (t) => {
   assert.equal(existsSync(log), false)
   assert.equal(run('apply', 1).status, 1)
   assert.equal(existsSync(output), false)
+  rmSync(log)
   const result = run()
   assert.equal(result.status, 0, result.stderr)
+  // a.sql runs in a transaction; the CONCURRENTLY file must run bare, then be recorded.
+  const applied = readFileSync(log, 'utf8')
+  assert.equal(applied.match(/BEGIN;/g)?.length, 1)
   assert.match(
-    readFileSync(log, 'utf8'),
-    /COMMIT;[\s\S]*CREATE INDEX CONCURRENTLY[\s\S]*INSERT INTO/
+    applied,
+    /COMMIT;\nSET lock_timeout = '5s';\nCREATE INDEX CONCURRENTLY idx ON t\(a\);INSERT INTO/
   )
   assert.equal(readFileSync(output, 'utf8'), 'applied=true\n')
+})
+
+it('refuses to apply before the ledger exists', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'migration-test-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  writeFileSync(join(dir, '20261218153001_a.sql'), 'SELECT 1;')
+  // Ledger lookup says "f"; any other psql call would write the log.
+  writeFileSync(
+    join(dir, 'psql'),
+    '#!/bin/sh\ncase "$*" in\n *to_regclass*) echo f;;\n *) touch "$LOG";;\nesac\n',
+    {
+      mode: 0o700,
+    }
+  )
+  const result = spawnSync(process.execPath, ['scripts/apply-migrations.mjs', '--dir', dir], {
+    encoding: 'utf8',
+    env: {
+      PATH: dir + ':/usr/bin',
+      LOG: join(dir, 'log'),
+      SUPABASE_DB_URL: 'postgres://localhost/db',
+    },
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /Run the one-time baseline first/)
+  assert.equal(existsSync(join(dir, 'log')), false)
 })
 
 it('fetches a missing or shallow base ref and fails clearly when it cannot', (t) => {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { annotate, inspectMigration, writeSummary } from './check-migrations.mjs'
@@ -17,9 +17,12 @@ export function sha256Hex(content) {
 }
 
 export function dbUrlToPgEnv(dbUrl) {
-  let parsed
+  let parsed, user, password, dbName
   try {
     parsed = new URL(dbUrl)
+    user = decodeURIComponent(parsed.username)
+    password = decodeURIComponent(parsed.password)
+    dbName = decodeURIComponent(parsed.pathname.replace(/^\//, ''))
   } catch {
     throw new Error('Invalid SUPABASE_DB_URL. Percent-encode special characters in credentials.')
   }
@@ -29,10 +32,9 @@ export function dbUrlToPgEnv(dbUrl) {
   const env = {}
   if (parsed.hostname) env.PGHOST = parsed.hostname.replace(/^\[|\]$/g, '')
   if (parsed.port) env.PGPORT = parsed.port
-  if (parsed.username) env.PGUSER = decodeURIComponent(parsed.username)
-  if (parsed.password) env.PGPASSWORD = decodeURIComponent(parsed.password)
-  const dbName = parsed.pathname.replace(/^\//, '')
-  if (dbName) env.PGDATABASE = decodeURIComponent(dbName)
+  if (user) env.PGUSER = user
+  if (password) env.PGPASSWORD = password
+  if (dbName) env.PGDATABASE = dbName
   const sslmode = parsed.searchParams.get('sslmode')
   env.PGSSLMODE = sslmode || 'require'
   const root = parsed.searchParams.get('sslrootcert')
@@ -304,6 +306,6 @@ function main() {
   writeSummary(summary)
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   main()
 }

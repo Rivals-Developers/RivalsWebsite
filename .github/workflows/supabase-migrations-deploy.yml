@@ -20,8 +20,10 @@ on:
 permissions:
   contents: read
 
+# Only runs that change prod share the queue. GitHub keeps one pending run per group and a
+# newer one cancels it, so a dry run or non-main dispatch must not evict a pending apply.
 concurrency:
-  group: supabase-migrations-prod
+  group: ${{ github.ref == 'refs/heads/main' && inputs.mode != 'dry-run' && 'supabase-migrations-prod' || format('supabase-migrations-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
