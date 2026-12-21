@@ -54,7 +54,7 @@
 
   // Forced overrides, keyed the same way the panel keys players (puuid ?? name).
   const subOverrideByKey = $derived.by(() => {
-    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch map
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- read-only lookup, replaced whole on each recompute
     const map = new Map<string, boolean>()
     for (const o of (match?.sub_overrides ?? []) as Array<{
       puuid: string | null

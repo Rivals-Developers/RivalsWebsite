@@ -187,8 +187,7 @@
                 })}
               disabled={busyId !== null}
             />
-            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved path plus a query string -->
-            <!-- eslint-disable svelte/no-navigation-without-resolve -->
+            <!-- eslint-disable svelte/no-navigation-without-resolve -- resolved path plus a query string -->
             <a
               class="admin-btn admin-btn-neutral admin-btn-sm"
               href={`${resolve('/admin/matches-import')}?match=${report.matchId}`}
