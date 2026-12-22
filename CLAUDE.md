@@ -4,10 +4,12 @@ SvelteKit 2 + Svelte 5 + Tailwind v4 + Supabase + Auth0 PKCE + Discord bot/webho
 
 ## Commands
 
-Run `npm run verify` before opening or updating a PR:
+`git push` runs `npm run db:check` and `npm run verify` (`.husky/pre-push`). Feature branches have no remote CI or previews; a push to `main` runs CI, applies migrations and deploys.
 
 ```sh
-npm run verify              # check + lint + unit/component tests (fast full gate)
+npm run verify              # lint, check, unit/component and migration tests (cached by Turborepo)
+npm run db:check            # new migrations compared with origin/main
+npm run sandbox             # whole site on a local Supabase with invented data, no .env needed (see README)
 npm run check               # svelte-kit sync && svelte-check
 npm run lint                # prettier --check . && eslint .
 npm run format              # prettier --write .
@@ -45,7 +47,7 @@ Pin Node 24 (`.nvmrc`, `engines.node >= 24`).
 - **Errors:** use SvelteKit `error(status, message)` consistently in API handlers and server loads.
 - **Time zones:** store timestamps in UTC; convert and display league times in Central Time (`LEAGUE_TIME_ZONE`) using `src/lib/central-time.ts`.
 - **Database RLS:** every new `public` table must enable RLS and define explicit policies or revoke anon/authenticated grants in the same migration.
-- **Local Supabase:** `supabase/config.jsonc` intentionally disables auto-migrations and `seed.sql` (local DB is initialized from a schema dump + `npm run storage:seed-local` / `npm run scrims:seed-local`).
+- **Local Supabase:** `supabase/config.jsonc` intentionally disables auto-migrations and `seed.sql` (`npm run sandbox` builds the local DB from `supabase/sandbox/`; `npm run sandbox:reset` deletes it, so ask first).
 
 ## Where to Read More
 

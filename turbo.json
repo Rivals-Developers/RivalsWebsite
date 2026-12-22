@@ -1,25 +1,17 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
-    "lint": {
-      "tags": ["ci"]
-    },
-    "check": {
-      "tags": ["ci"]
-    },
-    "test:server": {
-      "tags": ["ci"]
-    },
-    "db:check": {
-      "tags": ["ci"],
-      "cache": false
-    },
+    "lint": {},
+    "check": {},
+    "test:server": {},
+    "test:client": {},
     "db:test": {
-      "tags": ["ci"],
       "inputs": [
         "scripts/check-migrations.mjs",
         "scripts/apply-migrations.mjs",
         "scripts/migrations.test.mjs",
+        "scripts/sandbox.mjs",
+        "scripts/sandbox.test.mjs",
         "scripts/legacy-migrations.txt"
       ]
     }

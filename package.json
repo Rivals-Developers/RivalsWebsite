@@ -8,6 +8,8 @@
   },
   "scripts": {
     "dev": "vite dev",
+    "sandbox": "node scripts/sandbox.mjs",
+    "sandbox:reset": "node scripts/sandbox.mjs --reset",
     "build": "vite build",
     "preview": "vite preview",
     "prepare": "husky",
@@ -15,7 +17,7 @@
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "lint": "prettier --check . && eslint .",
     "format": "prettier --write .",
-    "verify": "npm run check && npm run lint && npm run test:unit -- --run",
+    "verify": "turbo run lint check test:server test:client db:test --output-logs=errors-only",
     "test:e2e": "playwright test",
     "test": "vitest run",
     "test:unit": "vitest",
@@ -36,8 +38,9 @@
     "db:new": "node scripts/new-migration.mjs",
     "db:check": "node scripts/check-migrations.mjs",
     "db:migrate:dry-run": "node scripts/apply-migrations.mjs --mode dry-run",
-    "db:test": "node --test scripts/migrations.test.mjs",
-    "test:server": "vitest run --project server"
+    "db:test": "node --test scripts/migrations.test.mjs scripts/sandbox.test.mjs",
+    "test:server": "vitest run --project server",
+    "test:client": "vitest run --project client"
   },
   "devDependencies": {
     "@eslint/compat": "^1.4.0",

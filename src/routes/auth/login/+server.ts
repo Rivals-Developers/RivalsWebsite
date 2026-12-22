@@ -2,9 +2,12 @@ import { redirect } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
 import { generateCodeVerifier, generateCodeChallenge, generateState } from '$lib/auth/pkce'
 import { env } from '$env/dynamic/public'
+import { isSandbox } from '$lib/server/auth/sandbox'
 
 export const GET: RequestHandler = async ({ url, cookies }) => {
   const returnTo = url.searchParams.get('returnTo') || '/'
+  if (isSandbox() && !url.searchParams.has('discord'))
+    redirect(303, `/auth/dev?returnTo=${encodeURIComponent(returnTo)}`)
 
   const verifier = generateCodeVerifier()
   const challenge = generateCodeChallenge(verifier)

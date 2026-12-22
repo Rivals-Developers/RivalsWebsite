@@ -10,6 +10,6 @@
 
 ## Verification
 
-- [ ] `npm run verify` passes (`check`, `lint`, `test:unit`)
+- [ ] `npm run verify` passes (also runs on `git push`)
 - [ ] `npm run build` succeeds
 - [ ] Visual / manual check (if UI changed)

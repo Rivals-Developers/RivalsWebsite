@@ -1,0 +1,4 @@
+# Git exports GIT_DIR to hooks; the migration tests create temp repos and would write to this one.
+unset $(git rev-parse --local-env-vars)
+npm run db:check
+npm run verify
