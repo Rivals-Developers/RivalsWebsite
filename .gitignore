@@ -38,3 +38,6 @@ scripts/backups/
 .hallmark/
 .impeccable/
 .verify/
+
+# Turborepo
+.turbo

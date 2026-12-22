@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  colorSelection,
   imageMarkup,
   insertBlock,
   insertLink,
@@ -101,5 +102,27 @@ describe('insertLink and imageMarkup', () => {
 
   it('strips characters that would break image markup from captions', () => {
     expect(imageMarkup('/a.png', 'Round [3] (OT)')).toBe('![Round 3 OT](/a.png)')
+  })
+})
+
+describe('colorSelection', () => {
+  it('wraps the selection, or a placeholder, in a colour tag', () => {
+    expect(apply('a TNT b', colorSelection('a TNT b', 2, 5, 'green'))).toEqual({
+      value: 'a {green: TNT} b',
+      selected: 'TNT',
+    })
+    expect(apply('', colorSelection('', 0, 0, 'red')).selected).toBe('coloured text')
+  })
+
+  it('swaps or removes the colour of already-coloured text', () => {
+    const value = 'a {green: TNT} b'
+    expect(apply(value, colorSelection(value, 10, 13, 'red'))).toEqual({
+      value: 'a {red: TNT} b',
+      selected: 'TNT',
+    })
+    expect(apply(value, colorSelection(value, 10, 13, null))).toEqual({
+      value: 'a TNT b',
+      selected: 'TNT',
+    })
   })
 })

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { SvelteMap } from 'svelte/reactivity'
   import PageContainer from '$lib/components/PageContainer.svelte'
   import { CheckCircle, XCircle, RotateCcw, Search, AlertCircle, Copy, Check } from 'lucide-svelte'
   import { browser } from '$app/environment'
@@ -73,7 +72,8 @@
    * without the tag). Display names win over Riot IDs where they collide.
    */
   const ratedByName = $derived.by(() => {
-    const map = new SvelteMap<string, RatedPlayer>()
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- read-only lookup, replaced whole on each recompute
+    const map = new Map<string, RatedPlayer>()
     for (const p of ratedPlayers) {
       for (const id of [p.riotId, ...p.riotIds]) {
         if (!id) continue

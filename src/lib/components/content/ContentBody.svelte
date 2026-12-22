@@ -1,5 +1,10 @@
 <script lang="ts">
-  import { parseContent, type InlineSegment } from '$lib/content/format'
+  import {
+    CONTENT_COLOR_VALUES,
+    parseContent,
+    splitTableRows,
+    type InlineSegment,
+  } from '$lib/content/format'
   import { Link, Check } from 'lucide-svelte'
   import ClipPlayer from '$lib/components/ClipPlayer.svelte'
 
@@ -44,6 +49,12 @@
       <strong>{seg.text}</strong>
     {:else if seg.type === 'italic'}
       <em>{seg.text}</em>
+    {:else if seg.type === 'color'}
+      <span
+        class="cb-color"
+        class:cb-color-muted={seg.color === 'gray'}
+        style:color={CONTENT_COLOR_VALUES[seg.color]}>{@render inline(seg.inline)}</span
+      >
     {:else if seg.type === 'link'}
       <!-- Admin-authored URLs, which may be off-site. -->
       <!-- eslint-disable svelte/no-navigation-without-resolve -->
@@ -108,6 +119,28 @@
       <div class="cb-note">
         {#each block.lines as line, j (j)}
           {#if j > 0}<br />{/if}{@render inline(line)}
+        {/each}
+      </div>
+    {:else if block.type === 'table' && block.split}
+      {@const cards = splitTableRows(block.rows)}
+      <div class="cb-table-cards">
+        {#each cards as card, j (j)}
+          <div class="cb-table-wrap cb-table-card">
+            <table class="cb-table">
+              {#if card.title}
+                <caption class="cb-table-card-title">{@render inline(card.title)}</caption>
+              {/if}
+              <tbody>
+                {#each card.rows as cells, k (k)}
+                  <tr>
+                    {#each cells as cell, m (m)}
+                      <td>{@render inline(cell)}</td>
+                    {/each}
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
         {/each}
       </div>
     {:else if block.type === 'table'}

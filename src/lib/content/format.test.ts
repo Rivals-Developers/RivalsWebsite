@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { claimHeadingIds, claimPageHeadingIds, parseContent, parseInline, slugify } from './format'
+import {
+  claimHeadingIds,
+  claimPageHeadingIds,
+  contentPlainText,
+  parseContent,
+  parseInline,
+  slugify,
+  splitTableRows,
+} from './format'
 import { normalizeRulebook, normalizeFaq, validateSiteContent } from './documents'
 
 describe('parseContent', () => {
@@ -137,6 +145,33 @@ describe('parseInline', () => {
   it('leaves unsafe link schemes as plain text', () => {
     expect(parseInline('[x](javascript:alert(1))')[0].type).toBe('text')
   })
+
+  it('colours text from the palette, with formatting inside', () => {
+    expect(parseInline('Status: {Green: **Signed**}!')).toEqual([
+      { type: 'text', text: 'Status: ' },
+      {
+        type: 'color',
+        color: 'green',
+        text: 'Signed',
+        inline: [{ type: 'bold', text: 'Signed' }],
+      },
+      { type: 'text', text: '!' },
+    ])
+  })
+
+  it('leaves unknown colours and raw CSS as plain text', () => {
+    expect(parseInline('{magenta: x} {#f00: y} {red; z}')).toEqual([
+      { type: 'text', text: '{magenta: x} {#f00: y} {red; z}' },
+    ])
+  })
+
+  it('colours a table cell and drops the tag from plain text', () => {
+    const [table] = parseContent('| Player | Status |\n|---|---|\n| TNT | {green: Very likely} |')
+    expect(table.type === 'table' && table.rows[0]).toMatchObject({
+      cells: [[{ text: 'TNT' }], [{ type: 'color', color: 'green', text: 'Very likely' }]],
+    })
+    expect(contentPlainText('{red: Very unlikely}')).toBe('Very unlikely')
+  })
 })
 
 describe('normalizeRulebook', () => {
@@ -256,6 +291,31 @@ describe('media and article syntax', () => {
 
   it('does not embed a clip link inside a sentence', () => {
     expect(parseContent('See https://youtu.be/dQw4w9WgXcQ for more')[0].type).toBe('p')
+  })
+
+  it('splits a |===| table into one small table per group', () => {
+    const [table] = parseContent(
+      '| Player | Status |\n|===|===|\n| loose | x |\n| == A |\n| a1 | S |\n| == Empty |\n| == B |\n| b1 | C |'
+    )
+    expect(table).toMatchObject({
+      type: 'table',
+      split: true,
+      head: [[{ text: 'Player' }], [{ text: 'Status' }]],
+    })
+    if (table.type !== 'table') throw new Error('expected a table')
+    expect(splitTableRows(table.rows)).toEqual([
+      { title: null, rows: [[[{ type: 'text', text: 'loose' }], [{ type: 'text', text: 'x' }]]] },
+      {
+        title: [{ type: 'text', text: 'A' }],
+        rows: [[[{ type: 'text', text: 'a1' }], [{ type: 'text', text: 'S' }]]],
+      },
+      { title: [{ type: 'text', text: 'Empty' }], rows: [] },
+      {
+        title: [{ type: 'text', text: 'B' }],
+        rows: [[[{ type: 'text', text: 'b1' }], [{ type: 'text', text: 'C' }]]],
+      },
+    ])
+    expect(parseContent('| a |\n|---|\n| b |')[0]).toMatchObject({ split: false })
   })
 
   it('reads --- as a divider outside tables only', () => {

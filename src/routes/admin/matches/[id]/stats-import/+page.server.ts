@@ -578,8 +578,9 @@ export const actions: Actions = {
         for (const name of namesByProfile.get(pid) ?? []) {
           try {
             await rematchPlayerMatchMapStatsForBase(pid, name, () => leagueIndex, rosterScope)
-          } catch {
-            // Best-effort per-alias rematch; keep processing remaining names.
+          } catch (err) {
+            // Best-effort: one player's failed rematch must not abort the import.
+            console.warn('rematchPlayerMatchMapStatsForBase failed after stats import:', err)
           }
         }
       }

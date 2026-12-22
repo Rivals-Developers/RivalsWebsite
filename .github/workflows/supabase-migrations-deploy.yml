@@ -1,0 +1,71 @@
+name: Supabase Migrations Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Operation mode (run baseline once before first automated apply)'
+        required: true
+        default: 'dry-run'
+        type: choice
+        options:
+          - dry-run
+          - apply
+          - baseline
+
+permissions:
+  contents: read
+
+# Only runs that change prod share the queue. GitHub keeps one pending run per group and a
+# newer one cancels it, so a dry run or non-main dispatch must not evict a pending apply.
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && inputs.mode != 'dry-run' && 'supabase-migrations-prod' || format('supabase-migrations-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # SUPABASE_DB_URL and VERCEL_DEPLOY_HOOK_URL are Production environment secrets.
+    environment: Production
+    # Vercel deploys on push independently of this job, so a code change that needs a
+    # new migration can go live first (or ship even if the migration fails). Keep
+    # migrations backward compatible (expand-and-contract). The 10 min cap stops a
+    # stuck lock from holding the prod concurrency group for hours.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Ensure psql is available
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+
+      - name: Run migrations
+        id: migrations
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'apply' }}
+        run: node scripts/apply-migrations.mjs --mode "$MODE"
+
+      - name: Trigger Vercel Deploy Hook (optional)
+        if: ${{ success() && steps.migrations.outputs.applied == 'true' }}
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$VERCEL_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$VERCEL_DEPLOY_HOOK_URL" >/dev/null
+            echo "Triggered Vercel Deploy Hook."
+          else
+            echo "VERCEL_DEPLOY_HOOK_URL secret not set; skipping deploy hook."
+          fi

@@ -166,6 +166,41 @@
   border-left: 3px solid var(--hover);
 }
 
+/*
+ * |===|===| tables: one small table per group, flowing down two (or more)
+ * columns like a newspaper, so each starts right under the one above it
+ * whatever their lengths. Phones get one column.
+ */
+.cb-table-cards {
+  columns: 2 17rem;
+  column-gap: 0.75rem;
+  margin-bottom: 0.875rem;
+}
+
+.cb-table-card {
+  margin-bottom: 0.75rem;
+  break-inside: avoid;
+}
+
+.cb-table-card-title {
+  padding: 0.5rem 0.875rem;
+  text-align: left;
+  font-weight: 700;
+  color: var(--title);
+  background: rgba(120, 67, 145, 0.22);
+  border-left: 3px solid var(--hover);
+}
+
+/* Equal columns so neighbouring cards line up; long cells wrap instead of scrolling. */
+.cb-table-card .cb-table {
+  table-layout: fixed;
+}
+
+.cb-table-card td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .content-body :global(strong) {
   color: var(--text);
   font-weight: 700;
@@ -223,4 +258,18 @@
   margin: 1.75rem 0;
   border: 0;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* {green: text}: colours come from CONTENT_COLOR_VALUES, all light enough for the dark background. */
+.cb-color {
+  font-weight: 600;
+}
+.cb-color-muted {
+  font-weight: inherit;
+}
+
+/* Bold or italic inside a colour tag keeps the colour. */
+.content-body .cb-color :global(strong),
+.content-body .cb-color :global(em) {
+  color: inherit;
 }

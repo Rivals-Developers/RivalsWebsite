@@ -193,6 +193,7 @@
               href={`${resolve('/admin/matches-import')}?match=${report.matchId}`}
               title="Import by hand instead, e.g. with different links"
             >
+              <!-- eslint-enable svelte/no-navigation-without-resolve -->
               Open in importer
             </a>
             <!-- eslint-enable svelte/no-navigation-without-resolve -->

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { SvelteMap } from 'svelte/reactivity'
   import { resolve } from '$app/paths'
   import CustomSelect from '$lib/components/CustomSelect.svelte'
   import { readRememberedAdminSeason, rememberAdminSeason } from '$lib/admin/remembered-season'
@@ -345,7 +344,8 @@
   const weeks = $derived.by(() => {
     if (!form) return [] as Array<{ label: string; matches: EditMatch[] }>
     const order: string[] = []
-    const byWeek = new SvelteMap<string, EditMatch[]>()
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch map
+    const byWeek = new Map<string, EditMatch[]>()
     for (const m of form.matches) {
       const key = m.groupKey || 'Week 1'
       if (!byWeek.has(key)) {

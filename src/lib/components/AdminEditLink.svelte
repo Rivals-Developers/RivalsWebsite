@@ -17,15 +17,14 @@
   space is tightest, and every destination they lead to is a management screen
   meant for a large display — on a phone they only crowded the content.
 -->
-<!-- eslint-disable svelte/no-navigation-without-resolve -- caller passes a resolved href -->
+<!-- eslint-disable svelte/no-navigation-without-resolve -->
 <a
   {href}
   class="admin-edit-link {className}"
   style="background: rgba(59,130,246,0.2); color: var(--info);"
 >
+  <!-- eslint-enable svelte/no-navigation-without-resolve -->
   {label}
 </a>
-
-<!-- eslint-enable svelte/no-navigation-without-resolve -->
 
 <style src="./AdminEditLink.css"></style>

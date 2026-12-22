@@ -32,7 +32,12 @@
     "storage:seed-local": "tsx --tsconfig scripts/tsconfig.json scripts/seed-local-storage.ts",
     "scrims:seed-local": "tsx --tsconfig scripts/tsconfig.json scripts/seed-local-scrims.ts",
     "discord:register": "tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/discord-register-commands.ts",
-    "discord:sync-ratings": "tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/sync-ratings.ts"
+    "discord:sync-ratings": "tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/sync-ratings.ts",
+    "db:new": "node scripts/new-migration.mjs",
+    "db:check": "node scripts/check-migrations.mjs",
+    "db:migrate:dry-run": "node scripts/apply-migrations.mjs --mode dry-run",
+    "db:test": "node --test scripts/migrations.test.mjs",
+    "test:server": "vitest run --project server"
   },
   "devDependencies": {
     "@eslint/compat": "^1.4.0",
@@ -64,6 +69,7 @@
     "svelte-check": "^4.3.4",
     "tailwindcss": "^4.1.18",
     "tsx": "^4.19.2",
+    "turbo": "^2.11.17",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.53.1",
     "vite": "^7.2.6",
@@ -74,7 +80,9 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.93.2",
+    "@vercel/analytics": "^2.0.1",
     "@vercel/functions": "^3.11.3",
+    "@vercel/speed-insights": "^2.1.1",
     "d3": "^7.9.0",
     "discord.js": "^14.28.1",
     "jose": "^6.1.3",
@@ -85,5 +93,6 @@
   },
   "lint-staged": {
     "*.{js,mjs,cjs,ts,svelte,md,json}": "prettier --write"
-  }
+  },
+  "packageManager": "npm@11.21.3"
 }
