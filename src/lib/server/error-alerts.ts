@@ -1,3 +1,4 @@
+import { dev } from '$app/environment'
 import { waitUntil } from '@vercel/functions'
 import { supabaseAdmin } from '$lib/supabase/admin'
 import { isDryRun, webhookUrlFor } from '$lib/server/discord/config'
@@ -100,9 +101,12 @@ async function sendAlert(text: string, key: string, logError: LogError) {
 
 let installed = false
 
-/** Copy server errors to Discord from now on. Off in dry-run mode, so local work stays quiet. */
+/**
+ * Copy server errors to Discord from now on. Off in dry-run mode and on every dev server: a dev
+ * server can hold the real webhook, and errors from half-saved code are not site errors.
+ */
 export function installErrorAlerts() {
-  if (installed || isDryRun()) return
+  if (installed || dev || isDryRun()) return
   installed = true
   const logError = console.error.bind(console)
   console.error = (...args: unknown[]) => {

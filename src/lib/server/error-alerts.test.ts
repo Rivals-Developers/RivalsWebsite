@@ -8,6 +8,12 @@ const h = vi.hoisted(() => ({
   sent: [] as string[],
   // consume_rate_limit answers with the wait in ms: 0 means go ahead.
   wait: 0,
+  dev: false,
+}))
+vi.mock('$app/environment', () => ({
+  get dev() {
+    return h.dev
+  },
 }))
 vi.mock('$env/dynamic/private', () => ({ env: h.env }))
 vi.mock('@vercel/functions', () => ({ waitUntil: () => {} }))
@@ -100,6 +106,14 @@ describe('installErrorAlerts', () => {
   })
   afterEach(() => {
     console.error = original
+  })
+
+  // Runs first: installing is once per process.
+  it('leaves a dev server alone, even with the real webhook set', () => {
+    h.dev = true
+    installErrorAlerts()
+    h.dev = false
+    expect(console.error).toBe(logged)
   })
 
   it('still logs, alerts once per error, and does not loop when the alert itself fails', async () => {
