@@ -84,7 +84,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.93.2",
     "@vercel/analytics": "^2.0.1",
-    "@vercel/functions": "^3.11.3",
+    "@vercel/functions": "^4.0.5",
     "@vercel/speed-insights": "^2.1.1",
     "d3": "^7.9.0",
     "discord.js": "^14.28.1",
