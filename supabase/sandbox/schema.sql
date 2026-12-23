@@ -1,8 +1,9 @@
--- Schema of a database with every migration in scripts/legacy-migrations.txt applied. No data.
--- Local sandboxes start from this (scripts/sandbox.mjs), because the first migrations assume
--- tables that were made by hand and can't build a database from empty. Newer migrations are
--- applied on top, so this file only changes if legacy-migrations.txt does.
-
+-- Structure of the production database on 2026-12-23, with every migration in
+-- scripts/legacy-migrations.txt recorded as applied. No data. Local sandboxes start from this
+-- (scripts/sandbox.mjs), because the first migrations assume tables that were made by hand and
+-- can't build a database from empty. Newer migrations are applied on top, so this file only changes
+-- if production was changed outside a migration.
+-- Left out on purpose: pg_cron and pg_net, whose jobs call the live site.
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -475,43 +476,26 @@ $$;
 CREATE FUNCTION public.update_match_veto_revision() RETURNS trigger
     LANGUAGE plpgsql
     SET search_path TO ''
-    AS $_$
-declare
-  pool_changed boolean := new.veto_revision is distinct from old.veto_revision;
-  log_lines constant jsonpath := 'strict $[*] ? (@.type() == "string")';
-  old_log jsonb := coalesce(jsonb_path_query_array(old.metadata->'map_vetoes', log_lines, '{}'::jsonb, true), '[]'::jsonb);
-  new_log jsonb := coalesce(jsonb_path_query_array(new.metadata->'map_vetoes', log_lines, '{}'::jsonb, true), '[]'::jsonb);
-  match_changed boolean := row(new.team_a_id, new.team_b_id, new.best_of, new.season_id)
-    is distinct from row(old.team_a_id, old.team_b_id, old.best_of, old.season_id);
-  schedule_changed boolean := new.scheduled_at is distinct from old.scheduled_at;
+    AS $$
 begin
-  if match_changed then
+  if row(new.team_a_id, new.team_b_id, new.best_of, new.season_id)
+       is distinct from row(old.team_a_id, old.team_b_id, old.best_of, old.season_id) then
     new.veto_run := null;
   end if;
 
-  if new.veto_run is not null and new_log <> '[]'::jsonb
-     and (new_log is distinct from old_log or old.veto_run is null) then
-    raise exception using errcode = 'RV001', message = 'This match already has a site veto';
-  end if;
-
-  if match_changed or (new.veto_run is null and (
-    pool_changed or new_log is distinct from old_log or old.veto_run is not null
-  )) then
-    new.veto_prep := new.veto_prep - 'ready' - 'coinWinnerId';
-  end if;
-
-  if match_changed or schedule_changed or pool_changed
-    or new.veto_run is distinct from old.veto_run
-    or new.veto_prep is distinct from old.veto_prep
-    or row(new.status, new.approval_status) is distinct from row(old.status, old.approval_status)
-    or new_log is distinct from old_log then
+  if new.veto_run is distinct from old.veto_run
+    or row(new.team_a_id, new.team_b_id, new.best_of, new.season_id,
+           new.status, new.approval_status, new.scheduled_at)
+       is distinct from row(old.team_a_id, old.team_b_id, old.best_of, old.season_id,
+                            old.status, old.approval_status, old.scheduled_at)
+    or new.metadata->'map_vetoes' is distinct from old.metadata->'map_vetoes' then
     new.veto_revision := old.veto_revision + 1;
   else
     new.veto_revision := old.veto_revision;
   end if;
   return new;
 end;
-$_$;
+$$;
 
 SET default_tablespace = '';
 
@@ -701,11 +685,6 @@ CREATE TABLE public.comments (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT comments_body_check CHECK (((char_length(body) >= 1) AND (char_length(body) <= 2000))),
     CONSTRAINT comments_entity_type_check CHECK ((entity_type = ANY (ARRAY['match'::text, 'player'::text, 'season'::text, 'article'::text])))
-);
-
-CREATE TABLE public.discord_match_dm_optins (
-    discord_user_id text NOT NULL,
-    opted_in_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE public.discord_match_events (
@@ -1373,6 +1352,20 @@ CREATE TABLE public.riot_season_ranks (
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE public.scrim_listings (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    profile_id uuid NOT NULL,
+    status text DEFAULT 'active'::text NOT NULL,
+    availability_text text NOT NULL,
+    headline text,
+    details text,
+    contact_value text NOT NULL,
+    preferred_region text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT scrim_listings_status_check CHECK ((status = ANY (ARRAY['active'::text, 'paused'::text, 'archived'::text])))
+);
+
 CREATE TABLE public.scrim_offers (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     request_id uuid NOT NULL,
@@ -1414,8 +1407,8 @@ CREATE TABLE public.scrim_requests (
     announced_at timestamp with time zone,
     discord_message_id text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    time_crunch text,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    time_crunch text,
     CONSTRAINT scrim_requests_booking_check CHECK (((status <> 'booked'::text) OR ((accepted_offer_id IS NOT NULL) AND (scheduled_at IS NOT NULL)))),
     CONSTRAINT scrim_requests_map_count_check CHECK (((map_count >= 1) AND (map_count <= 10))),
     CONSTRAINT scrim_requests_note_check CHECK (((note IS NULL) OR (char_length(note) <= 500))),
@@ -1423,6 +1416,45 @@ CREATE TABLE public.scrim_requests (
     CONSTRAINT scrim_requests_status_check CHECK ((status = ANY (ARRAY['open'::text, 'booked'::text, 'withdrawn'::text, 'closed'::text]))),
     CONSTRAINT scrim_requests_time_crunch_check CHECK (((time_crunch IS NULL) OR (char_length(time_crunch) <= 200))),
     CONSTRAINT scrim_requests_window_check CHECK ((window_end > window_start))
+);
+
+CREATE TABLE public.scrim_slot_claims (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    slot_id uuid NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    team_name text NOT NULL,
+    rep_name text NOT NULL,
+    discord_handle text NOT NULL,
+    message text,
+    manage_token_hash text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT scrim_slot_claims_discord_handle_check CHECK (((char_length(TRIM(BOTH FROM discord_handle)) >= 2) AND (char_length(TRIM(BOTH FROM discord_handle)) <= 64))),
+    CONSTRAINT scrim_slot_claims_rep_name_check CHECK (((char_length(TRIM(BOTH FROM rep_name)) >= 2) AND (char_length(TRIM(BOTH FROM rep_name)) <= 80))),
+    CONSTRAINT scrim_slot_claims_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'accepted'::text, 'rejected'::text, 'withdrawn'::text]))),
+    CONSTRAINT scrim_slot_claims_team_name_check CHECK (((char_length(TRIM(BOTH FROM team_name)) >= 2) AND (char_length(TRIM(BOTH FROM team_name)) <= 80)))
+);
+
+CREATE TABLE public.scrim_slots (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    slot_type text DEFAULT 'open'::text NOT NULL,
+    status text DEFAULT 'open'::text NOT NULL,
+    team_name text NOT NULL,
+    rep_name text NOT NULL,
+    discord_handle text NOT NULL,
+    target_team_name text,
+    scheduled_at timestamp with time zone NOT NULL,
+    notes text,
+    accepted_claim_id uuid,
+    manage_token_hash text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT scrim_slots_check CHECK (((slot_type = 'open'::text) OR (char_length(TRIM(BOTH FROM COALESCE(target_team_name, ''::text))) >= 2))),
+    CONSTRAINT scrim_slots_discord_handle_check CHECK (((char_length(TRIM(BOTH FROM discord_handle)) >= 2) AND (char_length(TRIM(BOTH FROM discord_handle)) <= 64))),
+    CONSTRAINT scrim_slots_rep_name_check CHECK (((char_length(TRIM(BOTH FROM rep_name)) >= 2) AND (char_length(TRIM(BOTH FROM rep_name)) <= 80))),
+    CONSTRAINT scrim_slots_slot_type_check CHECK ((slot_type = ANY (ARRAY['open'::text, 'targeted'::text]))),
+    CONSTRAINT scrim_slots_status_check CHECK ((status = ANY (ARRAY['open'::text, 'pending_selection'::text, 'filled'::text, 'cancelled'::text, 'expired'::text]))),
+    CONSTRAINT scrim_slots_team_name_check CHECK (((char_length(TRIM(BOTH FROM team_name)) >= 2) AND (char_length(TRIM(BOTH FROM team_name)) <= 80)))
 );
 
 CREATE TABLE public.seasons (
@@ -1689,9 +1721,6 @@ ALTER TABLE ONLY public.comment_votes
 ALTER TABLE ONLY public.comments
     ADD CONSTRAINT comments_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY public.discord_match_dm_optins
-    ADD CONSTRAINT discord_match_dm_optins_pkey PRIMARY KEY (discord_user_id);
-
 ALTER TABLE ONLY public.discord_match_events
     ADD CONSTRAINT discord_match_events_pkey PRIMARY KEY (guild_event_id);
 
@@ -1818,11 +1847,29 @@ ALTER TABLE ONLY public.riot_rank_history
 ALTER TABLE ONLY public.riot_season_ranks
     ADD CONSTRAINT riot_season_ranks_pkey PRIMARY KEY (puuid, season_id);
 
+ALTER TABLE ONLY public.scrim_listings
+    ADD CONSTRAINT scrim_listings_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.scrim_listings
+    ADD CONSTRAINT scrim_listings_profile_id_key UNIQUE (profile_id);
+
 ALTER TABLE ONLY public.scrim_offers
     ADD CONSTRAINT scrim_offers_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY public.scrim_requests
     ADD CONSTRAINT scrim_requests_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.scrim_slot_claims
+    ADD CONSTRAINT scrim_slot_claims_manage_token_hash_key UNIQUE (manage_token_hash);
+
+ALTER TABLE ONLY public.scrim_slot_claims
+    ADD CONSTRAINT scrim_slot_claims_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.scrim_slots
+    ADD CONSTRAINT scrim_slots_manage_token_hash_key UNIQUE (manage_token_hash);
+
+ALTER TABLE ONLY public.scrim_slots
+    ADD CONSTRAINT scrim_slots_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY public.seasons
     ADD CONSTRAINT seasons_code_key UNIQUE (code);
@@ -2053,6 +2100,10 @@ CREATE INDEX rivals_group_stats_player_name_trgm_idx ON public.rivals_group_stat
 
 CREATE INDEX rivals_group_stats_profile_idx ON public.rivals_group_stats USING btree (profile_id);
 
+CREATE INDEX scrim_listings_profile_id_idx ON public.scrim_listings USING btree (profile_id);
+
+CREATE INDEX scrim_listings_status_idx ON public.scrim_listings USING btree (status);
+
 CREATE UNIQUE INDEX scrim_offers_one_pending_idx ON public.scrim_offers USING btree (request_id, COALESCE(team_id, profile_id)) WHERE (status = 'pending'::text);
 
 CREATE INDEX scrim_offers_side_idx ON public.scrim_offers USING btree (COALESCE(team_id, profile_id), created_at DESC);
@@ -2064,6 +2115,18 @@ CREATE INDEX scrim_requests_announce_idx ON public.scrim_requests USING btree (c
 CREATE INDEX scrim_requests_open_idx ON public.scrim_requests USING btree (window_end) WHERE (status = 'open'::text);
 
 CREATE INDEX scrim_requests_side_idx ON public.scrim_requests USING btree (COALESCE(team_id, profile_id), created_at DESC);
+
+CREATE INDEX scrim_slot_claims_slot_idx ON public.scrim_slot_claims USING btree (slot_id, status, created_at);
+
+CREATE UNIQUE INDEX scrim_slot_claims_unique_accepted ON public.scrim_slot_claims USING btree (slot_id) WHERE (status = 'accepted'::text);
+
+CREATE UNIQUE INDEX scrim_slot_claims_unique_pending_team ON public.scrim_slot_claims USING btree (slot_id, lower(team_name)) WHERE (status = 'pending'::text);
+
+CREATE INDEX scrim_slots_scheduled_idx ON public.scrim_slots USING btree (scheduled_at);
+
+CREATE INDEX scrim_slots_status_scheduled_idx ON public.scrim_slots USING btree (status, scheduled_at);
+
+CREATE INDEX scrim_slots_target_team_idx ON public.scrim_slots USING btree (lower(target_team_name));
 
 CREATE INDEX seasons_mvp_profile_idx ON public.seasons USING btree (mvp_profile_id);
 
@@ -2180,6 +2243,12 @@ CREATE TRIGGER trg_player_match_stats_updated_at BEFORE UPDATE ON public.player_
 CREATE TRIGGER trg_player_registration_updated_at BEFORE UPDATE ON public.player_registration FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 CREATE TRIGGER trg_profiles_updated_at BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TRIGGER trg_scrim_listings_updated_at BEFORE UPDATE ON public.scrim_listings FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TRIGGER trg_scrim_slot_claims_updated_at BEFORE UPDATE ON public.scrim_slot_claims FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TRIGGER trg_scrim_slots_updated_at BEFORE UPDATE ON public.scrim_slots FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 CREATE TRIGGER trg_seasons_updated_at BEFORE UPDATE ON public.seasons FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
@@ -2469,6 +2538,9 @@ ALTER TABLE ONLY public.riot_rank_history
 ALTER TABLE ONLY public.riot_season_ranks
     ADD CONSTRAINT riot_season_ranks_season_id_fkey FOREIGN KEY (season_id) REFERENCES public.seasons(id) ON DELETE CASCADE;
 
+ALTER TABLE ONLY public.scrim_listings
+    ADD CONSTRAINT scrim_listings_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
+
 ALTER TABLE ONLY public.scrim_offers
     ADD CONSTRAINT scrim_offers_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.profiles(id) ON DELETE SET NULL;
 
@@ -2495,6 +2567,12 @@ ALTER TABLE ONLY public.scrim_requests
 
 ALTER TABLE ONLY public.scrim_requests
     ADD CONSTRAINT scrim_requests_team_id_fkey FOREIGN KEY (team_id) REFERENCES public.teams(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY public.scrim_slot_claims
+    ADD CONSTRAINT scrim_slot_claims_slot_id_fkey FOREIGN KEY (slot_id) REFERENCES public.scrim_slots(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY public.scrim_slots
+    ADD CONSTRAINT scrim_slots_accepted_claim_id_fkey FOREIGN KEY (accepted_claim_id) REFERENCES public.scrim_slot_claims(id) ON DELETE SET NULL;
 
 ALTER TABLE ONLY public.seasons
     ADD CONSTRAINT seasons_mvp_profile_id_fkey FOREIGN KEY (mvp_profile_id) REFERENCES public.profiles(id) ON DELETE SET NULL;
@@ -2645,8 +2723,6 @@ ALTER TABLE public.comments ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY comments_select ON public.comments FOR SELECT USING (true);
 
-ALTER TABLE public.discord_match_dm_optins ENABLE ROW LEVEL SECURITY;
-
 ALTER TABLE public.discord_match_events ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE public.discord_posts ENABLE ROW LEVEL SECURITY;
@@ -2757,6 +2833,12 @@ CREATE POLICY rivals_group_stats_update ON public.rivals_group_stats FOR UPDATE 
    FROM public.profiles
   WHERE ((profiles.id = rivals_group_stats.imported_by_profile_id) AND (profiles.role = 'admin'::text)))));
 
+ALTER TABLE public.scrim_listings ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY scrim_listings_read_active ON public.scrim_listings FOR SELECT TO authenticated, anon USING (((status = 'active'::text) OR (profile_id = public.current_profile_id()) OR public.is_current_user_admin()));
+
+CREATE POLICY scrim_listings_write_owner ON public.scrim_listings TO authenticated USING (((profile_id = public.current_profile_id()) OR public.is_current_user_admin())) WITH CHECK (((profile_id = public.current_profile_id()) OR public.is_current_user_admin()));
+
 ALTER TABLE public.scrim_offers ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE public.scrim_requests ENABLE ROW LEVEL SECURITY;
@@ -2809,7 +2891,6 @@ CREATE POLICY teams_update_admin_or_owner_draft ON public.teams FOR UPDATE TO au
 
 CREATE POLICY "update own profile" ON public.profiles FOR UPDATE USING (((auth.jwt() ->> 'sub'::text) = auth0_sub)) WITH CHECK (((auth.jwt() ->> 'sub'::text) = auth0_sub));
 
-REVOKE USAGE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO postgres;
 GRANT USAGE ON SCHEMA public TO anon;
 GRANT USAGE ON SCHEMA public TO authenticated;
@@ -2849,8 +2930,6 @@ GRANT ALL ON FUNCTION public.rematch_rivals_group_stats(batch_id uuid) TO authen
 GRANT ALL ON FUNCTION public.rematch_rivals_group_stats(batch_id uuid) TO service_role;
 
 REVOKE ALL ON FUNCTION public.replace_stat_records(p_track text, p_rows jsonb) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.replace_stat_records(p_track text, p_rows jsonb) TO anon;
-GRANT ALL ON FUNCTION public.replace_stat_records(p_track text, p_rows jsonb) TO authenticated;
 GRANT ALL ON FUNCTION public.replace_stat_records(p_track text, p_rows jsonb) TO service_role;
 
 REVOKE ALL ON FUNCTION public.scrim_add_offer(p_request_id uuid, p_team_id uuid, p_profile_id uuid, p_created_by uuid, p_proposed_at timestamp with time zone, p_block_count smallint, p_note text, p_id uuid) FROM PUBLIC;
@@ -2928,10 +3007,6 @@ GRANT ALL ON TABLE public.comment_votes TO service_role;
 GRANT ALL ON TABLE public.comments TO anon;
 GRANT ALL ON TABLE public.comments TO authenticated;
 GRANT ALL ON TABLE public.comments TO service_role;
-
-GRANT ALL ON TABLE public.discord_match_dm_optins TO anon;
-GRANT ALL ON TABLE public.discord_match_dm_optins TO authenticated;
-GRANT ALL ON TABLE public.discord_match_dm_optins TO service_role;
 
 GRANT ALL ON TABLE public.discord_match_events TO anon;
 GRANT ALL ON TABLE public.discord_match_events TO authenticated;
@@ -3073,6 +3148,10 @@ GRANT ALL ON TABLE public.riot_season_ranks TO anon;
 GRANT ALL ON TABLE public.riot_season_ranks TO authenticated;
 GRANT ALL ON TABLE public.riot_season_ranks TO service_role;
 
+GRANT ALL ON TABLE public.scrim_listings TO anon;
+GRANT ALL ON TABLE public.scrim_listings TO authenticated;
+GRANT ALL ON TABLE public.scrim_listings TO service_role;
+
 GRANT ALL ON TABLE public.scrim_offers TO anon;
 GRANT ALL ON TABLE public.scrim_offers TO authenticated;
 GRANT ALL ON TABLE public.scrim_offers TO service_role;
@@ -3080,6 +3159,14 @@ GRANT ALL ON TABLE public.scrim_offers TO service_role;
 GRANT ALL ON TABLE public.scrim_requests TO anon;
 GRANT ALL ON TABLE public.scrim_requests TO authenticated;
 GRANT ALL ON TABLE public.scrim_requests TO service_role;
+
+GRANT ALL ON TABLE public.scrim_slot_claims TO anon;
+GRANT ALL ON TABLE public.scrim_slot_claims TO authenticated;
+GRANT ALL ON TABLE public.scrim_slot_claims TO service_role;
+
+GRANT ALL ON TABLE public.scrim_slots TO anon;
+GRANT ALL ON TABLE public.scrim_slots TO authenticated;
+GRANT ALL ON TABLE public.scrim_slots TO service_role;
 
 GRANT ALL ON TABLE public.seasons TO anon;
 GRANT ALL ON TABLE public.seasons TO authenticated;
@@ -3143,7 +3230,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES 
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO anon;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO authenticated;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO service_role;
-
 
 -- Storage buckets the migrations create (20260207_001, 20261208_001).
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
