@@ -586,12 +586,12 @@ describe('ratingsListPayloads', () => {
   it('marks players who count toward the Immortal-level limit, with a key under the header', () => {
     const [first] = ratingsListPayloads('Rivals 5', [
       { riotId: 'Top#NA1', discord: null, score: 24, highReason: 'peak' },
-      { riotId: 'Mid#NA1', discord: null, score: 21, highReason: 'performance' },
+      { riotId: 'Mid#NA1', discord: null, score: 21, highReason: 'manual' },
       { riotId: 'Low#NA1', discord: null, score: 15, highReason: null },
     ])
     expect(first.content!.split('\n')).toEqual([
       '**Rivals 5 player ratings**',
-      '-# ◆ counts toward the Immortal-level limit (Immortal 2+ peak or Immortal-level performance)',
+      '-# ◆ counts toward the Immortal-level limit (Immortal 2+ peak, Immortal-level performance or an admin decision)',
       '1. Top#NA1 — **24.00** ◆',
       '2. Mid#NA1 — **21.00** ◆',
       '3. Low#NA1 — **15.00**',

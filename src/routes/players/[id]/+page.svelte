@@ -567,7 +567,9 @@
                     class="season-rating-high"
                     title={r.highReason === 'peak'
                       ? 'Peaked Immortal 2 or higher: counts toward the Immortal-level limit'
-                      : 'Performs at Immortal level: counts toward the Immortal-level limit'}
+                      : r.highReason === 'performance'
+                        ? 'Performs at Immortal level: counts toward the Immortal-level limit'
+                        : 'Set by an admin: counts toward the Immortal-level limit'}
                     >◆ Immortal-level</span
                   >
                 {/if}

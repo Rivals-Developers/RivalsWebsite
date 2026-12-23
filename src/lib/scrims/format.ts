@@ -9,7 +9,7 @@ export const fmtDay = (d: Date) =>
   d.toLocaleDateString(undefined, { ...tz, weekday: 'short', month: 'short', day: 'numeric' })
 export const fmtTime = (d: Date) =>
   d.toLocaleTimeString(undefined, { ...tz, hour: 'numeric', minute: '2-digit' })
-const fmtHour = (d: Date) => d.toLocaleTimeString(undefined, { ...tz, hour: 'numeric' })
+export const fmtHour = (d: Date) => d.toLocaleTimeString(undefined, { ...tz, hour: 'numeric' })
 export const fmtTimelineTime = (d: Date) => (ctHour(d) % 1 === 0 ? fmtHour(d) : fmtTime(d))
 
 /** The viewer's own clock for `d`, or '' when it reads the same as Central. */

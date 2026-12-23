@@ -1,4 +1,4 @@
-import { waitUntil } from '@vercel/functions'
+import { runInBackground } from '$lib/server/background'
 import { filterMatchDmOptIns } from './match-dms'
 import { supabaseAdmin } from '$lib/supabase/admin'
 import { getTeamLogoUrl } from '$lib/server/teams/logo'
@@ -71,12 +71,7 @@ import type { SiteContentDocuments, SiteContentKey } from '$lib/content/document
 
 /** Run `task` after the response without letting it fail the request. */
 export function inBackground(label: string, task: () => Promise<unknown>): void {
-  const promise = task().catch((err) => console.error(`Discord ${label} failed:`, err))
-  try {
-    waitUntil(promise)
-  } catch {
-    // Outside Vercel there is no request context; the promise still runs.
-  }
+  runInBackground(`Discord ${label}`, task)
 }
 
 async function post(

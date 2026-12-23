@@ -22,20 +22,11 @@
   import { invalidateAll } from '$app/navigation'
   import { shrinkLogo } from '$lib/images/shrink-logo'
   import AdminDashboardShell from '$lib/components/admin/AdminDashboardShell.svelte'
-  import AdminMatchesTab from '$lib/components/admin/AdminMatchesTab.svelte'
-  import AdminSeasonsTab from '$lib/components/admin/AdminSeasonsTab.svelte'
-  import AdminPickemsTab from '$lib/components/admin/AdminPickemsTab.svelte'
-  import AdminTeamsTab from '$lib/components/admin/AdminTeamsTab.svelte'
-  import AdminUsersTab from '$lib/components/admin/AdminUsersTab.svelte'
-  import AdminAccoladesTab from '$lib/components/admin/AdminAccoladesTab.svelte'
-  import AdminHallOfFameTab from '$lib/components/admin/AdminHallOfFameTab.svelte'
-  import AdminModerationTab from '$lib/components/admin/AdminModerationTab.svelte'
-  import AdminSignupsTab from '$lib/components/admin/AdminSignupsTab.svelte'
   import AdminActionConfirmationModal from '$lib/components/admin/AdminActionConfirmationModal.svelte'
   import type {
     ApprovedTeamEntry,
-    SeasonTeamEntry,
     SeasonMatchEntry,
+    SeasonTeamEntry,
     AdminMatch,
     AdminPageDataExtras,
     AdminSeason,
@@ -55,6 +46,14 @@
   import { resolveSeasonSchedule } from '$lib/seasons/schedule'
   import { resolveMapPoolMode, resolveRetiredMaps } from '$lib/seasons/mapPool'
   import { seasonMvpName } from '$lib/seasons/mvp'
+  import {
+    isAdminTab,
+    setAdminSeasonCookie,
+    setAdminTabCookie,
+    tabNeedsUsers,
+  } from '$lib/admin/view'
+  import { loadAdminTabComponent, type AdminTabComponents } from '$lib/admin/tab-components'
+  import type { PickemTabData, SeasonTabOptions } from '$lib/server/admin/dashboard'
   import { readRememberedAdminSeason, rememberAdminSeason } from '$lib/admin/remembered-season'
   import { onMount, tick } from 'svelte'
   import type { PageData, PageProps } from './$types'
@@ -67,32 +66,34 @@
   const data = $derived(pageData as AdminPageData)
   const dashboardState = createAdminDashboardState({ fetchAdapter: adminDashboardFetchAdapter })
 
-  let activeTab = $state<AdminTabId>('matches')
+  // The server picks the opening tab and season from cookies (or a `?tab=` link),
+  // so its render is already the view the admin left.
+  const getInitialTab = () => data.tab
+  let activeTab = $state<AdminTabId>(getInitialTab())
   let isLoading = $state(false)
 
-  // Remember the tab across visits. Restored in onMount (not the state
-  // initializer) so the server render and hydration both start on 'matches'
-  // and only then switch, avoiding a hydration mismatch.
+  const getInitialTabComponents = (): AdminTabComponents => data.tabComponents
+  let tabComponents = $state.raw<AdminTabComponents>(getInitialTabComponents())
+
+  /** localStorage keeps the tab too, from before the cookie existed. */
   const ACTIVE_TAB_STORAGE_KEY = 'admin:activeTab'
-  const ADMIN_TAB_IDS: readonly AdminTabId[] = [
-    'users',
-    'teams',
-    'matches',
-    'seasons',
-    'pickems',
-    'accolades',
-    'hall-of-fame',
-    'moderation',
-    'signups',
-  ]
 
   function selectTab(tab: AdminTabId) {
     activeTab = tab
+    setAdminTabCookie(tab)
     try {
       localStorage.setItem(ACTIVE_TAB_STORAGE_KEY, tab)
     } catch {
       // Ignore storage failures (private mode, quota) — the tab still switches.
     }
+    void openTab(tab)
+  }
+
+  /** Fetches whatever a tab still needs: its code, then rows no earlier tab loaded. */
+  async function openTab(tab: AdminTabId) {
+    if (tabNeedsUsers(tab) && !usersLoaded) void loadUsers()
+    if (tab === 'seasons' && !seasonOptions) void loadSeasonOptions()
+    if (tab === 'pickems' && !pickemTab) void loadPickemTab()
     if (tab === 'accolades' && !accoladesAdmin.accoladesLoaded) accoladesAdmin.loadAccolades()
     if (tab === 'hall-of-fame' && !hallOfFameLoaded) loadHallOfFame()
     if (tab === 'moderation' && !moderationAdmin.commentReportsLoaded)
@@ -101,6 +102,15 @@
       moderationAdmin.loadReviewFlags()
     if (tab === 'moderation' && !moderationAdmin.bugReportsLoaded) moderationAdmin.loadBugReports()
     if (tab === 'signups' && !signupsAdmin.signupsLoaded) signupsAdmin.loadSignups()
+
+    if (tabComponents[tab]) return
+    try {
+      const loaded = await loadAdminTabComponent(tab)
+      tabComponents = { ...tabComponents, ...loaded }
+    } catch {
+      // Usually a deploy replaced the files this page was built with.
+      errorMessage = 'Could not open that tab. Reload the page and try again.'
+    }
   }
 
   onMount(() => {
@@ -108,8 +118,8 @@
     // public match/team pages win over the remembered tab.
     const params = new URL(window.location.href).searchParams
     const linkedTab = params.get('tab')
-    if (linkedTab && ADMIN_TAB_IDS.includes(linkedTab as AdminTabId)) {
-      if (linkedTab !== activeTab) selectTab(linkedTab as AdminTabId)
+    if (isAdminTab(linkedTab)) {
+      selectTab(linkedTab)
       const matchId = params.get('match')
       const teamId = params.get('team')
       if (linkedTab === 'matches' && matchId) void focusAdminMatch(matchId)
@@ -121,17 +131,18 @@
     try {
       stored = localStorage.getItem(ACTIVE_TAB_STORAGE_KEY)
     } catch {
-      // Ignore — fall back to the default tab.
+      // Ignore — keep the tab the server chose.
     }
-    if (stored && stored !== activeTab && ADMIN_TAB_IDS.includes(stored as AdminTabId)) {
-      selectTab(stored as AdminTabId)
-    }
+    // Differs only when the cookie is missing: the first visit since it was
+    // added, or after it was cleared. Selecting the tab writes it.
+    if (isAdminTab(stored) && stored !== activeTab) selectTab(stored)
+    else void openTab(activeTab)
 
-    // The server always loads the active season; refetch if the admin was working in another.
     const rememberedSeason = readRememberedAdminSeason(
       matchSeasonOptions.map((option) => option.value)
     )
     if (rememberedSeason !== null && rememberedSeason !== adminMatchSeasonId) {
+      setAdminSeasonCookie(rememberedSeason)
       void onMatchSeasonChange(rememberedSeason)
     }
   })
@@ -174,25 +185,24 @@
   let errorMessage = $state<string | null>(null)
   let successMessage = $state<string | null>(null)
 
-  const getInitialUsers = () => data.users || []
+  const getInitialUsers = () => data.users
+  const getInitialPickemTab = () => data.pickemTab
   const getInitialSeasons = () => data.seasons || []
   const getInitialApprovedTeams = () => data.approvedTeams || []
   const getInitialSeasonTeams = () => data.seasonTeams || []
-  const getInitialSeasonMatches = () => data.seasonMatches || []
-  const getInitialLeaderboardBatches = () => data.leaderboardBatches ?? []
   const getInitialMatches = () => data.matches || []
-  const getInitialSeasonId = () => data.activeSeasonId ?? ''
+  const getInitialSeasonId = () => data.seasonId
 
-  let users = $state<AdminUser[]>(getInitialUsers())
+  let users = $state<AdminUser[]>(getInitialUsers() ?? [])
+  /** False until a tab that needs the user list has loaded it. */
+  let usersLoaded = $state(getInitialUsers() !== null)
+  let pickemTab = $state.raw<PickemTabData | null>(getInitialPickemTab())
+  let seasonOptions = $state.raw<SeasonTabOptions | null>(null)
+  /** Starts true: the Seasons tab fetches its options as soon as it opens. */
+  let seasonOptionsLoading = $state(true)
   let seasons = $state<AdminSeason[]>(getInitialSeasons())
   let approvedTeams = $state<ApprovedTeamEntry[]>(getInitialApprovedTeams() as ApprovedTeamEntry[])
   let seasonTeams = $state<SeasonTeamEntry[]>(getInitialSeasonTeams() as SeasonTeamEntry[])
-  let seasonMatches = $state<SeasonMatchEntry[]>(getInitialSeasonMatches() as SeasonMatchEntry[])
-  // Held locally so an inline standings import can offer its new batch straight
-  // away, instead of waiting for a full page load to refresh `data`.
-  let leaderboardBatches = $state<Array<{ id: string; label: string }>>(
-    getInitialLeaderboardBatches()
-  )
   let matches = $state<AdminMatch[]>(getInitialMatches())
   let adminMatchSeasonId = $state<string>(getInitialSeasonId())
   let matchSearchQuery = $state('')
@@ -815,8 +825,43 @@
     })
   })
 
+  async function loadUsers() {
+    try {
+      const result = await adminJsonRequest<{ users: AdminUser[] }>('/api/admin/users', {
+        fallbackMessage: 'Failed to fetch users',
+      })
+      users = result.users
+      usersLoaded = true
+    } catch (err) {
+      errorMessage = err instanceof Error ? err.message : 'Failed to fetch users'
+    }
+  }
+
+  async function loadPickemTab() {
+    try {
+      pickemTab = await adminJsonRequest<PickemTabData>('/api/admin/pickems', {
+        fallbackMessage: "Failed to load pick'ems",
+      })
+    } catch (err) {
+      errorMessage = err instanceof Error ? err.message : "Failed to load pick'ems"
+    }
+  }
+
+  async function loadSeasonOptions() {
+    seasonOptionsLoading = true
+    try {
+      seasonOptions = await adminJsonRequest<SeasonTabOptions>('/api/admin/seasons/options', {
+        fallbackMessage: 'Failed to load season options',
+      })
+    } catch (err) {
+      errorMessage = err instanceof Error ? err.message : 'Failed to load season options'
+    } finally {
+      seasonOptionsLoading = false
+    }
+  }
+
   /**
-   * Accolades, hall of fame, moderation and signups are not part of
+   * Pick'ems, accolades, hall of fame, moderation and signups are not part of
    * `fetchDashboardData` — they were added after it and fetch themselves the
    * first time their tab is opened, guarded by a `*Loaded` flag. That guard
    * also meant nothing ever refetched them: Refresh skipped them, and
@@ -828,6 +873,7 @@
    */
   async function refreshLazyTabs() {
     await Promise.all([
+      pickemTab ? loadPickemTab() : Promise.resolve(),
       accoladesAdmin.accoladesLoaded ? accoladesAdmin.loadAccolades() : Promise.resolve(),
       hallOfFameLoaded ? loadHallOfFame() : Promise.resolve(),
       moderationAdmin.commentReportsLoaded
@@ -847,15 +893,15 @@
 
     await dashboardState.refresh({
       seasonId: adminMatchSeasonId || undefined,
+      includeUsers: usersLoaded,
       setLoading: (value) => (isLoading = value),
       setError: (message) => (errorMessage = message),
       setSuccess: (message) => (successMessage = message),
       replaceData: (dashboardData) => {
-        users = dashboardData.users as AdminUser[]
+        if (dashboardData.users) users = dashboardData.users as AdminUser[]
         seasons = dashboardData.seasons as AdminSeason[]
         approvedTeams = dashboardData.approved as ApprovedTeamEntry[]
         seasonTeams = dashboardData.seasonTeams as SeasonTeamEntry[]
-        seasonMatches = dashboardData.seasonMatches as SeasonMatchEntry[]
         matches = dashboardData.matches
       },
     })
@@ -1322,10 +1368,16 @@
         fallbackMessage: 'Failed to import standings CSV',
       })
 
-      leaderboardBatches = [
-        { id: result.batchId, label: `${season.name} Final Standings` },
-        ...leaderboardBatches.filter((batch) => batch.id !== result.batchId),
-      ]
+      // Offer the new batch straight away, without refetching the options.
+      if (seasonOptions) {
+        seasonOptions = {
+          ...seasonOptions,
+          leaderboardBatches: [
+            { id: result.batchId, label: `${season.name} Final Standings` },
+            ...seasonOptions.leaderboardBatches.filter((batch) => batch.id !== result.batchId),
+          ],
+        }
+      }
 
       const current = seasonEditForm[seasonId]
       if (current) {
@@ -1359,7 +1411,8 @@
         fallbackMessage: "Failed to save pick'em",
       })
       successMessage = "Pick'em saved."
-      await invalidateAll()
+      // The nav's Pick'ems link follows the saved status, so page data reloads too.
+      await Promise.all([loadPickemTab(), invalidateAll()])
     } catch (err) {
       errorMessage = err instanceof Error ? err.message : "Failed to save pick'em"
     }
@@ -1733,11 +1786,13 @@
   <AdminDashboardShell
     {activeTab}
     counts={{
-      users: users.length,
+      users: usersLoaded ? users.length : data.tabCounts.users,
       teams: approvedTeams.length,
       matches: matches.length,
       seasons: seasons.length,
-      pickems: (data.pickems ?? []).filter((p) => p.status !== 'draft').length,
+      pickems: pickemTab
+        ? pickemTab.pickems.filter((p) => p.status !== 'draft').length
+        : data.tabCounts.pickems,
       accolades: accoladesAdmin.accolades.length,
       hallOfFame: hallOfFameEntries.length,
       moderation: moderationBadge,
@@ -1750,7 +1805,12 @@
     onTabChange={selectTab}
     onRefresh={refreshData}
   >
-    {#if activeTab === 'users'}
+    {#if !tabComponents[activeTab] || (activeTab === 'pickems' && !pickemTab)}
+      <p class="py-8 text-center text-sm" style="color: rgba(255,255,255,0.56);">Loading…</p>
+    {/if}
+
+    {#if activeTab === 'users' && tabComponents.users}
+      {@const AdminUsersTab = tabComponents.users}
       <AdminUsersTab
         {users}
         {displayedUsers}
@@ -1767,7 +1827,8 @@
       />
     {/if}
 
-    {#if activeTab === 'teams'}
+    {#if activeTab === 'teams' && tabComponents.teams}
+      {@const AdminTeamsTab = tabComponents.teams}
       <AdminTeamsTab
         {teamsSearch}
         {createTeamName}
@@ -1804,7 +1865,8 @@
       />
     {/if}
 
-    {#if activeTab === 'matches'}
+    {#if activeTab === 'matches' && tabComponents.matches}
+      {@const AdminMatchesTab = tabComponents.matches}
       <AdminMatchesTab
         {approvedTeamOptions}
         {approvedTeams}
@@ -1874,14 +1936,16 @@
       />
     {/if}
 
-    {#if activeTab === 'seasons'}
+    {#if activeTab === 'seasons' && tabComponents.seasons}
+      {@const AdminSeasonsTab = tabComponents.seasons}
       <AdminSeasonsTab
         {seasons}
         {seasonTeams}
         players={profileUsers}
-        {leaderboardBatches}
-        valorantMaps={data.valorantMaps ?? []}
-        rankedRotation={data.rankedRotation ?? null}
+        leaderboardBatches={seasonOptions?.leaderboardBatches ?? []}
+        valorantMaps={seasonOptions?.valorantMaps ?? []}
+        rankedRotation={seasonOptions?.rankedRotation ?? null}
+        optionsLoading={seasonOptionsLoading}
         {createSeasonCode}
         {createSeasonName}
         {createSeasonKind}
@@ -1911,18 +1975,20 @@
       />
     {/if}
 
-    {#if activeTab === 'pickems'}
+    {#if activeTab === 'pickems' && tabComponents.pickems && pickemTab}
+      {@const AdminPickemsTab = tabComponents.pickems}
       <AdminPickemsTab
         {seasons}
         {seasonTeams}
-        {seasonMatches}
-        pickems={data.pickems ?? []}
-        standings={data.pickemStandings ?? {}}
+        seasonMatches={pickemTab.seasonMatches as SeasonMatchEntry[]}
+        pickems={pickemTab.pickems}
+        standings={pickemTab.standings}
         onSavePickem={savePickem}
       />
     {/if}
 
-    {#if activeTab === 'accolades'}
+    {#if activeTab === 'accolades' && tabComponents.accolades}
+      {@const AdminAccoladesTab = tabComponents.accolades}
       <AdminAccoladesTab
         accolades={accoladesAdmin.accolades}
         accoladesLoaded={accoladesAdmin.accoladesLoaded}
@@ -1968,7 +2034,8 @@
       />
     {/if}
 
-    {#if activeTab === 'hall-of-fame'}
+    {#if activeTab === 'hall-of-fame' && tabComponents['hall-of-fame']}
+      {@const AdminHallOfFameTab = tabComponents['hall-of-fame']}
       <AdminHallOfFameTab
         entries={hallOfFameEntries}
         entriesLoaded={hallOfFameLoaded}
@@ -1984,7 +2051,8 @@
       />
     {/if}
 
-    {#if activeTab === 'moderation'}
+    {#if activeTab === 'moderation' && tabComponents.moderation}
+      {@const AdminModerationTab = tabComponents.moderation}
       <AdminModerationTab
         reports={moderationAdmin.commentReports}
         reportsLoaded={moderationAdmin.commentReportsLoaded}
@@ -2014,7 +2082,8 @@
       />
     {/if}
 
-    {#if activeTab === 'signups'}
+    {#if activeTab === 'signups' && tabComponents.signups}
+      {@const AdminSignupsTab = tabComponents.signups}
       <AdminSignupsTab
         signups={signupsAdmin.playerSignups}
         signupsLoaded={signupsAdmin.signupsLoaded}
@@ -2037,6 +2106,7 @@
         onSave={(signupId) => signupsAdmin.saveSignup(signupId)}
         onSetStatus={(signupId, status) => signupsAdmin.saveSignup(signupId, status)}
         onSetAdjustment={signupsAdmin.setSignupAdjustment}
+        onSetHighCap={signupsAdmin.setSignupHighCap}
         onDelete={signupsAdmin.deleteSignup}
         onRiotAccountReviewed={refreshPendingCounts}
       />

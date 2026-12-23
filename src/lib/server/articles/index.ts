@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit'
 import { supabaseAdmin } from '$lib/supabase/admin'
 import { TtlCache } from '$lib/server/cache'
+import { fetchAllRowsResult } from '$lib/server/supabase/fetch-all'
 import {
   normalizeArticleInput,
   validateArticleInput,
@@ -145,6 +146,31 @@ export async function loadEditableArticles(editor: ArticleEditor): Promise<Artic
   return ((data ?? []) as ArticleRow[]).map(toSummary)
 }
 
+/** Everyone an admin can credit an article to, by name. Unnamed profiles are left out. */
+export async function loadArticleAuthorOptions(): Promise<{ id: string; name: string }[]> {
+  const { data, error: readError } = await fetchAllRowsResult<AuthorRef>(() =>
+    supabaseAdmin
+      .from('profiles')
+      .select('id, display_name')
+      .not('display_name', 'is', null)
+      .order('display_name')
+      .order('id')
+  )
+  if (readError) console.error('[articles] failed to load author options', readError.message)
+  return data.flatMap((p) => (p.display_name?.trim() ? [{ id: p.id, name: p.display_name }] : []))
+}
+
+async function assertAuthorExists(profileId: string): Promise<void> {
+  const { data, error: readError } = /^[0-9a-f-]{36}$/i.test(profileId)
+    ? await supabaseAdmin.from('profiles').select('id').eq('id', profileId).maybeSingle()
+    : { data: null, error: null }
+  if (readError) {
+    console.error('[articles] failed to check author', readError.message)
+    throw error(500, 'Failed to save the article')
+  }
+  if (!data) throw error(400, 'That author no longer exists. Choose someone else.')
+}
+
 export class ArticleConflictError extends Error {}
 
 const CONFLICT_MESSAGE =
@@ -168,6 +194,8 @@ export type SaveArticleOptions = {
   status?: ArticleStatus
   /** Admins only; ignored for writers. */
   pinned?: boolean
+  /** Who the byline credits. Admins only; ignored for writers. */
+  authorProfileId?: string
   /** The version the editor opened; null when creating. */
   expectedUpdatedAt: string | null
 }
@@ -208,6 +236,15 @@ export async function saveArticle(
   // The first publish stamps the date; unpublishing and republishing keeps it.
   if (status === 'published' && !existing?.publishedAt) row.published_at = new Date().toISOString()
   if (editor.role === 'admin' && typeof options.pinned === 'boolean') row.pinned = options.pinned
+  if (!existing) row.author_profile_id = editor.id
+  if (
+    editor.role === 'admin' &&
+    options.authorProfileId &&
+    options.authorProfileId !== (existing ? existing.author?.id : editor.id)
+  ) {
+    await assertAuthorExists(options.authorProfileId)
+    row.author_profile_id = options.authorProfileId
+  }
 
   const write = existing
     ? supabaseAdmin
@@ -216,7 +253,7 @@ export async function saveArticle(
         .eq('id', existing.id)
         // Guards the race between the check above and this write.
         .eq('updated_at', existing.updatedAt)
-    : supabaseAdmin.from('articles').insert({ ...row, author_profile_id: editor.id })
+    : supabaseAdmin.from('articles').insert(row)
 
   const { data, error: writeError } = await write.select(FULL_COLUMNS).maybeSingle()
   if (writeError) {

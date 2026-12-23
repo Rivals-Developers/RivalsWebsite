@@ -75,10 +75,19 @@ describe('admin api helpers', () => {
       seasons: [{ id: 's1' }],
       queue: [{ id: 'q1' }],
       approved: [{ id: 't1' }],
-      // Unscoped, the all-seasons lists are the same rows as the scoped ones.
+      // Unscoped, the all-seasons list is the same rows as the scoped one.
       seasonTeams: [{ id: 't1' }],
       matches: [{ id: 'm1' }],
-      seasonMatches: [{ id: 'm1' }],
     })
+  })
+
+  it('leaves out the user list until a tab needs it', async () => {
+    const fetchMock = vi.fn(async (_url: string) => new Response('{}'))
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+
+    const result = await fetchAdminDashboardData({ includeUsers: false })
+
+    expect(result.users).toBeNull()
+    expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain('/api/admin/users')
   })
 })

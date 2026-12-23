@@ -37,6 +37,8 @@ export type PlayerSignup = {
   computed_value: number | null
   manual_value_override: number | null
   manual_adjustment: number
+  /** Counts toward the Immortal-level limit: true or false by an admin, null by the rule. */
+  high_cap_override?: boolean | null
   /** League performance behind the performance score; null without Season 3/4 stats. */
   performance: SignupPerformance | null
   /** The season's performance scale, to recompute the score from edited ranks. */

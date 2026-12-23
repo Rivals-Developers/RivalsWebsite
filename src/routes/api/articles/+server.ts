@@ -5,16 +5,17 @@ import { saveArticle } from '$lib/server/articles'
 import { announceArticlePublished } from '$lib/server/discord/announce'
 import { parseSaveBody } from './save-body'
 
-/** Create an article. Body: { article, status?, pinned? }. */
+/** Create an article. Body: { article, status?, pinned?, authorProfileId? }. */
 export const POST: RequestHandler = async ({ locals, request }) => {
   const writer = await requireWriter(locals.user)
   const body = await request.json().catch(() => null)
   if (!body) throw error(400, 'Invalid request')
 
-  const { article, status, pinned } = parseSaveBody(body)
+  const { article, status, pinned, authorProfileId } = parseSaveBody(body)
   const saved = await saveArticle(writer, null, article, {
     status,
     pinned,
+    authorProfileId,
     expectedUpdatedAt: null,
   })
   announceArticlePublished(saved)

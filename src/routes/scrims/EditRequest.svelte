@@ -91,11 +91,11 @@
       <div class="times">
         <label>
           <span>Start (CT)</span>
-          <input type="datetime-local" step="1800" bind:value={start} required />
+          <input type="datetime-local" step="900" bind:value={start} required />
         </label>
         <label>
           <span>End (CT)</span>
-          <input type="datetime-local" step="1800" bind:value={end} required />
+          <input type="datetime-local" step="900" bind:value={end} required />
         </label>
       </div>
 

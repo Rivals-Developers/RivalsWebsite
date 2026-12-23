@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { highCapReason, isImmortalPeak } from './team-balance'
+import { capTagText, highCapReason, isImmortalPeak } from './team-balance'
 
 describe('highCapReason', () => {
   it('counts an Immortal 2+ peak', () => {
@@ -17,6 +17,28 @@ describe('highCapReason', () => {
     expect(highCapReason('Ascendant 2', 25.9)).toBe('performance')
     expect(highCapReason('Ascendant 2', 21)).toBe('performance')
     expect(highCapReason('Ascendant 2', 20.99)).toBeNull()
+  })
+
+  it("follows an admin's override over the rule", () => {
+    expect(highCapReason('Ascendant 3', 18, true)).toBe('manual')
+    expect(highCapReason('Immortal 3', 23, false)).toBeNull()
+    // Already counted by the rule, so the real reason still shows.
+    expect(highCapReason('Immortal 2', 15, true)).toBe('peak')
+    expect(highCapReason('Ascendant 3', 18, null)).toBeNull()
+  })
+})
+
+describe('capTagText', () => {
+  it('highlights a player an admin set to count', () => {
+    expect(capTagText('Ascendant 3', 'manual')).toEqual({ text: 'Imm-level', high: true })
+    expect(capTagText('Immortal 1', 'manual')).toEqual({
+      text: 'Imm 1 peak · Imm-level',
+      high: true,
+    })
+  })
+
+  it('keeps only the muted peak tag for an exempted Immortal', () => {
+    expect(capTagText('Immortal 3', null)).toEqual({ text: 'Imm 3 peak', high: false })
   })
 })
 

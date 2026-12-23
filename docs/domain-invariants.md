@@ -21,6 +21,7 @@ Non-obvious business rules enforced across the codebase. Check these before edit
 - Stored signup score (`player_signups.computed_value`) combines rank + historical league performance (`src/lib/signups/formula.ts`, `src/lib/server/signups/performance.ts`).
 - `PERFORMANCE_SEASONS` in `src/lib/server/signups/performance.ts` weights past seasons (`rivals3: 0.5`, `rivals4: 1`) and caches the rebuilt model for 10 minutes (`clearPerformanceCache()` invalidates it after stat relinks). **Season rollover checklist:** add the newly finished season and drop the oldest when opening next season's signups.
 - `manual_adjustment` and `manual_value_override` sit on top of `computed_value` and must not be overwritten by score recalculation scripts.
+- `high_cap_override` decides whether a player counts toward the Immortal-level limit (`true` always, `false` never, `null` by `highCapReason`). A manual adjustment changes the rating only, never who counts.
 
 ## 4. Scrim Finder & Unified Move Path
 

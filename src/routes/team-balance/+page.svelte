@@ -3,7 +3,7 @@
   import { CheckCircle, XCircle, RotateCcw, Search, AlertCircle, Copy, Check } from 'lucide-svelte'
   import { browser } from '$app/environment'
   import { resolve } from '$app/paths'
-  import { capTagText } from '$lib/team-balance'
+  import { capTagText, type HighCapReason } from '$lib/team-balance'
   import type { PageProps } from './$types'
 
   let { data }: PageProps = $props()
@@ -18,8 +18,8 @@
     value: number
     /** Peaked Immortal 1+: limited to `maxImmortals` on the field. */
     immortal: boolean
-    /** Why they count toward the high cap: Immortal 2+ peak, or performance of the threshold or more. */
-    highReason: 'peak' | 'performance' | null
+    /** Why they count toward the high cap: Immortal 2+ peak, performance of the threshold or more, or an admin's call. */
+    highReason: HighCapReason | null
     /** Their performance score, sent only along with the caps. */
     performanceScore: number | null
     isManual: boolean
@@ -155,6 +155,10 @@
       title =
         `Performance score${score} (${highThreshold} or more): counts toward the ${maxHighTotal} Immortal-level limit` +
         (p.immortal ? `. Peaked ${p.peakRank}: ${immortalNote}` : '')
+    } else if (p.highReason === 'manual') {
+      title =
+        `Set by an admin: counts toward the ${maxHighTotal} Immortal-level limit` +
+        (p.immortal ? `. Peaked ${p.peakRank}: ${immortalNote}` : '')
     } else {
       title = `Peaked ${p.peakRank}: ${immortalNote} only`
     }
@@ -215,7 +219,7 @@
     if (highOver) {
       list.push({
         heading: 'Over the Immortal-level limit.',
-        text: `Immortal 2+ peaks and performance scores of ${highThreshold} or more total ${fmt(highTotal)}, over the ${maxHighTotal} limit by ${fmt(highTotal - maxHighTotal)}.`,
+        text: `Players who count toward it total ${fmt(highTotal)}, over the ${maxHighTotal} limit by ${fmt(highTotal - maxHighTotal)}.`,
       })
     }
     return list
@@ -398,7 +402,7 @@
             <div class="tb-stat">
               <span
                 class="tb-stat-label"
-                title="Players who peaked Immortal 2 or higher, or have a performance score of {highThreshold} or more"
+                title="Players who peaked Immortal 2 or higher, have a performance score of {highThreshold} or more, or were set to count by an admin"
                 >Immortal-level limit</span
               >
               <span class="tb-stat-value" class:tb-over={highOver} class:tb-muted={!highOver}>
@@ -583,10 +587,11 @@
             Each player's <strong>rating</strong> is 75% rank score (current and peak rank) and 25%
             performance score (how they played against the whole league in past seasons), plus any
             admin adjustment. {#if cap}A starting five's ratings must total {minTotal}–{maxTotal}.
-              Players who peaked Immortal 2 or higher, or have a performance score of {highThreshold}
-              or more, also count toward a
-              {maxHighTotal} Immortal-level limit (highlighted tags), and at most {maxImmortals} players
-              who peaked Immortal 1 or higher can play at once (any peak tag).{/if}
+              Players who peaked Immortal 2 or higher, have a performance score of {highThreshold}
+              or more, or were set to count by an admin also count toward a
+              {maxHighTotal} Immortal-level limit (highlighted tags; an admin can also exempt a player),
+              and at most {maxImmortals} players who peaked Immortal 1 or higher can play at once (any
+              peak tag).{/if}
             Every five on the field must be legal, including after a sub comes in.
           </p>
           <p>

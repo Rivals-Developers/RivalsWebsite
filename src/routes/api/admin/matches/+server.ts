@@ -2,8 +2,7 @@ import { error, json, type RequestHandler } from '@sveltejs/kit'
 import { syncMatchToDiscord } from '$lib/server/discord-events/sync'
 import { requireAdmin } from '$lib/server/auth/profile'
 import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchAllRowsResult } from '$lib/server/supabase/fetch-all'
-import type { MatchStreamRow } from '$lib/server/db-rows'
+import { listAdminMatches } from '$lib/server/admin/dashboard'
 import { resolveTargetSeasonId } from '$lib/server/seasons/resolve'
 import { normalizeSectionKey } from '$lib/stats/sections'
 
@@ -29,78 +28,7 @@ function parseScheduledAt(value: unknown): string | null {
 
 export const GET: RequestHandler = async ({ locals, url }) => {
   await requireAdmin(locals.user)
-
-  const seasonId = url.searchParams.get('seasonId')
-
-  const buildQuery = () => {
-    let query = supabaseAdmin.from('matches').select(
-      `
-      id,
-      season_id,
-      stage,
-      status,
-      approval_status,
-      best_of,
-      scheduled_at,
-      ended_at,
-      metadata,
-      discord_review,
-      team_a_id,
-      team_b_id,
-      winner_team_id,
-      team_a_score,
-      team_b_score,
-      team_a:teams!matches_team_a_id_fkey (id, name, tag),
-      team_b:teams!matches_team_b_id_fkey (id, name, tag)
-    `
-    )
-
-    if (seasonId === '__none__') {
-      query = query.is('season_id', null)
-    } else if (seasonId) {
-      query = query.eq('season_id', seasonId)
-    }
-
-    // Match the initial page load's ordering so a post-save refetch doesn't reshuffle the list.
-    return query
-      .order('scheduled_at', { ascending: true, nullsFirst: false })
-      .order('created_at', { ascending: true })
-      .order('id')
-  }
-  const { data: matches, error: matchesError } = await fetchAllRowsResult(buildQuery)
-
-  if (matchesError) throw error(500, 'Failed to load matches')
-
-  const matchIds = (matches ?? []).map((match) => match.id)
-  let streamsByMatch: Record<string, MatchStreamRow[]> = {}
-  if (matchIds.length > 0) {
-    const { data: streams, error: streamsError } = await supabaseAdmin
-      .from('match_streams')
-      .select('id, match_id, platform, stream_url, is_primary, status, metadata')
-      .in('match_id', matchIds)
-      .order('is_primary', { ascending: false })
-      .order('created_at', { ascending: true })
-
-    if (streamsError) throw error(500, 'Failed to load match streams')
-
-    streamsByMatch = ((streams ?? []) as MatchStreamRow[]).reduce(
-      (acc, stream) => {
-        if (!acc[stream.match_id]) acc[stream.match_id] = []
-        acc[stream.match_id].push(stream)
-        return acc
-      },
-      {} as Record<string, MatchStreamRow[]>
-    )
-  }
-
-  return json({
-    matches: (matches ?? []).map((match) => ({
-      ...match,
-      streams: streamsByMatch[match.id] ?? [],
-      vod_url: match.metadata?.youtube_vod_url ?? null,
-      designation: match.metadata?.designation ?? null,
-    })),
-  })
+  return json({ matches: await listAdminMatches(url.searchParams.get('seasonId')) })
 }
 
 export const POST: RequestHandler = async ({ locals, request, url }) => {

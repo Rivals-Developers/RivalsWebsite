@@ -10,7 +10,7 @@
   import MatchReportPanel from '$lib/components/MatchReportPanel.svelte'
   import TeamSeed from '$lib/components/TeamSeed.svelte'
   import VetoPanel from '$lib/components/VetoPanel.svelte'
-  import { ChevronRight, RadioTower, Video, AlertTriangle, Swords, Shield } from 'lucide-svelte'
+  import { ChevronRight, RadioTower, Video, AlertTriangle } from 'lucide-svelte'
   import { resolve } from '$app/paths'
   import { displayPlayerName } from '$lib/stats/ui'
   import { agentIconUrl } from '$lib/icons'
@@ -620,10 +620,6 @@
                     {/if}
                     {#if step.side}
                       <span class="veto-side">
-                        {#if step.side.side === 'Attacker'}<Swords
-                            size={11}
-                            aria-hidden="true"
-                          />{:else}<Shield size={11} aria-hidden="true" />{/if}
                         {step.side.team} · {step.side.side === 'Attacker' ? 'Attack' : 'Defense'}
                       </span>
                     {/if}

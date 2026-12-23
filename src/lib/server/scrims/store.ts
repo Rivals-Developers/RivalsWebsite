@@ -187,7 +187,7 @@ const REFUSALS: Record<Refusal, [number, string]> = {
   forbidden: [404, 'This request or offer no longer exists.'],
   'own-request': [400, "You can't offer on your own request."],
   'same-team': [409, "You're on the same team, so you can't scrim each other."],
-  unavailable: [400, 'Pick a half-hour slot inside the window.'],
+  unavailable: [400, 'Pick a 15-minute slot inside the window.'],
 }
 export const refusal = (reason: Refusal, overrides: Partial<Record<Refusal, string>> = {}) => ({
   status: REFUSALS[reason][0],

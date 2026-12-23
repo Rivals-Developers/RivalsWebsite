@@ -114,13 +114,34 @@ it('updates the offer when a later start leaves just one hour', async () => {
   const b = makeBoard()
   b.sendOffer = vi.fn().mockResolvedValue('sent')
   render(ScrimBoard, { b, art: {} })
-  await page.getByRole('button', { name: '8:00 PM', exact: true }).click()
+  await page.getByRole('button', { name: '8 PM', exact: true }).click()
   await expect.element(page.getByText('1 hour · ends at 9:00 PM')).toBeVisible()
   await page.getByRole('button', { name: 'Review offer · 8:00 PM–9:00 PM' }).click()
   await page.getByRole('button', { name: 'Send offer' }).click()
   expect(b.sendOffer).toHaveBeenCalledExactlyOnceWith(
     'req-1',
     parseCentralDateTime('2099-12-17T20:00'),
+    '',
+    1
+  )
+})
+
+it('offers a quarter-hour start, kept when switching hours only if it still fits', async () => {
+  const b = makeBoard()
+  b.sendOffer = vi.fn().mockResolvedValue('sent')
+  render(ScrimBoard, { b, art: {} })
+  await page.getByRole('button', { name: '7:15 PM', exact: true }).click()
+  await expect.element(page.getByText('1 hour · ends at 8:15 PM')).toBeVisible()
+  // 8:15 would run past the 9 PM end, so the hour falls back to 8:00.
+  await page.getByRole('button', { name: '8 PM', exact: true }).click()
+  await expect.element(page.getByText('1 hour · ends at 9:00 PM')).toBeVisible()
+  await page.getByRole('button', { name: '7 PM', exact: true }).click()
+  await page.getByRole('button', { name: '7:45 PM', exact: true }).click()
+  await page.getByRole('button', { name: 'Review offer · 7:45 PM–8:45 PM' }).click()
+  await page.getByRole('button', { name: 'Send offer' }).click()
+  expect(b.sendOffer).toHaveBeenCalledExactlyOnceWith(
+    'req-1',
+    parseCentralDateTime('2099-12-17T19:45'),
     '',
     1
   )

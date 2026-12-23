@@ -45,9 +45,8 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
 
   const { data: signups, error: signupsError } = await supabaseAdmin
     .from('player_signups')
-    .select(
-      'profile_id, status, current_rank, peak_rank, computed_value, manual_value_override, manual_adjustment'
-    )
+    // `*`, so a deploy that lands before the high_cap_override migration still loads.
+    .select('*')
     .in('status', isAdmin ? ['approved', 'pending'] : ['approved'])
     .eq('season_id', season.id)
 
@@ -95,8 +94,8 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
         value,
         /** Peaked Immortal 1+: limited to `maxImmortals` on the field. */
         immortal: isImmortalPeak(row.peak_rank),
-        /** Why they count toward the high cap: Immortal 2+ peak, or performance of the threshold or more. */
-        highReason: highCapReason(row.peak_rank, performanceScore),
+        /** Why they count toward the high cap: Immortal 2+ peak, performance of the threshold or more, or an admin's call. */
+        highReason: highCapReason(row.peak_rank, performanceScore, row.high_cap_override),
         /** Shown beside a performance reason; sent only with the caps, which carry the threshold. */
         performanceScore:
           cap && performanceScore != null ? Math.round(performanceScore * 100) / 100 : null,

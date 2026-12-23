@@ -20,13 +20,18 @@ const request = (start: string, end: string, extra: Partial<ScrimRequest> = {}):
 const iso = (ds: Date[]) => ds.map((d) => d.toISOString().slice(11, 16))
 
 describe('slots', () => {
-  it('lists every half hour before the window ends', () => {
-    expect(iso(slots(request('18:00', '19:30'), T('17:00')))).toEqual(['18:00', '18:30', '19:00'])
+  it('lists every 15 minutes before the window ends', () => {
+    expect(iso(slots(request('18:00', '19:00'), T('17:00')))).toEqual([
+      '18:00',
+      '18:15',
+      '18:30',
+      '18:45',
+    ])
   })
 
   it('keeps the grid from the original start and skips the current slot', () => {
-    expect(iso(slots(request('18:00', '20:00'), T('18:40')))).toEqual(['19:00', '19:30'])
-    expect(iso(slots(request('18:00', '20:00'), T('19:00')))).toEqual(['19:30'])
+    expect(iso(slots(request('18:00', '20:00'), T('19:10')))).toEqual(['19:15', '19:30', '19:45'])
+    expect(iso(slots(request('18:00', '20:00'), T('19:30')))).toEqual(['19:45'])
   })
 })
 

@@ -105,6 +105,18 @@ describe('resolveGhostPlacement', () => {
     expect(+ghost!.start).toBe(+ct('2026-12-17T09:00'))
   })
 
+  it('places a block at a quarter past the hour', () => {
+    const ghost = resolveGhostPlacement({
+      dayIso: '2026-12-16',
+      hoveredHour: 19.25,
+      duration: 2,
+      now,
+      placed: [],
+    })
+    expect(+ghost!.start).toBe(+ct('2026-12-16T19:15'))
+    expect(+ghost!.end).toBe(+ct('2026-12-16T21:15'))
+  })
+
   it('returns null when the slot is in the past', () => {
     expect(
       resolveGhostPlacement({
@@ -172,6 +184,9 @@ describe('map & formatting helpers', () => {
     expect(formatHourShort(24)).toBe('12 AM')
     expect(formatHourRange(19, 2)).toBe('7–9 PM')
     expect(formatHourRange(23, 2)).toBe('11 PM–1 AM')
+    expect(formatHourShort(24.75)).toBe('12:45 AM')
+    expect(formatHourRange(19.25, 2)).toBe('7:15–9:15 PM')
+    expect(formatHourRange(23.5, 1)).toBe('11:30 PM–12:30 AM')
   })
 
   it('clips existing windows onto the 6 AM–6 AM track and computes the now line', () => {

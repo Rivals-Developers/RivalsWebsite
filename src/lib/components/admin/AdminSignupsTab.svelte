@@ -3,6 +3,7 @@
   import AdminRiotAccountsPanel from '$lib/components/admin/AdminRiotAccountsPanel.svelte'
   import { resolve } from '$app/paths'
   import { SIGNUP_RANK_OPTIONS, computePlayerScore, roundRating } from '$lib/signups/formula'
+  import { highCapReason } from '$lib/team-balance'
   import { MIN_V26_COMP_GAMES, meetsGamesMinimum } from '$lib/signups/comp-games'
   import type { PlayerSignup, SignupEditState, SignupPerformance } from '$lib/admin/types'
 
@@ -44,6 +45,8 @@
     onDelete: (signupId: string, name: string) => void
     /** Save just the adjustment; null removes it. */
     onSetAdjustment: (signupId: string, adjustment: number | null) => void
+    /** Whether they count toward the Immortal-level limit; null goes by the rule. */
+    onSetHighCap: (signupId: string, override: boolean | null) => void
     /** An alternate Riot account was approved or rejected. */
     onRiotAccountReviewed?: () => void
   }
@@ -68,6 +71,7 @@
     onSetStatus,
     onDelete,
     onSetAdjustment,
+    onSetHighCap,
     onRiotAccountReviewed,
   }: Props = $props()
 
@@ -183,6 +187,19 @@
       final: score.total == null ? null : roundRating(score.total + adjustment),
     }
   }
+
+  /** The choices for the Immortal-level limit, with what the rule alone would decide. */
+  function highCapOptions(peakRank: string, performanceScore: number | null) {
+    const auto = highCapReason(peakRank, performanceScore) ? 'counts' : "doesn't count"
+    return [
+      { value: 'auto', label: `Automatic (${auto})` },
+      { value: 'yes', label: 'Always counts' },
+      { value: 'no', label: 'Never counts' },
+    ]
+  }
+
+  const highCapValue = (signup: PlayerSignup) =>
+    signup.high_cap_override == null ? 'auto' : signup.high_cap_override ? 'yes' : 'no'
 
   const fmt = (n: number | null, digits = 2) => (n == null ? '—' : n.toFixed(digits))
 
@@ -773,6 +790,29 @@
                   >
                     Remove
                   </button>
+                </div>
+
+                <!-- Not a <label>: a click on an option would also click the trigger and reopen it. -->
+                <div
+                  role="group"
+                  aria-label="Immortal-level limit"
+                  class="w-full text-xs sm:w-64"
+                  style="color: rgba(255,255,255,0.82);"
+                >
+                  Immortal-level limit
+                  <div class="mt-1">
+                    <!-- Remounts once a save ends, so a failed one shows the saved choice again. -->
+                    {#key processingSignupId === signup.id}
+                      <CustomSelect
+                        options={highCapOptions(state.peakRank, score.performanceScore)}
+                        value={highCapValue(signup)}
+                        compact={true}
+                        disabled={processingSignupId === signup.id}
+                        onSelect={(value) =>
+                          onSetHighCap(signup.id, value === 'auto' ? null : value === 'yes')}
+                      />
+                    {/key}
+                  </div>
                 </div>
               </div>
 
