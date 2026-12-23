@@ -3,8 +3,9 @@
   "tasks": {
     "lint": {},
     "check": {},
-    "test:server": {},
-    "test:client": {},
+    // Vitest startup rewrites the generated $types files that check reads.
+    "test:server": { "dependsOn": ["check"] },
+    "test:client": { "dependsOn": ["check"] },
     "db:test": {
       "inputs": [
         "scripts/check-migrations.mjs",
