@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -252,54 +252,30 @@ export function writeSummary(lines) {
   appendFileSync(summaryPath, `${lines.join('\n')}\n`)
 }
 
-const git = (...args) => spawnSync('git', args, { encoding: 'utf8' })
 export const annotate = (level, msg) =>
   process.env.GITHUB_ACTIONS === 'true' ? `::${level}::${msg}` : msg
 
-// CI checkouts (Vercel CI, shallow Actions clones) may lack the base ref or enough
-// history for `base...HEAD`. Fetch it once, then fail with a clear message.
-function ensureMergeBase(base) {
-  if (git('merge-base', base, 'HEAD').status === 0) return
-
-  let fetchDetail = ''
-  const [remote, ...branch] = base.split('/')
-  if (branch.length > 0) {
-    const shallow = git('rev-parse', '--is-shallow-repository').stdout.trim() === 'true'
-    // Vercel CI clones without `origin`: its only remote is named by the repo URL.
-    const remotes = git('remote').stdout.split('\n').filter(Boolean)
-    const source = remotes.length === 1 && !remotes.includes(remote) ? remotes[0] : remote
-    const fetchResult = git(
-      'fetch',
-      '--no-tags',
-      ...(shallow ? ['--unshallow'] : []),
-      source,
-      `+refs/heads/${branch.join('/')}:refs/remotes/${base}`
-    )
-    if (git('merge-base', base, 'HEAD').status === 0) return
-    fetchDetail = (fetchResult.stderr || fetchResult.error?.message || '').trim()
-  }
-
-  console.error(
-    annotate(
-      'error',
-      `No merge base between ${base} and HEAD. Fetch the base branch with full history (git fetch --unshallow) or pass --base <ref>.`
-    )
-  )
-  if (fetchDetail) {
-    console.error(`git fetch details:\n${fetchDetail}`)
-  }
-  process.exit(1)
-}
-
 function main() {
   const { base, dir } = parseArgs(process.argv.slice(2))
-  ensureMergeBase(base)
 
-  const diffOutput = execFileSync(
-    'git',
-    ['diff', '--name-status', '--diff-filter=ACDMRTUXB', `${base}...HEAD`, '--', dir],
-    { encoding: 'utf8' }
-  )
+  let diffOutput
+  try {
+    diffOutput = execFileSync(
+      'git',
+      ['diff', '--name-status', '--diff-filter=ACDMRTUXB', `${base}...HEAD`, '--', dir],
+      { encoding: 'utf8' }
+    )
+  } catch (err) {
+    const detail = String(err.stderr ?? err.message ?? '').trim()
+    console.error(
+      annotate(
+        'error',
+        `Could not diff ${base}...HEAD. Fetch the base branch with full history (git fetch --unshallow) or pass --base <ref>.`
+      )
+    )
+    if (detail) console.error(detail)
+    process.exit(1)
+  }
 
   const changes = parseNameStatus(diffOutput)
   const allMigrationFiles = existsSync(dir)

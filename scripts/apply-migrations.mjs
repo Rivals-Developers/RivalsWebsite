@@ -130,10 +130,11 @@ export function buildBaselineSql(localFiles, legacyNames) {
   return `${lines.join('\n')}\n`
 }
 
+// No ON CONFLICT: if another run already recorded this file, fail so the transaction rolls back.
 export function buildRecordAppliedSql(file) {
   const nameSql = sqlLiteral(file.filename, SAFE_FILENAME_PATTERN, 'filename')
   const shaSql = sqlLiteral(file.sha256, SAFE_SHA256_PATTERN, 'sha256')
-  return `INSERT INTO ${LEDGER_TABLE} (filename, sha256) VALUES (${nameSql}, ${shaSql}) ON CONFLICT (filename) DO NOTHING;\n`
+  return `INSERT INTO ${LEDGER_TABLE} (filename, sha256) VALUES (${nameSql}, ${shaSql});\n`
 }
 
 // Fail fast instead of queueing every prod query behind a migration waiting on a lock.
