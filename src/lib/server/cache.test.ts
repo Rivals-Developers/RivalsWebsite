@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { TtlCache } from './cache'
+import { TtlCache, cacheForGuests } from './cache'
 
 describe('TtlCache', () => {
   beforeEach(() => {
@@ -129,5 +129,35 @@ describe('TtlCache', () => {
       expect(cache.size).toBe(0)
       expect(await cache.wrap('a', load)).toBe(7)
     })
+  })
+})
+
+describe('cacheForGuests', () => {
+  const member = { sub: 'discord|1', role: 'user' } as App.Locals['user']
+
+  it('loads once for signed-out visitors', async () => {
+    const load = vi.fn(async () => 'guest page')
+    expect(await cacheForGuests(null, 'once', load)).toBe('guest page')
+    expect(await cacheForGuests(null, 'once', load)).toBe('guest page')
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('never gives a signed-in visitor the signed-out copy, or the reverse', async () => {
+    await cacheForGuests(null, 'viewer', async () => 'guest page')
+    expect(await cacheForGuests(member, 'viewer', async () => 'member page')).toBe('member page')
+    expect(await cacheForGuests(null, 'viewer', async () => 'reloaded')).toBe('guest page')
+
+    await cacheForGuests(member, 'member-first', async () => 'member page')
+    expect(await cacheForGuests(null, 'member-first', async () => 'guest page')).toBe('guest page')
+  })
+
+  it('does not store a failed load or a result `keep` rejects', async () => {
+    const failing = cacheForGuests(null, 'failed', () => Promise.reject(new Error('down')))
+    await expect(failing).rejects.toThrow('down')
+    expect(await cacheForGuests(null, 'failed', async () => 'back')).toBe('back')
+
+    const hasRows = (rows: number[]) => rows.length > 0
+    expect(await cacheForGuests(null, 'empty', async () => [], hasRows)).toEqual([])
+    expect(await cacheForGuests(null, 'empty', async () => [1], hasRows)).toEqual([1])
   })
 })

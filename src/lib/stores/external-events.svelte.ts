@@ -2,8 +2,8 @@
  * Whether external events (Shitter League and any other `kind = 'external'`
  * season) show on the site's list pages. Hidden by default.
  *
- * One preference for the whole site, kept in this browser only. The pages are
- * CDN-cached, so the server always sends everything and each page filters on
+ * One preference for the whole site, kept in this browser only. Page data is
+ * shared between visitors, so the server always sends everything and each page filters on
  * the client; the server render matches the default (hidden).
  */
 const STORAGE_KEY = 'show-external-events'

@@ -100,6 +100,37 @@ export const publicDataCache = new TtlCache<unknown>({
   maxEntries: 200,
 })
 
+/** Page data for signed-out visitors. Kept apart so odd URLs can't evict `publicDataCache`. */
+const guestPageCache = new TtlCache<unknown>({
+  ttlMs: 60_000,
+  maxEntries: 100,
+})
+
+/**
+ * Load page data, reusing it for a minute between signed-out visitors.
+ * Signed-in visitors always load their own and never fill the cache, so
+ * viewer-specific fields stay correct and admins see their edits at once.
+ *
+ * `key` must name everything the data depends on. A load that throws is not
+ * stored; pass `keep` to also skip results that should not stick, such as an
+ * empty page during an outage.
+ */
+export async function cacheForGuests<T>(
+  user: App.Locals['user'],
+  key: string,
+  load: () => Promise<T>,
+  keep: (value: T) => boolean = () => true
+): Promise<T> {
+  if (user) return load()
+
+  const hit = guestPageCache.get(key) as T | undefined
+  if (hit !== undefined) return hit
+
+  const value = await load()
+  if (keep(value)) guestPageCache.set(key, value)
+  return value
+}
+
 /** Drop a cached profile role — call after any role or ban change. */
 export function invalidateProfileRole(authSub: string | null | undefined) {
   if (authSub) profileRoleCache.delete(authSub)

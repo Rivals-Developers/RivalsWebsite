@@ -1,4 +1,5 @@
 import type { PageServerLoad } from './$types'
+import { cacheForGuests } from '$lib/server/cache'
 import { parseCompareIds, parseCompareKind } from '$lib/compare'
 import { loadComparison } from '$lib/server/compare/load'
 import { getValorantMapList } from '$lib/server/valorant/maps'
@@ -6,7 +7,14 @@ import { loadCompareSuggestions } from '$lib/server/compare/suggestions'
 
 export type { CompareEntity, StatsRow } from '$lib/server/compare/load'
 
-export const load: PageServerLoad = async ({ url, fetch }) => {
+export const load: PageServerLoad = ({ url, fetch, locals }) => {
+  const query = ['type', 'ids', 'batchId'].map((name) => url.searchParams.get(name))
+  return cacheForGuests(locals.user, `compare:${JSON.stringify(query)}`, () =>
+    loadCompare(url, fetch)
+  )
+}
+
+async function loadCompare(url: URL, fetch: typeof globalThis.fetch) {
   const kind = parseCompareKind(url.searchParams.get('type'))
   // Map art only illustrates the team Map pool chart. The list is cached for
   // the server's lifetime; a failed fetch yields [] and the chart shows names.

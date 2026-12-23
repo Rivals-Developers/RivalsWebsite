@@ -1,5 +1,6 @@
 import type { PageServerLoad } from './$types'
 import { supabaseAdmin } from '$lib/supabase/admin'
+import { cacheForGuests } from '$lib/server/cache'
 import { safeInt } from '$lib/server/parse'
 import { loadIdentityDisplayNames } from '$lib/server/players/riot-identities'
 import { loadPickerBatches } from '$lib/server/stats/picker-batches'
@@ -68,46 +69,12 @@ function normalizeDir(value: string | null, sort: string): 'asc' | 'desc' {
 const LAST_BATCH_COOKIE = 'stats_last_batch'
 const LAST_BATCH_MAX_AGE = 60 * 60 * 24 * 365
 
-export const load: PageServerLoad = async ({ fetch, url, locals, cookies }) => {
-  const urlBatchId = url.searchParams.get('batchId')
-  const rememberedBatchId = urlBatchId ? null : (cookies.get(LAST_BATCH_COOKIE) ?? null)
-  const initialQ = String(url.searchParams.get('q') ?? '')
-  // Null when the link names no minimum: the page then applies its own default.
-  const minGamesParam = url.searchParams.get('minGames')
-  const initialMinGames = minGamesParam === null ? null : Math.max(0, safeInt(minGamesParam, 0))
-  const initialSort = normalizeSort(url.searchParams.get('sort'))
-  const initialDir = normalizeDir(url.searchParams.get('dir'), initialSort)
-  // Toggles ride in the URL because changing batch is a full navigation,
-  // which would otherwise reset them.
-  const initialRankSort = url.searchParams.get('rankSort') === '1'
-  const initialDisregardTier = url.searchParams.get('ignoreTier') === '1'
-  // `view=graphs` is the old link for the chart, from before it moved under the table.
-  const initialChart =
-    url.searchParams.get('chart') === '1' || url.searchParams.get('view') === 'graphs'
-
-  const fetchStats = async (batchId: string | null) => {
-    const res = await fetch(
-      `/api/stats?limit=500${batchId ? `&batchId=${encodeURIComponent(batchId)}` : ''}`
-    )
-    return res.json().catch(() => ({}))
-  }
-
-  let body = await fetchStats(urlBatchId ?? rememberedBatchId)
-  // A remembered or linked batch may since have been deleted (or be a hidden
-  // week batch); the API answers those with no batch, so fall back to the default.
-  if ((urlBatchId || rememberedBatchId) && !body.batch) {
-    if (rememberedBatchId) cookies.delete(LAST_BATCH_COOKIE, { path: '/stats' })
-    body = await fetchStats(null)
-  }
-  if (urlBatchId && body.batch) {
-    cookies.set(LAST_BATCH_COOKIE, urlBatchId, {
-      path: '/stats',
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: url.protocol === 'https:',
-      maxAge: LAST_BATCH_MAX_AGE,
-    })
-  }
+/** One batch's rows, with the names the site shows for its players. */
+async function loadStats(fetch: typeof globalThis.fetch, batchId: string | null) {
+  const res = await fetch(
+    `/api/stats?limit=500${batchId ? `&batchId=${encodeURIComponent(batchId)}` : ''}`
+  )
+  const body = await res.json().catch(() => ({}))
 
   // Stat rows carry the Riot name from the import; claimed players are shown
   // under their chosen profile name instead, like everywhere else on the site.
@@ -149,6 +116,52 @@ export const load: PageServerLoad = async ({ fetch, url, locals, cookies }) => {
     }
   }
 
+  return { ...body, rows }
+}
+
+export const load: PageServerLoad = async ({ fetch, url, locals, cookies }) => {
+  const urlBatchId = url.searchParams.get('batchId')
+  const rememberedBatchId = urlBatchId ? null : (cookies.get(LAST_BATCH_COOKIE) ?? null)
+  const initialQ = String(url.searchParams.get('q') ?? '')
+  // Null when the link names no minimum: the page then applies its own default.
+  const minGamesParam = url.searchParams.get('minGames')
+  const initialMinGames = minGamesParam === null ? null : Math.max(0, safeInt(minGamesParam, 0))
+  const initialSort = normalizeSort(url.searchParams.get('sort'))
+  const initialDir = normalizeDir(url.searchParams.get('dir'), initialSort)
+  // Toggles ride in the URL because changing batch is a full navigation,
+  // which would otherwise reset them.
+  const initialRankSort = url.searchParams.get('rankSort') === '1'
+  const initialDisregardTier = url.searchParams.get('ignoreTier') === '1'
+  // `view=graphs` is the old link for the chart, from before it moved under the table.
+  const initialChart =
+    url.searchParams.get('chart') === '1' || url.searchParams.get('view') === 'graphs'
+
+  const fetchStats = (batchId: string | null) =>
+    cacheForGuests(
+      locals.user,
+      `stats:${batchId ?? ''}`,
+      () => loadStats(fetch, batchId),
+      // No batch means an unknown id or a failed read.
+      (stats) => Boolean(stats.batch)
+    )
+
+  let body = await fetchStats(urlBatchId ?? rememberedBatchId)
+  // A remembered or linked batch may since have been deleted (or be a hidden
+  // week batch); the API answers those with no batch, so fall back to the default.
+  if ((urlBatchId || rememberedBatchId) && !body.batch) {
+    if (rememberedBatchId) cookies.delete(LAST_BATCH_COOKIE, { path: '/stats' })
+    body = await fetchStats(null)
+  }
+  if (urlBatchId && body.batch) {
+    cookies.set(LAST_BATCH_COOKIE, urlBatchId, {
+      path: '/stats',
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: url.protocol === 'https:',
+      maxAge: LAST_BATCH_MAX_AGE,
+    })
+  }
+
   let viewer: { profileId: string; displayName: string | null; riotNames: string[] } | null = null
   if (locals.user) {
     const { data: profile } = await supabaseAdmin
@@ -180,13 +193,17 @@ export const load: PageServerLoad = async ({ fetch, url, locals, cookies }) => {
     }
   }
 
-  const { batches: pickerBatches, events } = await loadPickerBatches()
+  const { batches: pickerBatches, events } = await cacheForGuests(
+    locals.user,
+    'stats:picker',
+    loadPickerBatches
+  )
 
   return {
     batchId: body.batchId ?? null,
     batch: body.batch ?? null,
     isExternal: body.seasonKind === 'external',
-    rows,
+    rows: body.rows,
     batches: pickerBatches,
     events,
     viewer,

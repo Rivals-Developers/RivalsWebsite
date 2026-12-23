@@ -1,5 +1,6 @@
 import { requireNavPage } from '$lib/server/nav-visibility'
 import { supabaseAdmin } from '$lib/supabase/admin'
+import { cacheForGuests } from '$lib/server/cache'
 import { getTeamLogoUrl } from '$lib/server/teams/logo'
 import { loadRecordTracks, RIVALS_TRACK } from '$lib/server/records/tracks'
 import {
@@ -28,6 +29,13 @@ function firstRel<T>(value: T | T[] | null | undefined): T | null {
 
 export const load = async ({ locals, url }: { locals: App.Locals; url: URL }) => {
   await requireNavPage(locals, 'hall-of-fame')
+  const requested = url.searchParams.get('track')
+  return cacheForGuests(locals.user, `hall-of-fame:${requested ?? ''}`, () =>
+    loadHallOfFame(locals, requested)
+  )
+}
+
+async function loadHallOfFame(locals: App.Locals, requested: string | null) {
   // The whole page is one book at a time: Rivals, or one side league (an external
   // event like Shitter League). Rivals shows while a Rivals season is active; a
   // side league's book is the default only when it is the sole active season.
@@ -40,7 +48,6 @@ export const load = async ({ locals, url }: { locals: App.Locals; url: URL }) =>
       (t): t is NonNullable<typeof t> => !!t && t.key !== display.key
     ),
   ]
-  const requested = url.searchParams.get('track')
   const recordTrack = candidates.find((t) => t.key === requested) ?? display
   const isAdmin = locals.user?.role === 'admin'
 

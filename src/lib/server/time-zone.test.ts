@@ -21,14 +21,13 @@ describe('readTimeZone', () => {
 })
 
 describe('requestTimeZone', () => {
-  it("uses the reader's zone for pages only they get", () => {
-    expect(requestTimeZone('America/New_York', false)).toBe('America/New_York')
+  it("uses the reader's zone", () => {
+    expect(requestTimeZone('America/New_York')).toBe('America/New_York')
   })
 
-  it('uses league time for shared cached pages, and when there is no usable cookie', () => {
-    expect(requestTimeZone('America/New_York', true)).toBe('America/Chicago')
-    expect(requestTimeZone(undefined, false)).toBe('America/Chicago')
-    expect(requestTimeZone('nonsense', false)).toBe('America/Chicago')
+  it('uses league time when there is no usable cookie', () => {
+    expect(requestTimeZone(undefined)).toBe('America/Chicago')
+    expect(requestTimeZone('nonsense')).toBe('America/Chicago')
   })
 })
 
