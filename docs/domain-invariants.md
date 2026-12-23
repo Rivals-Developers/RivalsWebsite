@@ -19,7 +19,7 @@ Non-obvious business rules enforced across the codebase. Check these before edit
 ## 3. Signup Score & Performance Model
 
 - Stored signup score (`player_signups.computed_value`) combines rank + historical league performance (`src/lib/signups/formula.ts`, `src/lib/server/signups/performance.ts`).
-- `PERFORMANCE_SEASONS` in `src/lib/server/signups/performance.ts` weights past seasons (`rivals3: 0.5`, `rivals4: 1`) and caches the rebuilt model for 10 minutes (`clearPerformanceCache()` invalidates it after stat relinks). **Season rollover checklist:** add the newly finished season and drop the oldest when opening next season's signups.
+- A season's ratings look back on the two most recent **finished** Rivals seasons before it that have stats (`src/lib/server/signups/performance-seasons.ts`): the latest at weight 1, the one before at 0.5. Season codes must stay `rivals<number>`, and a season whose `ends_on` is today or later does not count yet. This rolls forward on its own. The model is cached for 10 minutes; `clearPerformanceCache()` drops it after stat relinks.
 - `manual_adjustment` and `manual_value_override` sit on top of `computed_value` and must not be overwritten by score recalculation scripts.
 
 ## 4. Scrim Finder & Unified Move Path

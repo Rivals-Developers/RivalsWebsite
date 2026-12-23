@@ -16,7 +16,7 @@ npm run format              # prettier --write .
 npm test                    # Vitest (server + Chromium component tests, single run)
 npm run test:unit           # Vitest watch mode (pass -- --run for CI/one-shot)
 npm run build               # production Vercel build
-npm run test:e2e            # Playwright E2E (builds + previews; run when testing full flows)
+npm run test:e2e            # Playwright: signup, scrim, veto and import flows on the sandbox
 ```
 
 Pin Node 24 (`.nvmrc`, `engines.node >= 24`).

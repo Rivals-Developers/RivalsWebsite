@@ -5,6 +5,7 @@
   import CommentThread from '$lib/components/CommentThread.svelte'
   import ReviewFlagButton from '$lib/components/ReviewFlagButton.svelte'
   import MatchPerformance from '$lib/components/MatchPerformance.svelte'
+  import MatchPreview from '$lib/components/MatchPreview.svelte'
   import MatchReassignPanel from '$lib/components/MatchReassignPanel.svelte'
   import MatchSubPanel from '$lib/components/MatchSubPanel.svelte'
   import MatchReportPanel from '$lib/components/MatchReportPanel.svelte'
@@ -696,8 +697,18 @@
         />
       {/if}
 
-      <!-- Stats: only shown once a real import exists. Before that there is
-           nothing to show but a guessed lineup, which isn't worth a section. -->
+      {#if data.preview}
+        <MatchPreview
+          preview={data.preview}
+          teamAName={teamName(match.team_a)}
+          teamBName={teamName(match.team_b)}
+          teamALogo={teamLogo(match.team_a)}
+          teamBLogo={teamLogo(match.team_b)}
+        />
+      {/if}
+
+      <!-- Stats: only shown once a real import exists; until then the preview
+           above stands in for them. -->
       {#if hasRealStats && activeStats}
         <section class="sheet-section">
           <div class="sheet-head">

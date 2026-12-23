@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '$lib/supabase/admin'
+import { publicDataCache } from '$lib/server/cache'
 import { getTeamLogoUrl } from '$lib/server/teams/logo'
 import type { MatchStreamRow } from '$lib/server/db-rows'
 import { isUnreachableError } from '$lib/server/supabase/unreachable'
@@ -20,6 +21,8 @@ const MATCH_COLUMNS = `
   team_a:teams!matches_team_a_id_fkey (id, name, tag, logo_path),
   team_b:teams!matches_team_b_id_fkey (id, name, tag, logo_path)
 `
+
+const HOME_CACHE_KEY = 'home'
 
 /** How many articles the home sidebar lists; more scroll inside it. */
 const SIDEBAR_ARTICLES = 8
@@ -60,7 +63,17 @@ function normalizeMatch(match: RawMatch) {
  * The landing page: one hero chosen from the season's state, plus short
  * a preview of the schedule. The full feed lives at /matches.
  */
-export const load = async () => {
+export const load = () =>
+  // Kept in memory for a minute rather than on the CDN: Vercel's cache ignores
+  // cookies, so a cached page would show signed-in visitors a signed-out header.
+  (publicDataCache.get(HOME_CACHE_KEY) as Awaited<ReturnType<typeof loadHome>> | undefined) ??
+  loadHome().then((home) => {
+    // An outage must not stick around after the database is back.
+    if (!home.unreachable) publicDataCache.set(HOME_CACHE_KEY, home)
+    return home
+  })
+
+async function loadHome() {
   const [
     { data: season, error: seasonError },
     signupSeason,
@@ -124,9 +137,9 @@ export const load = async () => {
   }
 
   // With no active season the feed spans every season, and external events
-  // (Shitter League) are hidden by default on the client. The page is
-  // CDN-cached, so send both the filtered and the full lists and let the
-  // browser pick by the visitor's toggle.
+  // (Shitter League) are hidden by default on the client. The data is shared
+  // between visitors, so send both the filtered and the full lists and let
+  // the browser pick by the visitor's toggle.
   const splitExternal = !seasonId && externalSeasonIds.length > 0
   const emptyMatches = Promise.resolve({ data: null as RawMatch[] | null, error: null })
   const [openAllRes, recentAllRes] = await Promise.all([

@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   writes: [] as Array<Record<string, unknown>>,
   offers: [] as unknown[],
   followed: [] as unknown[],
+  booked: [] as unknown[],
 }))
 
 vi.mock('$env/dynamic/private', () => ({
@@ -47,7 +48,19 @@ vi.mock('$lib/supabase/admin', () => {
     const filters: Array<[string, unknown[]]> = []
     let write: Record<string, unknown> | null = null
     const q: Record<string, unknown> = {}
-    for (const method of ['select', 'eq', 'is', 'or', 'gt', 'lt', 'in', 'neq', 'not', 'limit']) {
+    for (const method of [
+      'select',
+      'eq',
+      'is',
+      'or',
+      'gt',
+      'lt',
+      'lte',
+      'in',
+      'neq',
+      'not',
+      'limit',
+    ]) {
       q[method] = (...args: unknown[]) => {
         filters.push([method, args])
         return q
@@ -64,6 +77,8 @@ vi.mock('$lib/supabase/admin', () => {
     function answer() {
       if (write) return { data: [{ id: 'o1' }], error: null }
       if (table === 'scrim_offers') {
+        if (filters.some(([m, a]) => m === 'is' && a[0] === 'reminded_at'))
+          return { data: h.booked, error: null }
         const openThreads = filters.some(
           ([m, a]) => m === 'is' && a[0] === 'discord_thread_id' && a[1] === null
         )
@@ -110,6 +125,7 @@ beforeEach(() => {
   h.writes.length = 0
   h.offers.length = 0
   h.followed.length = 0
+  h.booked.length = 0
   vi.clearAllMocks()
 })
 
@@ -184,5 +200,54 @@ describe("runScrimSync: refreshing an open thread's buttons", () => {
     await runScrimSync(CONFIG, 'https://site.test')
 
     expect(editMessage).not.toHaveBeenCalled()
+  })
+})
+
+describe('runScrimSync: reminding a booked scrim', () => {
+  const booked = (minutes: number, overrides: Record<string, unknown> = {}) =>
+    offer({
+      status: 'accepted',
+      discord_status: 'accepted',
+      discord_thread_id: 't1',
+      discord_message_id: 'm1',
+      discord_prompt_version: promptVersion(),
+      proposed_at: new Date(Date.now() + minutes * 60_000).toISOString(),
+      ...overrides,
+    })
+
+  it('claims the reminder, then posts it in the thread', async () => {
+    h.booked.push(booked(45))
+    vi.mocked(sendMessage).mockResolvedValueOnce({ id: 'note' } as never)
+
+    const report = await runScrimSync(CONFIG, 'https://site.test')
+
+    expect(report).toMatchObject({ reminded: 1, errors: [] })
+    expect(h.log[0]).toBe('write reminded_at')
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith(
+      CONFIG,
+      't1',
+      expect.objectContaining({ content: expect.stringContaining('**Team A** vs **Team B**') })
+    )
+  })
+
+  it('gives the claim back when the post fails, so the next run tries again', async () => {
+    h.booked.push(booked(45))
+
+    const report = await runScrimSync(CONFIG, 'https://site.test')
+
+    expect(report).toMatchObject({ reminded: 0, errors: ['o1: Missing Permissions'] })
+    expect(h.writes.at(-1)).toEqual({ reminded_at: null })
+  })
+
+  it('counts a last-minute booking note as the reminder', async () => {
+    vi.mocked(sendMessage).mockResolvedValue({ id: 'note' } as never)
+    h.followed.push(booked(30, { discord_status: 'pending' }))
+    await runScrimSync(CONFIG, 'https://site.test')
+    expect(h.writes).toContainEqual({ reminded_at: expect.any(String) })
+
+    h.writes.length = 0
+    h.followed.splice(0, 1, booked(180, { discord_status: 'pending' }))
+    await runScrimSync(CONFIG, 'https://site.test')
+    expect(h.writes.some((w) => 'reminded_at' in w)).toBe(false)
   })
 })

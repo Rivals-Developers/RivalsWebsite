@@ -20,7 +20,7 @@ npm run check               # svelte-check
 npm run lint                # prettier --check . && eslint .
 npm test                    # Vitest (server + browser component tests)
 npm run build               # production build
-npm run test:e2e            # Playwright E2E (builds + previews)
+npm run test:e2e            # Playwright: signup, scrim, veto and import flows on the sandbox
 ```
 
 `git push` runs `verify` and `db:check` first (`.husky/pre-push`), against your working tree. Browser tests need Chromium once: `npx playwright install chromium`.

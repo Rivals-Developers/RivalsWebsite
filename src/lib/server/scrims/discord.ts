@@ -24,6 +24,8 @@ import { personalTeam, SCRIM_THREAD_WINDOW_MS } from '$lib/scrims/rules'
 import { sideOf, type SideRow } from './sides'
 import {
   offerPrompt,
+  REMINDER_LEAD_MS,
+  reminderNote,
   requestAnnouncement,
   stateNote,
   threadName,
@@ -61,6 +63,7 @@ export type ScrimSyncReport = {
   unannounced: number
   opened: number
   updated: number
+  reminded: number
   errors: string[]
 }
 
@@ -112,13 +115,14 @@ export async function runScrimSync(
     unannounced: 0,
     opened: 0,
     updated: 0,
+    reminded: 0,
     errors: [],
   }
   const channelId = scrimsChannelId()
   // Off when the site flag is off, so the Discord side stops with the site.
   if (!channelId || !scrimsEnabled()) return { ...report, configured: false }
   const ctx = { config, channelId, url: `${siteOrigin(origin)}/scrims`, now: new Date(), report }
-  const steps = [announceRequests, takeDownAnnouncements, openThreads, followOffers]
+  const steps = [announceRequests, takeDownAnnouncements, openThreads, followOffers, remindBooked]
   for (const result of await Promise.allSettled(steps.map((step) => step(ctx))))
     if (result.status === 'rejected')
       report.errors.push(String(result.reason?.message ?? result.reason))
@@ -440,6 +444,14 @@ async function followOffers(ctx: Ctx) {
       : claim.is('thread_closed_at', null)
     const claimed = check(await claim.select('id'), 'claim a thread update')
     if (!claimed?.length) return
+    // Booked this close to the start, the booking note is the reminder. Best effort: at worst
+    // both are posted.
+    if (v.state === 'accepted' && +v.proposedAt - +ctx.now <= REMINDER_LEAD_MS)
+      await supabaseAdmin
+        .from('scrim_offers')
+        .update({ reminded_at: ctx.now.toISOString() })
+        .eq('id', row.id)
+        .is('reminded_at', null)
     let noteSent = false
     try {
       if (open && row.thread_closed_at)
@@ -495,6 +507,50 @@ async function followOffers(ctx: Ctx) {
       throw err
     }
     ctx.report.updated++
+  })
+}
+
+/** Ping both sides in a booked scrim's thread once, an hour before it starts. */
+async function remindBooked(ctx: Ctx) {
+  const rows = (check(
+    await supabaseAdmin
+      .from('scrim_offers')
+      .select(OFFER_COLUMNS)
+      .eq('status', 'accepted')
+      // Set once followOffers has picked up the booking, so the reminder never comes first.
+      .eq('discord_status', 'accepted')
+      .is('reminded_at', null)
+      .is('thread_closed_at', null)
+      .not('discord_thread_id', 'is', null)
+      .gt('proposed_at', ctx.now.toISOString())
+      .lte('proposed_at', new Date(+ctx.now + REMINDER_LEAD_MS).toISOString())
+      .limit(25),
+    'load scrims to remind'
+  ) ?? []) as unknown as OfferRow[]
+  if (!rows.length) return
+  const due = rows.map(normalize)
+  const info = await loadSideInfo(due.flatMap((r) => [r, r.request]))
+  await each(ctx, due, async (row) => {
+    const claimed = check(
+      await supabaseAdmin
+        .from('scrim_offers')
+        .update({ reminded_at: ctx.now.toISOString() })
+        .eq('id', row.id)
+        .eq('status', 'accepted')
+        .is('reminded_at', null)
+        .select('id'),
+      'claim a reminder'
+    )
+    if (!claimed?.length) return
+    try {
+      await sendMessage(ctx.config, row.discord_thread_id!, reminderNote(view(ctx, row, info)))
+    } catch (err) {
+      // A deleted thread has nobody to remind. Anything else is tried again next minute.
+      if (err instanceof DiscordApiError && err.status === 404) return
+      await supabaseAdmin.from('scrim_offers').update({ reminded_at: null }).eq('id', row.id)
+      throw err
+    }
+    ctx.report.reminded++
   })
 }
 

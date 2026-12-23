@@ -70,4 +70,38 @@ describe('/matches/+page.svelte', () => {
       )
     await expect.element(upcomingMeta).toHaveTextContent(/8:00/)
   })
+
+  it('lists the next match first on the All tab, then undated ones, then the latest result', async () => {
+    const team = (name: string) => ({ id: name, name, tag: null, logo_url: null })
+    const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()
+    const match = (name: string, status: string, scheduled_at: string | null) => ({
+      id: name,
+      status,
+      scheduled_at,
+      best_of: 3,
+      team_a_score: status === 'completed' ? 2 : null,
+      team_b_score: status === 'completed' ? 0 : null,
+      external: false,
+      team_a: team(name),
+      team_b: team(`${name} opponent`),
+    })
+    render(Page, {
+      data: {
+        ...emptyData,
+        matches: [
+          match('Older', 'completed', inDays(-20)),
+          match('Undated', 'scheduled', null),
+          match('Later', 'scheduled', inDays(9)),
+          match('Newer', 'completed', inDays(-3)),
+          match('Next', 'scheduled', inDays(2)),
+        ],
+      },
+    } as never)
+
+    await expect.element(page.getByRole('link', { name: /Next opponent/ })).toBeInTheDocument()
+    const hrefs = [...document.querySelectorAll('a[href^="/matches/"]')].map((a) =>
+      a.getAttribute('href')!.replace('/matches/', '')
+    )
+    expect(hrefs).toEqual(['Next', 'Later', 'Undated', 'Newer', 'Older'])
+  })
 })

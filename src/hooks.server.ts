@@ -1,7 +1,8 @@
-import { redirect, type Handle } from '@sveltejs/kit'
+import { redirect, type Handle, type HandleServerError } from '@sveltejs/kit'
 import { readSessionCookie, renewSessionCookieIfStale } from '$lib/server/auth/session'
 import { supabaseAdmin } from '$lib/supabase/admin'
 import { profileRoleCache } from '$lib/server/cache'
+import { installErrorAlerts } from '$lib/server/error-alerts'
 import { enforceLocalRateLimit } from '$lib/server/rate-limit'
 import {
   TIME_ZONE_COOKIE,
@@ -12,6 +13,14 @@ import {
 
 // Dates render in each reader's time zone (src/lib/server/time-zone.ts).
 installRequestTimeZone()
+// Server errors also go to a private Discord channel (src/lib/server/error-alerts.ts).
+installErrorAlerts()
+
+/** Unexpected errors. Addresses that don't exist are not worth an alert. */
+export const handleError: HandleServerError = ({ error, event, status }) => {
+  if (status === 404) return
+  console.error(`Unhandled error in ${event.request.method} ${event.route.id}:`, error)
+}
 
 // Routes that require hard redirect to login (add paths here)
 // Note: Pages with graceful "Login to Continue" UI don't need to be listed here

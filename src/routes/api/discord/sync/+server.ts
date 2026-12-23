@@ -43,7 +43,15 @@ async function syncThreads(origin: string): Promise<ThreadSyncReport> {
 async function syncScrims(origin: string): Promise<ScrimSyncReport> {
   const config = discordConfig()
   if (!config)
-    return { configured: false, announced: 0, unannounced: 0, opened: 0, updated: 0, errors: [] }
+    return {
+      configured: false,
+      announced: 0,
+      unannounced: 0,
+      opened: 0,
+      updated: 0,
+      reminded: 0,
+      errors: [],
+    }
   return runScrimSync(config, origin)
 }
 

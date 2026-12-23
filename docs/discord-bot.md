@@ -198,6 +198,7 @@ The bot runs the scrim finder (`/scrims`) in a `#scrims` text channel:
 - **New request:** the bot posts it in `#scrims` with a **Send an offer** link to the board. It deletes the post once the request is booked, withdrawn or past its window.
 - **New offer:** the bot opens a private thread in `#scrims` for the two sides and mentions them, which adds them to it. The sides chat there. The first message has **Accept** and **Decline** for the side that posted the request, **Withdraw offer** for the side that offered, and, once booked, **Cancel scrim** for either side.
 - **Status changes:** the thread follows the offer, whether it changes on the site or in Discord. The bot posts a note, updates the buttons, then locks and archives the thread when the offer is declined, withdrawn or cancelled, when its time passes unanswered, or 6 hours after a booked scrim starts.
+- **Reminder:** an hour before a booked scrim starts, the bot pings both sides in its thread, once. A scrim booked less than an hour ahead gets only the booking note.
 
 A side is a team (its captains and managers, for an approved active-season team) or, for anyone else signed in, a pickup side named "Name Team". The buttons work out who clicked from the Discord account linked on the site, so **players must sign in to the site with Discord once** before they can use them. Anyone else gets a private reply telling them to sign in.
 
@@ -208,7 +209,7 @@ A side is a team (its captains and managers, for an approved active-season team)
 3. Set `DISCORD_SCRIMS_CHANNEL_ID` to the channel id and redeploy. Leave it unset to turn scrim posts and threads off.
 4. Optional: set `DISCORD_SCRIMS_MOD_ROLE_IDS` to your moderator role ids, comma-separated (right-click a role in **Server Settings → Roles** and choose **Copy Role ID**). Each live scrim thread then shows a **Call a mod** button that pings those roles into the thread, at most once every 10 minutes per thread. Give the roles **Manage Threads** and **View Channel** on `#scrims` so they can open private threads. In **Server Settings → Roles**, either turn on **Allow anyone to @mention this role** or make sure the bot's role has **Mention @everyone, @here, and All Roles**, or the ping won't notify anyone.
 
-The buttons use the same Interactions Endpoint URL as the scheduling threads, and there is no new command to register. The minute sync's report gains a `scrims` part, for example `"scrims":{"configured":true,"announced":1,"unannounced":0,"opened":1,"updated":2,"errors":[]}`.
+The buttons use the same Interactions Endpoint URL as the scheduling threads, and there is no new command to register. The minute sync's report gains a `scrims` part, for example `"scrims":{"configured":true,"announced":1,"unannounced":0,"opened":1,"updated":2,"reminded":1,"errors":[]}`.
 
 ### Website chat on Vercel
 

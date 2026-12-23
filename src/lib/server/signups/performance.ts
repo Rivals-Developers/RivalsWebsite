@@ -1,7 +1,6 @@
 import { supabaseAdmin } from '$lib/supabase/admin'
 import { fetchAllRows } from '$lib/server/supabase/fetch-all'
 import { loadPlayerDirectory } from '$lib/server/players/directory'
-import { resolveSeasonStatBatchIds } from '$lib/server/stats/season-batches'
 import { aggregateFullSeasonRows } from '$lib/server/stats/aggregate-full-season'
 import { buildPerformanceScale, rankScore, type PerformanceScale } from '$lib/signups/formula'
 import {
@@ -12,63 +11,82 @@ import {
   type SeasonInput,
   type SeasonStatRow,
 } from './performance-model'
+import {
+  pickPerformanceSeasons,
+  type PerformanceSeason,
+  type SeasonRow,
+  type StatBatchRow,
+} from './performance-seasons'
+import { loadSignupSeason } from './season'
 
 /**
  * League performance for signup scores, from the site's own stats: see
  * `./performance-model` for the method.
  */
 
-/**
- * The seasons performance is built from, oldest first, and how much each counts.
- * Season 4 is the most recent, so it counts double. Add each finished season
- * here (and drop the oldest) when a new one's signups open.
- */
-export const PERFORMANCE_SEASONS = [
-  { code: 'rivals3', weight: 0.5 },
-  { code: 'rivals4', weight: 1 },
-] as const
-
-/** Past seasons' stats do not change, so the model is rebuilt at most this often. */
+/** Past seasons' stats do not change, so a model is rebuilt at most this often. */
 const CACHE_MS = 10 * 60_000
 
-let cache: { at: number; model: Promise<PerformanceModel> } | null = null
+/** One model per season being rated, as each looks back on different seasons. */
+const cache = new Map<string, { at: number; model: Promise<PerformanceModel> }>()
 
-/** Drop the cached model, after past stat rows are linked to a different player. */
+/** Drop the cached models, after past stat rows are linked to a different player. */
 export function clearPerformanceCache(): void {
-  cache = null
+  cache.clear()
 }
 
-/** The model, built once and reused until the cache runs out. */
-function loadPerformanceModel(): Promise<PerformanceModel> {
-  if (cache && Date.now() - cache.at < CACHE_MS) return cache.model
-  const model = buildFromDatabase()
-  cache = { at: Date.now(), model }
+/** The model for rating `seasonId` (the signup season by default), built once and reused. */
+async function loadPerformanceModel(seasonId?: string): Promise<PerformanceModel> {
+  const rated = seasonId ?? (await loadSignupSeason())?.id ?? ''
+  const cached = cache.get(rated)
+  if (cached && Date.now() - cached.at < CACHE_MS) return cached.model
+  const model = buildFromDatabase(rated)
+  cache.set(rated, { at: Date.now(), model })
   // A failed build must not stay cached.
   model.catch(() => {
-    if (cache?.model === model) cache = null
+    if (cache.get(rated)?.model === model) cache.delete(rated)
   })
   return model
 }
 
-async function buildFromDatabase(): Promise<PerformanceModel> {
-  const { data: seasonRows, error } = await supabaseAdmin
-    .from('seasons')
-    .select('id, code, metadata')
-    .in(
-      'code',
-      PERFORMANCE_SEASONS.map((s) => s.code)
-    )
-  if (error) throw new Error(`Failed to load seasons: ${error.message}`)
-  const seasonByCode = new Map((seasonRows ?? []).map((s) => [s.code as string, s]))
+/** The past seasons `seasonId` is rated on, oldest first (see `./performance-seasons`). */
+export async function loadPerformanceSeasons(
+  seasonId: string | null
+): Promise<PerformanceSeason[]> {
+  const [seasons, batches] = await Promise.all([
+    supabaseAdmin.from('seasons').select('id, code, kind, ends_on, metadata'),
+    supabaseAdmin
+      .from('stat_import_batches')
+      .select('id, season_id, metadata')
+      .filter('metadata->>import_type', 'eq', 'rivals_group_stats')
+      .filter('metadata->>generated_from_matches', 'eq', 'true')
+      .eq('status', 'applied')
+      .not('season_id', 'is', null)
+      .gt('row_count', 0),
+  ])
+  if (seasons.error) throw new Error(`Failed to load seasons: ${seasons.error.message}`)
+  if (batches.error) throw new Error(`Failed to load season stats: ${batches.error.message}`)
+  const rows = (seasons.data ?? []) as SeasonRow[]
+  return pickPerformanceSeasons(
+    rows.find((s) => s.id === seasonId) ?? null,
+    rows,
+    (batches.data ?? []) as StatBatchRow[],
+    new Date().toISOString().slice(0, 10)
+  )
+}
 
+async function buildFromDatabase(ratedSeasonId: string): Promise<PerformanceModel> {
   const [inputs, fallbackRanks] = await Promise.all([
-    Promise.all(
-      PERFORMANCE_SEASONS.map(async ({ code, weight }): Promise<SeasonInput> => {
-        const season = seasonByCode.get(code) ?? null
-        const batchIds = resolveSeasonStatBatchIds(season ?? { code })
-        const rows = await loadSeasonRows(batchIds, code)
-        return { code, weight, rows }
-      })
+    loadPerformanceSeasons(ratedSeasonId).then((seasons) =>
+      Promise.all(
+        seasons.map(
+          async ({ code, weight, batchIds }): Promise<SeasonInput> => ({
+            code,
+            weight,
+            rows: await loadSeasonRows(batchIds, code),
+          })
+        )
+      )
     ),
     loadSignupRanks(),
   ])
@@ -77,7 +95,6 @@ async function buildFromDatabase(): Promise<PerformanceModel> {
 }
 
 async function loadSeasonRows(batchIds: string[], code: string): Promise<SeasonStatRow[]> {
-  if (batchIds.length === 0) return []
   const rows = await fetchAllRows<Record<string, unknown>>(() =>
     supabaseAdmin.from('rivals_group_stats').select('*').in('import_batch_id', batchIds).order('id')
   )
@@ -98,15 +115,22 @@ async function loadSignupRanks(): Promise<Map<string, string | null>> {
   return ranks
 }
 
-/** Performance for the given players, keyed by profile id; players without league stats are absent. */
+/**
+ * Performance for the given players, keyed by profile id; players without league stats are
+ * absent. `seasonId` is the season being rated, the signup season by default.
+ */
 export async function loadPerformanceForPlayers(
-  profileIds: string[]
+  profileIds: string[],
+  seasonId?: string
 ): Promise<Map<string, PerformanceResult>> {
   const ids = [...new Set(profileIds.filter(Boolean))]
   const found = new Map<string, PerformanceResult>()
   if (ids.length === 0) return found
 
-  const [model, directory] = await Promise.all([loadPerformanceModel(), loadPlayerDirectory(ids)])
+  const [model, directory] = await Promise.all([
+    loadPerformanceModel(seasonId),
+    loadPlayerDirectory(ids),
+  ])
   for (const profileId of ids) {
     const entry = directory.get(profileId)
     const result = performanceFor(model, {
@@ -158,7 +182,10 @@ export async function loadScoringContext(seasonId: string): Promise<ScoringConte
       .neq('status', 'rejected')
       .order('id')
   )
-  const performance = await loadPerformanceForPlayers(rows.map((r) => r.profile_id))
+  const performance = await loadPerformanceForPlayers(
+    rows.map((r) => r.profile_id),
+    seasonId
+  )
   const lock = await loadScaleLock(seasonId)
   if (lock?.scale) return { performance, scale: lock.scale, locked: true }
   const scale = buildPerformanceScale(

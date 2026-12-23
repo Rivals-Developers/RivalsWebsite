@@ -177,6 +177,20 @@ export function stateNote(v: OfferThreadView): BotMessage {
   }
 }
 
+/** How long before a booked scrim starts its thread gets a reminder. */
+export const REMINDER_LEAD_MS = 60 * 60_000
+
+/** Posted once in a booked scrim's thread shortly before it starts, pinging both sides. */
+export function reminderNote(v: OfferThreadView): BotMessage {
+  return {
+    content:
+      ping(v.offerer, v.requester) +
+      `⏰ ${bold(v.offerer)} vs ${bold(v.requester)} starts <t:${unix(v.proposedAt)}:R>. ` +
+      "Can't make it? Cancel from the pinned message so the other side knows.",
+    allowed_mentions: { parse: [], users: [...v.offerer.discordIds, ...v.requester.discordIds] },
+  }
+}
+
 /** The #scrims post for a new request. No pings; the link goes to the board to offer a time. */
 export function requestAnnouncement(r: {
   side: SideInfo

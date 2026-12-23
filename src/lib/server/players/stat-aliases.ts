@@ -3,9 +3,9 @@ import { fetchAllRows } from '$lib/server/supabase/fetch-all'
 import { resolveSeasonStatBatchIds } from '$lib/server/stats/season-batches'
 import { loadSignupSeason, type SignupSeason } from '$lib/server/signups/season'
 import {
-  PERFORMANCE_SEASONS,
   clearPerformanceCache,
   loadPerformanceForPlayers,
+  loadPerformanceSeasons,
 } from '$lib/server/signups/performance'
 import { rescoreSeasonSignups } from '$lib/server/signups/rescore'
 import { loadPlayerDirectory } from '$lib/server/players/directory'
@@ -92,15 +92,24 @@ export type AliasReview = {
   decisions: AliasDecision[]
 }
 
-type StatSeason = { id: string; code: string; name: string; batchIds: string[] }
+type StatSeason = {
+  id: string
+  code: string
+  name: string
+  batchIds: string[]
+  /** The signup season's ratings look back on it. */
+  countsForBonus: boolean
+}
 
-const BONUS_CODES = new Set<string>(PERFORMANCE_SEASONS.map((s) => s.code))
 /** A team-based guess is only offered when the team has this few unexplained names. */
 const MAX_TEAM_CANDIDATES = 3
 
 /** Seasons with curated stat batches (S1-S4), oldest first. */
-async function loadStatSeasons(): Promise<StatSeason[]> {
-  const { data, error } = await supabaseAdmin.from('seasons').select('id, code, name, metadata')
+async function loadStatSeasons(signupSeasonId: string | null): Promise<StatSeason[]> {
+  const [{ data, error }, performanceSeasons] = await Promise.all([
+    supabaseAdmin.from('seasons').select('id, code, name, metadata'),
+    loadPerformanceSeasons(signupSeasonId),
+  ])
   if (error) throw new Error(`Failed to load seasons: ${error.message}`)
   return (data ?? [])
     .map((s) => ({
@@ -108,6 +117,7 @@ async function loadStatSeasons(): Promise<StatSeason[]> {
       code: s.code as string,
       name: s.name as string,
       batchIds: resolveSeasonStatBatchIds(s),
+      countsForBonus: performanceSeasons.some((p) => p.code === s.code),
     }))
     .filter((s) => s.batchIds.length > 0)
     .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }))
@@ -182,7 +192,7 @@ function describeGroup(group: StatGroup, seasons: StatSeason[]): UnlinkedStatNam
         name: s.name,
         rounds: group.seasons.get(s.code)!.rounds,
         rank: group.seasons.get(s.code)!.rank,
-        countsForBonus: BONUS_CODES.has(s.code),
+        countsForBonus: s.countsForBonus,
       })),
     rowCount: group.unlinkedRows,
   }
@@ -217,7 +227,10 @@ const pairKey = (base: string, profileId: string) => `${base}|${profileId}`
 /** Everything the review page shows, for the signup season's players. */
 export async function loadAliasReview(): Promise<AliasReview> {
   const season = await loadSignupSeason()
-  const [statSeasons, decisionRows] = await Promise.all([loadStatSeasons(), loadDecisionRows()])
+  const [statSeasons, decisionRows] = await Promise.all([
+    loadStatSeasons(season?.id ?? null),
+    loadDecisionRows(),
+  ])
   const groups = await loadStatGroups(statSeasons)
 
   const unlinked = [...groups.values()]

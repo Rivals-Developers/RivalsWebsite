@@ -8,6 +8,7 @@ import { loadCommentThread } from '$lib/server/comments'
 import { getViewerProfileId } from '$lib/server/auth/viewer'
 import { getSeasonStandingsRanks } from '$lib/server/leaderboard/ranks'
 import { getMatchReportState } from '$lib/server/matches/reports'
+import { loadMatchPreview } from '$lib/server/matches/preview'
 import { loadVeto, loadVetoMatch, loadVetoRosters, vetoActorFor } from '$lib/server/matches/veto'
 import { importedVetoLines } from '$lib/matches/veto'
 import {
@@ -395,7 +396,8 @@ export const load = async ({ params, locals }: { params: { id: string }; locals:
       if (!isHttpError(err, 503)) console.error('Failed to load the veto:', err)
       return null
     })
-  const [comments, seeds, vetoRead, report, mapLookup] = await Promise.all([
+  const upcoming = match.status !== 'completed' && match.status !== 'cancelled'
+  const [comments, seeds, vetoRead, report, mapLookup, preview] = await Promise.all([
     loadCommentThread('match', matchId, { includeReportCounts: isAdmin, viewerProfileId }),
     getSeasonStandingsRanks(seasonId),
     vetoRequest,
@@ -411,6 +413,12 @@ export const load = async ({ params, locals }: { params: { id: string }; locals:
         ? getValorantMapLookup()
         : new Map()
     ),
+    upcoming && !hasRealStats
+      ? loadMatchPreview(match).catch((err) => {
+          console.error('Failed to load the match preview:', err)
+          return null
+        })
+      : null,
   ])
 
   const vetoState = vetoRead && { revision: vetoRead.revision, veto: vetoRead.veto }
@@ -486,6 +494,7 @@ export const load = async ({ params, locals }: { params: { id: string }; locals:
     vetoCaptainTeamId: vetoRead?.viewer.captainTeamId ?? null,
     vetoRosters: vetoRead?.viewer.rosters ?? {},
     vetoArt,
+    preview,
     match: {
       ...match,
       team_a: match.team_a

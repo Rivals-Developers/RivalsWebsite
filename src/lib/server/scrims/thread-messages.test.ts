@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   offerPrompt,
   parseScrimButtonId,
+  reminderNote,
   requestAnnouncement,
   scrimButtonId,
   stateNote,
@@ -168,5 +169,14 @@ describe('Call a mod button', () => {
       action: 'mod',
       offerId: OFFER_ID,
     })
+  })
+})
+
+describe('reminderNote', () => {
+  it('pings both sides with the start time', () => {
+    const note = reminderNote(view({ state: 'accepted' }))
+    expect(note.content).toContain('<@200> <@201> <@100>')
+    expect(note.content).toContain(`<t:${+at(2) / 1000}:R>`)
+    expect(note.allowed_mentions).toEqual({ parse: [], users: ['200', '201', '100'] })
   })
 })

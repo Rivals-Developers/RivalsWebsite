@@ -1,0 +1,257 @@
+import { supabaseAdmin } from '$lib/supabase/admin'
+import { loadMatchGraph } from '$lib/server/compare/graph'
+import {
+  aggregateRows,
+  compareTeams,
+  type MatchGraph,
+  type Record2,
+} from '$lib/server/compare/compute'
+import { getValorantMapLookup, mapThumbFor } from '$lib/server/valorant/maps'
+import { resolveMapPool, resolveRetiredMaps } from '$lib/seasons/mapPool'
+
+/**
+ * What a match page shows before the match is played: each team's record and
+ * form, their earlier meetings, their record on each map of the pool, and the
+ * players to watch. Team ids belong to one season, so all of it is this season.
+ */
+
+const FORM_LENGTH = 5
+const PLAYERS_PER_TEAM = 3
+
+export type PreviewResult = {
+  matchId: string
+  opponent: string
+  won: boolean
+  /** Series score from this team's side. */
+  score: string
+}
+
+export type PreviewPlayer = {
+  profileId: string
+  name: string
+  acs: number
+  kd: number | null
+  adr: number | null
+  maps: number
+  /** Most played first. */
+  agents: string[]
+}
+
+export type PreviewTeam = {
+  series: Record2
+  maps: Record2
+  /** Latest result first. */
+  form: PreviewResult[]
+  players: PreviewPlayer[]
+}
+
+export type MatchPreview = {
+  a: PreviewTeam
+  b: PreviewTeam
+  /** Earlier meetings, latest first; scores read team A – team B. */
+  meetings: Array<{ matchId: string; scheduledAt: string | null; scoreA: number; scoreB: number }>
+  maps: Array<{ map: string; art: string | null; a: Record2; b: Record2 }>
+}
+
+export type PreviewRosterSpot = {
+  teamId: string
+  profileId: string
+  name: string
+  agents?: string[]
+}
+
+export type PreviewInput = {
+  matchId: string
+  teamAId: string
+  teamBId: string
+  /** The maps that can be played; empty lists every map either team has played. */
+  mapPool: string[]
+  roster: PreviewRosterSpot[]
+  teamNames: Map<string, string>
+  mapArt?: (map: string) => string | null
+}
+
+const AGENTS_PER_PLAYER = 3
+
+/** Each player's most played agents; a map can list several, split by spaces. */
+export function topAgents(
+  rows: Array<{ profile_id: string | null; agents: string | null }>
+): Map<string, string[]> {
+  const counts = new Map<string, Map<string, number>>()
+  for (const { profile_id, agents } of rows) {
+    if (!profile_id) continue
+    const own = counts.get(profile_id) ?? new Map<string, number>()
+    for (const agent of new Set((agents ?? '').split(/\s+/).filter(Boolean)))
+      own.set(agent, (own.get(agent) ?? 0) + 1)
+    counts.set(profile_id, own)
+  }
+  return new Map(
+    [...counts].map(([id, own]) => [
+      id,
+      [...own]
+        .sort((x, y) => y[1] - x[1])
+        .slice(0, AGENTS_PER_PLAYER)
+        .map(([agent]) => agent),
+    ])
+  )
+}
+
+/** Null when neither team has played yet, as there is nothing to preview. */
+export function buildMatchPreview(graph: MatchGraph, input: PreviewInput): MatchPreview | null {
+  const { teamAId, teamBId } = input
+  const matches = graph.matches.filter((m) => m.id !== input.matchId)
+  const { summaries, pairs } = compareTeams([teamAId, teamBId], { ...graph, matches })
+  const [a, b] = summaries
+  const pair = pairs[0]
+  if (!a || !b || !pair) return null
+
+  const time = (iso: string | null) => (iso ? new Date(iso).getTime() : 0)
+  const latestFirst = [...matches].sort((x, y) => time(y.scheduled_at) - time(x.scheduled_at))
+
+  const form = (teamId: string): PreviewResult[] =>
+    latestFirst
+      .filter((m) => m.winner_team_id && (m.team_a_id === teamId || m.team_b_id === teamId))
+      .slice(0, FORM_LENGTH)
+      .map((m) => {
+        const isA = m.team_a_id === teamId
+        const [own, other] = isA
+          ? [m.team_a_score, m.team_b_score]
+          : [m.team_b_score, m.team_a_score]
+        return {
+          matchId: m.id,
+          opponent: input.teamNames.get(isA ? m.team_b_id : m.team_a_id) ?? 'Unknown team',
+          won: m.winner_team_id === teamId,
+          score: `${own}–${other}`,
+        }
+      })
+
+  const players = (teamId: string): PreviewPlayer[] => {
+    const rows = graph.rows.filter((r) => r.team_id === teamId && r.match_id !== input.matchId)
+    const lines = input.roster
+      .filter((spot) => spot.teamId === teamId)
+      .flatMap((spot) => {
+        const line = aggregateRows(rows.filter((r) => r.profile_id === spot.profileId))
+        if (line?.acs == null) return []
+        return [
+          {
+            profileId: spot.profileId,
+            name: spot.name,
+            acs: line.acs,
+            kd: line.kd,
+            adr: line.adr,
+            agents: spot.agents ?? [],
+            maps: line.maps,
+          },
+        ]
+      })
+    // One good map shouldn't top someone who has played all season.
+    const most = Math.max(0, ...lines.map((l) => l.maps))
+    return lines
+      .filter((l) => l.maps * 3 >= most)
+      .sort((x, y) => y.acs - x.acs)
+      .slice(0, PLAYERS_PER_TEAM)
+  }
+
+  const team = (summary: typeof a): PreviewTeam => ({
+    series: summary.series,
+    maps: summary.maps,
+    form: form(summary.teamId),
+    players: players(summary.teamId),
+  })
+  const teamA = team(a)
+  const teamB = team(b)
+  if (!teamA.form.length && !teamB.form.length) return null
+
+  const key = (name: string) => name.trim().toLowerCase()
+  const onMap = (summary: typeof a, map: string): Record2 => {
+    const entry = summary.mapPool.find((m) => key(m.map) === key(map))
+    return { won: entry?.won ?? 0, lost: entry ? entry.played - entry.won : 0 }
+  }
+  const played = [...new Map([...a.mapPool, ...b.mapPool].map((m) => [key(m.map), m.map])).values()]
+  const maps = (input.mapPool.length ? input.mapPool : played)
+    .map((map) => ({ map, art: input.mapArt?.(map) ?? null, a: onMap(a, map), b: onMap(b, map) }))
+    .sort((x, y) => x.map.localeCompare(y.map))
+
+  return {
+    a: teamA,
+    b: teamB,
+    meetings: pair.meetings.map(({ matchId, scheduledAt, scoreA, scoreB }) => ({
+      matchId,
+      scheduledAt,
+      scoreA,
+      scoreB,
+    })),
+    maps,
+  }
+}
+
+export async function loadMatchPreview(match: {
+  id: string
+  season_id: string | null
+  team_a_id: string | null
+  team_b_id: string | null
+}): Promise<MatchPreview | null> {
+  const { team_a_id: teamAId, team_b_id: teamBId } = match
+  if (!teamAId || !teamBId) return null
+
+  const [graph, rosterRes, seasonRes, agentsRes, mapLookup] = await Promise.all([
+    loadMatchGraph(),
+    supabaseAdmin
+      .from('team_memberships')
+      .select('team_id, profile_id, player_name, profiles (display_name)')
+      .in('team_id', [teamAId, teamBId])
+      .eq('is_active', true)
+      .is('left_at', null)
+      .not('profile_id', 'is', null),
+    match.season_id
+      ? supabaseAdmin.from('seasons').select('metadata').eq('id', match.season_id).maybeSingle()
+      : { data: null, error: null },
+    supabaseAdmin
+      .from('player_match_map_stats')
+      .select('profile_id, agents')
+      .in('team_id', [teamAId, teamBId])
+      .order('id'),
+    getValorantMapLookup(),
+  ])
+  if (rosterRes.error) throw new Error(`Failed to load rosters: ${rosterRes.error.message}`)
+  if (seasonRes.error) throw new Error(`Failed to load the map pool: ${seasonRes.error.message}`)
+
+  if (agentsRes.error) throw new Error(`Failed to load agents: ${agentsRes.error.message}`)
+  const agents = topAgents(agentsRes.data ?? [])
+
+  const opponentIds = new Set<string>([teamAId, teamBId])
+  for (const m of graph.matches) {
+    const sides = [m.team_a_id, m.team_b_id]
+    if (sides.includes(teamAId) || sides.includes(teamBId))
+      for (const id of sides) opponentIds.add(id)
+  }
+  const { data: teams, error: teamsError } = await supabaseAdmin
+    .from('teams')
+    .select('id, name')
+    .in('id', [...opponentIds])
+  if (teamsError) throw new Error(`Failed to load team names: ${teamsError.message}`)
+
+  const metadata = (seasonRes.data?.metadata ?? null) as Record<string, unknown> | null
+  const retired = new Set(resolveRetiredMaps(metadata).map((m) => m.toLowerCase()))
+  // A player can hold two open spots on a team (captain and player).
+  const roster = new Map<string, PreviewRosterSpot>()
+  for (const row of rosterRes.data ?? []) {
+    const profile = [row.profiles].flat()[0] as { display_name: string | null } | undefined
+    roster.set(`${row.team_id}:${row.profile_id}`, {
+      teamId: row.team_id as string,
+      profileId: row.profile_id as string,
+      name: profile?.display_name ?? (row.player_name as string | null) ?? 'Unknown player',
+      agents: agents.get(row.profile_id as string),
+    })
+  }
+
+  return buildMatchPreview(graph, {
+    matchId: match.id,
+    teamAId,
+    teamBId,
+    mapPool: resolveMapPool(metadata).filter((m) => !retired.has(m.toLowerCase())),
+    roster: [...roster.values()],
+    teamNames: new Map((teams ?? []).map((t) => [t.id as string, t.name as string])),
+    mapArt: (map) => mapThumbFor(mapLookup, map),
+  })
+}

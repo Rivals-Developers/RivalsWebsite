@@ -10,6 +10,7 @@ Start with [CLAUDE.md](../CLAUDE.md) for build/test commands, worktree setup, an
 | [GLOSSARY.md](../GLOSSARY.md)                       | Canonical league and scrim finder terminology                                                    |
 | [docs/domain-invariants.md](./domain-invariants.md) | Business rules that are easy to break (CT/DST, PUUIDs, signup scores, scrims, veto, rate limits) |
 | [docs/discord-bot.md](./discord-bot.md)             | Discord scheduled events, match scheduling threads, slash commands, scrim chat                   |
+| [docs/backups.md](./backups.md)                     | Nightly encrypted database backups: setup and restore                                            |
 | [scripts/README.md](../scripts/README.md)           | Operational scripts, local seeders, `--prod` guard, and historical import stages                 |
 
 ## Historical Design Records

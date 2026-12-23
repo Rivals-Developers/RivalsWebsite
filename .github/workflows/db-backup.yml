@@ -1,0 +1,38 @@
+name: Database Backup
+
+on:
+  schedule:
+    - cron: '17 9 * * *' # 3:17 AM Central (4:17 in summer)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: Production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dump and encrypt
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: bash scripts/backup-encrypted.sh "rivals-$(date -u +%F).dump.gpg"
+
+      # This repository is public, so anyone signed in to GitHub can download this. It is
+      # encrypted for that reason.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: db-backup
+          path: '*.dump.gpg'
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

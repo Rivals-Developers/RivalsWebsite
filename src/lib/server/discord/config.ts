@@ -32,6 +32,8 @@ export const DISCORD_CHANNELS = {
   articles: 'DISCORD_WEBHOOK_ARTICLES',
   /** Private staff channel (moderation queue alerts) */
   admin: 'DISCORD_WEBHOOK_ADMIN',
+  /** Private developer channel (server errors, see ../error-alerts.ts) */
+  alerts: 'DISCORD_WEBHOOK_ALERTS',
 } as const
 
 export type DiscordChannel = keyof typeof DISCORD_CHANNELS

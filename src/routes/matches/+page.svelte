@@ -73,18 +73,18 @@
         return playedTime(b) - playedTime(a)
       }
 
-      // All tab groups by state so live and upcoming stay on top, with
-      // completed matches trailing behind. Every group reads newest-first so
-      // the whole list is one consistent reverse-chronological timeline —
-      // upcoming shouldn't flip to soonest-first and break that order.
+      // All tab: live, then upcoming with the next match first (no date last),
+      // then finished matches, most recently played first.
       if (activeTab === 'all') {
         const rankDiff = statusRank(a) - statusRank(b)
         if (rankDiff !== 0) return rankDiff
-        return playedTime(b) - playedTime(a)
+        if (isFinished(a)) return playedTime(b) - playedTime(a)
       }
 
       // Live and upcoming: soonest first.
-      return scheduledTime(a) - scheduledTime(b)
+      // Two undated matches are Infinity - Infinity, so compare before subtracting.
+      const [at, bt] = [scheduledTime(a), scheduledTime(b)]
+      return at === bt ? 0 : at - bt
     })
   })
 
