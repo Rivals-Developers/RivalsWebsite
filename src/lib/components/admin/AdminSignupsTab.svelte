@@ -551,7 +551,6 @@
               <!-- Tracker links to verify by eye, beside the lookup that fills the ranks. -->
               <div class="mb-3 flex flex-wrap items-center gap-2">
                 {#each signup.tracker_links ?? [] as link (link.url)}
-                  <!-- eslint-disable svelte/no-navigation-without-resolve -->
                   <!-- External tracker URLs, not app routes -->
                   <a
                     href={link.url}
@@ -566,7 +565,6 @@
                   >
                     {link.label}{link.riotIdNotFound ? ' · not found' : ''} ↗
                   </a>
-                  <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 {/each}
                 <button
                   type="button"

@@ -590,7 +590,6 @@
             Every five on the field must be legal, including after a sub comes in.
           </p>
           <p>
-            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() plus a hash -->
             <a href={resolve('/signup') + '#approved-players'} class="tb-foot-link"
               >See every approved player's rating</a
             >

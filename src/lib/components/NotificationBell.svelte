@@ -93,8 +93,6 @@
 
   async function openQueue(item: AdminQueueItem) {
     close()
-    // A static admin route plus a tab query; resolve() can't type the query.
-    // eslint-disable-next-line svelte/no-navigation-without-resolve
     await goto(item.link)
   }
 
@@ -110,9 +108,6 @@
       }).catch(() => {})
     }
     close()
-    // The link is a server-built runtime string (with a #comment anchor), not a
-    // static route, so resolve() does not apply here.
-    // eslint-disable-next-line svelte/no-navigation-without-resolve
     if (notification.link) await goto(notification.link)
   }
 

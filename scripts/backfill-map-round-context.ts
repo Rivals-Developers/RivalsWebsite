@@ -1,8 +1,10 @@
 import { supabaseAdmin } from './lib/db'
+import { assertWriteAllowed } from './lib/guard'
 import { rebuildPlayerMatchStats } from '../src/lib/server/imports/matching'
 
 async function main() {
   const apply = process.argv.includes('--apply')
+  if (apply) assertWriteAllowed('backfill-map-round-context --apply')
 
   const { data: rows, error: rowsError } = await supabaseAdmin
     .from('player_match_map_stats')

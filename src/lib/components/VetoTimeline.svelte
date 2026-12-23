@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { ChevronDown } from 'lucide-svelte'
   import { teamAbbreviation, type VetoTimelineStep } from './vetoPresentation'
 
@@ -26,10 +27,9 @@
     return groups
   })
   // Open beside the board on wide screens; on phones the action bar and board come first.
-  // matchMedia is browser-only, so this must stay an $effect, not a $derived that also runs on the server.
-  // eslint-disable-next-line svelte/prefer-writable-derived
+  // matchMedia is browser-only, so this runs in onMount rather than $derived on the server.
   let open = $state(true)
-  $effect(() => {
+  onMount(() => {
     open = !matchMedia('(max-width: 38rem)').matches
   })
 </script>

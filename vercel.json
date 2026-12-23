@@ -1,4 +1,5 @@
 {
+  "git": { "deploymentEnabled": { "main": true, "**": false } },
   "crons": [
     { "path": "/api/cron/discord", "schedule": "0 15 * * *" },
     { "path": "/api/cron/map-pool", "schedule": "0 16 * * *" }

@@ -18,6 +18,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
 import { supabaseAdmin } from './lib/db'
+import { assertWriteAllowed } from './lib/guard'
 
 const BUCKET = 'team-logos'
 const MAX_DIMENSION = 256
@@ -53,6 +54,7 @@ async function listAll(prefix = ''): Promise<StoredObject[]> {
 }
 
 async function main() {
+  if (APPLY) assertWriteAllowed('shrink-storage-logos --apply')
   const objects = await listAll()
   const backupDir = path.join(
     'scripts',

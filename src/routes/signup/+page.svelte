@@ -215,7 +215,6 @@
                   {#if (signup?.tracker_links ?? []).length > 0}
                     <div class="su-summary-links">
                       {#each signup?.tracker_links ?? [] as link (link.url)}
-                        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
                         <a href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a
                         >
                       {/each}
@@ -529,7 +528,6 @@
         {/if}
       </p>
 
-      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
       <a class="prompt-action" href="/auth/login?returnTo=/signup">
         <DiscordIcon size={16} />
         Continue with Discord

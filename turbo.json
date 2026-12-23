@@ -1,25 +1,18 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
-    "lint": {
-      "tags": ["ci"]
-    },
-    "check": {
-      "tags": ["ci"]
-    },
-    "test:server": {
-      "tags": ["ci"]
-    },
-    "db:check": {
-      "tags": ["ci"],
-      "cache": false
-    },
+    "lint": {},
+    "check": {},
+    // Vitest startup rewrites the generated $types files that check reads.
+    "test:server": { "dependsOn": ["check"] },
+    "test:client": { "dependsOn": ["check"] },
     "db:test": {
-      "tags": ["ci"],
       "inputs": [
         "scripts/check-migrations.mjs",
         "scripts/apply-migrations.mjs",
         "scripts/migrations.test.mjs",
+        "scripts/sandbox.mjs",
+        "scripts/sandbox.test.mjs",
         "scripts/legacy-migrations.txt"
       ]
     }

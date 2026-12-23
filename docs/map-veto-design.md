@@ -1,4 +1,6 @@
-# In-site VCT-style map veto — design
+# In-site VCT-style map veto — design (Historical)
+
+> **Status: Historical design record (implemented).** The VCT sequence engine (`src/lib/matches/veto.ts`), server state machine (`src/lib/server/matches/veto.ts`), BO1 option (`src/lib/admin/options.ts`), and Realtime Broadcast panel are now shipped. See [docs/domain-invariants.md](./domain-invariants.md#5-vct-map-veto) for the current summary.
 
 Every match gets a live map veto on its match page. The two teams' captains take turns banning and picking maps, and choosing sides, in the order VCT uses for BO1, BO3 and BO5. The coin-flip winner chooses who goes first. Admins can act for either team, undo a step or reset the veto. Updates reach the page through Supabase Realtime. The match page displays completed actions directly from the stored run. Discord imports logs only for matches without a site run. Imported or manually entered veto text remains in `map_vetoes`.
 

@@ -16,6 +16,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { supabaseAdmin } from './lib/db'
+import { assertWriteAllowed } from './lib/guard'
 
 const TIME_ZONE = 'America/Chicago'
 const APPLY = process.argv.includes('--apply')
@@ -69,6 +70,11 @@ function zonedWallClockToUtcISO(
 type Row = { id: string; scheduled_at: string | null }
 
 async function main() {
+  if (APPLY) {
+    assertWriteAllowed('fix-scheduled-at-central --apply', {
+      requireForceFlag: '--force-rerun',
+    })
+  }
   const { data, error } = await supabaseAdmin
     .from('matches')
     .select('id, scheduled_at')

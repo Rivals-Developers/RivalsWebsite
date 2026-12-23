@@ -349,7 +349,6 @@
 
 {#snippet teamSide(team: unknown, side: 'a' | 'b')}
   {@const id = teamId(team)}
-  <!-- eslint-disable svelte/no-navigation-without-resolve -->
   <!-- Both branches are resolve() calls; the rule cannot see through the ternary -->
   <a
     href={id ? resolve(`/teams/${id}`) : resolve('/')}
@@ -370,7 +369,6 @@
       <TeamSeed seed={teamSeed(team)} label="Leaderboard rank" />
     </span>
   </a>
-  <!-- eslint-enable svelte/no-navigation-without-resolve -->
 {/snippet}
 
 {#snippet segContent(seg: StripSegment)}
@@ -429,10 +427,8 @@
           {#each rows as row, i (row.profile_id ?? `anon-${label}-${i}`)}
             <tr>
               <td class="col-player">
-                <!-- eslint-disable svelte/no-navigation-without-resolve -->
                 <!-- playerHref() returns a resolve()-built URL (may include a query string) -->
                 <a href={playerHref(row)} class="player-link">{playerLabel(row)}</a>
-                <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 {#if row.is_sub}
                   <span class="sub-badge" title="Played as a substitute — not on this team's roster"
                     >SUB</span
@@ -495,7 +491,6 @@
 
           <div class="sb-actions">
             {#each match.streams ?? [] as stream (stream.stream_url)}
-              <!-- eslint-disable svelte/no-navigation-without-resolve -->
               <!-- stream_url is an external URL; resolve() only accepts internal paths -->
               <a
                 href={stream.stream_url}
@@ -510,10 +505,8 @@
                   {hostName(stream.stream_url)}{stream.status ? ` · ${stream.status}` : ''}
                 </span>
               </a>
-              <!-- eslint-enable svelte/no-navigation-without-resolve -->
             {/each}
             {#if match.vod_url}
-              <!-- eslint-disable svelte/no-navigation-without-resolve -->
               <!-- vod_url is an external URL; resolve() only accepts internal paths -->
               <a
                 href={match.vod_url}
@@ -526,7 +519,6 @@
                 <span class="watch-name">VOD</span>
                 <span class="watch-meta">{hostName(match.vod_url)}</span>
               </a>
-              <!-- eslint-enable svelte/no-navigation-without-resolve -->
             {/if}
             {#if isAdmin}
               <AdminEditLink

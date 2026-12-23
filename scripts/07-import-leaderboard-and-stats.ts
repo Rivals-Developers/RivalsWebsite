@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { supabaseAdmin, resolveAdminUserId, makeAdminEvent } from './lib/db'
+import { assertWriteAllowed } from './lib/guard'
 import { OUT_DIR, readJson, argValue } from './lib/cli'
 import { POST as leaderboardImportPOST } from '../src/routes/api/admin/leaderboard/import/+server'
 import { POST as statsImportPOST } from '../src/routes/api/admin/stats/+server'
@@ -120,6 +121,8 @@ async function importStats(authSub: string, wb2: Wb2Parsed, replaceBatch: boolea
 }
 
 async function main() {
+  assertWriteAllowed('sheets:import-agg')
+
   const wb1File = path.join(OUT_DIR, 'wb1.json')
   const wb2File = path.join(OUT_DIR, 'wb2.json')
   if (!existsSync(wb1File) || !existsSync(wb2File)) {

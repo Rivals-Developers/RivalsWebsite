@@ -716,7 +716,6 @@
                         {rowName(row)}
                       </a>
                     {:else}
-                      <!-- eslint-disable svelte/no-navigation-without-resolve -->
                       <!-- unclaimedHref() returns a resolve()-built URL with a query string -->
                       <a
                         class="player-link player-link-unclaimed"
@@ -725,7 +724,6 @@
                       >
                         {rowName(row)}
                       </a>
-                      <!-- eslint-enable svelte/no-navigation-without-resolve -->
                     {/if}
                   </td>
                   {#each allColumns as col (col.key)}

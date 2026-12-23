@@ -43,7 +43,6 @@
   </div>
 {/if}
 
-<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 <a href={url} target="_blank" rel="noopener noreferrer" class="clip-link">
   {embed ? `Open on ${embed.providerLabel}` : 'Watch clip'}
   <ExternalLink size={12} />

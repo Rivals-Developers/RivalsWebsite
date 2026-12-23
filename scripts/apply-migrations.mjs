@@ -130,10 +130,11 @@ export function buildBaselineSql(localFiles, legacyNames) {
   return `${lines.join('\n')}\n`
 }
 
+// No ON CONFLICT: if another run already recorded this file, fail so the transaction rolls back.
 export function buildRecordAppliedSql(file) {
   const nameSql = sqlLiteral(file.filename, SAFE_FILENAME_PATTERN, 'filename')
   const shaSql = sqlLiteral(file.sha256, SAFE_SHA256_PATTERN, 'sha256')
-  return `INSERT INTO ${LEDGER_TABLE} (filename, sha256) VALUES (${nameSql}, ${shaSql}) ON CONFLICT (filename) DO NOTHING;\n`
+  return `INSERT INTO ${LEDGER_TABLE} (filename, sha256) VALUES (${nameSql}, ${shaSql});\n`
 }
 
 // Fail fast instead of queueing every prod query behind a migration waiting on a lock.
@@ -218,6 +219,14 @@ function main() {
   }
 
   const pgEnv = dbUrlToPgEnv(dbUrl)
+  if (
+    mode !== 'dry-run' &&
+    process.env.GITHUB_ACTIONS !== 'true' &&
+    !['127.0.0.1', 'localhost', '::1'].includes(pgEnv.PGHOST)
+  )
+    throw new Error(
+      `Refusing to ${mode} on a remote database from this machine. Merge to main and the "Supabase Migrations Deploy" workflow applies it.`
+    )
   const localFiles = listLocalMigrations(dir)
   const summary = [`### Supabase Migrations (\`${mode}\`)`]
 
@@ -240,7 +249,7 @@ function main() {
     const msg = [
       `Ledger table ${LEDGER_TABLE} does not exist yet.`,
       `Refusing to run "${mode}" so historical migrations are not replayed against an existing database.`,
-      `Run the one-time baseline first (GitHub Actions -> "Supabase Migrations Deploy" -> Run workflow -> mode: baseline, or locally: node scripts/apply-migrations.mjs --mode baseline).`,
+      `Run the one-time baseline first (GitHub Actions -> "Supabase Migrations Deploy" -> Run workflow -> mode: baseline).`,
     ].join('\n')
     console.error(msg)
     summary.push(msg)

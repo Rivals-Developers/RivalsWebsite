@@ -246,7 +246,6 @@
     </div>
   {:else}
     <div class="signin-prompt">
-      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
       <a href="/auth/login">Sign in</a> to join the discussion.
     </div>
   {/if}

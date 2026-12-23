@@ -85,7 +85,6 @@
     if (!option) return
     const href = hrefWith(option.id)
     stop()
-    // eslint-disable-next-line svelte/no-navigation-without-resolve -- hrefWith builds on resolve()
     goto(href, { noScroll: true })
   }
 

@@ -1,27 +1,51 @@
-# Scrim finder
+# Glossary
 
-Lets league teams find practice matches: captains post availability, other captains offer a time, and an accepted offer becomes a booked scrim.
+Canonical terms across Throw City Rivals so UI copy, code, and docs stay consistent.
 
-## Language
+## Scrim Finder
 
 **Captain**:
-A team member whose team role is captain or manager. Only a **Captain** of a current-season team acts in the scrim finder, on behalf of their team.
+A team member whose team role is `captain` or `manager` (`isCaptainLike()`). Captains of an approved current-season team act on behalf of their team in the scrim finder and in match map vetoes.
 _Avoid_: leader, owner
 
+**Pickup side**:
+A non-team scrim side used by any signed-in player who is not acting as a captain/manager of an approved active-season team (displayed as `"<Name> Team"` and keyed by `profile_id` instead of `team_id`).
+
 **Scrim request**:
-A team's standing offer to play a practice match, with an availability window, a map count and optional maps. It stays open until booked, withdrawn, or past its window.
+A side's standing offer to play a practice match, with an availability window, a map count, and optional maps. It stays open until booked, withdrawn, or past its window (up to 6 open requests per side).
 _Avoid_: listing, ad, post
 
 **Scrim offer**:
-A **Captain**'s proposal to play another team's **Scrim request** at an exact time inside its window.
+A side's proposal to play another side's **Scrim request** at an exact time inside its window. Every offer opens a private `#scrims` Discord thread for both sides.
 _Avoid_: bid, challenge
 
 **Booked scrim**:
-A **Scrim request** with one accepted **Scrim offer**, so it has a fixed time and two teams.
-_Avoid_: match, fixture (a "match" is a league match)
+A **Scrim request** with one accepted **Scrim offer**, so it has a fixed time and two sides.
+_Avoid_: match, fixture ("match" means a league match)
 
 **Scrim lifecycle**:
-The allowed moves of a **Scrim request** and its **Scrim offers** (post, offer, accept, decline, withdraw, cancel) and who may make each, and when.
+The allowed moves of a **Scrim request** and its **Scrim offers** (post, edit, offer, accept, decline, withdraw, cancel) shared between the site and Discord buttons (`src/lib/server/scrims/moves.ts`).
 
 **Reopen**:
 What happens when a **Booked scrim** is cancelled while its window is still running: the **Scrim request** goes back to open and the old offers stay declined. Once the window has ended it closes instead.
+
+## League & Matches
+
+**Season**:
+A league competition cycle (e.g. `rivals4`, `rivals5`) with its own teams, rosters, map pool, standings, pick'ems, and optional signup window.
+
+**Match**:
+An official scheduled or completed league series (`BO1`, `BO3`, `BO5`) between two teams in a season. Never use "match" to mean a scrim.
+
+**Stand-in / Sub**:
+A player who fills in for a team in a league match without being a regular starter on that team's roster; tracked via `match_player_subs` overrides and auto-detection.
+
+**Veto**:
+The VCT-style ban, pick, and side-selection sequence for a league match (`src/lib/matches/veto.ts`). Legacy matches without a site run fall back to imported/manual `metadata.map_vetoes` text.
+_Avoid_: map draft, pick/ban phase
+
+**Ready check & Coin flip**:
+The pre-veto step where both captains confirm readiness on the match page, triggering the server-side coin flip whose winner chooses which team takes the first manual turn.
+
+**Riot account / PUUID**:
+A Valorant account tracked in `riot_accounts` by immutable Riot PUUID. Imports automatically observe new PUUIDs as unlinked rows for admin review; once linked to a profile, stats follow the player across Riot ID renames.

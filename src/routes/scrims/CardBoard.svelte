@@ -216,7 +216,6 @@
     {#snippet titleAside()}<HowScrimsWork />{/snippet}
     {#snippet actions()}
       {#if !signedIn}
-        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- returnTo rides on the resolved login route -->
         <a class="btn btn-sm btn-primary" href="{resolve('/auth/login')}?returnTo=%2Fscrims"
           >Sign in</a
         >
@@ -458,7 +457,6 @@
                     >Post your time</button
                   >
                 {:else if !signedIn}
-                  <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- returnTo rides on the resolved login route -->
                   <a class="is-primary" href="{resolve('/auth/login')}?returnTo=%2Fscrims"
                     >Sign in</a
                   >

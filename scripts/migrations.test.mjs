@@ -296,6 +296,7 @@ describe('apply-migrations', () => {
     assert.match(atomic, /^BEGIN;\nSET lock_timeout = '5s';\n/)
     assert.match(atomic, /create table if not exists public\.x/)
     assert.match(atomic, /INSERT INTO supabase_migrations\.applied_files/)
+    assert.doesNotMatch(atomic, /ON CONFLICT/)
     assert.match(atomic, /COMMIT;\n$/)
   })
 })
@@ -389,6 +390,30 @@ it('preflights all pending files and signals only completed applies', (t) => {
   assert.equal(readFileSync(output, 'utf8'), 'applied=true\n')
 })
 
+it('changes a remote database only from GitHub Actions', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'migration-test-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const log = join(dir, 'log')
+  writeFileSync(join(dir, 'psql'), '#!/bin/sh\ntouch "$LOG"\necho t\n', { mode: 0o700 })
+  const run = (mode, env = {}) =>
+    spawnSync(process.execPath, ['scripts/apply-migrations.mjs', '--mode', mode, '--dir', dir], {
+      encoding: 'utf8',
+      env: {
+        PATH: dir + ':/usr/bin',
+        LOG: log,
+        SUPABASE_DB_URL: 'postgres://db.example.com/db',
+        ...env,
+      },
+    })
+  for (const mode of ['apply', 'baseline'])
+    assert.match(run(mode).stderr, /Refusing to .* remote database/)
+  // No host in the URL would let psql fall back to PGHOST.
+  assert.match(run('apply', { SUPABASE_DB_URL: 'postgres:///db' }).stderr, /Refusing/)
+  assert.equal(existsSync(log), false)
+  assert.doesNotMatch(run('apply', { GITHUB_ACTIONS: 'true' }).stderr, /Refusing/)
+  assert.equal(existsSync(log), true)
+})
+
 it('refuses to apply before the ledger exists', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'migration-test-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
@@ -414,64 +439,34 @@ it('refuses to apply before the ledger exists', (t) => {
   assert.equal(existsSync(join(dir, 'log')), false)
 })
 
-it('fetches a missing or shallow base ref and fails clearly when it cannot', (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'migration-git-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  const git = (cwd, ...args) =>
-    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
-      cwd,
-      encoding: 'utf8',
-    })
-  const up = join(root, 'up')
-  git(root, 'init', '-q', '-b', 'main', up)
-  writeFileSync(join(up, 'a'), 'a')
-  git(up, 'add', '.')
-  git(up, 'commit', '-q', '-m', 'a')
+it('checks the migrations added since the base ref and fails clearly when it is missing', (t) => {
+  const repo = mkdtempSync(join(tmpdir(), 'migration-git-'))
+  t.after(() => rmSync(repo, { recursive: true, force: true }))
+  const git = (...args) =>
+    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo })
+  git('init', '-q', '-b', 'main')
+  git('commit', '-q', '--allow-empty', '-m', 'base')
+  git('checkout', '-q', '-b', 'feature')
+  mkdirSync(join(repo, 'supabase/migrations'), { recursive: true })
+  writeFileSync(join(repo, 'supabase/migrations/20261218153000_valid.sql'), 'select 1;\n')
+  git('add', '.')
+  git('commit', '-q', '-m', 'add migration')
 
-  git(up, 'checkout', '-q', '-b', 'feature')
-  mkdirSync(join(up, 'supabase/migrations'), { recursive: true })
-  writeFileSync(join(up, 'supabase/migrations/20261218153000_valid.sql'), 'select 1;\n')
-  git(up, 'add', '.')
-  git(up, 'commit', '-q', '-m', 'add migration')
-  writeFileSync(join(up, 'b'), 'b')
-  git(up, 'add', '.')
-  git(up, 'commit', '-q', '-m', 'later commit')
+  const result = spawnSync(
+    process.execPath,
+    [join(process.cwd(), 'scripts/check-migrations.mjs'), '--base', 'main'],
+    { cwd: repo, encoding: 'utf8' }
+  )
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /Checked 1 new migration\(s\):[\s\S]*20261218153000_valid\.sql/)
 
-  git(up, 'checkout', '-q', 'main')
-  writeFileSync(join(up, 'c'), 'c')
-  git(up, 'add', '.')
-  git(up, 'commit', '-q', '-m', 'c')
-
-  const shallowClone = (name) => {
-    const dir = join(root, name)
-    git(root, 'clone', '-q', '--depth', '1', '--branch', 'feature', `file://${up}`, dir)
-    return dir
-  }
-  const run = (base, cwd) =>
-    spawnSync(
-      process.execPath,
-      [join(process.cwd(), 'scripts/check-migrations.mjs'), '--base', base],
-      {
-        cwd,
-        encoding: 'utf8',
-      }
-    )
-
-  const clone = shallowClone('clone')
-  const ok = run('origin/main', clone)
-  assert.equal(ok.status, 0, ok.stderr)
-  assert.match(ok.stdout, /Checked 1 new migration\(s\):[\s\S]*20261218153000_valid\.sql/)
-
-  // Vercel CI's checkout: no `origin`, only a remote named by the repository URL.
-  const vercel = shallowClone('vercel')
-  git(vercel, 'remote', 'remove', 'origin')
-  git(vercel, 'config', `remote.file://${up}.promisor`, 'true')
-  const noOrigin = run('origin/main', vercel)
-  assert.equal(noOrigin.status, 0, noOrigin.stderr)
-  assert.match(noOrigin.stdout, /20261218153000_valid\.sql/)
-
-  const bad = run('origin/missing', clone)
-  assert.equal(bad.status, 1)
-  assert.match(bad.stderr, /No merge base between origin\/missing and HEAD/)
-  assert.match(bad.stderr, /git fetch details:[\s\S]*missing/)
+  const missing = spawnSync(
+    process.execPath,
+    [join(process.cwd(), 'scripts/check-migrations.mjs'), '--base', 'origin/missing'],
+    { cwd: repo, encoding: 'utf8' }
+  )
+  assert.equal(missing.status, 1)
+  assert.match(missing.stderr, /Could not diff origin\/missing\.\.\.HEAD\./)
+  assert.match(missing.stderr, /Fetch the base branch with full history/)
+  assert.doesNotMatch(missing.stderr, /at file:|node:child_process/)
 })

@@ -1,0 +1,44 @@
+# Domain Invariants
+
+Non-obvious business rules enforced across the codebase. Check these before editing the corresponding subsystem.
+
+## 1. League Time Zone (Central Time & DST)
+
+- All database timestamps are stored in **UTC**.
+- League times are interpreted and displayed in `LEAGUE_TIME_ZONE` (`America/Chicago`, defined in `src/lib/meta.ts`).
+- Always convert wall-clock inputs with `src/lib/central-time.ts` (`centralToUtc`, `parseCentralDateTime`, `centralInputValue`) — never `new Date('YYYY-MM-DDTHH:MM')`, which silently assumes the server/browser local zone.
+- `centralToUtc` applies the offset calculation **twice** to stay accurate across spring/fall DST transitions; `parseCentralDateTime` rejects invalid/nonexistent spring-forward wall-clock times.
+
+## 2. Riot Identity, PUUID Registry & Claim/Relink
+
+- `src/lib/server/players/riot-identities.ts` automatically records every PUUID seen in match imports into `riot_accounts`.
+- **Linking is an explicit admin action, never an import side effect:** `upsertRiotIdentities` refreshes `last_seen_at` and latest name/tag, but leaves `profile_id` untouched so unowned PUUIDs wait in the admin review queue (`/admin/riot-identities`).
+- Once linked, stats and history follow the PUUID across Riot name/tag renames.
+- `src/lib/server/players/claim-relink.ts` only relinks claimed stats to a profile when the identity index agrees, preventing accidental stat theft across shared or reused handles.
+
+## 3. Signup Score & Performance Model
+
+- Stored signup score (`player_signups.computed_value`) combines rank + historical league performance (`src/lib/signups/formula.ts`, `src/lib/server/signups/performance.ts`).
+- `PERFORMANCE_SEASONS` in `src/lib/server/signups/performance.ts` weights past seasons (`rivals3: 0.5`, `rivals4: 1`) and caches the rebuilt model for 10 minutes (`clearPerformanceCache()` invalidates it after stat relinks). **Season rollover checklist:** add the newly finished season and drop the oldest when opening next season's signups.
+- `manual_adjustment` and `manual_value_override` sit on top of `computed_value` and must not be overwritten by score recalculation scripts.
+
+## 4. Scrim Finder & Unified Move Path
+
+- **Limits (`src/lib/scrims/input.ts`):** `MAX_OPEN_REQUESTS = 6` per side, `MAX_MAPS = 10`, `MAX_WINDOW_MS = 12h`, `MAX_ADVANCE_MS = 14 days`.
+- **Sides (`src/lib/server/scrims/sides.ts`):** anyone signed in can scrim. Captains/managers of an approved active-season team act as their team (`team_id`); everyone else acts as a **pickup side** (`profile_id`, named `"<Name> Team"`).
+- **Overlap protection (`src/lib/server/scrims/overlap.ts`):** a side cannot post a window that overlaps one of its own open requests or booked scrims.
+- **Single move path (`src/lib/server/scrims/moves.ts`):** both the `/scrims` web actions and Discord `#scrims` thread buttons call the same atomic move functions, so state transitions, limits, and thread status stay consistent.
+- **Privacy:** open requests on `/scrims` are public without login; offers, booked scrims, chat, and thread links are private to the two participating sides (and admins). Never leak private fields into the public board payload.
+- **Chat transport (`docs/discord-bot.md#website-chat-on-vercel`):** production Vercel polls the Discord thread (2s cadence while active, pauses after 1m idle) because serverless functions cannot hold a persistent Discord Gateway socket; local dev may use the Gateway (`src/lib/server/scrims/live-chat.ts`) for instant updates.
+
+## 5. VCT Map Veto
+
+- Pure VCT sequences for BO1, BO3, and BO5 live in `src/lib/matches/veto.ts`.
+- Pools larger than 7 maps prepend alternating leading bans ending with Team B so the standard 7-map ending is preserved; pools smaller than 7 drop leading bans down to the format minimum (BO1: 1, BO3: 3, BO5: 5).
+- Live updates use Supabase Realtime **Broadcast** invalidation triggers + optimistic revision compare-and-set (`src/lib/server/matches/veto.ts`). Changing a match's format, teams, or season clears the veto run and requires a fresh ready check and coin flip.
+- Completed site runs render structured history; legacy `metadata.map_vetoes` text is only shown as a fallback when no site run exists.
+
+## 6. Rate Limiting
+
+- `src/hooks.server.ts` applies `enforceLocalRateLimit` (`src/lib/server/rate-limit.ts`) as a blanket per-instance ceiling across `/api/*` (except `/api/discord/interactions`, which is ed25519-signed). Because it is in-memory per Vercel serverless instance, treat it as a coarse abuse ceiling, not an exact global counter.
+- Use `enforceRateLimit` (backed by the Postgres `consume_rate_limit` RPC, falling back to local on DB error) for strict per-user or per-action rate limits.

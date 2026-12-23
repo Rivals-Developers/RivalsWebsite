@@ -57,13 +57,11 @@
       >
     {:else if seg.type === 'link'}
       <!-- Admin-authored URLs, which may be off-site. -->
-      <!-- eslint-disable svelte/no-navigation-without-resolve -->
       <a
         href={seg.href}
         target={seg.external ? '_blank' : undefined}
         rel={seg.external ? 'noopener noreferrer' : undefined}>{seg.text}</a
       >
-      <!-- eslint-enable svelte/no-navigation-without-resolve -->
     {:else}
       {seg.text}
     {/if}
@@ -97,7 +95,6 @@
     {:else if block.type === 'image'}
       <figure class="cb-figure">
         <!-- Author-supplied image; opens full size. -->
-        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
         <a href={block.src} target="_blank" rel="noopener noreferrer" class="cb-figure-link">
           <img src={block.src} alt={block.alt} loading="lazy" decoding="async" />
         </a>

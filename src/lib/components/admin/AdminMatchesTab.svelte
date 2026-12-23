@@ -948,14 +948,12 @@ Decider: Pearl
                 >
                   Import Map Stats
                 </a>
-                <!-- eslint-disable svelte/no-navigation-without-resolve -- resolve() takes no query string -->
                 <a
                   href={`${resolve('/admin/matches-import')}?match=${match.id}`}
                   class="admin-btn admin-btn-sm admin-btn-info"
                 >
                   Import from Tracker
                 </a>
-                <!-- eslint-enable svelte/no-navigation-without-resolve -->
               </div>
             {/if}
           </article>

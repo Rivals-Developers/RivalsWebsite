@@ -1,56 +1,45 @@
-# One-off Google Sheets import scripts
+# Scripts
 
-These scripts import a season's historical matches, leaderboard, and player stats from two
-Google Sheets workbooks into Supabase. They are not part of the app build — they run under
-`tsx` against this repo's server-side helpers directly (no HTTP server required).
+Operational utilities, local dev seeders, and historical one-off scripts under `scripts/`. They are not part of the SvelteKit app build — they run under `tsx` using `scripts/tsconfig.json`.
 
-Requires a `.env` file at the repo root with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`
-(same as the app uses). Each `npm run sheets:*` script passes `--env-file=.env` to `tsx`.
+## Environment & Production Write Guard
 
-## Stage order
+- Scripts invoked via `npm run ...` pass `--env-file=.env` (except the `*:seed-local` scripts, which read `.env.development.local`).
+- **Write safety (`scripts/lib/guard.ts`):** all mutating DB scripts call `assertWriteAllowed(...)`. Writes to local Supabase (`127.0.0.1` / `localhost`) run without extra flags; writes to any non-local `SUPABASE_URL` are **refused unless `--prod` is passed explicitly**.
+- Always run without `--apply` first on scripts that support dry-run mode.
 
-1. `npm run sheets:fetch` — downloads both workbooks (cached under `scripts/.cache/`, pass
-   `--fresh` to force re-download), parses them, writes `scripts/out/wb1.json` and `wb2.json`.
-2. `npm run sheets:resolve` — matches sheet team codes/player names against existing DB rows,
-   merges results into `scripts/data/aliases.teams.json` and `aliases.players.json`. Review
-   these files by hand afterward — especially the `PLACEHOLDER-NEEDS-REVIEW` team names for
-   JRB/SFC/PH/CALM, which must be edited to real names/tags before applying. Pass `--force` to
-   re-resolve entries you've already hand-edited (normally it never clobbers them).
-3. `npm run sheets:series` — filters to regular season, drops FFW/FFL forfeit rows, pairs each
-   team tab's mirrored rows into one record per series, writes `scripts/out/series.json`.
-4. `npm run sheets:join` — attaches workbook 2's per-map tabs to each series (by footer metadata,
-   falling back to roster overlap, with manual overrides from `scripts/data/tab-overrides.json`),
-   writes `scripts/out/joined.json` (import-ready payloads).
-5. `npm run sheets:dry-run` — read-only: checks which series already exist as matches, tallies
-   blockers/soft issues, writes `scripts/out/dry-run.md` for human review.
-6. `npm run sheets:apply` — creates any placeholder teams from `aliases.teams.json`, then calls
-   `importCompletedSeries` for each series. Supports `--only <seriesKey>`, `--limit <n>`, and
-   `--rollback` (prints what a rollback would touch; re-running apply is idempotent and safe).
-7. `npm run sheets:import-agg` — imports the Leaderboard tab and the aggregate stats tab by
-   invoking the admin API route handlers directly. Supports `--replace-batch` to delete the most
-   recent `rivals_group_stats` import batch before inserting (useful on retry).
+## Active Operational & Local Dev Scripts
 
-All the `sheets:*` scripts accept `--admin <profileId>` to pick which admin profile/auth identity
-to act as, instead of auto-selecting the first `role = 'admin'` profile with an `auth0_sub` set.
+| Command / Script                         | Purpose                                                                                                       |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `npm run storage:seed-local`             | Seed local Supabase storage buckets from `.env` source into `.env.development.local` (refuses non-localhost). |
+| `npm run scrims:seed-local`              | Seed local scrim requests & teams into `.env.development.local` (refuses non-localhost).                      |
+| `npm run discord:register -- --prod`     | Register Discord slash commands (`scripts/discord-register-commands.ts`; requires `--prod`).                  |
+| `npm run discord:sync-ratings`           | Sync `#ratings` channel embed from current signup season (`scripts/sync-ratings.ts`; `--prod` for remote DB). |
+| `npm run signups:recalculate`            | Recompute `player_signups.computed_value` (dry-run default; `--apply` + `--prod` for remote).                 |
+| `npm run stats:rebuild-player-matches`   | Rebuild `player_match_stats` from map stats (dry-run default; `--apply` + `--prod` for remote).               |
+| `npm run db:backup`                      | Export REST snapshot backup of Supabase tables (`scripts/backup-db.ts`).                                      |
+| `scripts/dummy-ratings.ts seed \| clean` | Insert or delete dummy signup players for testing `#ratings` (requires `--prod` on non-local DB).             |
 
-## Filling signup ranks and tracker scores
+## Historical One-Off Repair Scripts
 
-`npm run signups:fill-tracker` runs the same lookup as the admin dashboard's bulk-import button,
-but from this machine and writing straight to Supabase. Use it when the deployed site reports
-"tracker.gg refused the request".
+These were written for specific historical backfills and should **not** be re-run routinely (all default to dry-run and require `--apply` + `--prod` on remote DBs):
 
-Cloudflare challenges the requests that miss its cache and reach tracker's origin, which is most
-often the old act a player peaked in. The client retries a block twice; anything still refused is
-reported and picked up by simply running the command again, since filled rows are skipped.
+- `scripts/backfill-map-round-context.ts` — backfill `rounds = 0` rows in `player_match_map_stats`.
+- `scripts/round-scheduled-at.ts` — snap historical Riot-imported `matches.scheduled_at` timestamps to quarter-hours.
+- `scripts/shrink-storage-logos.ts` — re-encode legacy `team-logos` objects to <=256px WebP with 1-year cache headers.
+- `scripts/fix-scheduled-at-central.ts` — **non-idempotent** one-off timezone repair; requires `--apply --force-rerun` (and `--prod` on remote) so it cannot be accidentally re-applied.
 
-```
-npm run signups:fill-tracker -- --dry-run          # show what would change, write nothing
-npm run signups:fill-tracker                       # fill blanks on pending signups
-npm run signups:fill-tracker -- --active-season    # only the active season's signups
-npm run signups:fill-tracker -- --overwrite        # refresh values that are already set
-```
+## Historical Google Sheets Import Pipeline (`01`–`07`)
 
-Flags: `--source riot|tracker|both` (default `both`), `--status <status>|all` (default `pending`),
-`--season <uuid>` or `--season __none__`, `--active-season`, `--limit <n>`, `--overwrite`,
-`--dry-run`. It never touches `manual_value_override`, and `computed_value` is recomputed from
-whatever it fills.
+One-off pipeline used to import a historical season's matches, leaderboard, and aggregate stats from two Google Sheets workbooks into Supabase:
+
+1. `npm run sheets:fetch` — downloads both workbooks (cached under `scripts/.cache/`, pass `--fresh` to force re-download), writes `scripts/out/wb1.json` and `wb2.json`.
+2. `npm run sheets:resolve` — matches sheet team codes/player names against DB rows into `scripts/data/aliases.teams.json` and `aliases.players.json`. Pass `--force` to re-resolve hand-edited entries.
+3. `npm run sheets:series` — filters regular season, pairs mirrored rows into `scripts/out/series.json`.
+4. `npm run sheets:join` — attaches per-map tabs to each series into `scripts/out/joined.json` (manual overrides in `scripts/data/tab-overrides.json`).
+5. `npm run sheets:dry-run` — read-only report written to `scripts/out/dry-run.md`.
+6. `npm run sheets:apply` — creates placeholder teams and calls `importCompletedSeries` (supports `--only`, `--limit`, `--rollback`; requires `--prod` on remote DB).
+7. `npm run sheets:import-agg` — imports leaderboard and aggregate stats via admin route handlers (supports `--replace-batch`; requires `--prod` on remote DB).
+
+All `sheets:*` scripts accept `--admin <profileId>` to pick which admin profile/auth identity to act as.

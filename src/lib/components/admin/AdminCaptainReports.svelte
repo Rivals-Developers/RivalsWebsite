@@ -187,13 +187,11 @@
                 })}
               disabled={busyId !== null}
             />
-            <!-- eslint-disable svelte/no-navigation-without-resolve -- resolved path plus a query string -->
             <a
               class="admin-btn admin-btn-neutral admin-btn-sm"
               href={`${resolve('/admin/matches-import')}?match=${report.matchId}`}
               title="Import by hand instead, e.g. with different links"
             >
-              <!-- eslint-enable svelte/no-navigation-without-resolve -->
               Open in importer
             </a>
             <button

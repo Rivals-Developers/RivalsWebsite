@@ -4,6 +4,7 @@ import { requireAdmin } from '$lib/server/auth/profile'
 import { supabaseAdmin } from '$lib/supabase/admin'
 import { authorLabel } from '$lib/server/comments'
 import { createNotification } from '$lib/server/notifications'
+import { normalizeBugPagePath } from '$lib/server/bug-reports'
 
 type ProfileRow = {
   id: string
@@ -60,7 +61,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
       id: report.id,
       status: report.status,
       description: report.description,
-      page_path: report.page_path,
+      page_path: normalizeBugPagePath(report.page_path),
       created_at: report.created_at,
       reporter: {
         id: report.reporter_profile_id,
@@ -107,7 +108,7 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
         ? 'The bug you reported has been reviewed'
         : 'Your bug report was reviewed',
     body: reviewNotes ? `Note from an admin: ${reviewNotes}` : null,
-    link: report.page_path,
+    link: normalizeBugPagePath(report.page_path),
     actorProfileId: admin.id,
   })
 

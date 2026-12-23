@@ -49,7 +49,6 @@
   const view = $derived(views.find((role) => role.id === viewId) ?? views[0])
 
   function shuffleTeams() {
-    // eslint-disable-next-line svelte/no-navigation-without-resolve -- the query rides on the resolved route
     void goto(`${resolve('/dev/veto-demo')}?teams=random&r=${Date.now()}`, {
       replaceState: true,
       noScroll: true,

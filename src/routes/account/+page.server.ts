@@ -10,12 +10,7 @@ import {
 } from '$lib/server/players/riot-accounts'
 import { identityDisplayName } from '$lib/server/players/riot-identities'
 import { lookupPlayer } from '$lib/server/players/directory'
-
-/** Only same-site paths; anything else falls back to the player page. */
-function safeReturnTo(value: unknown): string | null {
-  const v = String(value ?? '')
-  return v.startsWith('/') && !v.startsWith('//') ? v : null
-}
+import { toSameSitePath } from '$lib/server/same-site-path'
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   if (!locals.user) throw redirect(303, '/auth/login?returnTo=/account')
@@ -32,7 +27,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   }
   if (!profile) throw error(404, 'Profile not found')
 
-  const returnTo = safeReturnTo(url.searchParams.get('returnTo'))
+  const returnTo = toSameSitePath(url.searchParams.get('returnTo'))
 
   // Once the Riot account is linked, /account is just a door to the player
   // page; `?edit` reopens the prompt to change it.
@@ -68,7 +63,7 @@ export const actions: Actions = {
     const displayName = String(form.get('display_name') ?? '')
       .trim()
       .slice(0, 40)
-    const returnTo = safeReturnTo(form.get('returnTo'))
+    const returnTo = toSameSitePath(form.get('returnTo'))
     const values = { riotId: rawRiotId, displayName }
 
     const hash = rawRiotId.lastIndexOf('#')

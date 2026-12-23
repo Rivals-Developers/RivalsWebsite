@@ -1,7 +1,7 @@
 /**
  * Register the bot's slash commands with Discord.
  *
- *   npm run discord:register
+ *   npm run discord:register -- --prod
  *
  * Needs DISCORD_APP_ID and DISCORD_BOT_TOKEN in .env. With DISCORD_GUILD_ID
  * set, the commands are registered on that server only, and changes show up
@@ -12,6 +12,12 @@
 import { COMMANDS } from '../src/lib/server/discord-bot/commands'
 
 async function main() {
+  if (!process.argv.slice(2).includes('--prod')) {
+    throw new Error(
+      'discord:register: writes live slash commands to Discord — re-run with --prod to confirm.'
+    )
+  }
+
   const appId = process.env.DISCORD_APP_ID?.trim()
   const token = process.env.DISCORD_BOT_TOKEN?.trim()
   const guildId = process.env.DISCORD_GUILD_ID?.trim()

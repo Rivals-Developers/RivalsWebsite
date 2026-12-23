@@ -6,11 +6,9 @@ bun.lock
 bun.lockb
 
 # Build outputs
-.node_modules
-.build
 .svelte-kit
+.vercel
 dist
 
 # Miscellaneous
 /static/
-/drizzle/

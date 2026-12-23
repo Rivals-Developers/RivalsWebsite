@@ -281,14 +281,12 @@
         >
       {/if}
     {:else if !signedIn}
-      <!-- eslint-disable svelte/no-navigation-without-resolve -- returnTo rides on the resolved login route -->
       <a
         class="btn btn-sm btn-primary"
         href={signInHref}
         aria-label="Sign in to offer {slot ? fmtTime(slot) : ''} CT to {r.team.name}"
         >Sign in to offer</a
       >
-      <!-- eslint-enable svelte/no-navigation-without-resolve -->
     {:else}
       <span class="hint">Your account can’t take part in scrims.</span>
     {/if}

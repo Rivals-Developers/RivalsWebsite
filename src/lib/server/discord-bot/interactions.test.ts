@@ -2,6 +2,17 @@ import { describe, expect, it, vi } from 'vitest'
 
 // Keep a developer's local .env (a real forum id, say) out of these tests.
 vi.mock('$env/dynamic/private', () => ({ env: {} }))
+vi.mock('$lib/supabase/admin', () => ({
+  supabaseAdmin: {
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({ data: null, error: null }),
+        }),
+      }),
+    }),
+  },
+}))
 
 const { setMatchDmOptIn, profileForDiscordUser } = vi.hoisted(() => ({
   setMatchDmOptIn: vi.fn(async () => {}),

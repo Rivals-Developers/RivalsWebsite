@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify, type JWTPayload } from 'jose'
 import type { Cookies } from '@sveltejs/kit'
+import { dev } from '$app/environment'
 import { env } from '$env/dynamic/private'
 
 const COOKIE_NAME = 'app_session'
@@ -37,7 +38,7 @@ export async function setSessionCookie(cookies: Cookies, payload: SessionPayload
   cookies.set(COOKIE_NAME, jwt, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: true,
+    secure: !dev,
     path: '/',
     // Without maxAge the browser drops the cookie when it closes.
     maxAge: Math.max(0, payload.exp - Math.floor(Date.now() / 1000)),
