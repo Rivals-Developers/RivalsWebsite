@@ -7,6 +7,7 @@ import { env } from '$env/dynamic/private'
 import { rematchNamedTeamMemberships } from '$lib/server/teams/membership'
 import { claimRelinkAfterProfileUpdate } from '$lib/server/players/claim-relink'
 import { hasLinkedRiotAccount } from '$lib/server/players/riot-accounts'
+import { toSameSitePath } from '$lib/server/same-site-path'
 
 export const GET: RequestHandler = async ({ url, cookies }) => {
   const code = url.searchParams.get('code')
@@ -20,7 +21,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 
   const storedState = cookies.get('auth_state')
   const verifier = cookies.get('pkce_verifier')
-  const returnTo = cookies.get('auth_return_to') || '/'
+  const returnTo = toSameSitePath(cookies.get('auth_return_to')) ?? '/'
 
   // Clean up auth cookies
   cookies.delete('auth_state', { path: '/' })

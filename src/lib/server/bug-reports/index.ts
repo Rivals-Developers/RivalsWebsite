@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit'
+import { toSameSitePath } from '$lib/server/same-site-path'
 
 export const BUG_DESCRIPTION_MAX_LENGTH = 2000
 export const BUG_DESCRIPTION_MIN_LENGTH = 10
@@ -19,7 +20,6 @@ export function normalizeBugDescription(value: unknown): string {
  * dropped rather than stored.
  */
 export function normalizeBugPagePath(value: unknown): string | null {
-  const raw = typeof value === 'string' ? value.trim() : ''
-  if (!raw.startsWith('/')) return null
-  return raw.slice(0, BUG_PAGE_PATH_MAX_LENGTH)
+  const path = toSameSitePath(value)
+  return path ? path.slice(0, BUG_PAGE_PATH_MAX_LENGTH) : null
 }
