@@ -25,20 +25,6 @@
   let busyKey = $state<string | null>(null)
   let errorMessage = $state<string | null>(null)
 
-  // One entry per distinct source account in the match.
-  const roster = $derived.by(() => {
-    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local scratch set
-    const seen = new Set<string>()
-    const out: RosterPlayer[] = []
-    for (const p of players) {
-      const key = p.puuid ?? p.playerName
-      if (!key || seen.has(key)) continue
-      seen.add(key)
-      out.push(p)
-    }
-    return out
-  })
-
   function keyFor(p: RosterPlayer): string {
     return p.puuid ?? p.playerName
   }
@@ -50,7 +36,7 @@
     return forced ? 'sub' : 'starter'
   }
 
-  const overrideCount = $derived(roster.filter((p) => modeFor(p) !== 'auto').length)
+  const overrideCount = $derived(players.filter((p) => modeFor(p) !== 'auto').length)
 
   async function setMode(p: RosterPlayer, mode: 'auto' | 'sub' | 'starter') {
     if (modeFor(p) === mode) return
@@ -100,7 +86,7 @@
     {#if errorMessage}<div class="error">{errorMessage}</div>{/if}
 
     <div class="rows">
-      {#each roster as p (keyFor(p))}
+      {#each players as p (keyFor(p))}
         {@const mode = modeFor(p)}
         <div class="row">
           <div class="row-main">
