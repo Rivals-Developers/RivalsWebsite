@@ -291,7 +291,6 @@
         <Search class="h-5 w-5" />
       </button>
 
-      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
       <a
         href={DISCORD_URL}
         target="_blank"
@@ -458,7 +457,6 @@
     <section class="mobile-group">
       <ul class="mobile-list">
         <li>
-          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
           <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" class="mobile-link">
             <DiscordIcon size={19} />
             <span>Discord</span>

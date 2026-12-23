@@ -217,8 +217,6 @@
             <!-- Rivals is permanent; side leagues keep their own book, frozen once they end. -->
             <nav class="track-seg" aria-label="Event">
               {#each trackOptions as option (option.key)}
-                <!-- eslint-disable svelte/no-navigation-without-resolve -->
-                <!-- resolve() plus a ?track= query; the rule cannot see through the concatenation -->
                 <a
                   href={resolve('/hall-of-fame') +
                     (option.isDefault ? '' : `?track=${encodeURIComponent(option.key)}`)}
@@ -229,7 +227,6 @@
                 >
                   {option.label}{option.isPast ? ' (archived)' : ''}
                 </a>
-                <!-- eslint-enable svelte/no-navigation-without-resolve -->
               {/each}
             </nav>
           {/if}

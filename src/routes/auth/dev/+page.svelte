@@ -14,13 +14,11 @@
     <PageHeading title="Sandbox sign-in" subtitle="Pick who to sign in as." />
     {#if data.discordLogin}
       <p class="mb-4">
-        <!-- eslint-disable svelte/no-navigation-without-resolve -- resolved, but the rule rejects query strings -->
         <a
           class="underline"
           href={`${resolve('/auth/login')}?discord&returnTo=${encodeURIComponent(data.returnTo)}`}
           data-sveltekit-reload>Use Discord instead</a
         >
-        <!-- eslint-enable svelte/no-navigation-without-resolve -->
       </p>
     {/if}
     <!-- A full page load, so the header picks up the new session. -->

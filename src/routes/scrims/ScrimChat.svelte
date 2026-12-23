@@ -243,7 +243,6 @@
     >
   </form>
   {#if url}
-    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
     <a href={url} target="_blank" rel="noopener noreferrer">Open in Discord ↗</a>
   {/if}
 </dialog>

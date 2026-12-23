@@ -222,7 +222,6 @@
           {#if primary.riot_puuid}{@render linkedMark()}{/if}
         </div>
         {#if trackerUrl}
-          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
           <a href={trackerUrl} target="_blank" rel="noopener noreferrer" class="tracker-link">
             <ExternalLink size={12} />
             Tracker

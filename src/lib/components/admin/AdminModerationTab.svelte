@@ -145,7 +145,6 @@
               · {formatDate(report.created_at)}
             </span>
             {#if report.page_path}
-              <!-- eslint-disable svelte/no-navigation-without-resolve -->
               <a
                 href={report.page_path}
                 class="ml-auto text-xs font-semibold"
@@ -153,7 +152,6 @@
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 {report.page_path} →
               </a>
             {/if}
@@ -243,7 +241,6 @@
               >
               · {formatDate(flag.created_at)}
             </span>
-            <!-- eslint-disable svelte/no-navigation-without-resolve -->
             <a
               href={flagHref(flag)}
               class="ml-auto text-xs font-semibold"
@@ -251,7 +248,6 @@
               target="_blank"
               rel="noopener noreferrer"
             >
-              <!-- eslint-enable svelte/no-navigation-without-resolve -->
               {flag.entity_label} →
             </a>
           </div>
@@ -342,7 +338,6 @@
               · {formatDate(report.created_at)}
             </span>
             {#if href}
-              <!-- eslint-disable svelte/no-navigation-without-resolve -->
               <a
                 {href}
                 class="ml-auto text-xs font-semibold"
@@ -350,7 +345,6 @@
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 View in context →
               </a>
             {/if}

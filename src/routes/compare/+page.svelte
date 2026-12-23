@@ -74,7 +74,6 @@
     return kind === 'teams' ? resolve('/teams/[id]', { id }) : resolve('/players/[id]', { id })
   }
 
-  /* eslint-disable svelte/no-navigation-without-resolve -- hrefFor builds on resolve() */
   function pickBatch(batchId: string) {
     goto(
       hrefFor(
@@ -84,7 +83,6 @@
       { noScroll: true, keepFocus: true }
     )
   }
-  /* eslint-enable svelte/no-navigation-without-resolve */
 
   function initials(name: string): string {
     return name.trim().slice(0, 2).toUpperCase()
@@ -475,7 +473,6 @@
 <!-- A name that links to the player/team, with an × that shows on hover (always on touch screens). -->
 {#snippet removable(entity: CompareEntity)}
   <span class="ent">
-    <!-- eslint-disable svelte/no-navigation-without-resolve -- entityHref and hrefFor build on resolve() -->
     <a class="ent-link" href={entityHref(entity.id)} title={entity.subtitle ?? undefined}>
       {@render thumb(entity, 'sm')}
       <span class="ent-name">{entity.name}</span>
@@ -487,7 +484,6 @@
       title="Remove from comparison"
       aria-label={`Remove ${entity.name}`}><X class="h-3 w-3" /></a
     >
-    <!-- eslint-enable svelte/no-navigation-without-resolve -->
   </span>
 {/snippet}
 
@@ -528,7 +524,6 @@
       <div class="compare-head-row">
         <h1 class="compare-title">{kind === 'teams' ? 'Compare teams' : 'Compare players'}</h1>
         <nav class="kind-switch" aria-label="Compare players or teams">
-          <!-- eslint-disable svelte/no-navigation-without-resolve -- built on resolve() -->
           <a
             href={`${resolve('/compare')}?type=players`}
             class="kind-tab"
@@ -541,7 +536,6 @@
             class:kind-tab-active={kind === 'teams'}
             aria-current={kind === 'teams' ? 'page' : undefined}>Teams</a
           >
-          <!-- eslint-enable svelte/no-navigation-without-resolve -->
         </nav>
       </div>
       <p class="compare-sub">
@@ -568,7 +562,6 @@
               : 'See stats, finishes and titles side by side, plus how each pair fared against each other and as teammates.'}
           </p>
 
-          <!-- eslint-disable svelte/no-navigation-without-resolve -- hrefFor builds on resolve() -->
           {#if suggestions && suggestions.matchups.length > 0 && entities.length === 0}
             <div class="sugg">
               <h2 class="sugg-title">Try one</h2>
@@ -611,7 +604,6 @@
               </div>
             </div>
           {/if}
-          <!-- eslint-enable svelte/no-navigation-without-resolve -->
 
           <p class="empty-hint">
             Use <strong>+</strong> to add any {kind === 'teams' ? 'team' : 'player'} (up to

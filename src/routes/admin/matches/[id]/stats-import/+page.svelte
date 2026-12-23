@@ -49,7 +49,6 @@
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-3">
-          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() takes no query string -->
           <a href={`${resolve('/admin/matches-import')}?match=${match.id}`} class="admin-back-link">
             <Link2 size={14} /> Import from tracker links
           </a>

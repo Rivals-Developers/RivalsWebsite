@@ -247,7 +247,6 @@
                 editingTeamId = null
                 message = null
                 // The path is resolved; only the query string is appended.
-                // eslint-disable-next-line svelte/no-navigation-without-resolve
                 goto(`${resolve('/admin/standings')}?season=${encodeURIComponent(value)}`)
               }}
             />

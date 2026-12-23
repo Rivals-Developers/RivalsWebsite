@@ -89,7 +89,6 @@
   function choose(item: Item | undefined) {
     if (!item) return
     close()
-    // eslint-disable-next-line svelte/no-navigation-without-resolve -- href comes from resolve() above
     goto(item.href)
   }
 
@@ -142,7 +141,6 @@
   function openCompare() {
     if (!compareLink) return
     close()
-    // eslint-disable-next-line svelte/no-navigation-without-resolve -- compareLink builds on resolve()
     goto(compareLink)
   }
 
@@ -247,7 +245,6 @@
               <div class="search-group"><Users class="h-3.5 w-3.5" /> Teams</div>
             {/if}
             <div class="search-row" class:search-item-active={i === activeIndex}>
-              <!-- eslint-disable svelte/no-navigation-without-resolve -- href comes from resolve() above -->
               <a
                 href={item.href}
                 id={`search-${item.key}`}
@@ -310,7 +307,6 @@
                   </span>
                 {/if}
               </a>
-              <!-- eslint-enable svelte/no-navigation-without-resolve -->
               <button
                 type="button"
                 class="search-add"

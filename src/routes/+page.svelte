@@ -131,7 +131,6 @@
         <h2>Join the community</h2>
         <p>Scrims, signups, announcements, and match-day chatter all happen on Discord.</p>
       </div>
-      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
       <a
         href="https://discord.gg/JpTYg2662C"
         target="_blank"

@@ -423,14 +423,12 @@
           team={opponent(request).name}
         />{/key}{/if}
     {#if request.booked?.threadUrl}
-      <!-- eslint-disable svelte/no-navigation-without-resolve -->
       <a
         class="btn btn-sm"
         href={request.booked.threadUrl}
         target="_blank"
         rel="noopener noreferrer">Open Discord thread</a
       >
-      <!-- eslint-enable svelte/no-navigation-without-resolve -->
       <p class="muted">
         Booked vs {opponent(request).name}. Sort out the lobby in your private thread in #scrims.
       </p>

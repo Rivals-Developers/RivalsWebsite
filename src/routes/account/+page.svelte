@@ -103,7 +103,6 @@
             {submitting ? 'Checking with Riot…' : 'Save'}
           </button>
 
-          <!-- eslint-disable svelte/no-navigation-without-resolve -->
           <!-- returnTo is a server-validated same-site path -->
           <a
             href={data.returnTo ?? resolve(`/players/${data.profile.id}`)}
@@ -112,7 +111,6 @@
           >
             Skip for now
           </a>
-          <!-- eslint-enable svelte/no-navigation-without-resolve -->
         </form>
       </section>
     </div>

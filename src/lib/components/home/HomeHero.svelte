@@ -236,7 +236,6 @@
 
       <div class="hero-actions">
         {#if mode === 'live' && liveMatch && streamUrl}
-          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
           <a href={streamUrl} target="_blank" rel="noopener noreferrer" class="btn btn-primary">
             <Radio size={17} /> Watch live
           </a>
@@ -268,7 +267,6 @@
             Full schedule <ArrowRight size={16} />
           </a>
         {:else}
-          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
           <a
             href="https://discord.gg/JpTYg2662C"
             target="_blank"

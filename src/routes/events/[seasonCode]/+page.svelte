@@ -137,7 +137,6 @@
               {#each externalLinks as link (link.url)}
                 <!-- Off-site links (rulebook / signup / FAQ) live elsewhere for
                      non-rivals events, so open in a new tab. -->
-                <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
                 <a href={link.url} class="event-link" target="_blank" rel="noopener noreferrer">
                   {link.label}
                 </a>
@@ -299,7 +298,6 @@
                   <li>
                     Staff review it and set your rating. Ratings are released when the team
                     calculator opens, on the
-                    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() plus a hash -->
                     <a href={resolve('/signup') + '#approved-players'}>signup page</a>.
                   </li>
                   <li>
