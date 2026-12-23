@@ -71,7 +71,7 @@ describe('/matches/+page.svelte', () => {
     await expect.element(upcomingMeta).toHaveTextContent(/8:00/)
   })
 
-  it('lists the next match first on the All tab, then undated ones, then the latest result', async () => {
+  it('runs the All tab newest to oldest, with undated matches between upcoming and results', async () => {
     const team = (name: string) => ({ id: name, name, tag: null, logo_url: null })
     const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()
     const match = (name: string, status: string, scheduled_at: string | null) => ({
@@ -102,6 +102,6 @@ describe('/matches/+page.svelte', () => {
     const hrefs = [...document.querySelectorAll('a[href^="/matches/"]')].map((a) =>
       a.getAttribute('href')!.replace('/matches/', '')
     )
-    expect(hrefs).toEqual(['Next', 'Later', 'Undated', 'Newer', 'Older'])
+    expect(hrefs).toEqual(['Later', 'Next', 'Undated', 'Newer', 'Older'])
   })
 })
