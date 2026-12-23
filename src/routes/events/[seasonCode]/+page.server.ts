@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit'
 import { cardVersion, joinDescription, type PageMeta } from '$lib/meta'
 import { supabaseAdmin } from '$lib/supabase/admin'
+import { cacheForGuests } from '$lib/server/cache'
 import { getTeamLogoUrl } from '$lib/server/teams/logo'
 import {
   buildPickemSlots,
@@ -31,13 +32,12 @@ function firstRel<T>(value: T | T[] | null | undefined): T | null {
   return Array.isArray(value) ? (value[0] ?? null) : value
 }
 
-export const load = async ({
-  params,
-  locals,
-}: {
-  params: { seasonCode: string }
-  locals: App.Locals
-}) => {
+type LoadInput = { params: { seasonCode: string }; locals: App.Locals }
+
+export const load = (input: LoadInput) =>
+  cacheForGuests(input.locals.user, `event:${input.params.seasonCode}`, () => loadEvent(input))
+
+async function loadEvent({ params, locals }: LoadInput) {
   const isAdmin = locals.user?.role === 'admin'
 
   const { data: season, error: seasonError } = await supabaseAdmin

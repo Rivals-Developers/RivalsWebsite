@@ -28,26 +28,6 @@ const DISCORD_INTERACTIONS_PATH = '/api/discord/interactions'
 const WRITE_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE'])
 
 /**
- * Public GET routes safe to cache at the CDN/browser for a short window.
- * Anything user-specific or admin-only is deliberately absent.
- */
-const CACHEABLE_PAGES = [
-  '/leaderboard',
-  '/stats',
-  '/events',
-  '/hall-of-fame',
-  '/faq',
-  '/rulebook',
-  '/teams',
-  '/compare',
-  '/articles',
-]
-
-function isCacheablePage(pathname: string): boolean {
-  return CACHEABLE_PAGES.some((route) => pathname === route || pathname.startsWith(route + '/'))
-}
-
-/**
  * Identify the caller for rate limiting: the session subject when signed in,
  * otherwise the client address. Behind a proxy, `getClientAddress()` relies on
  * the adapter honoring X-Forwarded-For.
@@ -135,25 +115,9 @@ export const handle: Handle = async ({ event, resolve }) => {
     }
   }
 
-  // A page the CDN may share between readers renders in league time; any
-  // other page renders in the reader's own zone, as the browser will.
-  const sharedCache = event.request.method === 'GET' && !session && isCacheablePage(pathname)
-  const timeZone = requestTimeZone(event.cookies.get(TIME_ZONE_COOKIE), sharedCache)
-  const response = await withTimeZone(timeZone, () => resolve(event))
-
-  // Public, signed-out page reads can be served from cache briefly.
-  // Signed-in responses vary per user, so they stay uncacheable.
-  if (
-    event.request.method === 'GET' &&
-    !session &&
-    response.status === 200 &&
-    isCacheablePage(pathname)
-  ) {
-    response.headers.set(
-      'cache-control',
-      'public, max-age=0, s-maxage=60, stale-while-revalidate=300'
-    )
-  }
-
-  return response
+  // Pages carry no shared-cache header on purpose. Vercel's CDN ignores cookies,
+  // so a stored signed-out page would also reach signed-in visitors. Cache the
+  // data instead: `cacheForGuests` in src/lib/server/cache.ts.
+  const timeZone = requestTimeZone(event.cookies.get(TIME_ZONE_COOKIE))
+  return withTimeZone(timeZone, () => resolve(event))
 }

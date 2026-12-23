@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '$lib/supabase/admin'
+import { cacheForGuests } from '$lib/server/cache'
 import { getTeamLogoUrl } from '$lib/server/teams/logo'
 import { getSeasonLogoUrl } from '$lib/server/seasons/logo'
 import { normalizePickemSeeds } from '$lib/pickems'
@@ -13,7 +14,16 @@ function firstRel<T>(value: T | T[] | null | undefined): T | null {
   return Array.isArray(value) ? (value[0] ?? null) : value
 }
 
-export const load = async ({ locals }: { locals: App.Locals }) => {
+export const load = ({ locals }: { locals: App.Locals }) =>
+  cacheForGuests(
+    locals.user,
+    'events',
+    () => loadEvents(locals),
+    // A failed read gives an empty list, which must not outlast the outage.
+    (page) => page.seasons.length > 0
+  )
+
+async function loadEvents(locals: App.Locals) {
   const isAdmin = locals.user?.role === 'admin'
 
   const { data: seasons, error: seasonsError } = await supabaseAdmin

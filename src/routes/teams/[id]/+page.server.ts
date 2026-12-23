@@ -4,6 +4,7 @@ import { loadSearchIndex } from '$lib/server/search'
 import { isComputedBatch, pickStandingsBatch } from '$lib/server/leaderboard/batch'
 import { loadTeamRankHistory } from '$lib/server/leaderboard/history'
 import { supabaseAdmin } from '$lib/supabase/admin'
+import { cacheForGuests } from '$lib/server/cache'
 import { getTeamLogoUrl } from '$lib/server/teams/logo'
 import { getSeasonSeeds } from '$lib/server/seasons/seeds'
 import { isShortStint } from '$lib/server/matches/subs'
@@ -34,7 +35,12 @@ type MembershipRow = {
   metadata?: { hidden_from_history?: boolean } | null
 }
 
-export const load = async ({ params, locals }: { params: { id: string }; locals: App.Locals }) => {
+type LoadInput = { params: { id: string }; locals: App.Locals }
+
+export const load = (input: LoadInput) =>
+  cacheForGuests(input.locals.user, `team:${input.params.id}`, () => loadTeam(input))
+
+async function loadTeam({ params, locals }: LoadInput) {
   const teamId = params.id
   if (!UUID_RE.test(teamId)) throw error(404, 'Team not found')
 

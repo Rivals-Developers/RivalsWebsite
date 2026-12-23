@@ -24,12 +24,10 @@ export function readTimeZone(value: string | undefined): string | null {
 }
 
 /**
- * The zone a request renders in: the reader's own, unless the response is
- * shared from the CDN cache, where it has to be the same for everyone. League
- * time is the fallback, as most players are in North America.
+ * The zone a request renders in: the reader's own. League time is the fallback,
+ * as most players are in North America.
  */
-export function requestTimeZone(cookie: string | undefined, sharedCache: boolean): string {
-  if (sharedCache) return LEAGUE_TIME_ZONE
+export function requestTimeZone(cookie: string | undefined): string {
   return readTimeZone(cookie) ?? LEAGUE_TIME_ZONE
 }
 
