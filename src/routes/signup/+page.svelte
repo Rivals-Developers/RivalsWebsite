@@ -10,6 +10,7 @@
   import {
     capTagText,
     HIGH_SCORE_THRESHOLD,
+    type HighCapReason,
     MAX_IMMORTAL_PLAYERS,
     TEAM_MAX_HIGH_TOTAL,
   } from '$lib/team-balance'
@@ -94,7 +95,7 @@
   const capPublic = $derived(data.capPublic === true)
 
   /** The rating column's tag; before the cap is announced, only the Immortal-level limit shows. */
-  function rowTag(row: { immortalPeak: string | null; highReason: 'peak' | 'performance' | null }) {
+  function rowTag(row: { immortalPeak: string | null; highReason: HighCapReason | null }) {
     const tag = capTagText(row.immortalPeak, row.highReason)
     if (!tag || (!tag.high && !capPublic)) return null
     return tag
@@ -122,7 +123,7 @@
 {#snippet ratingCell(row: {
   score: number | null
   immortalPeak: string | null
-  highReason: 'peak' | 'performance' | null
+  highReason: HighCapReason | null
 })}
   {@const tag = rowTag(row)}
   {#if tag}<span class="su-tag" class:su-tag-high={tag.high}>{tag.text}</span>{/if}
@@ -471,12 +472,13 @@
                     <p class="su-high-key">
                       {#if capPublic}
                         <span class="su-tag su-tag-high">Highlighted</span> tags count toward the
-                        {TEAM_MAX_HIGH_TOTAL} Immortal-level limit: an Immortal 2+ peak or a performance
-                        score of {HIGH_SCORE_THRESHOLD} or more. Every Immortal peak also counts toward
-                        the {MAX_IMMORTAL_PLAYERS}-Immortal limit.
+                        {TEAM_MAX_HIGH_TOTAL} Immortal-level limit: an Immortal 2+ peak, a performance
+                        score of {HIGH_SCORE_THRESHOLD} or more, or an admin's decision. Every Immortal
+                        peak also counts toward the {MAX_IMMORTAL_PLAYERS}-Immortal limit.
                       {:else}
                         <span class="su-tag su-tag-high">Tagged</span> players count toward the Immortal-level
-                        limit: they peaked Immortal 2 or higher, or perform at Immortal level.
+                        limit: they peaked Immortal 2 or higher, perform at Immortal level, or were set
+                        to count by an admin.
                       {/if}
                     </p>
                   {/if}

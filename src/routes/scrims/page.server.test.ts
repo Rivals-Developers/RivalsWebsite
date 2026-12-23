@@ -620,7 +620,7 @@ describe('post: main write path', () => {
   })
 })
 
-describe('offer: a captain may offer a half-hour slot on someone else’s open request', () => {
+describe('offer: a captain may offer a 15-minute slot on someone else’s open request', () => {
   it('refuses to let a team offer on its own request, with no insert', async () => {
     const result = await outcome(() =>
       call(
@@ -637,13 +637,13 @@ describe('offer: a captain may offer a half-hour slot on someone else’s open r
     expect(writes()).toHaveLength(0)
   })
 
-  it('refuses a time that is not a half-hour slot inside the window', async () => {
+  it('refuses a time that is not a 15-minute slot inside the window', async () => {
     const result = await outcome(() =>
       call(
         'offer',
         {
           request_id: '00000000-0000-4000-8000-000000000001',
-          proposed_at: iso('14:15'),
+          proposed_at: iso('14:10'),
           block_count: '1',
         },
         'p-cap-b'

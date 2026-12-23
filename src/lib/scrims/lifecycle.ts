@@ -11,7 +11,7 @@ export type Refusal =
   | 'forbidden' // wrong team for this move
   | 'own-request'
   | 'same-team' // both sides play for the same league team
-  | 'unavailable' // not a half-hour slot inside the window
+  | 'unavailable' // not a 15-minute slot inside the window
 
 /** One row change the server must make; `from` guards against a concurrent change. */
 export type Effect =

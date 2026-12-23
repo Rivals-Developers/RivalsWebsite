@@ -2,14 +2,10 @@ import { error, json, type RequestHandler } from '@sveltejs/kit'
 import { supabaseAdmin } from '$lib/supabase/admin'
 import { uploadLogo } from '$lib/server/logo-upload'
 import { requireAdmin } from '$lib/server/auth/profile'
+import { listAdminTeams } from '$lib/server/admin/dashboard'
 import { logAdminAction } from '$lib/server/audit/admin-actions'
 import { inBackground, postTeamLogo } from '$lib/server/discord/announce'
 import { resolveTargetSeasonId } from '$lib/server/seasons/resolve'
-
-type RosterProfileRow = {
-  id: string
-  display_name: string | null
-}
 
 function normalizeOptional(value: unknown): string | null {
   if (typeof value !== 'string') return null
@@ -20,120 +16,10 @@ function normalizeOptional(value: unknown): string | null {
 export const GET: RequestHandler = async ({ locals, url }) => {
   await requireAdmin(locals.user)
 
-  const seasonId = url.searchParams.get('seasonId')
-
-  let query = supabaseAdmin
-    .from('teams')
-    .select(
-      `
-      id,
-      name,
-      tag,
-      logo_path,
-      metadata,
-      status,
-      season_id,
-      approval_status,
-      approval_notes,
-      created_at,
-      profiles!teams_submitted_by_profile_id_fkey (
-        id,
-        display_name
-      )
-    `
-    )
-    .in('approval_status', ['pending', 'approved'])
-
-  if (seasonId === '__none__') {
-    query = query.is('season_id', null)
-  } else if (seasonId) {
-    query = query.eq('season_id', seasonId)
-  }
-
-  const { data, error: fetchError } = await query.order('created_at', { ascending: false })
-
-  if (fetchError) {
-    throw error(500, 'Failed to load team moderation queue')
-  }
-
-  const teams = (data ?? []).map((team) => ({
-    ...team,
-    logo_url: team.logo_path
-      ? supabaseAdmin.storage.from('team-logos').getPublicUrl(team.logo_path).data.publicUrl
-      : null,
-  }))
-
-  const approvedTeamIds = teams
-    .filter((team) => team.approval_status === 'approved')
-    .map((team) => team.id)
-
-  const captainMap = new Map<string, { display_name: string | null }>()
-  const rosterMap = new Map<
-    string,
-    Array<{
-      profile_id: string
-      role: string
-      display_name: string | null
-    }>
-  >()
-  const rosterCountMap = new Map<string, number>()
-
-  if (approvedTeamIds.length > 0) {
-    const { data: rosterRows, error: rosterError } = await supabaseAdmin
-      .from('team_memberships')
-      .select('id, team_id, profile_id, player_name, role')
-      .in('team_id', approvedTeamIds)
-      .eq('is_active', true)
-      .is('left_at', null)
-
-    if (rosterError) throw error(500, 'Failed to load team rosters')
-
-    const profileIds = Array.from(
-      new Set((rosterRows ?? []).map((r) => r.profile_id).filter((id): id is string => Boolean(id)))
-    )
-
-    const profileById = new Map<string, RosterProfileRow>()
-    if (profileIds.length > 0) {
-      const { data: profileRows, error: profilesError } = await supabaseAdmin
-        .from('profiles')
-        .select('id, display_name')
-        .in('id', profileIds)
-
-      if (profilesError) throw error(500, 'Failed to load roster profiles')
-      for (const p of profileRows ?? []) profileById.set(p.id, p)
-    }
-
-    for (const row of rosterRows ?? []) {
-      rosterCountMap.set(row.team_id, (rosterCountMap.get(row.team_id) ?? 0) + 1)
-      const p = profileById.get(row.profile_id)
-      const entry = {
-        membership_id: row.id,
-        profile_id: row.profile_id,
-        player_name: (row as { player_name?: string | null }).player_name ?? null,
-        role: row.role,
-        display_name: p?.display_name ?? null,
-      }
-      const current = rosterMap.get(row.team_id) ?? []
-      current.push(entry)
-      rosterMap.set(row.team_id, current)
-      if (row.role === 'captain') {
-        captainMap.set(row.team_id, {
-          display_name: p?.display_name ?? null,
-        })
-      }
-    }
-  }
-
-  const decoratedTeams = teams.map((team) => ({
-    ...team,
-    captain_profile: captainMap.get(team.id) ?? null,
-    roster_count: rosterCountMap.get(team.id) ?? 0,
-    roster: rosterMap.get(team.id) ?? [],
-  }))
-
+  const teams = await listAdminTeams(url.searchParams.get('seasonId'))
   return json({
-    queue: decoratedTeams.filter((team) => team.approval_status === 'pending'),
-    approved: decoratedTeams.filter((team) => team.approval_status === 'approved'),
+    queue: teams.filter((team) => team.approval_status === 'pending'),
+    approved: teams.filter((team) => team.approval_status === 'approved'),
   })
 }
 

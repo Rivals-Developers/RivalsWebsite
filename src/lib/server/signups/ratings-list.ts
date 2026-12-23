@@ -63,9 +63,8 @@ async function loadApprovedRows(seasonId: string): Promise<SignupRatingRow[]> {
 export async function loadApprovedSignupRatings(seasonId: string): Promise<SignupRatingRow[]> {
   const { data, error } = await supabaseAdmin
     .from('player_signups')
-    .select(
-      'profile_id, discord_handle, current_rank, peak_rank, computed_value, manual_value_override, manual_adjustment'
-    )
+    // `*`, so a deploy that lands before the high_cap_override migration still loads.
+    .select('*')
     .eq('season_id', seasonId)
     .eq('status', 'approved')
   if (error) throw new Error(`player_signups lookup failed: ${error.message}`)
@@ -92,7 +91,8 @@ export async function loadApprovedSignupRatings(seasonId: string): Promise<Signu
           peakRank: signup.peak_rank,
           performance: scoring.performance.get(signup.profile_id) ?? null,
           scale: scoring.scale,
-        }).performanceScore
+        }).performanceScore,
+        signup.high_cap_override
       ),
     }
   })

@@ -317,8 +317,9 @@
                       > rating, including after a sub comes in.
                     </li>
                     <li>
-                      Players who peaked Immortal 2 or higher, or have a performance score of
-                      <b>{guide.cap.highThreshold} or more</b>, can total at most
+                      Players who peaked Immortal 2 or higher, have a performance score of
+                      <b>{guide.cap.highThreshold} or more</b>, or were set to count by an admin can
+                      total at most
                       <b>{guide.cap.maxHighTotal}</b>.
                     </li>
                     <li>

@@ -1,6 +1,7 @@
 <!--
   Captain's composer: pick maps (or Any map as a wildcard, an hour each) to size a scrim block,
-  hover the 7-day calendar to preview a ghost block, click to place it, then post.
+  hover the 7-day calendar to preview a ghost block, click to place it, then post. Calendar rows are
+  hours; the "Start at" minutes shift every row, so a block can start at :15, :30 or :45.
   Capacity is the 3-open cap, so the calendar stops you before the server would.
 -->
 <script lang="ts">
@@ -12,6 +13,7 @@
     CALENDAR_START_HOUR,
     CALENDAR_FOCUS_HOUR,
     MAX_BLOCK_MAPS,
+    START_MINUTES,
     calendarDays,
     centralTodayIso,
     clipToDayTrack,
@@ -53,6 +55,8 @@
 
   // How many maps to play (the block's hours) and which maps; no maps means any map.
   let hours = $state(1)
+  // Minutes past the hour the next block starts at.
+  let startMinute = $state<number>(0)
   // The map chips fold away to leave more room for the calendar.
   let mapsOpen = $state(true)
   let calScroll = $state<HTMLDivElement>()
@@ -101,7 +105,7 @@
     hovered && canPlaceMore
       ? resolveGhostPlacement({
           dayIso: hovered.dayIso,
-          hoveredHour: hovered.hour,
+          hoveredHour: hovered.hour + startMinute / 60,
           duration: hours,
           now,
           placed: taken,
@@ -172,12 +176,13 @@
     hours = Math.min(MAX_BLOCK_MAPS, Math.max(1, n))
   }
 
+  /** `hour`: the calendar row; the block starts `startMinute` past it. */
   function placeAt(dayIso: string, hour: number) {
     error = ''
     if (!canPlaceMore) return
     const target = resolveGhostPlacement({
       dayIso,
-      hoveredHour: hour,
+      hoveredHour: hour + startMinute / 60,
       duration: hours,
       now,
       placed: taken,
@@ -203,17 +208,17 @@
   }
 
   function isCellPast(dayIso: string, hour: number): boolean {
-    const dt = slotDate(dayIso, hour)
+    const dt = slotDate(dayIso, hour + startMinute / 60)
     return !dt || dt <= clockNow
   }
 
   function cellAriaLabel(dayFull: string, dayIso: string, hour: number): string {
-    const timeLabel = formatHourShort(hour)
+    const timeLabel = formatHourShort(hour + startMinute / 60)
     if (isCellPast(dayIso, hour)) return `${dayFull} ${timeLabel} CT (past)`
     if (!canPlaceMore) return `${dayFull} ${timeLabel} CT — request limit reached`
     const target = resolveGhostPlacement({
       dayIso,
-      hoveredHour: hour,
+      hoveredHour: hour + startMinute / 60,
       duration: hours,
       now,
       placed: taken,
@@ -363,6 +368,17 @@
             disabled={hours >= MAX_BLOCK_MAPS}
             onclick={() => setHours(hours + 1)}><Plus size={14} aria-hidden="true" /></button
           >
+        </div>
+        <div class="stepper" role="group" aria-label="Start minutes past the hour">
+          <span class="minutes-label">Start at</span>
+          {#each START_MINUTES as m (m)}
+            <button
+              type="button"
+              class="step minute num"
+              aria-pressed={startMinute === m}
+              onclick={() => (startMinute = m)}>:{String(m).padStart(2, '0')}</button
+            >
+          {/each}
         </div>
         {#if picked.length}
           <div class="tray-pills">
@@ -837,6 +853,25 @@
   }
   .step:hover:not(:disabled) {
     background: var(--scrim-surface-raised);
+  }
+  .minutes-label {
+    padding-left: 6px;
+    font-size: 13px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .step.minute {
+    width: 34px;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+  .step.minute[aria-pressed='true'] {
+    background: var(--pick-bg);
+    color: #fff;
+  }
+  .step:focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: 1px;
   }
   .step:disabled {
     opacity: 0.35;

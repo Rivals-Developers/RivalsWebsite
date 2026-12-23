@@ -12,6 +12,7 @@
     endsSoon,
     fmtLocalWindow,
     fmtStanding,
+    fmtHour,
     fmtTime,
     fmtDay,
     artFor,
@@ -62,6 +63,10 @@
   let noteInput = $state<HTMLInputElement>()
 
   const slot = $derived(starts.find((d) => +d === pickedMs) ?? fitsFrom ?? starts[0] ?? null)
+  // Starts are 15 minutes apart, so a long window has dozens: pick the hour, then the minutes.
+  const hourOf = (d: Date) => Math.floor(+d / 3_600_000)
+  const startHours = $derived(starts.filter((d, i) => !i || hourOf(d) !== hourOf(starts[i - 1])))
+  const hourStarts = $derived(slot ? starts.filter((d) => hourOf(d) === hourOf(slot)) : [])
   let selectedBlocks = $state<number>()
   const maxBlocks = $derived(slot ? availableBlocks(r, slot) : 0)
   const blocks = $derived(Math.min(selectedBlocks ?? maxBlocks, maxBlocks))
@@ -90,6 +95,11 @@
     selectedBlocks = undefined
     pickedMs = +d
     if (composing) saveDraft()
+  }
+  /** Move to another hour, keeping the minutes when that hour still has them. */
+  function pickHour(first: Date) {
+    const inHour = starts.filter((d) => hourOf(d) === hourOf(first))
+    pick(inHour.find((d) => d.getUTCMinutes() === slot?.getUTCMinutes()) ?? first)
   }
   function saveDraft() {
     if (!board || !slot) return
@@ -194,10 +204,23 @@
     <div class="picker">
       {#if starts.length > 1 || maxBlocks > 1}
         <strong>Choose your time (CT)</strong>
+        <div class="choices" role="group" aria-label="Start hour for {r.team.name}">
+          <span>Start hour</span>
+          <div class="chips">
+            {#each startHours as d (hourOf(d))}
+              <button
+                type="button"
+                class="chip"
+                aria-pressed={hourOf(d) === hourOf(slot)}
+                onclick={() => pickHour(d)}>{fmtHour(d)}</button
+              >
+            {/each}
+          </div>
+        </div>
         <div class="choices" role="group" aria-label="Start time for {r.team.name}">
           <span>Start time</span>
           <div class="chips">
-            {#each starts as d (+d)}
+            {#each hourStarts as d (+d)}
               <button type="button" class="chip" aria-pressed={+d === +slot} onclick={() => pick(d)}
                 >{fmtTime(d)}</button
               >

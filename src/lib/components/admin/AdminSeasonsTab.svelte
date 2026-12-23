@@ -81,6 +81,8 @@
     leaderboardBatches?: Array<{ id: string; label: string }>
     /** Every Valorant map + art, for the per-season map-pool picker. */
     valorantMaps?: Array<{ displayName: string; listViewIcon: string }>
+    /** True until the map list and other picker options arrive. */
+    optionsLoading?: boolean
     /** The live ranked rotation, to flag custom-pool maps outside it; null when unknown. */
     rankedRotation?: string[] | null
     createSeasonCode: string
@@ -116,6 +118,7 @@
     players = [],
     leaderboardBatches = [],
     valorantMaps = [],
+    optionsLoading = false,
     rankedRotation = null,
     createSeasonCode,
     createSeasonName,
@@ -885,7 +888,9 @@
                       {/if}
                     {:else if valorantMaps.length === 0}
                       <div class="text-xs" style="color: rgba(255,255,255,0.5);">
-                        Map art is unavailable right now — reload to try again.
+                        {optionsLoading
+                          ? 'Loading maps…'
+                          : 'Map art is unavailable right now — reload to try again.'}
                       </div>
                     {:else}
                       <div class="mb-2 text-xs" style="color: rgba(255,255,255,0.56);">

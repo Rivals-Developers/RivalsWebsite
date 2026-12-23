@@ -33,6 +33,7 @@
     X,
   } from 'lucide-svelte'
   import PageContainer from '$lib/components/PageContainer.svelte'
+  import CustomSelect from '$lib/components/CustomSelect.svelte'
   import ContentBody from '$lib/components/content/ContentBody.svelte'
   import { CONTENT_COLOR_VALUES, CONTENT_COLORS, FORMAT_HELP } from '$lib/content/format'
   import {
@@ -76,6 +77,8 @@
     body: string
     coverImagePath: string | null
     pinned: boolean
+    /** Blank when the author's profile was deleted. */
+    authorId: string
   }
 
   function draftFrom(article: Article | null): Draft {
@@ -86,8 +89,11 @@
       body: article?.body ?? '',
       coverImagePath: article?.coverImagePath ?? null,
       pinned: article?.pinned ?? false,
+      authorId: article ? (article.author?.id ?? '') : data.viewerProfileId,
     }
   }
+
+  const authorOptions = $derived(data.authors.map((a) => ({ value: a.id, label: a.name })))
 
   const snapshot = (value: unknown) => JSON.stringify(value)
 
@@ -412,6 +418,7 @@
           article: $state.snapshot(draft),
           status: nextStatus,
           pinned: data.isAdmin ? draft.pinned : undefined,
+          authorProfileId: data.isAdmin ? draft.authorId || undefined : undefined,
           expectedUpdatedAt: updatedAt,
         }),
       })
@@ -624,6 +631,16 @@
           {/if}
         </label>
         {#if data.isAdmin}
+          <div class="space-y-1" role="group" aria-labelledby="article-author-label">
+            <span class="admin-label" id="article-author-label">Author</span>
+            <CustomSelect
+              options={authorOptions}
+              bind:value={draft.authorId}
+              placeholder="Choose an author"
+              searchable
+            />
+            <span class="admin-hint">The name shown on the article and in the Discord post.</span>
+          </div>
           <label class="ed-check">
             <input type="checkbox" bind:checked={draft.pinned} />
             Pin to the top of Articles and the home-page sidebar

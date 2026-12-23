@@ -38,7 +38,16 @@ export type GhostPlacement = {
   blocked: boolean
 }
 
+/** Minutes past the hour a block can start at. */
+export const START_MINUTES = [0, 15, 30, 45] as const
+
 const p2 = (n: number) => String(n).padStart(2, '0')
+
+/** A calendar hour (`6..30`, part hours allowed) as a 24-hour clock time. */
+function clockParts(hour: number): { h: number; min: number } {
+  const total = Math.round(hour * 60)
+  return { h: ((Math.floor(total / 60) % 24) + 24) % 24, min: ((total % 60) + 60) % 60 }
+}
 
 /** Shift an ISO calendar date (`YYYY-MM-DD`) by `delta` days without local-timezone drift. */
 export function addDaysIso(dayIso: string, delta: number): string {
@@ -54,18 +63,19 @@ export function centralTodayIso(now: Date): string {
 }
 
 /**
- * The Central-time instant for `dayIso` at `hour`:00, supporting `hour >= 24` as the
- * next calendar day (so 24 = midnight 12 AM, 25 = 1 AM).
+ * The Central-time instant for `dayIso` at `hour`, supporting `hour >= 24` as the next calendar
+ * day (so 24 = midnight 12 AM, 25 = 1 AM) and part hours (19.25 = 7:15 PM).
  */
 export function slotDate(dayIso: string, hour: number): Date | null {
   const dayOffset = Math.floor(hour / 24)
-  const clockHour = ((hour % 24) + 24) % 24
+  const { h: clockHour, min } = clockParts(hour)
   const targetDay = dayOffset ? addDaysIso(dayIso, dayOffset) : dayIso
   // On fall-back night an hour happens twice, and parseCentralDateTime refuses it. A calendar
   // column still needs that instant (its end), so take the one centralToUtc gives.
   const [y, m, d] = targetDay.split('-').map(Number) as [number, number, number]
   return (
-    parseCentralDateTime(`${targetDay}T${p2(clockHour)}:00`) ?? centralToUtc(y, m, d, clockHour, 0)
+    parseCentralDateTime(`${targetDay}T${p2(clockHour)}:${p2(min)}`) ??
+    centralToUtc(y, m, d, clockHour, min)
   )
 }
 
@@ -80,26 +90,24 @@ export function calendarDays(now: Date, count = 7): string[] {
   return Array.from({ length: count }, (_, i) => addDaysIso(startDay, i))
 }
 
-/** Format an integer hour (`6..30`) as a short Central label ("3 PM", "12 AM", "1 AM"). */
-export function formatHourShort(hour: number): string {
-  const h = ((hour % 24) + 24) % 24
-  if (h === 0) return '12 AM'
-  if (h === 12) return '12 PM'
-  return h < 12 ? `${h} AM` : `${h - 12} PM`
+function clockLabel(hour: number): { num: string; period: 'AM' | 'PM' } {
+  const { h, min } = clockParts(hour)
+  return { num: `${h % 12 || 12}${min ? `:${p2(min)}` : ''}`, period: h < 12 ? 'AM' : 'PM' }
 }
 
-/** Format a compact range like "7–9 PM" or "11 PM–1 AM". */
+/** Format a calendar hour (`6..30`) as a short Central label ("3 PM", "12 AM", "7:15 PM"). */
+export function formatHourShort(hour: number): string {
+  const { num, period } = clockLabel(hour)
+  return `${num} ${period}`
+}
+
+/** Format a compact range like "7–9 PM", "7:15–9:15 PM" or "11 PM–1 AM". */
 export function formatHourRange(startHour: number, duration: number): string {
-  const endHour = startHour + duration
-  const s = ((startHour % 24) + 24) % 24
-  const e = ((endHour % 24) + 24) % 24
-  const sPeriod = s < 12 ? 'AM' : 'PM'
-  const ePeriod = e < 12 ? 'AM' : 'PM'
-  const sNum = s % 12 || 12
-  const eNum = e % 12 || 12
-  return sPeriod === ePeriod
-    ? `${sNum}–${eNum} ${ePeriod}`
-    : `${sNum} ${sPeriod}–${eNum} ${ePeriod}`
+  const s = clockLabel(startHour)
+  const e = clockLabel(startHour + duration)
+  return s.period === e.period
+    ? `${s.num}–${e.num} ${e.period}`
+    : `${s.num} ${s.period}–${e.num} ${e.period}`
 }
 
 /**

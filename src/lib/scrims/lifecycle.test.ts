@@ -202,14 +202,15 @@ describe('cancel', () => {
 
 describe('checkOffer', () => {
   const r = request()
-  it('allows a half-hour slot inside the window', () => {
+  it('allows a 15-minute slot inside the window', () => {
     expect(checkOffer(r, 'rival', T('19:30'), now, 1)).toBeNull()
+    expect(checkOffer(r, 'rival', T('19:15'), now, 1)).toBeNull()
   })
   it.each([
     ['my own request', 'poster', '19:30', 'own-request'],
     ['a past time', 'rival', '17:30', 'elapsed'],
     ['the end of the window', 'rival', '22:00', 'unavailable'],
-    ['an off-slot time', 'rival', '19:15', 'unavailable'],
+    ['an off-slot time', 'rival', '19:10', 'unavailable'],
     ['an hour that runs past the window', 'rival', '21:30', 'unavailable'],
   ] as const)('refuses %s', (_, actor, at, why) => {
     expect(checkOffer(r, actor, T(at), now, 1)).toBe(why)

@@ -923,7 +923,7 @@ export type RatingsListRow = {
 
 /** Marks a player who counts toward the team's Immortal-level limit. */
 export const HIGH_CAP_MARK = '◆'
-const HIGH_CAP_KEY = `${HIGH_CAP_MARK} counts toward the Immortal-level limit (Immortal 2+ peak or Immortal-level performance)`
+const HIGH_CAP_KEY = `${HIGH_CAP_MARK} counts toward the Immortal-level limit (Immortal 2+ peak, Immortal-level performance or an admin decision)`
 
 /** One line of the ratings list: `12. Name#TAG — 1234`, with `◆` if they count toward the limit. */
 export function ratingsListLine(row: RatingsListRow, place: number): string {

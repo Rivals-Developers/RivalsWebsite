@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Shield, Swords } from 'lucide-svelte'
   import type { VetoSnapshot, vetoView } from '$lib/matches/veto'
   import { SIDE_LABEL, teamAbbreviation, type VetoTeam } from './vetoPresentation'
 
@@ -140,11 +139,6 @@
               <small class="scouting-map-result scouting-map-side">
                 <span class="vp-sr">{sidePicker.name} starts on</span>
                 <span class="scouting-side-label">
-                  {#if startingSide.side === 'Attacker'}
-                    <Swords size={12} aria-hidden="true" />
-                  {:else}
-                    <Shield size={12} aria-hidden="true" />
-                  {/if}
                   {SIDE_LABEL[startingSide.side]}
                 </span>
                 <span aria-hidden="true"
@@ -281,9 +275,6 @@
     font-weight: 700;
   }
   .scouting-side-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.1875rem;
     white-space: nowrap;
   }
   .scouting-result-art,

@@ -6,6 +6,7 @@ import {
   loadSiteContent,
   saveSiteContent,
 } from '$lib/server/content/site-content'
+import { invalidateNavVisibility } from '$lib/server/nav-visibility'
 import { announceSiteContentChanges } from '$lib/server/discord/announce'
 import { isSiteContentKey, normalizeSiteContent, validateSiteContent } from '$lib/content/documents'
 
@@ -39,6 +40,8 @@ export const PUT: RequestHandler = async ({ locals, request }) => {
       admin.id,
       expectedUpdatedAt
     )
+    // Publishing or hiding the page changes the header.
+    invalidateNavVisibility()
     announceSiteContentChanges(key, previous, saved.document)
     return json({ success: true, ...saved })
   } catch (err) {

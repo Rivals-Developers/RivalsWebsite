@@ -23,7 +23,7 @@ export const HIGH_SCORE_THRESHOLD = 21
 
 /**
  * Highest combined signup score of the counted players on the field (see
- * `countsTowardHighCap`). Two always fit; it decides who can field three
+ * `highCapReason`). Two always fit; it decides who can field three
  * counted players, and four never fit. At 63 three of the cheaper counted
  * players can start together (cheapest Season 5 triple 60.79), but no triple
  * fits once one of them peaked Immortal 3 or Radiant (cheapest 63.22). Re-check
@@ -32,7 +32,7 @@ export const HIGH_SCORE_THRESHOLD = 21
 export const TEAM_MAX_HIGH_TOTAL = 63
 
 /** Why a player counts toward `TEAM_MAX_HIGH_TOTAL`. */
-export type HighCapReason = 'peak' | 'performance'
+export type HighCapReason = 'peak' | 'performance' | 'manual'
 
 /** Most players who peaked Immortal 1 or higher a team may have on the field at once. */
 export const MAX_IMMORTAL_PLAYERS = 3
@@ -46,11 +46,17 @@ export function isImmortalPeak(peakRank: string | null | undefined): boolean {
  * Why a player counts toward `TEAM_MAX_HIGH_TOTAL`, or null when they don't:
  * 'peak' for peaking Immortal 2 or higher since V26 Act 1, 'performance' for a
  * performance score of `HIGH_SCORE_THRESHOLD` or more without that peak.
+ *
+ * An admin's `override` wins: false never counts, and true always does, as
+ * 'manual' when neither rule already applies. It does not touch the separate
+ * `MAX_IMMORTAL_PLAYERS` limit, which goes by peak alone.
  */
 export function highCapReason(
   peakRank: string | null | undefined,
-  performanceScore: number | null | undefined
+  performanceScore: number | null | undefined,
+  override?: boolean | null
 ): HighCapReason | null {
+  if (override === false) return null
   if (isImmortalPeak(peakRank) && peakRank !== 'Immortal 1') return 'peak'
   // 21 and over, compared in hundredths like the stored scores.
   if (
@@ -59,15 +65,7 @@ export function highCapReason(
   ) {
     return 'performance'
   }
-  return null
-}
-
-/** Whether a player counts toward `TEAM_MAX_HIGH_TOTAL` (see `highCapReason`). */
-export function countsTowardHighCap(
-  peakRank: string | null | undefined,
-  performanceScore: number | null | undefined
-): boolean {
-  return highCapReason(peakRank, performanceScore) !== null
+  return override ? 'manual' : null
 }
 
 export const MIN_TEAM_PLAYERS = 5
@@ -139,6 +137,9 @@ export function capTagText(
       text: peak ? `${peak} peak · ${HIGH_SCORE_THRESHOLD}+` : `${HIGH_SCORE_THRESHOLD}+ perf`,
       high: true,
     }
+  }
+  if (highReason === 'manual') {
+    return { text: peak ? `${peak} peak · Imm-level` : 'Imm-level', high: true }
   }
   return peak ? { text: `${peak} peak`, high: false } : null
 }

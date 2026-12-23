@@ -82,9 +82,10 @@ export const SCRIM_THREAD_WINDOW_MS = 6 * 3_600_000
 export const blockEnd = (start: Date, count: number) => new Date(+start + count * 3_600_000)
 export const availableBlocks = (r: ScrimRequest, start: Date) =>
   Math.min(r.map_count, Math.floor((+r.window_end - +start) / 3_600_000))
-const SLOT_MS = 1_800_000
+/** Offer starts fall every 15 minutes. scrim_edit_request (SQL) checks the same step. */
+export const SLOT_MS = 900_000
 
-/** Upcoming half-hour slots inside a window, measured from its original start. */
+/** Upcoming 15-minute slots inside a window, measured from its original start. */
 export function slots(r: ScrimRequest, after: Date) {
   const start = +r.window_start
   const elapsed = Math.max(0, Math.floor((+after - start) / SLOT_MS) + 1)

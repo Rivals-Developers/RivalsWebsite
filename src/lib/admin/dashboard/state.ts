@@ -2,15 +2,16 @@ import type { AdminMatch, BestOfValue, MatchEditState, MatchStreamFormState } fr
 import { fromDatetimeLocal, teamName } from '../match-ui'
 
 type DashboardData = {
-  users: unknown[]
+  /** Null when the refresh skipped them. */
+  users: unknown[] | null
   seasons: unknown[]
   approved: unknown[]
   /** Approved teams across every season, for the Seasons tab's pickers. */
   seasonTeams: unknown[]
   matches: AdminMatch[]
-  /** Matches across every season, for the Seasons tab's pick'em links. */
-  seasonMatches: unknown[]
 }
+
+type RefreshScope = { seasonId?: string | null; includeUsers?: boolean }
 
 type FetchAdapter = {
   json<T>(
@@ -31,7 +32,7 @@ type FetchAdapter = {
       includeHttpStatusInError?: boolean
     }
   ): Promise<T>
-  fetchDashboardData(options?: { seasonId?: string | null }): Promise<DashboardData>
+  fetchDashboardData(options?: RefreshScope): Promise<DashboardData>
 }
 
 export type DashboardStatusSink = {
@@ -42,12 +43,13 @@ export type DashboardStatusSink = {
 }
 
 export function createAdminDashboardState({ fetchAdapter }: { fetchAdapter: FetchAdapter }) {
-  async function refresh(sink: DashboardStatusSink & { seasonId?: string | null }) {
+  async function refresh(sink: DashboardStatusSink & RefreshScope) {
     sink.setLoading(true)
     sink.setError(null)
     sink.setSuccess(null)
     try {
-      sink.replaceData(await fetchAdapter.fetchDashboardData({ seasonId: sink.seasonId }))
+      const { seasonId, includeUsers } = sink
+      sink.replaceData(await fetchAdapter.fetchDashboardData({ seasonId, includeUsers }))
     } catch (err) {
       sink.setError(err instanceof Error ? err.message : 'Failed to refresh data')
     } finally {
@@ -56,7 +58,7 @@ export function createAdminDashboardState({ fetchAdapter }: { fetchAdapter: Fetc
   }
 
   return {
-    async refresh(sink: DashboardStatusSink & { seasonId?: string | null }) {
+    async refresh(sink: DashboardStatusSink & RefreshScope) {
       await refresh(sink)
     },
 

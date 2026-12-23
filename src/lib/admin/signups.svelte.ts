@@ -475,6 +475,30 @@ export class SignupsAdmin {
     }
   }
 
+  /** Set whether a player counts toward the Immortal-level limit; `null` goes by the rule. */
+  setSignupHighCap = async (signupId: string, override: boolean | null) => {
+    this.processingSignupId = signupId
+    this.ui.error = null
+    this.ui.success = null
+    try {
+      await adminJsonRequest('/api/admin/signups', {
+        method: 'PATCH',
+        body: { id: signupId, highCapOverride: override },
+        fallbackMessage: 'Failed to update the Immortal-level limit',
+      })
+      this.ui.success =
+        override === null
+          ? 'Immortal-level limit back to automatic.'
+          : `Player now ${override ? 'counts' : 'does not count'} toward the Immortal-level limit.`
+      await this.loadSignups()
+    } catch (err) {
+      this.ui.error =
+        err instanceof Error ? err.message : 'Failed to update the Immortal-level limit'
+    } finally {
+      this.processingSignupId = null
+    }
+  }
+
   deleteSignup = async (signupId: string, name: string) => {
     if (!window.confirm(`Delete the signup for ${name}?`)) return
 

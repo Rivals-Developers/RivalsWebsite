@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  * saveArticle and deleteArticle (eq filters, select, update, insert, delete).
  */
 type Row = Record<string, unknown>
-const db = vi.hoisted(() => ({ articles: [] as Row[], clock: 0 }))
+const db = vi.hoisted(() => ({ articles: [] as Row[], profiles: [] as Row[], clock: 0 }))
 
 vi.mock('$lib/supabase/admin', () => {
   function from(table: string) {
@@ -14,6 +14,10 @@ vi.mock('$lib/supabase/admin', () => {
     let payload: Row = {}
 
     const run = async (single: boolean) => {
+      if (table === 'profiles') {
+        const found = db.profiles.filter((row) => filters.every(([c, v]) => row[c] === v))
+        return { data: single ? (found[0] ?? null) : found, error: null }
+      }
       if (table !== 'articles') return { data: single ? null : [], error: null }
       const matches = db.articles.filter((row) => filters.every(([c, v]) => row[c] === v))
       if (op === 'insert') {
@@ -30,7 +34,10 @@ vi.mock('$lib/supabase/admin', () => {
         return { data: row, error: null }
       }
       if (op === 'update') {
-        for (const row of matches) Object.assign(row, payload, { updated_at: `t${++db.clock}` })
+        for (const row of matches) {
+          Object.assign(row, payload, { updated_at: `t${++db.clock}` })
+          row.author = { id: row.author_profile_id, display_name: 'Author' }
+        }
         return { data: single ? (matches[0] ?? null) : matches, error: null }
       }
       if (op === 'delete') {
@@ -75,6 +82,7 @@ import { ArticleConflictError, canEditArticle, deleteArticle, saveArticle } from
 const WRITER = { id: 'writer-1', role: 'writer' }
 const OTHER_WRITER = { id: 'writer-2', role: 'writer' }
 const ADMIN = { id: 'admin-1', role: 'admin' }
+const GUEST = '00000000-0000-4000-8000-000000000001'
 
 async function status(promise: Promise<unknown>): Promise<number | string> {
   try {
@@ -88,6 +96,7 @@ async function status(promise: Promise<unknown>): Promise<number | string> {
 
 beforeEach(() => {
   db.articles = []
+  db.profiles = [{ id: GUEST }]
   db.clock = 0
 })
 
@@ -196,6 +205,58 @@ describe('saveArticle', () => {
       }
     )
     expect(pinned.pinned).toBe(true)
+  })
+
+  it('lets an admin credit someone else, on create and later', async () => {
+    const created = await saveArticle(
+      ADMIN,
+      null,
+      { title: 'A' },
+      { authorProfileId: GUEST, expectedUpdatedAt: null }
+    )
+    expect(created.author?.id).toBe(GUEST)
+
+    const own = await saveArticle(ADMIN, null, { title: 'B' }, { expectedUpdatedAt: null })
+    expect(own.author?.id).toBe(ADMIN.id)
+    const changed = await saveArticle(
+      ADMIN,
+      own.id,
+      { title: 'B' },
+      { authorProfileId: GUEST, expectedUpdatedAt: own.updatedAt }
+    )
+    expect(changed.author?.id).toBe(GUEST)
+  })
+
+  it('keeps the author when an admin saves without choosing one', async () => {
+    const draft = await saveArticle(WRITER, null, { title: 'A' }, { expectedUpdatedAt: null })
+    const edited = await saveArticle(
+      ADMIN,
+      draft.id,
+      { title: 'B' },
+      { status: 'published', expectedUpdatedAt: draft.updatedAt }
+    )
+    expect(edited.author?.id).toBe(WRITER.id)
+  })
+
+  it('ignores an author chosen by a writer', async () => {
+    const draft = await saveArticle(
+      WRITER,
+      null,
+      { title: 'A' },
+      { authorProfileId: GUEST, expectedUpdatedAt: null }
+    )
+    expect(draft.author?.id).toBe(WRITER.id)
+  })
+
+  it('refuses an author who does not exist', async () => {
+    for (const authorProfileId of ['nope', '00000000-0000-4000-8000-000000000099']) {
+      expect(
+        await status(
+          saveArticle(ADMIN, null, { title: 'A' }, { authorProfileId, expectedUpdatedAt: null })
+        )
+      ).toBe(400)
+    }
+    expect(db.articles).toHaveLength(0)
   })
 
   it('needs a title', async () => {

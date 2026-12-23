@@ -108,14 +108,18 @@ export async function adminFormRequest<T>(
   return payload as T
 }
 
-export async function fetchAdminDashboardData(options?: { seasonId?: string | null }): Promise<{
-  users: AdminUser[]
+export async function fetchAdminDashboardData(options?: {
+  seasonId?: string | null
+  /** False skips the user list, for when no tab that needs it has been opened. */
+  includeUsers?: boolean
+}): Promise<{
+  /** Null when skipped. */
+  users: AdminUser[] | null
   seasons: AdminSeason[]
   queue: TeamQueueEntry[]
   approved: TeamQueueEntry[]
   seasonTeams: TeamQueueEntry[]
   matches: AdminMatch[]
-  seasonMatches: AdminMatch[]
 }> {
   const matchesUrl = options?.seasonId
     ? `/api/admin/matches?seasonId=${encodeURIComponent(options.seasonId)}`
@@ -134,18 +138,13 @@ export async function fetchAdminDashboardData(options?: { seasonId?: string | nu
       })
     : null
 
-  // Same story for the playoff pick'em match links.
-  const allMatchesRequest = options?.seasonId
-    ? adminJsonRequest<DashboardMatchesResult>('/api/admin/matches', {
-        fallbackMessage: 'Failed to fetch matches',
-      })
-    : null
-
-  const [usersResult, seasonsResult, teamsResult, matchesResult, allTeamsResult, allMatchesResult] =
+  const [usersResult, seasonsResult, teamsResult, matchesResult, allTeamsResult] =
     await Promise.all([
-      adminJsonRequest<DashboardUsersResult>('/api/admin/users', {
-        fallbackMessage: 'Failed to fetch users',
-      }),
+      options?.includeUsers === false
+        ? null
+        : adminJsonRequest<DashboardUsersResult>('/api/admin/users', {
+            fallbackMessage: 'Failed to fetch users',
+          }),
       adminJsonRequest<DashboardSeasonsResult>('/api/admin/seasons', {
         fallbackMessage: 'Failed to fetch seasons',
       }),
@@ -156,17 +155,15 @@ export async function fetchAdminDashboardData(options?: { seasonId?: string | nu
         fallbackMessage: 'Failed to fetch matches',
       }),
       allTeamsRequest,
-      allMatchesRequest,
     ])
 
   return {
-    users: usersResult.users,
+    users: usersResult?.users ?? null,
     seasons: seasonsResult.seasons,
     queue: teamsResult.queue,
     approved: teamsResult.approved,
     seasonTeams: (allTeamsResult ?? teamsResult).approved,
     matches: matchesResult.matches,
-    seasonMatches: (allMatchesResult ?? matchesResult).matches,
   }
 }
 

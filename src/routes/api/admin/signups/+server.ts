@@ -22,25 +22,8 @@ import { withSignupRiotIds } from '$lib/server/signups/riot-ids'
 import { inBackground } from '$lib/server/discord/announce'
 import { syncRatingsList } from '$lib/server/discord/ratings'
 
-const SELECT_COLUMNS = `
-  id,
-  profile_id,
-  season_id,
-  discord_handle,
-  tracker_links,
-  current_rank,
-  peak_rank,
-  computed_value,
-  manual_value_override,
-  manual_adjustment,
-  v26_comp_games,
-  v26_comp_games_account,
-  status,
-  admin_notes,
-  alt_check,
-  created_at,
-  updated_at
-`
+// Every column, so a deploy that lands before the high_cap_override migration still loads.
+const SELECT_COLUMNS = '*'
 
 export const GET: RequestHandler = async ({ locals, url }) => {
   await requireAdmin(locals.user)
@@ -179,6 +162,13 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
   if (body.manualValueOverride !== undefined) {
     updates.manual_value_override =
       body.manualValueOverride === null ? null : parseScore(body.manualValueOverride)
+  }
+  // Whether they count toward the Immortal-level limit; null goes by the rule.
+  if (body.highCapOverride !== undefined) {
+    if (body.highCapOverride !== null && typeof body.highCapOverride !== 'boolean') {
+      throw error(400, 'highCapOverride must be true, false, or null')
+    }
+    updates.high_cap_override = body.highCapOverride
   }
   if (body.adminNotes !== undefined) {
     updates.admin_notes = normalizeOptional(body.adminNotes)

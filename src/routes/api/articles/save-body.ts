@@ -8,6 +8,7 @@ export function parseSaveBody(body: Record<string, unknown>) {
     article: body.article,
     status,
     pinned: typeof body.pinned === 'boolean' ? body.pinned : undefined,
+    authorProfileId: typeof body.authorProfileId === 'string' ? body.authorProfileId : undefined,
     expectedUpdatedAt: typeof body.expectedUpdatedAt === 'string' ? body.expectedUpdatedAt : null,
   }
 }

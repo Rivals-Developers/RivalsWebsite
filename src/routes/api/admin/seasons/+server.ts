@@ -2,10 +2,11 @@ import { error, json, type RequestHandler } from '@sveltejs/kit'
 
 import { requireAdmin } from '$lib/server/auth/profile'
 import { supabaseAdmin } from '$lib/supabase/admin'
-import { getSeasonLogoUrl } from '$lib/server/seasons/logo'
+import { listAdminSeasons, SEASON_COLUMNS } from '$lib/server/admin/dashboard'
 import { sanitizeSeasonProfile, type SeasonKind } from '$lib/seasons/profile'
 import { sanitizeSeasonSchedule } from '$lib/seasons/schedule'
 import { syncSeasonAccoladesSafely } from '$lib/server/accolades/season-sync'
+import { invalidateNavVisibility } from '$lib/server/nav-visibility'
 import { invalidateFinalPlacements } from '$lib/server/seasons/finalPlacementsCache'
 import { fetchCompetitiveMapRotation, RiotLookupError } from '$lib/server/riot/henrik'
 import {
@@ -15,28 +16,6 @@ import {
   resolveMapPoolMode,
   sanitizeMapPool,
 } from '$lib/seasons/mapPool'
-
-const SEASON_COLUMNS = `
-  id,
-  code,
-  name,
-  kind,
-  starts_on,
-  ends_on,
-  is_active,
-  signups_open,
-  calculator_opens_at,
-  metadata,
-  logo_path,
-  summary,
-  winner_team_id,
-  runner_up_team_id,
-  third_place_team_id,
-  mvp_profile_id,
-  champion_clip_url,
-  final_leaderboard_batch_id,
-  created_at
-`
 
 function normalizeOptional(value: unknown): string | null {
   if (typeof value !== 'string') return null
@@ -49,23 +28,9 @@ function normalizeKind(value: unknown): SeasonKind {
   return value === 'external' ? 'external' : 'rivals'
 }
 
-async function listSeasons() {
-  const { data, error: seasonsError } = await supabaseAdmin
-    .from('seasons')
-    .select(SEASON_COLUMNS)
-    .order('is_active', { ascending: false })
-    .order('starts_on', { ascending: false, nullsFirst: false })
-    .order('created_at', { ascending: false })
-
-  if (seasonsError) throw error(500, 'Failed to load seasons')
-  // Storage URLs can only be built server-side, so resolve them here.
-  return (data ?? []).map((season) => ({ ...season, logo_url: getSeasonLogoUrl(season) }))
-}
-
 export const GET: RequestHandler = async ({ locals }) => {
   await requireAdmin(locals.user)
-  const seasons = await listSeasons()
-  return json({ seasons })
+  return json({ seasons: await listAdminSeasons() })
 }
 
 export const POST: RequestHandler = async ({ locals, request }) => {
@@ -106,6 +71,8 @@ export const POST: RequestHandler = async ({ locals, request }) => {
     if (insertError.code === '23505') throw error(409, 'Season code already exists')
     throw error(500, 'Failed to create season')
   }
+
+  invalidateNavVisibility()
 
   return json({
     success: true,
@@ -287,6 +254,7 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
 
   // Results, the pinned standings or the bracket metadata may have moved.
   invalidateFinalPlacements()
+  invalidateNavVisibility()
 
   // Placement and MVP accolades follow the season's results.
   if (RESULT_FIELDS.some(([bodyKey]) => body[bodyKey] !== undefined)) {

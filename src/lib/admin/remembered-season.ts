@@ -1,3 +1,5 @@
+import { setAdminSeasonCookie } from './view'
+
 /**
  * The season an admin last picked, shared by every admin season picker (the
  * dashboard's Teams/Matches filter, Pick'em, match import, stats import) so a
@@ -6,11 +8,14 @@
  *
  * Read it in onMount, never in a state initializer: localStorage does not exist
  * during the server render, and switching after hydration avoids a mismatch.
+ * The dashboard itself reads the cookie copy, so its server render already has
+ * the right season.
  */
 const REMEMBERED_SEASON_STORAGE_KEY = 'admin:seasonId'
 
 /** Saves a season the admin chose. Call it from the picker's change handler only. */
 export function rememberAdminSeason(seasonId: string) {
+  setAdminSeasonCookie(seasonId)
   try {
     localStorage.setItem(REMEMBERED_SEASON_STORAGE_KEY, seasonId)
   } catch {

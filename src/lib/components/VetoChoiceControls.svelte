@@ -7,7 +7,6 @@
 
 <script lang="ts">
   import { tick } from 'svelte'
-  import { Shield, Swords } from 'lucide-svelte'
   import type { VetoActionRow, VetoSide, vetoView } from '$lib/matches/veto'
   import { SIDE_LABEL } from './vetoPresentation'
 
@@ -131,8 +130,6 @@
               bind:this={sideButtons[side]}
               onclick={() => choose({ side })}
             >
-              {#if side === 'Attacker'}<Swords size={15} aria-hidden="true" />
-              {:else}<Shield size={15} aria-hidden="true" />{/if}
               {SIDE_LABEL[side]}
             </button>
           {/if}

@@ -4,6 +4,7 @@ import { requireAdmin } from '$lib/server/auth/profile'
 import { publicDataCache } from '$lib/server/cache'
 import { normalizePickemFormat } from '$lib/pickems'
 import { savePickemForSeason } from '$lib/server/pickems'
+import { invalidateNavVisibility } from '$lib/server/nav-visibility'
 import { invalidateSeasonSeeds } from '$lib/server/seasons/seeds'
 import { supabaseAdmin } from '$lib/supabase/admin'
 import { notifyPickemOpened, notifyPickemScored } from '$lib/server/notifications/events'
@@ -30,6 +31,8 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
   const context = await savePickemForSeason(params.seasonId, body)
   // Seeds are read from this config across the site, so drop the cached copy.
   invalidateSeasonSeeds(params.seasonId)
+  // Opening one adds the Pick'ems tab to the header.
+  invalidateNavVisibility()
   // The leaderboard draws this bracket and its seeds.
   publicDataCache.delete('leaderboard:standings')
 

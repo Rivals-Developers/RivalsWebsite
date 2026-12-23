@@ -72,6 +72,26 @@ describe('QuickPost calendar composer', () => {
     expect(onPosted).toHaveBeenCalledWith(1)
   })
 
+  it('starts a block at the chosen minutes, even in the hour already under way', async () => {
+    const { board, post } = makeBoard()
+    const { container } = render(QuickPost, { b: board, now, onPosted: vi.fn() })
+
+    await page.getByRole('button', { name: ':45', exact: true }).click()
+    // It is 4:30 PM: 4:45 today is still ahead, though 4:00 isn't.
+    await page
+      .getByRole('button', { name: /Place 1-map block .* on Today .*, 4:45–5:45 PM/ })
+      .click()
+    expect(container.querySelector('.block-placed')?.textContent).toContain('4:45–5:45 PM')
+    await page.getByRole('button', { name: 'Post 1 window' }).click()
+
+    expect(post).toHaveBeenCalledWith(
+      expect.objectContaining({
+        start: parseCentralDateTime('2026-12-16T16:45')!,
+        end: parseCentralDateTime('2026-12-16T17:45')!,
+      })
+    )
+  })
+
   it('posts one map chosen from several picked maps', async () => {
     const { board, post } = makeBoard()
     render(QuickPost, { b: board, now, onPosted: vi.fn() })

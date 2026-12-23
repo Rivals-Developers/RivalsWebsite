@@ -4,7 +4,7 @@ import { setSessionCookie, SESSION_TTL_SECONDS } from '$lib/server/auth/session'
 import { createClient } from '@supabase/supabase-js'
 import { env as publicEnv } from '$env/dynamic/public'
 import { env } from '$env/dynamic/private'
-import { rematchNamedTeamMemberships } from '$lib/server/teams/membership'
+import { runInBackground } from '$lib/server/background'
 import { claimRelinkAfterProfileUpdate } from '$lib/server/players/claim-relink'
 import { hasLinkedRiotAccount } from '$lib/server/players/riot-accounts'
 import { toSameSitePath } from '$lib/server/same-site-path'
@@ -100,55 +100,55 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   // Sync profile to Supabase using service role (bypasses RLS)
   const supabaseAdmin = createClient(publicEnv.PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!)
 
-  const { data: existing } = await supabaseAdmin
+  // Never overwrite display_name on login: it is the player's chosen site
+  // name (defaulting to their Riot name), not the Discord username. Only the
+  // insert below seeds it from Discord for brand-new profiles.
+  const { data: existing, error: updateError } = await supabaseAdmin
     .from('profiles')
-    .select('id')
-    .eq('auth0_sub', userInfo.sub)
-    .maybeSingle()
-
-  if (!existing) {
-    await supabaseAdmin.from('profiles').insert({
-      auth0_sub: userInfo.sub,
-      display_name: userInfo.name ?? userInfo.nickname ?? null,
+    .update({
       avatar_url: userInfo.picture ?? null,
       ...discordFields,
     })
-  } else {
-    // Never overwrite display_name on login: it is the player's chosen site
-    // name (defaulting to their Riot name), not the Discord username. Only the
-    // insert branch above seeds it from Discord for brand-new profiles.
-    await supabaseAdmin
+    .eq('auth0_sub', userInfo.sub)
+    .select('id')
+    .maybeSingle()
+
+  let profileId = existing?.id as string | undefined
+  if (updateError) {
+    // The refresh failed, but the profile is probably there: find it as it is.
+    console.error('Failed to update profile during login:', updateError)
+    const { data } = await supabaseAdmin
       .from('profiles')
-      .update({
+      .select('id')
+      .eq('auth0_sub', userInfo.sub)
+      .maybeSingle()
+    profileId = data?.id
+  } else if (!profileId) {
+    const { data: created, error: insertError } = await supabaseAdmin
+      .from('profiles')
+      .insert({
+        auth0_sub: userInfo.sub,
+        display_name: userInfo.name ?? userInfo.nickname ?? null,
         avatar_url: userInfo.picture ?? null,
         ...discordFields,
       })
-      .eq('auth0_sub', userInfo.sub)
+      .select('id')
+      .maybeSingle()
+    if (insertError) console.error('Failed to create profile during login:', insertError)
+    profileId = created?.id
   }
 
-  const { data: syncedProfile } = await supabaseAdmin
-    .from('profiles')
-    .select('id')
-    .eq('auth0_sub', userInfo.sub)
-    .maybeSingle()
-
-  if (syncedProfile?.id) {
-    try {
-      await rematchNamedTeamMemberships(syncedProfile.id)
-    } catch (err) {
-      console.warn('Failed to rematch named team memberships during login:', err)
-    }
-    try {
-      await claimRelinkAfterProfileUpdate(syncedProfile.id)
-    } catch (err) {
-      console.warn('Failed to relink match stats during login:', err)
-    }
+  if (profileId) {
+    const id = profileId
+    // Links roster spots and match stats to the player. It rebuilds every match
+    // they played, so the login redirect must not wait for it.
+    runInBackground('Relinking player during login', () => claimRelinkAfterProfileUpdate(id))
 
     // No PUUID-linked Riot account yet: ask for the full Riot ID first, then
     // carry on to wherever they were headed.
     let linked = true
     try {
-      linked = await hasLinkedRiotAccount(syncedProfile.id)
+      linked = await hasLinkedRiotAccount(id)
     } catch (err) {
       console.warn('Failed to check Riot account link during login:', err)
     }

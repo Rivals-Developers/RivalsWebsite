@@ -1,5 +1,4 @@
 import { supabaseAdmin } from '$lib/supabase/admin'
-import { relinkTeamMembershipsForClaim } from '$lib/server/players/claim-relink'
 import { findProfileIdByName, normalizeNameKey } from '$lib/server/players/identity'
 import { fetchAccount, RiotLookupError } from '$lib/server/riot/henrik'
 
@@ -155,10 +154,4 @@ export async function resolveProfileIdForPlayerName(playerName: string) {
   )
 
   return profileIds.length === 1 ? profileIds[0] : null
-}
-
-/** @returns Count of name-only memberships linked to this profile (not duplicates deactivated). */
-export async function rematchNamedTeamMemberships(profileId: string) {
-  const result = await relinkTeamMembershipsForClaim(profileId)
-  return result.linked
 }
