@@ -12,7 +12,7 @@ permissions:
 jobs:
   verify:
     if: github.event_name == 'push' || github.actor == 'dependabot[bot]'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright does not support 26.04 yet
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
