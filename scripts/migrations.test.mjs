@@ -390,6 +390,30 @@ it('preflights all pending files and signals only completed applies', (t) => {
   assert.equal(readFileSync(output, 'utf8'), 'applied=true\n')
 })
 
+it('changes a remote database only from GitHub Actions', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'migration-test-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const log = join(dir, 'log')
+  writeFileSync(join(dir, 'psql'), '#!/bin/sh\ntouch "$LOG"\necho t\n', { mode: 0o700 })
+  const run = (mode, env = {}) =>
+    spawnSync(process.execPath, ['scripts/apply-migrations.mjs', '--mode', mode, '--dir', dir], {
+      encoding: 'utf8',
+      env: {
+        PATH: dir + ':/usr/bin',
+        LOG: log,
+        SUPABASE_DB_URL: 'postgres://db.example.com/db',
+        ...env,
+      },
+    })
+  for (const mode of ['apply', 'baseline'])
+    assert.match(run(mode).stderr, /Refusing to .* remote database/)
+  // No host in the URL would let psql fall back to PGHOST.
+  assert.match(run('apply', { SUPABASE_DB_URL: 'postgres:///db' }).stderr, /Refusing/)
+  assert.equal(existsSync(log), false)
+  assert.doesNotMatch(run('apply', { GITHUB_ACTIONS: 'true' }).stderr, /Refusing/)
+  assert.equal(existsSync(log), true)
+})
+
 it('refuses to apply before the ledger exists', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'migration-test-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))

@@ -219,6 +219,14 @@ function main() {
   }
 
   const pgEnv = dbUrlToPgEnv(dbUrl)
+  if (
+    mode !== 'dry-run' &&
+    process.env.GITHUB_ACTIONS !== 'true' &&
+    !['127.0.0.1', 'localhost', '::1'].includes(pgEnv.PGHOST)
+  )
+    throw new Error(
+      `Refusing to ${mode} on a remote database from this machine. Merge to main and the "Supabase Migrations Deploy" workflow applies it.`
+    )
   const localFiles = listLocalMigrations(dir)
   const summary = [`### Supabase Migrations (\`${mode}\`)`]
 
@@ -241,7 +249,7 @@ function main() {
     const msg = [
       `Ledger table ${LEDGER_TABLE} does not exist yet.`,
       `Refusing to run "${mode}" so historical migrations are not replayed against an existing database.`,
-      `Run the one-time baseline first (GitHub Actions -> "Supabase Migrations Deploy" -> Run workflow -> mode: baseline, or locally: node scripts/apply-migrations.mjs --mode baseline).`,
+      `Run the one-time baseline first (GitHub Actions -> "Supabase Migrations Deploy" -> Run workflow -> mode: baseline).`,
     ].join('\n')
     console.error(msg)
     summary.push(msg)
