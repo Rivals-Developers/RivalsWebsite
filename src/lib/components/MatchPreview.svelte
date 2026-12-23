@@ -22,6 +22,12 @@
     { key: 'a', name: teamAName, logo: teamALogo, team: preview.a },
     { key: 'b', name: teamBName, logo: teamBLogo, team: preview.b },
   ] as const)
+
+  const hasVetoes = $derived(preview.a.vetoes + preview.b.vetoes > 0)
+  const plural = (n: number, noun: string, many = `${noun}s`) => `${n} ${n === 1 ? noun : many}`
+
+  /** Tiles per row that keep the rows even, so no map is left alone: 7 maps in rows of 4 go 4–3. */
+  const perRow = (count: number, most: number) => Math.ceil(count / Math.ceil(count / most))
 </script>
 
 <section class="sheet-section" aria-labelledby="preview-title">
@@ -51,17 +57,6 @@
               </span>
             {/if}
           </div>
-
-          <dl class="records">
-            <div>
-              <dt>Series</dt>
-              <dd>{record(team.series)}</dd>
-            </div>
-            <div>
-              <dt>Maps</dt>
-              <dd>{record(team.maps)}</dd>
-            </div>
-          </dl>
 
           {#if team.players.length > 0}
             <div class="table-scroll">
@@ -109,8 +104,27 @@
     </div>
 
     {#if preview.maps.length > 0}
-      <h3 class="label" id="preview-maps">Map records</h3>
-      <ul class="maps" aria-labelledby="preview-maps">
+      <div class="maps-head">
+        <h3 class="label" id="preview-maps">Map records{hasVetoes ? ' and vetoes' : ''}</h3>
+        {#if hasVetoes}
+          <span class="legend">
+            <span aria-hidden="true"><b class="picks">P</b> picks <b class="bans">B</b> bans</span>
+            <span
+              >{teamAName}: {plural(preview.a.vetoes, 'veto', 'vetoes')}, {teamBName}: {plural(
+                preview.b.vetoes,
+                'veto',
+                'vetoes'
+              )}</span
+            >
+          </span>
+        {/if}
+      </div>
+      <ul
+        class="maps"
+        aria-labelledby="preview-maps"
+        style:--per-row={perRow(preview.maps.length, 4)}
+        style:--per-row-wide={perRow(preview.maps.length, 8)}
+      >
         {#each preview.maps as m (m.map)}
           <li class="map">
             {#if m.art}<img class="map-art" src={m.art} alt="" loading="lazy" />{/if}
@@ -120,9 +134,19 @@
                 {@const own = m[key]}
                 {@const other = m[key === 'a' ? 'b' : 'a']}
                 <span class="map-side map-side-{key}" class:lead={rate(own) > rate(other)}>
-                  {#if logo}<img src={logo} alt="" />{/if}
-                  <span class="sr-only">{name}</span>
-                  {record(own)}
+                  <span class="map-record">
+                    {#if logo}<img src={logo} alt="" />{/if}
+                    <span class="sr-only">{name}</span>
+                    {record(own)}
+                  </span>
+                  {#if hasVetoes}
+                    {@const text = `${plural(own.picks, 'pick')}, ${plural(own.bans, 'ban')}`}
+                    <span class="map-veto" title={text}>
+                      <span class="sr-only">{text}</span>
+                      <span class:picks={own.picks > 0} aria-hidden="true">{own.picks}P</span>
+                      <span class:bans={own.bans > 0} aria-hidden="true">{own.bans}B</span>
+                    </span>
+                  {/if}
                 </span>
               {/each}
             </span>
@@ -131,7 +155,7 @@
       </ul>
     {/if}
 
-    <h3 class="label">Earlier meetings</h3>
+    <h3 class="label centered">Head to Head</h3>
     {#if preview.meetings.length > 0}
       <ul class="meetings">
         {#each preview.meetings as m (m.matchId)}
@@ -146,7 +170,7 @@
         {/each}
       </ul>
     {:else}
-      <p class="muted">First meeting this season.</p>
+      <p class="muted centered">First meeting this season.</p>
     {/if}
   </div>
 </section>
@@ -185,28 +209,13 @@
     color: var(--good);
   }
 
-  .records {
-    display: flex;
-    gap: 2rem;
-    padding: 0.75rem 0.625rem 0.5rem;
-  }
-
   .label,
-  dt,
   th {
     font-size: 0.65625rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: rgba(255, 255, 255, 0.62);
-  }
-
-  dd {
-    font-size: 1.5rem;
-    font-weight: 800;
-    line-height: 1.2;
-    font-variant-numeric: tabular-nums;
-    color: var(--text);
   }
 
   table {
@@ -268,17 +277,25 @@
     margin: 1.5rem 0 0.5rem;
   }
 
+  .centered {
+    text-align: center;
+  }
+
   .maps {
+    --gap: 0.375rem;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.375rem;
+    gap: var(--gap);
   }
 
   .map {
+    container-type: inline-size;
     position: relative;
     isolation: isolate;
     overflow: hidden;
-    flex: 1 1 7rem;
+    /* A hair under an even share, so rounding can't push a tile to the next row. */
+    flex: 1 1 calc((100% - (var(--per-row) - 1) * var(--gap)) / var(--per-row) - 0.5px);
+    min-width: 0;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -313,15 +330,18 @@
   }
 
   .map-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    display: flex;
+    flex-wrap: wrap;
   }
 
+  /* A record never breaks: a side that doesn't fit its half takes a row of its own. */
   .map-side {
+    flex: 1 1 50%;
+    white-space: nowrap;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 0.375rem;
+    gap: 0.125rem;
     padding: 0.375rem 0.25rem;
     border-top: 2px solid rgba(147, 197, 253, 0.65);
     background: rgba(20, 9, 36, 0.6);
@@ -340,12 +360,74 @@
     object-fit: contain;
   }
 
-  .lead {
+  .map-record {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .map-veto {
+    display: flex;
+    gap: 0.375rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.55);
+  }
+
+  .picks {
+    color: var(--good);
+  }
+
+  .bans {
+    color: var(--bad-text);
+  }
+
+  .maps-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 1rem;
+    margin: 1.5rem 0 0.5rem;
+  }
+
+  .maps-head .label {
+    margin: 0;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.62);
+  }
+
+  .lead .map-record {
     font-weight: 800;
     color: var(--good);
   }
 
+  @media (min-width: 900px) {
+    .map {
+      flex-basis: calc(
+        (100% - (var(--per-row-wide) - 1) * var(--gap)) / var(--per-row-wide) - 0.5px
+      );
+    }
+  }
+
+  /* Stack every narrow card, so cards in a row match whichever record is longer. */
+  @container (max-width: 8.5rem) {
+    .map-side {
+      flex-basis: 100%;
+    }
+  }
+
   @media (max-width: 640px) {
+    .map-name {
+      padding: 0.375rem;
+      font-size: 0.8125rem;
+    }
+
     :is(th, td) {
       padding-inline: 0.3125rem;
     }
@@ -355,11 +437,18 @@
     }
   }
 
+  /* Only as wide as its longest row, so each date sits next to its score. */
+  .meetings {
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+  }
+
   .meetings li {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 0.25rem 1rem;
+    gap: 0.25rem 1.5rem;
     padding: 0.5rem 0.625rem;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     font-size: 0.875rem;

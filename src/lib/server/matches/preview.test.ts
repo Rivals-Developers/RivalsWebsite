@@ -78,6 +78,8 @@ const input: PreviewInput = {
   ]),
 }
 
+const rec = (won: number, lost: number) => ({ won, lost, picks: 0, bans: 0 })
+
 describe('buildMatchPreview', () => {
   const preview = buildMatchPreview(graph, input)!
 
@@ -86,7 +88,6 @@ describe('buildMatchPreview', () => {
       { matchId: 'm2', opponent: 'Three', won: false, score: '0–2' },
       { matchId: 'm1', opponent: 'Two', won: true, score: '2–1' },
     ])
-    expect(preview.b.series).toEqual({ won: 1, lost: 1 })
   })
 
   it('scores earlier meetings as team A – team B of this match', () => {
@@ -97,10 +98,54 @@ describe('buildMatchPreview', () => {
 
   it('lists only the maps in the pool, including ones nobody has played', () => {
     expect(preview.maps).toEqual([
-      { map: 'Ascent', art: null, a: { won: 1, lost: 0 }, b: { won: 0, lost: 1 } },
-      { map: 'Bind', art: null, a: { won: 0, lost: 1 }, b: { won: 1, lost: 1 } },
-      { map: 'Lotus', art: null, a: { won: 0, lost: 0 }, b: { won: 0, lost: 0 } },
+      { map: 'Ascent', art: null, a: rec(1, 0), b: rec(0, 1) },
+      { map: 'Bind', art: null, a: rec(0, 1), b: rec(1, 1) },
+      { map: 'Lotus', art: null, a: rec(0, 0), b: rec(0, 0) },
     ])
+  })
+
+  it('counts each team’s picks and bans, but not this match’s own veto', () => {
+    // Five maps in a best of 3: a pick and a ban each, then the decider.
+    const veto = (id: string, a: string, b: string) => ({
+      id,
+      team_a_id: a,
+      team_b_id: b,
+      veto_run: {
+        runId: id,
+        bestOf: 3,
+        pool: ['Bind', 'Ascent', 'Lotus', 'Haven', 'Split'],
+        teamAId: a,
+        teamBId: b,
+        flippedAt: '2026-12-01T00:00:00Z',
+        actions: [
+          ['pick', a, 'Bind'],
+          ['side', b, 'Bind'],
+          ['pick', b, 'Ascent'],
+          ['side', a, 'Ascent'],
+          ['ban', a, 'Lotus'],
+          ['ban', b, 'Haven'],
+          ['decider', b, 'Split'],
+          ['side', a, 'Split'],
+        ].map(([kind, teamId, map], order) => ({
+          order,
+          kind,
+          teamId,
+          map,
+          side: kind === 'side' ? 'Attacker' : null,
+          byAdmin: false,
+          auto: kind === 'decider',
+        })),
+      },
+    })
+    const counted = buildMatchPreview(graph, {
+      ...input,
+      vetoRuns: [veto('m1', 'T1', 'T2'), veto('m2', 'T1', 'T3'), veto('next', 'T2', 'T1')],
+    })!
+    expect([counted.a.vetoes, counted.b.vetoes]).toEqual([1, 2])
+    const [ascent, bind, lotus] = counted.maps
+    expect(ascent).toMatchObject({ a: { picks: 1, bans: 0 }, b: { picks: 0, bans: 0 } })
+    expect(bind).toMatchObject({ a: { picks: 0, bans: 0 }, b: { picks: 2, bans: 0 } })
+    expect(lotus).toMatchObject({ a: { picks: 0, bans: 0 }, b: { picks: 0, bans: 2 } })
   })
 
   it('leaves out players with too few maps and players no longer on the roster', () => {
