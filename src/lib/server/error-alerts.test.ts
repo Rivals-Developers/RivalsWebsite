@@ -30,6 +30,7 @@ import {
   claimAlert,
   describeError,
   installErrorAlerts,
+  isHarmless,
 } from './error-alerts'
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
@@ -43,6 +44,30 @@ describe('describeError', () => {
         { profile: 'private' },
       ])
     ).toBe('Failed to load: no [email] at [link]')
+  })
+})
+
+describe('isHarmless', () => {
+  it.each([
+    '(node:8) ExperimentalWarning: vm.USE_MAIN_CONTEXT_DEFAULT_LOADER is an experimental feature and might change at any time',
+    '(node:4) [DEP0040] DeprecationWarning: The `punycode` module is deprecated.',
+    '(Use `node --trace-warnings ...` to show where the warning was created)',
+    'Unhandled error in POST /api/comments: aborted',
+    'Unhandled error in GET /scrims/[id]: Invalid state: Controller is already closed',
+    'Auth0 error: access_denied User did not authorize the request',
+  ])('mutes %s', (text) => {
+    expect(isHarmless(text)).toBe(true)
+  })
+
+  it.each([
+    '(node:8) MaxListenersExceededWarning: Possible EventEmitter memory leak detected.',
+    '(node:8) UnhandledPromiseRejectionWarning: boom',
+    'Failed to load: (node:8) ExperimentalWarning: quoted in another error',
+    'Failed to load maps: This operation was aborted',
+    'Unhandled error in GET /teams: fetch failed',
+    'Auth0 error: access_denied Service not enabled within domain',
+  ])('still alerts for %s', (text) => {
+    expect(isHarmless(text)).toBe(false)
   })
 })
 
@@ -79,11 +104,13 @@ describe('installErrorAlerts', () => {
 
   it('still logs, alerts once per error, and does not loop when the alert itself fails', async () => {
     installErrorAlerts()
+    console.error('(node:8) ExperimentalWarning: vm.X is an experimental feature\n(Use `node …`)')
     console.error('Failed to load matches:', new Error('timeout'))
     console.error('Failed to load matches:', new Error('timeout'))
     await settle()
     await settle()
 
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('ExperimentalWarning'))
     expect(logged).toHaveBeenCalledWith('Failed to load matches:', expect.any(Error))
     expect(h.sent).toEqual([
       '```\nFailed to load matches: timeout\n```',

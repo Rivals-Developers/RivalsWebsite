@@ -46,6 +46,26 @@ export function describeError(args: unknown[]): string {
     .slice(0, 1000)
 }
 
+/**
+ * Noise that needs no action, matched against `describeError`'s text. It stays in the Vercel
+ * logs. Keep each pattern narrow: timeouts, dropped connections and Node's other warnings
+ * (memory leaks, unhandled rejections) can be real faults, so they still alert.
+ */
+const HARMLESS = [
+  // Node announcing that a dependency uses an experimental or outdated feature.
+  /^\(node:\d+\) (\[\w+\] )?(Experimental|Deprecation)Warning: /,
+  /^\(Use `node --trace-(warnings|deprecation) /,
+  // The visitor closed the page or lost connection before the request finished.
+  /^Unhandled error in .*: aborted$/,
+  /^Unhandled error in .*: Invalid state: Controller is already closed$/,
+  // The visitor pressed Cancel on the sign-in screen. Other denials can be a broken login.
+  /^Auth0 error: access_denied (User did not authorize the request|The resource owner or authorization server denied the request)\.?$/,
+]
+
+export function isHarmless(text: string): boolean {
+  return HARMLESS.some((pattern) => pattern.test(text))
+}
+
 /** Claims the alert here, synchronously, so a failure inside the alert can't alert forever. */
 export function claimAlert(key: string, now = Date.now()): boolean {
   for (const [k, at] of seen) if (now - at >= REPEAT_MS) seen.delete(k)
@@ -89,8 +109,9 @@ export function installErrorAlerts() {
     logError(...args)
     try {
       const text = describeError(args)
+      if (!text || isHarmless(text)) return
       const key = alertKey(text)
-      if (!text || !claimAlert(key)) return
+      if (!claimAlert(key)) return
       const sending = sendAlert(text, key, logError).catch((err) =>
         logError('An error alert failed:', err)
       )

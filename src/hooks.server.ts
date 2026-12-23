@@ -16,10 +16,14 @@ installRequestTimeZone()
 // Server errors also go to a private Discord channel (src/lib/server/error-alerts.ts).
 installErrorAlerts()
 
-/** Unexpected errors. Addresses that don't exist are not worth an alert. */
+/**
+ * Unexpected errors. Addresses that don't exist are not worth logging. Other bad requests
+ * (mostly bots posting to pages without a form) are logged as warnings, which don't alert.
+ */
 export const handleError: HandleServerError = ({ error, event, status }) => {
   if (status === 404) return
-  console.error(`Unhandled error in ${event.request.method} ${event.route.id}:`, error)
+  const log = status < 500 ? console.warn : console.error
+  log(`Unhandled error in ${event.request.method} ${event.route.id}:`, error)
 }
 
 // Routes that require hard redirect to login (add paths here)
