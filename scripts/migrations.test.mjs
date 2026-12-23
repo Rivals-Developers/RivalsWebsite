@@ -22,6 +22,9 @@ import {
   sha256Hex,
 } from './apply-migrations.mjs'
 
+// These tests put a fake `psql` shell script on PATH, which Windows cannot run. CI runs them on Linux.
+const needsShell = { skip: process.platform === 'win32' && 'needs a POSIX shell' }
+
 describe('check-migrations', () => {
   it('parses git diff --name-status lines including renames', () => {
     const parsed = parseNameStatus(
@@ -344,7 +347,7 @@ it('redacts invalid URLs and honors explicit connection settings', () => {
   })
 })
 
-it('preflights all pending files and signals only completed applies', (t) => {
+it('preflights all pending files and signals only completed applies', needsShell, (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'migration-test-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const output = join(dir, 'output')
@@ -390,7 +393,7 @@ it('preflights all pending files and signals only completed applies', (t) => {
   assert.equal(readFileSync(output, 'utf8'), 'applied=true\n')
 })
 
-it('changes a remote database only from GitHub Actions', (t) => {
+it('changes a remote database only from GitHub Actions', needsShell, (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'migration-test-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const log = join(dir, 'log')
@@ -414,7 +417,7 @@ it('changes a remote database only from GitHub Actions', (t) => {
   assert.equal(existsSync(log), true)
 })
 
-it('refuses to apply before the ledger exists', (t) => {
+it('refuses to apply before the ledger exists', needsShell, (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'migration-test-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   writeFileSync(join(dir, '20261218153001_a.sql'), 'SELECT 1;')

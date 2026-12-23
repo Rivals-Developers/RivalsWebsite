@@ -1,0 +1,2 @@
+# Prettier requires LF, so check files out with LF even where core.autocrlf is on (Windows).
+* text=auto eol=lf
