@@ -4,6 +4,7 @@ import type { Actions, PageServerLoad } from './$types'
 import { env } from '$env/dynamic/public'
 import { isSandbox } from '$lib/server/auth/sandbox'
 import { SESSION_TTL_SECONDS, setSessionCookie } from '$lib/server/auth/session'
+import { toSameSitePath } from '$lib/server/same-site-path'
 import { supabaseAdmin } from '$lib/supabase/admin'
 
 export const load: PageServerLoad = async ({ url }) => {
@@ -15,7 +16,7 @@ export const load: PageServerLoad = async ({ url }) => {
     .order('display_name')
   if (e) error(500, e.message)
   return {
-    returnTo: url.searchParams.get('returnTo') ?? '/',
+    returnTo: toSameSitePath(url.searchParams.get('returnTo')) ?? '/',
     discordLogin: Boolean(env.PUBLIC_AUTH0_DOMAIN),
     profiles: data.map(({ id, display_name, role, team_memberships }) => {
       const active = team_memberships.find((m) => m.is_active)
@@ -33,11 +34,12 @@ export const actions: Actions = {
   default: async ({ request, cookies }) => {
     if (!isSandbox()) error(404)
     const form = await request.formData()
-    const { data: profile } = await supabaseAdmin
+    const { data: profile, error: profileError } = await supabaseAdmin
       .from('profiles')
       .select('auth0_sub, display_name, avatar_url, discord_username')
       .eq('id', String(form.get('id')))
       .maybeSingle()
+    if (profileError) error(500, profileError.message)
     if (!profile) error(400, 'No such profile')
     await setSessionCookie(cookies, {
       sub: profile.auth0_sub,
@@ -47,6 +49,6 @@ export const actions: Actions = {
       id_token: 'sandbox',
       exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
     })
-    redirect(303, String(form.get('returnTo') || '/'))
+    redirect(303, toSameSitePath(form.get('returnTo')) ?? '/')
   },
 }

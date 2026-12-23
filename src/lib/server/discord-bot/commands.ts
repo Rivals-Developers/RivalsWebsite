@@ -1,7 +1,7 @@
 /**
  * The bot's slash commands as registered with Discord. No imports, so the
  * registration script can load this file on its own. Run
- * `npm run discord:register` after changing anything here.
+ * `npm run discord:register -- --prod` after changing anything here.
  */
 
 /** Discord's application command option type for a string. */

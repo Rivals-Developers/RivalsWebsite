@@ -2,7 +2,7 @@
 // A private copy of the site: local Supabase, invented data, and a dev server that can't reach
 // production. `npm run sandbox` starts it, `npm run sandbox:reset` rebuilds its database.
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
 import {
@@ -30,12 +30,12 @@ export function sandboxEnv(status, fileKeys, processKeys = []) {
   for (const key of ['API_URL', 'DB_URL', 'ANON_KEY', 'SERVICE_ROLE_KEY'])
     if (!status[key]) throw new Error(`supabase status did not report ${key}`)
   for (const key of ['API_URL', 'DB_URL'])
-    if (!['127.0.0.1', 'localhost'].includes(new URL(status[key]).hostname))
+    if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(new URL(status[key]).hostname))
       throw new Error(`Refusing to run: ${key} is not on this machine`)
 
   const suspect = [
     ...fileKeys,
-    ...processKeys.filter((key) => /^(DISCORD|LOCAL_SCRIM_TEST)_/.test(key)),
+    ...processKeys.filter((key) => /^(DISCORD|WEBHOOK|LOCAL_SCRIM_TEST)_/.test(key)),
   ]
   return {
     ...Object.fromEntries(suspect.filter((key) => !PASS_THROUGH.has(key)).map((key) => [key, ''])),
@@ -91,7 +91,9 @@ function main() {
     ),
   }
 
-  const dbUrl = `${status.DB_URL}?sslmode=disable`
+  const parsedDbUrl = new URL(status.DB_URL)
+  parsedDbUrl.searchParams.set('sslmode', 'disable')
+  const dbUrl = parsedDbUrl.toString()
   const pgEnv = { ...process.env, ...dbUrlToPgEnv(dbUrl), PGCLIENTENCODING: 'UTF8' }
   const query = (sql) =>
     run('psql', ['-XAtc', sql], {
@@ -101,14 +103,12 @@ function main() {
     })
       .trim()
       .split('\n')
+      .filter(Boolean)
   const load = (file) =>
-    run(
-      'psql',
-      ['-Xq', '-1', '-v', 'ON_ERROR_STOP=1', '-o', '/dev/null', '-f', `supabase/sandbox/${file}`],
-      {
-        env: pgEnv,
-      }
-    )
+    run('psql', ['-Xq', '-1', '-v', 'ON_ERROR_STOP=1', '-f', `supabase/sandbox/${file}`], {
+      env: pgEnv,
+      stdio: ['ignore', 'ignore', 'inherit'],
+    })
   const migrate = (mode) =>
     run(process.execPath, ['scripts/apply-migrations.mjs', '--mode', mode], {
       env: { ...process.env, SUPABASE_DB_URL: dbUrl },
@@ -157,7 +157,7 @@ function main() {
   vite.on('exit', (code) => process.exit(code ?? 0))
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   try {
     main()
   } catch (err) {

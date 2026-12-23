@@ -182,7 +182,7 @@ The code is in `src/lib/server/discord-bot/`. The link is a `discord_posts` row 
 7. **Register the commands** (`/create-match`, `/set-time`, `/postpone`, `/stream`, `/cancel-match`, `/link-match` and `/match-dms`). In your local `.env`, add `DISCORD_APP_ID` (the Application ID), `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID`, then run:
 
    ```powershell
-   npm run discord:register
+   npm run discord:register -- --prod
    ```
 
    It prints `Registered /create-match, /set-time, /postpone, /stream, /cancel-match, /link-match, /match-dms on server …`. Run it after the deploy that adds a command, so the command works as soon as it appears. With `DISCORD_GUILD_ID` set the command appears at once; without it, it's registered globally and can take up to an hour. Run it again whenever the commands change.

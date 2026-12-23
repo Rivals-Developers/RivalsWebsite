@@ -4,7 +4,7 @@ SvelteKit 2 + Svelte 5 + Tailwind v4 + Supabase + Auth0 PKCE + Discord bot/webho
 
 ## Commands
 
-`git push` runs `npm run db:check` and `npm run verify` (`.husky/pre-push`). Feature branches have no remote CI or previews; a push to `main` runs CI, applies migrations and deploys.
+`git push` runs `npm run db:check` and `npm run verify` (`.husky/pre-push`). Feature branches have no remote CI or previews (Dependabot PRs still run CI); a push to `main` runs CI, applies migrations and deploys.
 
 ```sh
 npm run verify              # lint, check, unit/component and migration tests (cached by Turborepo)
@@ -42,8 +42,8 @@ Pin Node 24 (`.nvmrc`, `engines.node >= 24`).
 
 - **Svelte 5 runes only:** use `$props`, `$state`, `$derived`, `$effect`, snippets, and `SvelteSet`/`SvelteMap` from `svelte/reactivity`. Never introduce Svelte 4 syntax (`export let`, `$:`, `createEventDispatcher`, `<slot>`).
 - **Client/server boundary:** `.svelte` files may only import from `$lib/server/*` using `import type`.
-- **Internal links:** use `resolve()` from `$app/paths` so `svelte/no-navigation-without-resolve` stays green.
-- **Admin routes:** every `/api/admin/*` handler must call `requireAdmin(locals)` (`src/lib/server/auth/profile.ts`) — `src/hooks.server.ts` does not enforce admin globally.
+- **Internal links:** use `resolve()` from `$app/paths` for typed routes; lint does not enforce it (the app has no base path).
+- **Admin routes:** every `/api/admin/*` handler must call `requireAdmin(locals.user)` (`src/lib/server/auth/profile.ts`) — `src/hooks.server.ts` does not enforce admin globally.
 - **Errors:** use SvelteKit `error(status, message)` consistently in API handlers and server loads.
 - **Time zones:** store timestamps in UTC; convert and display league times in Central Time (`LEAGUE_TIME_ZONE`) using `src/lib/central-time.ts`.
 - **Database RLS:** every new `public` table must enable RLS and define explicit policies or revoke anon/authenticated grants in the same migration.

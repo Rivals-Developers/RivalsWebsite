@@ -14,8 +14,8 @@ Operational utilities, local dev seeders, and historical one-off scripts under `
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `npm run storage:seed-local`             | Seed local Supabase storage buckets from `.env` source into `.env.development.local` (refuses non-localhost). |
 | `npm run scrims:seed-local`              | Seed local scrim requests & teams into `.env.development.local` (refuses non-localhost).                      |
-| `npm run discord:register`               | Register Discord slash commands (`scripts/discord-register-commands.ts`).                                     |
-| `npm run discord:sync-ratings`           | Sync `#ratings` channel embed from current signup season (`scripts/sync-ratings.ts`).                         |
+| `npm run discord:register -- --prod`     | Register Discord slash commands (`scripts/discord-register-commands.ts`; requires `--prod`).                  |
+| `npm run discord:sync-ratings`           | Sync `#ratings` channel embed from current signup season (`scripts/sync-ratings.ts`; `--prod` for remote DB). |
 | `npm run signups:recalculate`            | Recompute `player_signups.computed_value` (dry-run default; `--apply` + `--prod` for remote).                 |
 | `npm run stats:rebuild-player-matches`   | Rebuild `player_match_stats` from map stats (dry-run default; `--apply` + `--prod` for remote).               |
 | `npm run db:backup`                      | Export REST snapshot backup of Supabase tables (`scripts/backup-db.ts`).                                      |

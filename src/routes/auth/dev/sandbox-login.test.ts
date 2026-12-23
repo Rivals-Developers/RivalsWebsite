@@ -8,11 +8,14 @@ vi.mock('$app/environment', () => ({
 }))
 vi.mock('$env/dynamic/private', () => ({ env: state.env }))
 vi.mock('$env/dynamic/public', () => ({ env: {} }))
-const profile = { auth0_sub: 'sandbox|1', display_name: 'Ash' }
+const dbResult = vi.hoisted(() => ({
+  data: { auth0_sub: 'sandbox|1', display_name: 'Ash' } as Record<string, unknown> | null,
+  error: null as { message: string } | null,
+}))
 vi.mock('$lib/supabase/admin', () => ({
   supabaseAdmin: {
     from: () => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: profile }) }) }),
+      select: () => ({ eq: () => ({ maybeSingle: async () => dbResult }) }),
     }),
   },
 }))
@@ -20,9 +23,10 @@ vi.mock('$lib/supabase/admin', () => ({
 import { actions, load } from './+page.server'
 
 const cookies = { set: vi.fn() }
-const signIn = () => {
+const signIn = (returnTo?: string) => {
   const form = new FormData()
   form.set('id', 'x')
+  if (returnTo !== undefined) form.set('returnTo', returnTo)
   const request = new Request('http://localhost/auth/dev', { method: 'POST', body: form })
   return actions.default({ request, cookies } as never)
 }
@@ -30,13 +34,29 @@ const signIn = () => {
 beforeEach(() => {
   state.dev = true
   Object.assign(state.env, { SANDBOX: 'true', AUTH_SESSION_SECRET: 'test' })
+  dbResult.data = { auth0_sub: 'sandbox|1', display_name: 'Ash' }
+  dbResult.error = null
 })
 afterEach(() => cookies.set.mockClear())
 
 describe('sandbox sign-in', () => {
   it('signs in as the profile in the sandbox', async () => {
-    await expect(signIn()).rejects.toMatchObject({ status: 303, location: '/' })
+    await expect(signIn('/admin')).rejects.toMatchObject({ status: 303, location: '/admin' })
     expect(cookies.set).toHaveBeenCalledOnce()
+  })
+
+  it.each(['https://evil.example', '//evil.example', '/\\evil.example', 'javascript:alert(1)'])(
+    'falls back to / for unsafe returnTo %s',
+    async (bad) => {
+      await expect(signIn(bad)).rejects.toMatchObject({ status: 303, location: '/' })
+    }
+  )
+
+  it('surfaces database errors as 500', async () => {
+    dbResult.data = null
+    dbResult.error = { message: 'connection refused' }
+    await expect(signIn()).rejects.toMatchObject({ status: 500 })
+    expect(cookies.set).not.toHaveBeenCalled()
   })
 
   it.each([

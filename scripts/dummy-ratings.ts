@@ -42,7 +42,6 @@ if (mode === 'seed') {
       .upsert(
         {
           auth0_sub: `${SUB_PREFIX}${d.n}`,
-          email: `dummy-ratings-${d.n}@example.invalid`,
           display_name: `DUMMY Rating ${d.n}`,
         },
         { onConflict: 'auth0_sub' }

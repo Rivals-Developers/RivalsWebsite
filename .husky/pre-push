@@ -1,3 +1,17 @@
+# Skip checks when every pushed ref is a deletion (all-zero local OID).
+saw_ref=0
+has_push=0
+while read -r _ local_oid _ _; do
+  saw_ref=1
+  case "$local_oid" in
+    ""|0000000000000000000000000000000000000000) ;;
+    *) has_push=1; break ;;
+  esac
+done
+if [ "$saw_ref" -eq 1 ] && [ "$has_push" -eq 0 ]; then
+  exit 0
+fi
+
 # Git exports GIT_DIR to hooks; the migration tests create temp repos and would write to this one.
 unset $(git rev-parse --local-env-vars)
 npm run db:check
