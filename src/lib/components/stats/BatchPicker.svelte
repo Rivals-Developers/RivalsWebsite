@@ -1,6 +1,6 @@
 <script lang="ts">
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import { phaseLabel, resolveBatchSection, sectionOrder } from '$lib/stats/sections'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import { phaseLabel, resolveBatchSection, sectionOrder } from '#lib/stats/sections.ts'
 
   type PickerBatch = {
     id: string

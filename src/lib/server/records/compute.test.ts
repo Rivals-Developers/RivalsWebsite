@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatRecordValue, isRecordSeasonCode } from '$lib/records/categories'
+import { formatRecordValue, isRecordSeasonCode } from '#lib/records/categories.ts'
 import { computeStatRecords, type MapResult, type PlayerPerformance } from './compute'
 import { recordEntryKey } from './overrides'
 

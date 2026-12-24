@@ -1,11 +1,11 @@
 import { timingSafeEqual } from 'node:crypto'
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 import { env } from '$env/dynamic/private'
-import { runDiscordSync } from '$lib/server/discord-events/sync'
-import { discordConfig } from '$lib/server/discord-events/api'
-import { runThreadSync, type ThreadSyncReport } from '$lib/server/discord-bot/thread-sync'
-import { releaseRatingsListIfDue } from '$lib/server/discord/ratings'
-import { runScrimSync, type ScrimSyncReport } from '$lib/server/scrims/discord'
+import { runDiscordSync } from '#lib/server/discord-events/sync.ts'
+import { discordConfig } from '#lib/server/discord-events/api.ts'
+import { runThreadSync, type ThreadSyncReport } from '#lib/server/discord-bot/thread-sync.ts'
+import { releaseRatingsListIfDue } from '#lib/server/discord/ratings.ts'
+import { runScrimSync, type ScrimSyncReport } from '#lib/server/scrims/discord.ts'
 
 /**
  * The scheduled run of the Discord sync: match events both ways, the match

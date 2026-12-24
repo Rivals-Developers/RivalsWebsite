@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { PageProps } from './$types'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import { Upload, CheckCircle2, AlertTriangle, Loader2, ArrowLeft } from 'lucide-svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import { Upload, CheckCircle2, AlertTriangle, Loader2, ArrowLeft } from '@lucide/svelte'
   import { resolve } from '$app/paths'
   import { SvelteMap } from 'svelte/reactivity'
   import {
@@ -12,7 +12,7 @@
     missingRequiredFields,
     LEADERBOARD_FIELDS,
     type LeaderboardMapping,
-  } from '$lib/admin/leaderboard-csv'
+  } from '#lib/admin/leaderboard-csv.ts'
 
   let { data }: PageProps = $props()
   const seasons = $derived(data.seasons ?? [])

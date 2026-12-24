@@ -1,10 +1,10 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { cacheForGuests } from '$lib/server/cache'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import { getSeasonLogoUrl } from '$lib/server/seasons/logo'
-import { normalizePickemSeeds } from '$lib/pickems'
-import { legacyBracketSeedCount } from '$lib/server/seasons/legacyBracket'
-import { resolveSeasonMvp } from '$lib/seasons/mvp'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { cacheForGuests } from '#lib/server/cache.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { getSeasonLogoUrl } from '#lib/server/seasons/logo.ts'
+import { normalizePickemSeeds } from '#lib/pickems.ts'
+import { legacyBracketSeedCount } from '#lib/server/seasons/legacyBracket.ts'
+import { resolveSeasonMvp } from '#lib/seasons/mvp.ts'
 
 type TeamRel = { id: string; name: string; tag?: string | null; logo_path?: string | null }
 type ProfileRel = { id: string; display_name: string | null }

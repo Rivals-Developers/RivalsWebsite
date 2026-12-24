@@ -1,4 +1,4 @@
-import type { StandingsRow } from '$lib/server/leaderboard/standings'
+import type { StandingsRow } from '#lib/server/leaderboard/standings.ts'
 import { cardRoot, COLORS, h, headerRow, INNER_WIDTH, logoDataUri, picture, type Node } from './kit'
 
 /**

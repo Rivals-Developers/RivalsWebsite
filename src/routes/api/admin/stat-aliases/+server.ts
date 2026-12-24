@@ -1,18 +1,18 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
 import {
   StatAliasError,
   linkStatAlias,
   rejectStatAlias,
   undoStatAliasDecision,
   type AliasActionResult,
-} from '$lib/server/players/stat-aliases'
-import { inBackground } from '$lib/server/discord/announce'
-import { syncRatingsList } from '$lib/server/discord/ratings'
+} from '#lib/server/players/stat-aliases.ts'
+import { inBackground } from '#lib/server/discord/announce.ts'
+import { syncRatingsList } from '#lib/server/discord/ratings.ts'
 
 /**
- * Decisions on past-season stat aliases (see `$lib/server/players/stat-aliases`).
+ * Decisions on past-season stat aliases (see `#lib/server/players/stat-aliases`).
  * `action` is `link` (credit every unlinked row under `base` to `profileId`),
  * `reject` (stop suggesting that pair) or `undo` (reverse decision `actionId`).
  */

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import { adminJsonRequest } from '$lib/admin/api'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import { adminJsonRequest } from '#lib/admin/api.ts'
 
   interface Props {
     teamOptions: Array<{ value: string; label: string }>
@@ -337,8 +337,7 @@
                           (categoryDrafts[cKey] = {
                             ...cDraft,
                             description: e.currentTarget.value,
-                          })}
-                      ></textarea>
+                          })}></textarea>
                       <div class="flex flex-wrap items-center justify-between gap-2">
                         <label
                           class="inline-flex items-center gap-2 text-sm"

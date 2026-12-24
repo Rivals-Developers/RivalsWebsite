@@ -10,8 +10,8 @@
  */
 import { error } from '@sveltejs/kit'
 
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { RiotLookupError } from '$lib/server/riot/henrik'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { RiotLookupError } from '#lib/server/riot/henrik.ts'
 import {
   fetchMatch,
   roundStartTime,
@@ -19,24 +19,24 @@ import {
   MATCH_REGIONS,
   type MatchRegion,
   type RiotMatchDetail,
-} from '$lib/server/riot/match'
-import { parseMatchIdList } from '$lib/server/riot/match-id'
+} from '#lib/server/riot/match.ts'
+import { parseMatchIdList } from '#lib/server/riot/match-id.ts'
 import {
   resolveSeriesTeams,
   resolveSeriesTeamsManual,
   sideForTeamAByContinuity,
-} from '$lib/server/riot/match-teams'
+} from '#lib/server/riot/match-teams.ts'
 import {
   buildProfileMatcher,
   getProfilesForImports,
   getRiotAccountsForImports,
-} from '$lib/server/imports/matching'
-import { backfillRiotAccountPuuids } from '$lib/server/imports/puuid-backfill'
-import { upsertRiotIdentities } from '$lib/server/players/riot-identities'
-import { refreshSeasonRanks } from '$lib/server/players/riot-ranks'
-import { importCompletedSeries, type ImportFormat } from '$lib/server/matches/import-lifecycle'
-import { resolveTargetSeasonId } from '$lib/server/seasons/resolve'
-import { loadRosterTimeline, matchRosterTime } from '$lib/server/matches/subs'
+} from '#lib/server/imports/matching.ts'
+import { backfillRiotAccountPuuids } from '#lib/server/imports/puuid-backfill.ts'
+import { upsertRiotIdentities } from '#lib/server/players/riot-identities.ts'
+import { refreshSeasonRanks } from '#lib/server/players/riot-ranks.ts'
+import { importCompletedSeries, type ImportFormat } from '#lib/server/matches/import-lifecycle.ts'
+import { resolveTargetSeasonId } from '#lib/server/seasons/resolve.ts'
+import { loadRosterTimeline, matchRosterTime } from '#lib/server/matches/subs.ts'
 
 /** A best-of-seven is the longest series the league runs. */
 export const MAX_SERIES_MAPS = 7
@@ -134,8 +134,7 @@ export type SeriesPreview = {
  * own two teams; this is that evidence, gathered during the same pass.
  */
 export type AutoTeamCheck =
-  | { ok: true; teamIds: [string, string] }
-  | { ok: false; reason: string; unmatched: string[] }
+  { ok: true; teamIds: [string, string] } | { ok: false; reason: string; unmatched: string[] }
 
 type SeriesMap = ReturnType<typeof toImportMap> & { isForfeit?: boolean; forfeitLabel?: string }
 

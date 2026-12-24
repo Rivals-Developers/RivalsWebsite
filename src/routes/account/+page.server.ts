@@ -1,16 +1,16 @@
 import { error, fail, redirect, type Actions } from '@sveltejs/kit'
 import type { PageServerLoad } from './$types'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { normalizeRiotTag } from '$lib/server/riot-id'
-import { claimRelinkAfterProfileUpdate } from '$lib/server/players/claim-relink'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { normalizeRiotTag } from '#lib/server/riot-id.ts'
+import { claimRelinkAfterProfileUpdate } from '#lib/server/players/claim-relink.ts'
 import {
   RiotAccountError,
   hasLinkedRiotAccount,
   linkPrimaryRiotAccount,
-} from '$lib/server/players/riot-accounts'
-import { identityDisplayName } from '$lib/server/players/riot-identities'
-import { lookupPlayer } from '$lib/server/players/directory'
-import { toSameSitePath } from '$lib/server/same-site-path'
+} from '#lib/server/players/riot-accounts.ts'
+import { identityDisplayName } from '#lib/server/players/riot-identities.ts'
+import { lookupPlayer } from '#lib/server/players/directory.ts'
+import { toSameSitePath } from '#lib/server/same-site-path.ts'
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   if (!locals.user) throw redirect(303, '/auth/login?returnTo=/account')

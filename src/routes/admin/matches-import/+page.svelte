@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import AdminCaptainReports from '$lib/components/admin/AdminCaptainReports.svelte'
-  import { readRememberedAdminSeason, rememberAdminSeason } from '$lib/admin/remembered-season'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import AdminCaptainReports from '#lib/components/admin/AdminCaptainReports.svelte'
+  import { readRememberedAdminSeason, rememberAdminSeason } from '#lib/admin/remembered-season.ts'
   import {
     Upload,
     Loader2,
@@ -12,9 +12,9 @@
     Layers3,
     ArrowLeft,
     Users,
-  } from 'lucide-svelte'
+  } from '@lucide/svelte'
   import { resolve } from '$app/paths'
-  import { MATCH_STAGES } from '$lib/stats/sections'
+  import { MATCH_STAGES } from '#lib/stats/sections.ts'
 
   /**
    * Which part of the competition the imported series belongs to. It decides
@@ -825,8 +825,7 @@
                 rows="4"
                 class="admin-input w-full font-mono text-xs"
                 placeholder="https://tracker.gg/valorant/match/…&#10;https://tracker.gg/valorant/match/…"
-                disabled={isSubmitting}
-              ></textarea>
+                disabled={isSubmitting}></textarea>
               <span class="mt-1 block text-xs" style="color: rgba(255,255,255,0.6);">
                 One per line, in map order. Teams and scores are read from the match itself.
               </span>
@@ -1420,8 +1419,7 @@
                           ...mapNoteByOrder,
                           [String(index + 1)]: e.currentTarget.value,
                         }
-                      }}
-                    ></textarea>
+                      }}></textarea>
                   </label>
                 {/if}
               </div>

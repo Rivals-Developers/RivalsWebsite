@@ -1,9 +1,9 @@
 import { error } from '@sveltejs/kit'
 
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { resolveVetoPool } from '$lib/seasons/mapPool'
-import { captainTeamForMatch } from '$lib/server/matches/reports'
-import { loadMatchVetoMetadata, writeMatchVetoMetadata } from '$lib/server/matches/veto-metadata'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { resolveVetoPool } from '#lib/seasons/mapPool.ts'
+import { captainTeamForMatch } from '#lib/server/matches/reports.ts'
+import { loadMatchVetoMetadata, writeMatchVetoMetadata } from '#lib/server/matches/veto-metadata.ts'
 import {
   finishedVetoActions,
   importedVetoLines,
@@ -15,7 +15,7 @@ import {
   type VetoCommand,
   type VetoRun,
   type VetoSnapshot,
-} from '$lib/matches/veto'
+} from '#lib/matches/veto.ts'
 
 export type VetoMatch = {
   id: string

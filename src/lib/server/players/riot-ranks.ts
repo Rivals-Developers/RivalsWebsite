@@ -1,5 +1,9 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { RiotLookupError, fetchPeakRankBetween, type LookupOptions } from '$lib/server/riot/henrik'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import {
+  RiotLookupError,
+  fetchPeakRankBetween,
+  type LookupOptions,
+} from '#lib/server/riot/henrik.ts'
 
 /**
  * Tournament ranks (`riot_season_ranks`): the highest rank each player held

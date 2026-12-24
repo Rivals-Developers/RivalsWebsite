@@ -1,7 +1,7 @@
 <script lang="ts">
-  import TeamSeed from '$lib/components/TeamSeed.svelte'
+  import TeamSeed from '#lib/components/TeamSeed.svelte'
   import { resolve } from '$app/paths'
-  import { formatMatchClock, formatMatchTime } from '$lib/format/match-time'
+  import { formatMatchClock, formatMatchTime } from '#lib/format/match-time.ts'
 
   type CardTeam = { id?: string; name?: string; tag?: string | null; logo_url?: string | null }
 
@@ -47,7 +47,7 @@
   }
 </script>
 
-<a href={resolve(`/matches/${match.id}`)} class="match-card" class:match-card-live={isLive}>
+<a href={resolve(`matches/${match.id}`)} class="match-card" class:match-card-live={isLive}>
   {#if match.designation}
     <div class="designation">{match.designation}</div>
   {/if}

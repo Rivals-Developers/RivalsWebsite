@@ -1,5 +1,5 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { siteUrl, webhookOptions, webhookUrlFor } from './config'
 import { teamRosterPayload, teamUpdatePayload, type RosterTeam } from './embeds'
 import { deletePost, upsertPost, type UpsertResult } from './posts'

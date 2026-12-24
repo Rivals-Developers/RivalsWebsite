@@ -1,14 +1,14 @@
 import { error } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { TtlCache } from '$lib/server/cache'
-import { fetchAllRowsResult } from '$lib/server/supabase/fetch-all'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { TtlCache } from '#lib/server/cache.ts'
+import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
 import {
   normalizeArticleInput,
   validateArticleInput,
   type Article,
   type ArticleStatus,
   type ArticleSummary,
-} from '$lib/content/articles'
+} from '#lib/content/articles.ts'
 
 export const ARTICLE_MEDIA_BUCKET = 'article-media'
 

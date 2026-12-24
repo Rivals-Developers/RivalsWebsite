@@ -1,9 +1,9 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { assertCanParticipate, requireProfile } from '$lib/server/auth/profile'
-import { enforceRateLimit } from '$lib/server/rate-limit'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { parseForfeitMap, parseRegion } from '$lib/server/matches/riot-series'
+import { assertCanParticipate, requireProfile } from '#lib/server/auth/profile.ts'
+import { enforceRateLimit } from '#lib/server/rate-limit.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { parseForfeitMap, parseRegion } from '#lib/server/matches/riot-series.ts'
 import {
   applySubmission,
   captainTeamForMatch,
@@ -13,9 +13,9 @@ import {
   isMatchConcluded,
   loadReportableMatch,
   parseVetoText,
-} from '$lib/server/matches/reports'
-import { loadWritableMatchVeto, saveMatchVeto } from '$lib/server/matches/veto-metadata'
-import { inBackground, postAdminAlert } from '$lib/server/discord/announce'
+} from '#lib/server/matches/reports.ts'
+import { loadWritableMatchVeto, saveMatchVeto } from '#lib/server/matches/veto-metadata.ts'
+import { inBackground, postAdminAlert } from '#lib/server/discord/announce.ts'
 
 const NOTE_MAX = 1000
 

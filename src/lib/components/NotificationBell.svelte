@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { Bell, Check, ShieldAlert, Trash2, X } from 'lucide-svelte'
+  import { Bell, Check, ShieldAlert, Trash2, X } from '@lucide/svelte'
   import { afterNavigate, goto } from '$app/navigation'
   import { page } from '$app/state'
-  import type { NotificationRow } from '$lib/server/notifications'
-  import type { AdminQueueItem } from '$lib/server/admin/pending-counts'
+  import type { NotificationRow } from '#lib/server/notifications/index.ts'
+  import type { AdminQueueItem } from '#lib/server/admin/pending-counts.ts'
 
   interface Props {
     /** Unread count from the layout load, so the badge is right on first paint. */

@@ -1,15 +1,15 @@
-import { requireNavPage } from '$lib/server/nav-visibility'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { cacheForGuests } from '$lib/server/cache'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import { loadRecordTracks, RIVALS_TRACK } from '$lib/server/records/tracks'
+import { requireNavPage } from '#lib/server/nav-visibility.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { cacheForGuests } from '#lib/server/cache.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { loadRecordTracks, RIVALS_TRACK } from '#lib/server/records/tracks.ts'
 import {
   loadRecordViewer,
   loadTrackRecords,
   viewerIsTiedOff,
   withoutTieLists,
-} from '$lib/server/records/read'
-import { resolveSeasonMvp } from '$lib/seasons/mvp'
+} from '#lib/server/records/read.ts'
+import { resolveSeasonMvp } from '#lib/seasons/mvp.ts'
 
 type TeamRel = { id: string; name: string; tag?: string | null; logo_path?: string | null }
 type ProfileRel = { id: string; display_name: string | null }

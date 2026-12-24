@@ -1,5 +1,5 @@
 import { json, type RequestHandler } from '@sveltejs/kit'
-import { loadSearchIndex } from '$lib/server/search'
+import { loadSearchIndex } from '#lib/server/search/index.ts'
 
 /**
  * The whole quick-search index: every player and approved team, a few hundred

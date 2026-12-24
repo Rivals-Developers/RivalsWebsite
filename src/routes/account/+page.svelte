@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { PageProps } from './$types'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import PageHeading from '$lib/components/PageHeading.svelte'
-  import { User } from 'lucide-svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import PageHeading from '#lib/components/PageHeading.svelte'
+  import { User } from '@lucide/svelte'
   import { resolve } from '$app/paths'
 
   import { enhance } from '$app/forms'
@@ -105,7 +105,7 @@
 
           <!-- returnTo is a server-validated same-site path -->
           <a
-            href={data.returnTo ?? resolve(`/players/${data.profile.id}`)}
+            href={data.returnTo ?? resolve(`players/${data.profile.id}`)}
             class="mt-3 block text-center text-xs underline"
             style="color: rgba(255,255,255,0.6);"
           >

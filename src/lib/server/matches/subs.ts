@@ -1,10 +1,10 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import {
   accountNames,
   loadApprovedRiotAccounts,
   nameKeys,
   normalizeNameKey,
-} from '$lib/server/players/identity'
+} from '#lib/server/players/identity.ts'
 
 /**
  * Substitute (sub) detection for a match.

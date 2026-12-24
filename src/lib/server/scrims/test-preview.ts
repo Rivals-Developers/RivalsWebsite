@@ -1,11 +1,11 @@
 import { env } from '$env/dynamic/private'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import {
   addThreadMember,
   createPrivateThread,
   sendMessage,
   updateThread,
-} from '$lib/server/discord-events/api'
+} from '#lib/server/discord-events/api.ts'
 import { offerTimeLine } from './thread-messages'
 
 export function previewConfig() {

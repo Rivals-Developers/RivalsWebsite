@@ -5,7 +5,7 @@ const { from, result } = vi.hoisted(() => {
   const query = { select: () => query, in: async () => result }
   return { from: vi.fn(() => query), result }
 })
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: { from } }))
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: { from } }))
 
 import { filterMatchDmOptIns } from './match-dms'
 

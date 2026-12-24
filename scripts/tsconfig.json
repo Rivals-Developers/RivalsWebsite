@@ -1,14 +1,11 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "baseUrl": ".",
     "noEmit": true,
     "types": ["node"],
     "paths": {
       "$env/dynamic/private": ["./shims/env-dynamic-private.ts"],
-      "$env/dynamic/public": ["./shims/env-dynamic-public.ts"],
-      "$lib": ["../src/lib"],
-      "$lib/*": ["../src/lib/*"]
+      "$env/dynamic/public": ["./shims/env-dynamic-public.ts"]
     }
   },
   "include": [

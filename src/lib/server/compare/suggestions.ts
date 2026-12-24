@@ -1,7 +1,7 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { loadSearchIndex } from '$lib/server/search'
-import { loadPickerBatches } from '$lib/server/stats/picker-batches'
-import type { CompareKind } from '$lib/compare'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { loadSearchIndex } from '#lib/server/search/index.ts'
+import { loadPickerBatches } from '#lib/server/stats/picker-batches.ts'
+import type { CompareKind } from '#lib/compare.ts'
 
 /** One-click starting points for an empty comparison. */
 export type CompareSuggestions = {

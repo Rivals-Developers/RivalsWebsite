@@ -1,11 +1,11 @@
 <script lang="ts">
   import { goto } from '$app/navigation'
   import { tick } from 'svelte'
-  import { Plus } from 'lucide-svelte'
-  import { prefetchSearchIndex } from '$lib/components/SearchPalette.svelte'
-  import { searchIndex, type SearchIndex } from '$lib/search'
-  import { externalEvents } from '$lib/stores/external-events.svelte'
-  import type { CompareKind } from '$lib/compare'
+  import { Plus } from '@lucide/svelte'
+  import { prefetchSearchIndex } from '#lib/components/SearchPalette.svelte'
+  import { searchIndex, type SearchIndex } from '#lib/search.ts'
+  import { externalEvents } from '#lib/stores/external-events.svelte.ts'
+  import type { CompareKind } from '#lib/compare.ts'
 
   /**
    * The empty "+" slot on the compare page. Clicking it turns into a search
@@ -85,7 +85,7 @@
     if (!option) return
     const href = hrefWith(option.id)
     stop()
-    goto(href, { noScroll: true })
+    goto(href, { reset: false })
   }
 
   function onKeydown(event: KeyboardEvent) {

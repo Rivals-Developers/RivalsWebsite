@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Team } from '$lib/scrims/rules'
+  import type { Team } from '#lib/scrims/rules.ts'
   let { team, size = 32 }: { team: Team; size?: number } = $props()
   let failedLogo = $state<string | null>(null)
 </script>

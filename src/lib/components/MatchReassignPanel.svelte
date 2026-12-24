@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { invalidateAll } from '$app/navigation'
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import { ArrowRightLeft, ChevronDown } from 'lucide-svelte'
+  import { refreshAll } from '$app/navigation'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import { ArrowRightLeft, ChevronDown } from '@lucide/svelte'
 
   type RosterPlayer = {
     puuid: string | null
@@ -83,7 +83,7 @@
       }
       openFor = null
       await loadReassignments()
-      await invalidateAll()
+      await refreshAll()
     } finally {
       busyKey = null
     }
@@ -101,7 +101,7 @@
       )
       if (res.ok) {
         await loadReassignments()
-        await invalidateAll()
+        await refreshAll()
       }
     } finally {
       busyKey = null

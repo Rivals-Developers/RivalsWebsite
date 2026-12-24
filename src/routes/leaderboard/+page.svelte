@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { PageProps } from './$types'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import { Search, Lock, ListOrdered } from 'lucide-svelte'
-  import EmptyState from '$lib/components/EmptyState.svelte'
-  import ArchiveBracket from '$lib/components/ArchiveBracket.svelte'
-  import StandingsZonesEditor from '$lib/components/StandingsZonesEditor.svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import { Search, Lock, ListOrdered } from '@lucide/svelte'
+  import EmptyState from '#lib/components/EmptyState.svelte'
+  import ArchiveBracket from '#lib/components/ArchiveBracket.svelte'
+  import StandingsZonesEditor from '#lib/components/StandingsZonesEditor.svelte'
   import { resolve } from '$app/paths'
   import {
     EMPTY_STANDINGS_CONFIG,
@@ -12,7 +12,7 @@
     zoneForTeam,
     zoneRangeLabel,
     type StandingsZone,
-  } from '$lib/seasons/standingsZones'
+  } from '#lib/seasons/standingsZones.ts'
 
   let { data }: PageProps = $props()
 
@@ -206,7 +206,7 @@
           {#if season}<p class="lb-meta">{metaLine}</p>{/if}
         </div>
         {#if myTeam}
-          <a href={resolve(`/teams/${myTeam.id}`)} class="my-team">
+          <a href={resolve(`teams/${myTeam.id}`)} class="my-team">
             <span class="lb-label">Your team</span>
             {#if myTeam.logo_url}<img src={myTeam.logo_url} alt="" class="my-team-logo" />{/if}
             <span class="my-team-name">{myTeam.name}</span>
@@ -437,7 +437,7 @@
                                   {row.stats.rank ?? '—'}
                                 </td>
                                 <td class="col-team">
-                                  <a href={resolve(`/teams/${row.id}`)} class="team-cell">
+                                  <a href={resolve(`teams/${row.id}`)} class="team-cell">
                                     {#if row.logo_url}
                                       <img src={row.logo_url} alt="" class="team-logo" />
                                     {:else}
@@ -598,7 +598,7 @@
                         <svelte:element
                           this={player.profileId ? 'a' : 'span'}
                           href={player.profileId
-                            ? resolve(`/players/${player.profileId}`)
+                            ? resolve(`players/${player.profileId}`)
                             : undefined}
                           class="team-cell"
                         >
@@ -613,7 +613,7 @@
                       <td class="col-pteam">
                         {#if player.team}
                           <a
-                            href={resolve(`/teams/${player.team.id}`)}
+                            href={resolve(`teams/${player.team.id}`)}
                             class="team-cell"
                             title={player.team.name}
                           >
@@ -633,7 +633,7 @@
                         {/if}
                       </td>
                       <td class="col-map sep col-maps">
-                        <a href={resolve(`/matches/${player.matchId}`)} class="map-link"
+                        <a href={resolve(`matches/${player.matchId}`)} class="map-link"
                           >{player.mapName ?? 'Map'}</a
                         >
                       </td>

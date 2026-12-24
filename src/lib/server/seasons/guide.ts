@@ -1,13 +1,13 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { isCalculatorOpen, loadSignupSeason } from '$lib/server/signups/season'
-import { resolveSeasonSchedule, type SeasonSchedule } from '$lib/seasons/schedule'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { isCalculatorOpen, loadSignupSeason } from '#lib/server/signups/season.ts'
+import { resolveSeasonSchedule, type SeasonSchedule } from '#lib/seasons/schedule.ts'
 import {
   HIGH_SCORE_THRESHOLD,
   MAX_IMMORTAL_PLAYERS,
   TEAM_MAX_HIGH_TOTAL,
   TEAM_MAX_TOTAL,
   TEAM_MIN_TOTAL,
-} from '$lib/team-balance'
+} from '#lib/team-balance.ts'
 
 /** What a player needs to know about a season that hasn't finished: dates, how to join, the cap. */
 export type SeasonGuide = {

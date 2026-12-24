@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({ dev: true, env: {} as Record<string, string> }))
-vi.mock('$app/environment', () => ({
+vi.mock('$app/env', () => ({
   get dev() {
     return state.dev
   },
@@ -12,7 +12,7 @@ const dbResult = vi.hoisted(() => ({
   data: { auth0_sub: 'sandbox|1', display_name: 'Ash' } as Record<string, unknown> | null,
   error: null as { message: string } | null,
 }))
-vi.mock('$lib/supabase/admin', () => ({
+vi.mock('#lib/supabase/admin.ts', () => ({
   supabaseAdmin: {
     from: () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => dbResult }) }),

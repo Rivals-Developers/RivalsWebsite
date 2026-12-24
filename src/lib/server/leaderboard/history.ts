@@ -1,20 +1,23 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { resolveMatchStage } from '$lib/server/stats/from-matches'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { resolveMatchStage } from '#lib/server/stats/from-matches.ts'
 import {
   isOutOfGroup,
   type ScoringOptions,
   type StandingsAdjustment,
   type StandingsMatch,
-} from '$lib/server/leaderboard/compute'
+} from '#lib/server/leaderboard/compute.ts'
 import {
   weeklyRanks,
   type DatedStandingsMatch,
   type RankPoint,
-} from '$lib/server/leaderboard/rank-history'
+} from '#lib/server/leaderboard/rank-history.ts'
 
-import { seasonGroupNames, teamGroup } from '$lib/seasons/groups'
-import { withPlayoffPlacements, type DatedBracket } from '$lib/server/leaderboard/playoff-placement'
-import { getPickemResults, getPublishedPickemContextBySeasonId } from '$lib/server/pickems'
+import { seasonGroupNames, teamGroup } from '#lib/seasons/groups.ts'
+import {
+  withPlayoffPlacements,
+  type DatedBracket,
+} from '#lib/server/leaderboard/playoff-placement.ts'
+import { getPickemResults, getPublishedPickemContextBySeasonId } from '#lib/server/pickems.ts'
 
 export type { RankPoint }
 

@@ -1,20 +1,20 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
   import type { PageProps } from './$types'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import EmptyState from '$lib/components/EmptyState.svelte'
-  import { Search } from 'lucide-svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import EmptyState from '#lib/components/EmptyState.svelte'
+  import { Search } from '@lucide/svelte'
   import { SvelteURLSearchParams } from 'svelte/reactivity'
   import { resolve } from '$app/paths'
-  import { agentIconUrl, rankIconUrlByKey } from '$lib/icons'
-  import { statsRowKey, displayPlayerName } from '$lib/stats/ui'
-  import { resolveBatchSection } from '$lib/stats/sections'
-  import BatchPicker from '$lib/components/stats/BatchPicker.svelte'
-  import ExternalEventsToggle from '$lib/components/ExternalEventsToggle.svelte'
-  import { externalEvents } from '$lib/stores/external-events.svelte'
-  import ColumnsMenu from '$lib/components/stats/ColumnsMenu.svelte'
-  import { parseRank, rankLabel, rankValue, rankBaseValue, rankImageKey } from '$lib/ranks/ranks'
-  import AcsKastScatter, { type ScatterPoint } from '$lib/components/stats/AcsKastScatter.svelte'
+  import { agentIconUrl, rankIconUrlByKey } from '#lib/icons.ts'
+  import { statsRowKey, displayPlayerName } from '#lib/stats/ui.ts'
+  import { resolveBatchSection } from '#lib/stats/sections.ts'
+  import BatchPicker from '#lib/components/stats/BatchPicker.svelte'
+  import ExternalEventsToggle from '#lib/components/ExternalEventsToggle.svelte'
+  import { externalEvents } from '#lib/stores/external-events.svelte.ts'
+  import ColumnsMenu from '#lib/components/stats/ColumnsMenu.svelte'
+  import { parseRank, rankLabel, rankValue, rankBaseValue, rankImageKey } from '#lib/ranks/ranks.ts'
+  import AcsKastScatter, { type ScatterPoint } from '#lib/components/stats/AcsKastScatter.svelte'
 
   let { data }: PageProps = $props()
 
@@ -712,7 +712,7 @@
                   {/if}
                   <td class="col-player" class:sorted={sortKey === 'player_name'}>
                     {#if row.profile_id}
-                      <a class="player-link" href={resolve(`/players/${row.profile_id}`)}>
+                      <a class="player-link" href={resolve(`players/${row.profile_id}`)}>
                         {rowName(row)}
                       </a>
                     {:else}

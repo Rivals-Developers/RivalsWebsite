@@ -3,7 +3,7 @@
  * in code: change it here, not in the database. Subs do not count.
  *
  * Signup scores are 0.75 × rank + 0.25 × performance on a 1–25 scale (see
- * `$lib/signups/formula`). The average Season 5 Ascendant 2 scores about 19.7,
+ * `#lib/signups/formula`). The average Season 5 Ascendant 2 scores about 19.7,
  * so five of them make about 99: the ceiling. The 80 strongest would make
  * starting fives of about 105, so every team starts some lower-rated players.
  * The floor, about the league's average five (94.2), keeps any team from being
@@ -14,7 +14,7 @@ export const TEAM_MAX_TOTAL = 99
 
 /**
  * Players whose performance score (the 25% part of the rating; see
- * `$lib/signups/formula`) is this or more count toward `TEAM_MAX_HIGH_TOTAL`,
+ * `#lib/signups/formula`) is this or more count toward `TEAM_MAX_HIGH_TOTAL`,
  * as does anyone who peaked Immortal 2 or higher. 21 is about what the
  * average Immortal 2 posts (21.4 in Season 5), so it catches players
  * performing well above Immortal 1, whatever their rank. An Immortal 1 peak on its own does not count.

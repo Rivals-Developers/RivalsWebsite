@@ -4,9 +4,9 @@ import {
   type PickemLinkedResult,
   type PickemMatch,
   type PickemSlot,
-} from '$lib/pickems'
-import type { RankPoint } from '$lib/server/leaderboard/rank-history'
-import { ordinal } from '$lib/format/ordinal'
+} from '#lib/pickems.ts'
+import type { RankPoint } from '#lib/server/leaderboard/rank-history.ts'
+import { ordinal } from '#lib/format/ordinal.ts'
 
 /**
  * Where a team can still finish in a playoff bracket, read off the bracket's

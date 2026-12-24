@@ -1,4 +1,4 @@
-import { RECORD_CATEGORIES, RECORD_TOP_N } from '$lib/records/categories'
+import { RECORD_CATEGORIES, RECORD_TOP_N } from '#lib/records/categories.ts'
 import { recordEntryKey } from './overrides'
 
 /** Where a performance happened — shared by player and team candidates. */

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
-  import { ExternalLink, Newspaper, PenLine, Pin, Plus } from 'lucide-svelte'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import PageHeading from '$lib/components/PageHeading.svelte'
-  import { articleDate } from '$lib/components/articles/format-date'
+  import { ExternalLink, Newspaper, PenLine, Pin, Plus } from '@lucide/svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import PageHeading from '#lib/components/PageHeading.svelte'
+  import { articleDate } from '#lib/components/articles/format-date.ts'
   import type { PageProps } from './$types'
 
   let { data }: PageProps = $props()
@@ -26,7 +26,7 @@
           {:else}
             <span class="wr-thumb wr-thumb-empty"><Newspaper size={16} /></span>
           {/if}
-          <a href={resolve(`/write/${article.id}`)} class="wr-main">
+          <a href={resolve(`write/${article.id}`)} class="wr-main">
             <span class="wr-title">
               {#if article.pinned}<Pin size={12} class="wr-pin" />{/if}
               {article.title}
@@ -41,7 +41,7 @@
           </a>
           <div class="wr-actions">
             <a
-              href={resolve(`/articles/${article.slug}`)}
+              href={resolve(`articles/${article.slug}`)}
               class="admin-btn admin-btn-sm admin-btn-neutral"
               title={article.status === 'published' ? 'View the page' : 'Preview the draft'}
             >
@@ -49,7 +49,7 @@
               {article.status === 'published' ? 'View' : 'Preview'}
             </a>
             <a
-              href={resolve(`/write/${article.id}`)}
+              href={resolve(`write/${article.id}`)}
               class="admin-btn admin-btn-sm admin-btn-primary"
             >
               <PenLine size={14} /> Edit
@@ -71,7 +71,7 @@
       icon={PenLine}
     >
       {#snippet actions()}
-        <a href={resolve('/write/new')} class="admin-btn admin-btn-accent wr-new">
+        <a href={resolve('write/new')} class="admin-btn admin-btn-accent wr-new">
           <Plus size={16} /> New article
         </a>
       {/snippet}

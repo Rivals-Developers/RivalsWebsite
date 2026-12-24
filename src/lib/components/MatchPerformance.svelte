@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { displayPlayerName as displayName } from '$lib/stats/ui'
+  import { displayPlayerName as displayName } from '#lib/stats/ui.ts'
 
   /** One player's row for the selected scope (a single map, or the series). */
   export type PerfRow = {

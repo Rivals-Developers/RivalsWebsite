@@ -200,11 +200,11 @@ const fake = vi.hoisted(() => {
   }
 })
 
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: fake.supabaseAdmin }))
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: fake.supabaseAdmin }))
 
 vi.mock('$env/dynamic/public', () => ({ env: {} }))
 const env = vi.hoisted(() => ({ dev: true }))
-vi.mock('$app/environment', () => ({
+vi.mock('$app/env', () => ({
   get dev() {
     return env.dev
   },
@@ -213,7 +213,7 @@ vi.mock('$app/environment', () => ({
 
 // The Discord side is covered in src/lib/server/scrims; here, only that a change wakes it.
 const discord = vi.hoisted(() => ({ kickScrimSync: vi.fn() }))
-vi.mock('$lib/server/scrims/discord', () => ({
+vi.mock('#lib/server/scrims/discord.ts', () => ({
   kickScrimSync: discord.kickScrimSync,
   refreshRequestAnnouncement: async () => undefined,
   scrimThreadUrl: () => null,

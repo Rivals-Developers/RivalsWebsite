@@ -1,8 +1,8 @@
 <script lang="ts">
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import AdminStatRecordsEditor from '$lib/components/admin/AdminStatRecordsEditor.svelte'
-  import AdminMomentForm from '$lib/components/admin/AdminMomentForm.svelte'
-  import type { HallOfFameEntry, HallOfFameFormState } from '$lib/admin/types'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import AdminStatRecordsEditor from '#lib/components/admin/AdminStatRecordsEditor.svelte'
+  import AdminMomentForm from '#lib/components/admin/AdminMomentForm.svelte'
+  import type { HallOfFameEntry, HallOfFameFormState } from '#lib/admin/types.ts'
 
   interface Props {
     entries: HallOfFameEntry[]
@@ -288,8 +288,7 @@
                     oninput={(e) =>
                       onEditFormChange(entry.id, {
                         description: (e.currentTarget as HTMLTextAreaElement).value,
-                      })}
-                  ></textarea>
+                      })}></textarea>
                 </label>
 
                 <div class="mt-3 flex flex-wrap items-center justify-between gap-3">

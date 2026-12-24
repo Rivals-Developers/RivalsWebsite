@@ -6,7 +6,7 @@ import {
   type StandingsMatch,
   WEEK_MS,
   weekStart,
-} from '$lib/server/leaderboard/compute'
+} from '#lib/server/leaderboard/compute.ts'
 
 /**
  * A team's standings rank at the end of each week of its season, replayed from

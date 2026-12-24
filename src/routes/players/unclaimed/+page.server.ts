@@ -1,23 +1,23 @@
 import { error, redirect, type Actions } from '@sveltejs/kit'
 import type { PageServerLoad } from './$types'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchAllRowsResult } from '$lib/server/supabase/fetch-all'
-import { lookupPlayer } from '$lib/server/players/directory'
-import { claimRiotName, riotNameOwnedByOther } from '$lib/server/players/riot-accounts'
-import { rematchPlayerMatchMapStatsForBase } from '$lib/server/imports/matching'
-import { average, sum, weightedAverage } from '$lib/server/math'
-import { normalizeRiotBase, isValidRiotBase } from '$lib/server/riot-id'
-import { toBatchLabel } from '$lib/server/stats/batch-label'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
+import { lookupPlayer } from '#lib/server/players/directory.ts'
+import { claimRiotName, riotNameOwnedByOther } from '#lib/server/players/riot-accounts.ts'
+import { rematchPlayerMatchMapStatsForBase } from '#lib/server/imports/matching.ts'
+import { average, sum, weightedAverage } from '#lib/server/math.ts'
+import { normalizeRiotBase, isValidRiotBase } from '#lib/server/riot-id.ts'
+import { toBatchLabel } from '#lib/server/stats/batch-label.ts'
 import {
   normalizeRivalsGroupStatBatchFromDb,
   runRivalsBatchQuery,
   type NormalizedRivalsGroupStatBatch,
   type StatImportBatchRow,
-} from '$lib/server/stats/rivals-batch'
-import { isWeekBatch } from '$lib/stats/sections'
-import { groupBatchesByEvent } from '$lib/server/stats/batch-events'
-import { claimRelinkAfterProfileUpdate } from '$lib/server/players/claim-relink'
-import { rankValue } from '$lib/ranks/ranks'
+} from '#lib/server/stats/rivals-batch.ts'
+import { isWeekBatch } from '#lib/stats/sections.ts'
+import { groupBatchesByEvent } from '#lib/server/stats/batch-events.ts'
+import { claimRelinkAfterProfileUpdate } from '#lib/server/players/claim-relink.ts'
+import { rankValue } from '#lib/ranks/ranks.ts'
 
 type StatBatchInfo = Partial<NormalizedRivalsGroupStatBatch> & { id: string; display_name: string }
 

@@ -1,5 +1,5 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import type { CommentEntityType } from '$lib/server/comments'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import type { CommentEntityType } from '#lib/server/comments/index.ts'
 
 export const NOTIFICATION_TYPES = [
   'signup_approved',

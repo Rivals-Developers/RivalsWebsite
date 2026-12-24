@@ -1,6 +1,6 @@
-import { adminJsonRequest } from '$lib/admin/api'
-import type { BugReport, CommentReport, ReviewFlag } from '$lib/admin/types'
-import type { AdminMessages } from '$lib/admin/signups.svelte'
+import { adminJsonRequest } from '#lib/admin/api.ts'
+import type { BugReport, CommentReport, ReviewFlag } from '#lib/admin/types.ts'
+import type { AdminMessages } from '#lib/admin/signups.svelte.ts'
 
 /*
  * State and actions for the admin Moderation tab: reported comments,

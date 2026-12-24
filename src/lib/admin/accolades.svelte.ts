@@ -1,6 +1,6 @@
-import { adminFormRequest, adminJsonRequest } from '$lib/admin/api'
-import { shrinkLogo } from '$lib/images/shrink-logo'
-import type { AdminMessages } from '$lib/admin/signups.svelte'
+import { adminFormRequest, adminJsonRequest } from '#lib/admin/api.ts'
+import { shrinkLogo } from '#lib/images/shrink-logo.ts'
+import type { AdminMessages } from '#lib/admin/signups.svelte.ts'
 
 /* State and actions for the admin Accolades tab. */
 

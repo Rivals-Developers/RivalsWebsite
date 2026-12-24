@@ -1,4 +1,4 @@
-import { loadPlayerDirectory } from '$lib/server/players/directory'
+import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
 
 /**
  * A signup's Riot ID is the player's primary Riot account, not a copy kept on

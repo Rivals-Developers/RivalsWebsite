@@ -1,8 +1,8 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchAllRows } from '$lib/server/supabase/fetch-all'
-import { loadPlayerDirectory } from '$lib/server/players/directory'
-import { aggregateFullSeasonRows } from '$lib/server/stats/aggregate-full-season'
-import { buildPerformanceScale, rankScore, type PerformanceScale } from '$lib/signups/formula'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
+import { aggregateFullSeasonRows } from '#lib/server/stats/aggregate-full-season.ts'
+import { buildPerformanceScale, rankScore, type PerformanceScale } from '#lib/signups/formula.ts'
 import {
   buildPerformanceModel,
   performanceFor,
@@ -79,13 +79,11 @@ async function buildFromDatabase(ratedSeasonId: string): Promise<PerformanceMode
   const [inputs, fallbackRanks] = await Promise.all([
     loadPerformanceSeasons(ratedSeasonId).then((seasons) =>
       Promise.all(
-        seasons.map(
-          async ({ code, weight, batchIds }): Promise<SeasonInput> => ({
-            code,
-            weight,
-            rows: await loadSeasonRows(batchIds, code),
-          })
-        )
+        seasons.map(async ({ code, weight, batchIds }): Promise<SeasonInput> => ({
+          code,
+          weight,
+          rows: await loadSeasonRows(batchIds, code),
+        }))
       )
     ),
     loadSignupRanks(),

@@ -31,11 +31,11 @@
     Trash2,
     Upload,
     X,
-  } from 'lucide-svelte'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import ContentBody from '$lib/components/content/ContentBody.svelte'
-  import { CONTENT_COLOR_VALUES, CONTENT_COLORS, FORMAT_HELP } from '$lib/content/format'
+  } from '@lucide/svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import ContentBody from '#lib/components/content/ContentBody.svelte'
+  import { CONTENT_COLOR_VALUES, CONTENT_COLORS, FORMAT_HELP } from '#lib/content/format.ts'
   import {
     articleSlug,
     normalizeArticleInput,
@@ -44,12 +44,12 @@
     ARTICLE_LIMITS,
     type Article,
     type ArticleStatus,
-  } from '$lib/content/articles'
+  } from '#lib/content/articles.ts'
   import {
     ARTICLE_IMAGE_MAX_DIMENSION,
     ARTICLE_IMAGE_TYPES,
     MAX_ARTICLE_IMAGE_BYTES,
-  } from '$lib/content/article-media'
+  } from '#lib/content/article-media.ts'
   import {
     TABLE_TEMPLATE,
     colorSelection,
@@ -59,9 +59,9 @@
     prefixLines,
     wrapSelection,
     type TextEdit,
-  } from '$lib/content/editor-actions'
-  import { parseClipUrl } from '$lib/media/clip-embed'
-  import { shrinkImage } from '$lib/images/shrink-logo'
+  } from '#lib/content/editor-actions.ts'
+  import { parseClipUrl } from '#lib/media/clip-embed.ts'
+  import { shrinkImage } from '#lib/images/shrink-logo.ts'
   import type { PageProps } from './$types'
 
   let { data }: PageProps = $props()
@@ -426,7 +426,7 @@
       if (!response.ok) throw new Error(result.message ?? 'Save failed')
 
       adopt(result.article)
-      if (creating) replaceState(resolve(`/write/${result.article.id}`), {})
+      if (creating) replaceState(resolve(`write/${result.article.id}`), {})
       message = {
         kind: 'ok',
         text:
@@ -518,7 +518,7 @@
       <div class="ed-bar-actions">
         {#if liveSlug}
           <a
-            href={resolve(`/articles/${liveSlug}`)}
+            href={resolve(`articles/${liveSlug}`)}
             target="_blank"
             rel="noopener"
             class="admin-btn admin-btn-sm admin-btn-neutral"
@@ -839,8 +839,7 @@
               onpaste={onPaste}
               ondragover={onDragOver}
               ondragleave={() => (dragging = false)}
-              ondrop={onDrop}
-            ></textarea>
+              ondrop={onDrop}></textarea>
             {#if dragging}<div class="ed-drop-hint">Drop images to add them here</div>{/if}
           </div>
         {/if}

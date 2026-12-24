@@ -1,11 +1,11 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import {
   formatRecordValue,
   getRecordCategory,
   RECORD_CATEGORIES,
   recordTitle,
-} from '$lib/records/categories'
+} from '#lib/records/categories.ts'
 import { CATEGORY_ENTRY_KEY, recordEntryKey, type StatRecordOverride } from './overrides'
 
 type TeamRel = { id: string; name: string; tag?: string | null; logo_path?: string | null }

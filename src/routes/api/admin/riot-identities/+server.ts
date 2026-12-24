@@ -1,11 +1,11 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
 import {
   linkRiotIdentity,
   listUnlinkedIdentities,
   RiotIdentityError,
-} from '$lib/server/players/riot-identities'
+} from '#lib/server/players/riot-identities.ts'
 
 /**
  * Admin review queue for PUUID identities. GET lists the unlinked ones (ranked

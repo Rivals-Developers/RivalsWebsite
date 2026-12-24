@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { RankLookup } from '$lib/server/riot/henrik'
+import type { RankLookup } from '#lib/server/riot/henrik.ts'
 import { pickSignupAccount, type RankTarget } from './rank-account'
 
 const main: RankTarget = { riotId: 'main#NA1', puuid: 'p-main' }

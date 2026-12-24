@@ -1,20 +1,20 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { enforceRateLimit } from '$lib/server/rate-limit'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { enforceRateLimit } from '#lib/server/rate-limit.ts'
 import {
   assertImportFormat,
   loadTargetMatch,
   previewImportFormat,
   resolveImportBestOf,
-} from '$lib/server/matches/import-lifecycle'
+} from '#lib/server/matches/import-lifecycle.ts'
 import {
   commitRiotSeries,
   parseForfeitMap,
   parseRegion,
   parseSeriesInput,
   prepareRiotSeries,
-} from '$lib/server/matches/riot-series'
+} from '#lib/server/matches/riot-series.ts'
 
 /**
  * Import a completed series straight from Riot match ids or tracker.gg links.

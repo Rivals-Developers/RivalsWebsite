@@ -1,10 +1,10 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { refreshStandingsForSeason } from '$lib/server/leaderboard/computed'
-import { refreshLiveBatchesForMatch } from '$lib/server/stats/from-matches'
-import { invalidateSeasonSeeds } from '$lib/server/seasons/seeds'
-import { syncSeasonAccoladesSafely } from '$lib/server/accolades/season-sync'
-import { applyMatchStatReassignments } from '$lib/server/matches/reassignments'
-import { rebuildPlayerMatchStats } from '$lib/server/imports/matching'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { refreshStandingsForSeason } from '#lib/server/leaderboard/computed.ts'
+import { refreshLiveBatchesForMatch } from '#lib/server/stats/from-matches.ts'
+import { invalidateSeasonSeeds } from '#lib/server/seasons/seeds.ts'
+import { syncSeasonAccoladesSafely } from '#lib/server/accolades/season-sync.ts'
+import { applyMatchStatReassignments } from '#lib/server/matches/reassignments.ts'
+import { rebuildPlayerMatchStats } from '#lib/server/imports/matching.ts'
 
 export type RefreshedBatch = { batchId: string; displayName: string | null; playerCount: number }
 

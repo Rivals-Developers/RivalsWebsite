@@ -5,9 +5,9 @@
   Capacity is the 3-open cap, so the calendar stops you before the server would.
 -->
 <script lang="ts">
-  import { Clock, MessageSquare, Minus, Plus, X } from 'lucide-svelte'
-  import { parseCentralDateTime } from '$lib/central-time'
-  import { LEAGUE_TIME_ZONE } from '$lib/meta'
+  import { Clock, MessageSquare, Minus, Plus, X } from '@lucide/svelte'
+  import { parseCentralDateTime } from '#lib/central-time.ts'
+  import { LEAGUE_TIME_ZONE } from '#lib/meta.ts'
   import {
     CALENDAR_HOURS,
     CALENDAR_START_HOUR,
@@ -25,10 +25,10 @@
     slotDate,
     toPostMaps,
     type PlacedBlock,
-  } from '$lib/scrims/composer'
-  import { fmtDay, fmtWindow, formatLabel } from '$lib/scrims/format'
-  import { MAX_OPEN_REQUESTS } from '$lib/scrims/input'
-  import { FALLBACK_MAP_OPTIONS, type MapOption, type ScrimRequest } from '$lib/scrims/rules'
+  } from '#lib/scrims/composer.ts'
+  import { fmtDay, fmtWindow, formatLabel } from '#lib/scrims/format.ts'
+  import { MAX_OPEN_REQUESTS } from '#lib/scrims/input.ts'
+  import { FALLBACK_MAP_OPTIONS, type MapOption, type ScrimRequest } from '#lib/scrims/rules.ts'
   import type { Board } from './board.svelte'
 
   let {

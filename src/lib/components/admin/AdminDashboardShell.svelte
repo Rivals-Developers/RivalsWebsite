@@ -14,11 +14,11 @@
     Bell,
     FileText,
     Calculator,
-  } from 'lucide-svelte'
+  } from '@lucide/svelte'
   import { resolve } from '$app/paths'
 
-  import type { AdminTabId } from '$lib/admin/types'
-  import type { ComponentType, Snippet } from 'svelte'
+  import type { AdminTabId } from '#lib/admin/types.ts'
+  import type { Component, Snippet } from 'svelte'
 
   interface Props {
     activeTab: AdminTabId
@@ -63,7 +63,7 @@
   type Tab = {
     id: AdminTabId
     label: string
-    icon: ComponentType
+    icon: Component
     count: number
     /** Counts that mean "needs attention" are hidden when they are zero. */
     hideZero?: boolean

@@ -20,9 +20,7 @@ export type PickemStatus = 'draft' | 'open' | 'locked' | 'scored'
 
 /** Where a bracket slot's team comes from. `null` for directly-assigned teams. */
 export type PickemFeed =
-  | { type: 'seed'; seed: number }
-  | { type: 'winner'; of: string }
-  | { type: 'loser'; of: string }
+  { type: 'seed'; seed: number } | { type: 'winner'; of: string } | { type: 'loser'; of: string }
 
 export type PickemSeed = { seed: number; teamId: string }
 

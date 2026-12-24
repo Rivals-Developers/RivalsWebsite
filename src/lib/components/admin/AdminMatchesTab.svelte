@@ -1,5 +1,5 @@
 <script lang="ts">
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
   import { resolve } from '$app/paths'
 
   import {
@@ -8,11 +8,11 @@
     matchStatusOptions,
     streamPlatformOptions,
     streamStatusOptions,
-  } from '$lib/admin/options'
-  import { teamName, toDatetimeLocal } from '$lib/admin/match-ui'
-  import { resolveMatchStageKey } from '$lib/stats/sections'
-  import { reviewLabel } from '$lib/matches/discordReview'
-  import type { AdminMatch, MatchEditState, MatchStreamFormState } from '$lib/admin/types'
+  } from '#lib/admin/options.ts'
+  import { teamName, toDatetimeLocal } from '#lib/admin/match-ui.ts'
+  import { resolveMatchStageKey } from '#lib/stats/sections.ts'
+  import { reviewLabel } from '#lib/matches/discordReview.ts'
+  import type { AdminMatch, MatchEditState, MatchStreamFormState } from '#lib/admin/types.ts'
 
   interface Props {
     approvedTeamOptions: Array<{ label: string; value: string }>
@@ -709,8 +709,7 @@ Decider: Pearl
                   oninput={(e) =>
                     onUpdateMatchEditForm(match.id, {
                       mapVetoes: (e.currentTarget as HTMLTextAreaElement).value,
-                    })}
-                ></textarea>
+                    })}></textarea>
                 <div class="mt-2 flex items-center justify-between gap-2">
                   <div class="text-[11px]" style="color: rgba(255,255,255,0.6);">
                     Saves via the same match update flow.
@@ -937,13 +936,13 @@ Decider: Pearl
 
               <div class="mt-2 flex flex-wrap gap-2">
                 <a
-                  href={resolve(`/matches/${match.id}`)}
+                  href={resolve(`matches/${match.id}`)}
                   class="admin-btn admin-btn-sm admin-btn-neutral"
                 >
                   Open Match Page
                 </a>
                 <a
-                  href={resolve(`/admin/matches/${match.id}/stats-import`)}
+                  href={resolve(`admin/matches/${match.id}/stats-import`)}
                   class="admin-btn admin-btn-sm admin-btn-info"
                 >
                   Import Map Stats

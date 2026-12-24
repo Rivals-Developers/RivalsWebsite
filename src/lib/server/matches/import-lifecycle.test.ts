@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { importCompletedSeries, importNoShowForfeit, previewImportFormat } from './import-lifecycle'
 
 const { dbFetch } = vi.hoisted(() => ({ dbFetch: vi.fn<typeof fetch>() }))
-vi.mock('$lib/supabase/admin', async () => {
+vi.mock('#lib/supabase/admin.ts', async () => {
   const { createClient } = await import('@supabase/supabase-js')
   return {
     supabaseAdmin: createClient('http://127.0.0.1:54321', 'test-key', {
@@ -11,7 +11,7 @@ vi.mock('$lib/supabase/admin', async () => {
     }),
   }
 })
-vi.mock('$lib/server/imports/matching', async (importOriginal) => ({
+vi.mock('#lib/server/imports/matching.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../imports/matching')>()),
   getApprovedTeamsForImports: vi.fn(async () => teams),
   getProfilesForImports: vi.fn(async () => []),
@@ -20,7 +20,7 @@ vi.mock('$lib/server/imports/matching', async (importOriginal) => ({
 }))
 vi.mock('./reassignments', () => ({ applyMatchStatReassignments: vi.fn() }))
 vi.mock('./refresh-derived', () => ({ refreshDerivedDataForMatch: vi.fn(async () => []) }))
-vi.mock('$lib/server/seasons/resolve', () => ({
+vi.mock('#lib/server/seasons/resolve.ts', () => ({
   resolveTargetSeasonId: vi.fn(async () => 'season'),
 }))
 

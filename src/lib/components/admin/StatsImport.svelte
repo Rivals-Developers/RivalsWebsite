@@ -1,7 +1,7 @@
 <script lang="ts">
   // Admin CSV stats import, shown on /admin/stats-import.
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import { FileSpreadsheet, Loader2, Trash2, ArrowLeft } from 'lucide-svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import { FileSpreadsheet, Loader2, Trash2, ArrowLeft } from '@lucide/svelte'
   import { resolve } from '$app/paths'
   import { SvelteMap } from 'svelte/reactivity'
 

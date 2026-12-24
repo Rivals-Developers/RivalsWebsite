@@ -1,12 +1,12 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
-  import { ArrowLeft, Clock, EyeOff, PenLine } from 'lucide-svelte'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import ContentBody from '$lib/components/content/ContentBody.svelte'
-  import CommentThread from '$lib/components/CommentThread.svelte'
-  import { articleDate } from '$lib/components/articles/format-date'
-  import { claimHeadingIds } from '$lib/content/format'
-  import { readingMinutes } from '$lib/content/articles'
+  import { ArrowLeft, Clock, EyeOff, PenLine } from '@lucide/svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import ContentBody from '#lib/components/content/ContentBody.svelte'
+  import CommentThread from '#lib/components/CommentThread.svelte'
+  import { articleDate } from '#lib/components/articles/format-date.ts'
+  import { claimHeadingIds } from '#lib/content/format.ts'
+  import { readingMinutes } from '#lib/content/articles.ts'
   import type { PageProps } from './$types'
 
   let { data }: PageProps = $props()
@@ -24,7 +24,7 @@
     <div class="at-top">
       <a href={resolve('/articles')} class="at-back"><ArrowLeft size={14} /> Articles</a>
       {#if data.canEdit}
-        <a href={resolve(`/write/${article.id}`)} class="at-edit"><PenLine size={14} /> Edit</a>
+        <a href={resolve(`write/${article.id}`)} class="at-edit"><PenLine size={14} /> Edit</a>
       {/if}
     </div>
 
@@ -40,7 +40,7 @@
       {#if article.summary}<p class="at-summary">{article.summary}</p>{/if}
       <div class="at-byline">
         {#if article.author}
-          <a href={resolve(`/players/${article.author.id}`)} class="at-author">
+          <a href={resolve(`players/${article.author.id}`)} class="at-author">
             {article.author.name}
           </a>
           <span class="at-dot">·</span>

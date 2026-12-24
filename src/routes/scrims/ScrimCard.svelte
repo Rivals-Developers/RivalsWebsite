@@ -6,7 +6,7 @@
   import { tick } from 'svelte'
   import TeamBadge from './TeamBadge.svelte'
   import type { Board } from './board.svelte'
-  import { availableBlocks, type Offer, type ScrimRequest } from '$lib/scrims/rules'
+  import { availableBlocks, type Offer, type ScrimRequest } from '#lib/scrims/rules.ts'
   import {
     offerRange,
     endsSoon,
@@ -17,7 +17,7 @@
     fmtDay,
     artFor,
     type Art,
-  } from '$lib/scrims/format'
+  } from '#lib/scrims/format.ts'
 
   let {
     r,

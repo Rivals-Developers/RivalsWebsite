@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { PageProps } from './$types'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import { Upload, Swords, ArrowLeft, Link2 } from 'lucide-svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import { Upload, Swords, ArrowLeft, Link2 } from '@lucide/svelte'
   import { resolve } from '$app/paths'
 
   let { data }: PageProps = $props()

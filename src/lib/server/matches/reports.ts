@@ -11,13 +11,13 @@
  */
 import { error } from '@sveltejs/kit'
 
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { isCaptainLike } from '$lib/server/teams/membership'
-import { notifyMatchResult } from '$lib/server/notifications/events'
-import { checkSeriesScore, seriesScore } from '$lib/matches/report-checks'
-import { normalizeVetoLines } from '$lib/matches/vetoLog'
-import { writeNoShowForfeit } from '$lib/server/matches/import-lifecycle'
-import type { MatchRegion } from '$lib/server/riot/match'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { isCaptainLike } from '#lib/server/teams/membership.ts'
+import { notifyMatchResult } from '#lib/server/notifications/events.ts'
+import { checkSeriesScore, seriesScore } from '#lib/matches/report-checks.ts'
+import { normalizeVetoLines } from '#lib/matches/vetoLog.ts'
+import { writeNoShowForfeit } from '#lib/server/matches/import-lifecycle.ts'
+import type { MatchRegion } from '#lib/server/riot/match.ts'
 import {
   commitRiotSeries,
   parseSeriesInput,
@@ -25,7 +25,7 @@ import {
   type ForfeitMapSpec,
   type PreparedSeries,
   type SeriesPreview,
-} from '$lib/server/matches/riot-series'
+} from '#lib/server/matches/riot-series.ts'
 
 export type ReportableMatch = {
   id: string

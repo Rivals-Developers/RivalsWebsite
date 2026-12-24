@@ -1,25 +1,25 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { removeMatchFromDiscord, syncMatchToDiscord } from '$lib/server/discord-events/sync'
-import { orphanMatchThread } from '$lib/server/discord-bot/thread-sync'
-import { requireAdmin } from '$lib/server/auth/profile'
+import { removeMatchFromDiscord, syncMatchToDiscord } from '#lib/server/discord-events/sync.ts'
+import { orphanMatchThread } from '#lib/server/discord-bot/thread-sync.ts'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
 import {
   MatchLifecycleError,
   cancelMatch,
   finalizeMatch,
   updateMatchDetails,
-} from '$lib/server/matches/lifecycle'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { logAdminAction } from '$lib/server/audit/admin-actions'
-import { resolveTargetSeasonId } from '$lib/server/seasons/resolve'
-import { normalizeSectionKey } from '$lib/stats/sections'
-import { normalizeVetoLines } from '$lib/matches/vetoLog'
-import { refreshDerivedDataForMatch } from '$lib/server/matches/refresh-derived'
+} from '#lib/server/matches/lifecycle.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { logAdminAction } from '#lib/server/audit/admin-actions.ts'
+import { resolveTargetSeasonId } from '#lib/server/seasons/resolve.ts'
+import { normalizeSectionKey } from '#lib/stats/sections.ts'
+import { normalizeVetoLines } from '#lib/matches/vetoLog.ts'
+import { refreshDerivedDataForMatch } from '#lib/server/matches/refresh-derived.ts'
 import {
   notifyMatchCancelled,
   notifyMatchResult,
   notifyMatchScheduled,
-} from '$lib/server/notifications/events'
-import { inBackground, refreshMatchPosts } from '$lib/server/discord/announce'
+} from '#lib/server/notifications/events.ts'
+import { inBackground, refreshMatchPosts } from '#lib/server/discord/announce.ts'
 
 function normalizeOptional(value: unknown): string | null {
   if (typeof value !== 'string') return null

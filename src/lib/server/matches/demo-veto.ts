@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit'
-import { reduceVeto, VETO_CONFLICT, type VetoCommand, type VetoState } from '$lib/matches/veto'
+import { reduceVeto, VETO_CONFLICT, type VetoCommand, type VetoState } from '#lib/matches/veto.ts'
 
 const TEAMS: [string, string] = ['demo-a', 'demo-b']
 

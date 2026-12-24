@@ -161,6 +161,7 @@ function runPsql(pgEnv, sql, { query = false } = {}) {
   } catch (err) {
     // Re-throw without command/env details so credentials never leak in error output.
     const status = typeof err?.status === 'number' ? err.status : 1
+    // eslint-disable-next-line preserve-caught-error -- the cause holds the command and env
     throw new Error(`psql exited with status ${status}`)
   }
 }

@@ -1,4 +1,4 @@
-import type { ArticleStatus } from '$lib/content/articles'
+import type { ArticleStatus } from '#lib/content/articles.ts'
 
 /** The shared shape of create and update requests. */
 export function parseSaveBody(body: Record<string, unknown>) {

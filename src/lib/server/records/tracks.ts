@@ -1,5 +1,5 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { isRecordSeasonCode } from '$lib/records/categories'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { isRecordSeasonCode } from '#lib/records/categories.ts'
 
 /** The permanent track: every Rivals season from Season 5 on. */
 export const RIVALS_TRACK = 'rivals'

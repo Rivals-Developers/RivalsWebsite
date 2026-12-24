@@ -275,7 +275,7 @@ function sortGroup(entries: Entry[], inGroup: StandingsMatch[]): Entry[] {
     (a, b) => rankingPoints(b.line.points) - rankingPoints(a.line.points)
   )
   const sorted: Entry[] = []
-  for (let i = 0; i < byPoints.length; ) {
+  for (let i = 0; i < byPoints.length;) {
     const level = rankingPoints(byPoints[i].line.points)
     let j = i
     while (j < byPoints.length && rankingPoints(byPoints[j].line.points) === level) j += 1
@@ -377,7 +377,7 @@ export function topFourWins(
  * down); everyone else fills the remaining slots in sort order.
  *
  * A season split into groups ranks each group on its own (see
- * `$lib/seasons/groups`): ranks restart at 1 in every group, and a pinned rank
+ * `#lib/seasons/groups`): ranks restart at 1 in every group, and a pinned rank
  * is a slot in the team's own group. Rows come back group by group, in order of
  * each group's first team in `teams`.
  */

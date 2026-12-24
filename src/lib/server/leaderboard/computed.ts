@@ -1,8 +1,8 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { COMPUTED_SOURCE } from '$lib/server/leaderboard/batch'
-import { publicDataCache } from '$lib/server/cache'
-import { invalidateStandingsRanks } from '$lib/server/leaderboard/ranks'
-import { resolveMatchStage } from '$lib/server/stats/from-matches'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { COMPUTED_SOURCE } from '#lib/server/leaderboard/batch.ts'
+import { publicDataCache } from '#lib/server/cache.ts'
+import { invalidateStandingsRanks } from '#lib/server/leaderboard/ranks.ts'
+import { resolveMatchStage } from '#lib/server/stats/from-matches.ts'
 import {
   computeStandings,
   countsTowardStandings,
@@ -11,8 +11,8 @@ import {
   type ComputedStandingsRow,
   type StandingsAdjustment,
   type StandingsMatch,
-} from '$lib/server/leaderboard/compute'
-import { groupOrder, seasonGroupNames, teamGroup } from '$lib/seasons/groups'
+} from '#lib/server/leaderboard/compute.ts'
+import { groupOrder, seasonGroupNames, teamGroup } from '#lib/seasons/groups.ts'
 
 /**
  * Standings calculated from imported matches, materialized as a regular

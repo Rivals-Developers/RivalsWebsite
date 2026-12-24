@@ -1,12 +1,12 @@
-import { buildPickemSlots, type PickemMatch, type PickemSlot } from '$lib/pickems'
-import { getPickemResults, getPublishedPickemContextBySeasonId } from '$lib/server/pickems'
-import { loadLegacyBracket } from '$lib/server/seasons/legacyBracket'
-import { FIXED_PLAYOFF_PLACEMENTS } from '$lib/server/seasons/fixedPlacements'
-import { bracketPlacement } from '$lib/server/leaderboard/playoff-placement'
-import { getSeasonStandingsRanks } from '$lib/server/leaderboard/ranks'
-import { finalPlacementsCache as cache } from '$lib/server/seasons/finalPlacementsCache'
-import { buildTeamMatcher, getApprovedTeamsForImports } from '$lib/server/imports/matching'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { buildPickemSlots, type PickemMatch, type PickemSlot } from '#lib/pickems.ts'
+import { getPickemResults, getPublishedPickemContextBySeasonId } from '#lib/server/pickems.ts'
+import { loadLegacyBracket } from '#lib/server/seasons/legacyBracket.ts'
+import { FIXED_PLAYOFF_PLACEMENTS } from '#lib/server/seasons/fixedPlacements.ts'
+import { bracketPlacement } from '#lib/server/leaderboard/playoff-placement.ts'
+import { getSeasonStandingsRanks } from '#lib/server/leaderboard/ranks.ts'
+import { finalPlacementsCache as cache } from '#lib/server/seasons/finalPlacementsCache.ts'
+import { buildTeamMatcher, getApprovedTeamsForImports } from '#lib/server/imports/matching.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 /**
  * Where every team finished a season, for career averages.
@@ -50,7 +50,7 @@ type SeasonRow = {
   final_leaderboard_batch_id: string | null
 }
 
-export { invalidateFinalPlacements } from '$lib/server/seasons/finalPlacementsCache'
+export { invalidateFinalPlacements } from '#lib/server/seasons/finalPlacementsCache.ts'
 
 async function loadBracket(
   season: SeasonRow

@@ -1,8 +1,8 @@
 import type { RequestHandler } from '@sveltejs/kit'
-import { dev } from '$app/environment'
-import { loadCurrentStandings, loadStandings } from '$lib/server/leaderboard/standings'
-import { CACHE_HOURS, cardResponse } from '$lib/server/og/kit'
-import { buildLeaderboardCard, leaderboardCardData } from '$lib/server/og/leaderboard-card'
+import { dev } from '$app/env'
+import { loadCurrentStandings, loadStandings } from '#lib/server/leaderboard/standings.ts'
+import { CACHE_HOURS, cardResponse } from '#lib/server/og/kit.ts'
+import { buildLeaderboardCard, leaderboardCardData } from '#lib/server/og/leaderboard-card.ts'
 
 /**
  * The preview card for /leaderboard: the running season's top eight. The CDN

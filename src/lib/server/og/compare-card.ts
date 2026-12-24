@@ -1,4 +1,4 @@
-import type { CompareCardData } from '$lib/server/compare/load'
+import type { CompareCardData } from '#lib/server/compare/load.ts'
 import { cardRoot, COLORS, h, headerRow, INNER_WIDTH, logoDataUri, picture, type Node } from './kit'
 
 /**

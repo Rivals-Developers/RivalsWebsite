@@ -1,10 +1,10 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { loadPlayerDirectory } from '$lib/server/players/directory'
-import { effectiveValue } from '$lib/server/signups'
-import { loadScoringContext } from '$lib/server/signups/performance'
-import { computePlayerScore } from '$lib/signups/formula'
-import { highCapReason, isImmortalPeak, type HighCapReason } from '$lib/team-balance'
-import { isCalculatorOpen, type SignupSeason } from '$lib/server/signups/season'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
+import { effectiveValue } from '#lib/server/signups/index.ts'
+import { loadScoringContext } from '#lib/server/signups/performance.ts'
+import { computePlayerScore } from '#lib/signups/formula.ts'
+import { highCapReason, isImmortalPeak, type HighCapReason } from '#lib/team-balance.ts'
+import { isCalculatorOpen, type SignupSeason } from '#lib/server/signups/season.ts'
 
 export type SignupRatingRow = {
   profileId: string

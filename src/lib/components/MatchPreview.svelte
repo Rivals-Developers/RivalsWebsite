@@ -1,8 +1,8 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
-  import type { MatchPreview } from '$lib/server/matches/preview'
-  import { formatMatchDay } from '$lib/format/match-time'
-  import { agentIconUrl } from '$lib/icons'
+  import type { MatchPreview } from '#lib/server/matches/preview.ts'
+  import { formatMatchDay } from '#lib/format/match-time.ts'
+  import { agentIconUrl } from '#lib/icons.ts'
 
   interface Props {
     preview: MatchPreview
@@ -47,7 +47,7 @@
                 {#each team.form as result (result.matchId)}
                   {@const text = `${result.won ? 'Won' : 'Lost'} ${result.score} vs ${result.opponent}`}
                   <a
-                    href={resolve(`/matches/${result.matchId}`)}
+                    href={resolve(`matches/${result.matchId}`)}
                     class="pip"
                     class:pip-win={result.won}
                     title={text}
@@ -75,8 +75,7 @@
                   {#each team.players as p (p.profileId)}
                     <tr>
                       <td
-                        ><a class="player" href={resolve(`/players/${p.profileId}`)}>{p.name}</a
-                        ></td
+                        ><a class="player" href={resolve(`players/${p.profileId}`)}>{p.name}</a></td
                       >
                       <td>
                         <span class="agents">
@@ -160,7 +159,7 @@
       <ul class="meetings">
         {#each preview.meetings as m (m.matchId)}
           <li>
-            <a href={resolve(`/matches/${m.matchId}`)}>
+            <a href={resolve(`matches/${m.matchId}`)}>
               <span class:winner={m.scoreA > m.scoreB}>{teamAName}</span>
               <b>{m.scoreA}–{m.scoreB}</b>
               <span class:winner={m.scoreB > m.scoreA}>{teamBName}</span>

@@ -71,14 +71,14 @@ const h = vi.hoisted(() => {
   }
 })
 
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: h.supabase }))
-vi.mock('$lib/server/logo-upload', () => ({ uploadLogo: h.uploadLogo }))
-vi.mock('$lib/server/audit/admin-actions', () => ({ logAdminAction: h.logAdminAction }))
-vi.mock('$lib/server/discord/announce', () => ({
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: h.supabase }))
+vi.mock('#lib/server/logo-upload.ts', () => ({ uploadLogo: h.uploadLogo }))
+vi.mock('#lib/server/audit/admin-actions.ts', () => ({ logAdminAction: h.logAdminAction }))
+vi.mock('#lib/server/discord/announce.ts', () => ({
   inBackground: h.inBackground,
   postTeamLogo: h.postTeamLogo,
 }))
-vi.mock('$lib/server/seasons/resolve', () => ({
+vi.mock('#lib/server/seasons/resolve.ts', () => ({
   resolveTargetSeasonId: h.resolveTargetSeasonId,
 }))
 

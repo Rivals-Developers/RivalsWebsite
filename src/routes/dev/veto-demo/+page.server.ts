@@ -1,10 +1,10 @@
-import { dev } from '$app/environment'
+import { dev } from '$app/env'
 import { error } from '@sveltejs/kit'
 import type { PageServerLoad } from './$types'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { getDemoVeto } from '$lib/server/matches/demo-veto'
-import { getValorantMapLookup, mapMinimapFor, mapThumbFor } from '$lib/server/valorant/maps'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { getDemoVeto } from '#lib/server/matches/demo-veto.ts'
+import { getValorantMapLookup, mapMinimapFor, mapThumbFor } from '#lib/server/valorant/maps.ts'
 
 export const load: PageServerLoad = async ({ url }) => {
   if (!dev) error(404)

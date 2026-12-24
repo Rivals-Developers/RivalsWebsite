@@ -1,7 +1,7 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { loadMatchSubOverrides, setMatchSubOverride } from '$lib/server/matches/subs'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { loadMatchSubOverrides, setMatchSubOverride } from '#lib/server/matches/subs.ts'
 
 /**
  * Admin per-match sub override: force one source account to count as a sub or a

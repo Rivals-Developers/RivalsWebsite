@@ -1,9 +1,9 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { buildTeamMatcher, getApprovedTeamsForImports } from '$lib/server/imports/matching'
-import { publicDataCache } from '$lib/server/cache'
-import { invalidateStandingsRanks } from '$lib/server/leaderboard/ranks'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { buildTeamMatcher, getApprovedTeamsForImports } from '#lib/server/imports/matching.ts'
+import { publicDataCache } from '#lib/server/cache.ts'
+import { invalidateStandingsRanks } from '#lib/server/leaderboard/ranks.ts'
 
 type RawLeaderboardRow = {
   team?: unknown

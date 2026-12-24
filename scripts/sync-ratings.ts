@@ -8,10 +8,10 @@
  * Supabase dashboard, which the site never hears about.
  */
 import { assertWriteAllowed } from './lib/guard'
-import { loadSignupSeason } from '$lib/server/signups/season'
-import { loadApprovedSignupRatings } from '$lib/server/signups/ratings-list'
-import { webhookUrlFor } from '$lib/server/discord/config'
-import { syncRatingsList } from '$lib/server/discord/ratings'
+import { loadSignupSeason } from '#lib/server/signups/season.ts'
+import { loadApprovedSignupRatings } from '#lib/server/signups/ratings-list.ts'
+import { webhookUrlFor } from '#lib/server/discord/config.ts'
+import { syncRatingsList } from '#lib/server/discord/ratings.ts'
 
 assertWriteAllowed('discord:sync-ratings')
 

@@ -1,5 +1,5 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchAllRowsResult } from '$lib/server/supabase/fetch-all'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
 import {
   baseNameKey,
   buildIdentityIndex,
@@ -8,8 +8,8 @@ import {
   loadProfileNames,
   normalizeNameKey,
   type IdentityIndex,
-} from '$lib/server/players/identity'
-import { average, sum } from '$lib/server/math'
+} from '#lib/server/players/identity.ts'
+import { average, sum } from '#lib/server/math.ts'
 
 type TeamRow = {
   id: string
@@ -19,7 +19,7 @@ type TeamRow = {
   approval_status?: string | null
 }
 
-export type { ProfileRow, RiotAccountRow } from '$lib/server/players/identity'
+export type { ProfileRow, RiotAccountRow } from '#lib/server/players/identity.ts'
 
 /** Kept as aliases: the normalization lives with the identity resolver. */
 export const normalizeImportKey = normalizeNameKey
@@ -36,7 +36,7 @@ function metadataStringList(
 
 /**
  * Resolve an imported player row to a profile, by PUUID first and then by name.
- * See `$lib/server/players/identity` for the rules.
+ * See `#lib/server/players/identity` for the rules.
  */
 export const buildProfileMatcher = buildIdentityIndex
 

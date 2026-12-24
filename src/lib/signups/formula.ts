@@ -1,4 +1,4 @@
-import { TEAM_BALANCE_RANKS } from '$lib/team-balance'
+import { TEAM_BALANCE_RANKS } from '#lib/team-balance.ts'
 
 /**
  * Player score formula.
@@ -10,7 +10,7 @@ import { TEAM_BALANCE_RANKS } from '$lib/team-balance'
  *   S = performance score, on the same 1–25 scale as R
  *
  * S comes from the player's league performance against the whole league (see
- * `$lib/server/signups/performance-model`), stretched across the season's
+ * `#lib/server/signups/performance-model`), stretched across the season's
  * signups (`buildPerformanceScale`): the top performer gets 25, the bottom
  * performer gets their own rank score, everyone else falls on the straight
  * line between them.

@@ -1,14 +1,14 @@
 <script lang="ts">
   import type { PageProps } from './$types'
   import { resolve } from '$app/paths'
-  import EmptyState from '$lib/components/EmptyState.svelte'
-  import { AlertTriangle, ArrowRight } from 'lucide-svelte'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import HomeHero from '$lib/components/home/HomeHero.svelte'
-  import MatchCard from '$lib/components/MatchCard.svelte'
-  import LatestArticles from '$lib/components/articles/LatestArticles.svelte'
-  import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte'
-  import { externalEvents } from '$lib/stores/external-events.svelte'
+  import EmptyState from '#lib/components/EmptyState.svelte'
+  import { AlertTriangle, ArrowRight } from '@lucide/svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import HomeHero from '#lib/components/home/HomeHero.svelte'
+  import MatchCard from '#lib/components/MatchCard.svelte'
+  import LatestArticles from '#lib/components/articles/LatestArticles.svelte'
+  import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
+  import { externalEvents } from '#lib/stores/external-events.svelte.ts'
 
   let { data }: PageProps = $props()
 

@@ -1,13 +1,13 @@
 <script lang="ts">
   import type { PageProps } from './$types'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import PageHeading from '$lib/components/PageHeading.svelte'
-  import ClipPlayer from '$lib/components/ClipPlayer.svelte'
-  import EmptyState from '$lib/components/EmptyState.svelte'
-  import { Award } from 'lucide-svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import PageHeading from '#lib/components/PageHeading.svelte'
+  import ClipPlayer from '#lib/components/ClipPlayer.svelte'
+  import EmptyState from '#lib/components/EmptyState.svelte'
+  import { Award } from '@lucide/svelte'
   import { resolve } from '$app/paths'
-  import ExternalEventsToggle from '$lib/components/ExternalEventsToggle.svelte'
-  import { externalEvents } from '$lib/stores/external-events.svelte'
+  import ExternalEventsToggle from '#lib/components/ExternalEventsToggle.svelte'
+  import { externalEvents } from '#lib/stores/external-events.svelte.ts'
 
   let { data }: PageProps = $props()
 
@@ -156,7 +156,7 @@
   <article class="rec">
     <div class="rec-top">
       <span class="rec-label">{record.title}</span>
-      <a href={resolve(`/matches/${leader.matchId}`)} class="rec-match">{whereText(leader)} →</a>
+      <a href={resolve(`matches/${leader.matchId}`)} class="rec-match">{whereText(leader)} →</a>
     </div>
     <div class="rec-value">
       {leader.value}<span class="rec-unit">{leader.unit}</span>
@@ -171,7 +171,7 @@
       {#each record.top as entry (entry.entryKey)}
         <li>
           <a
-            href={resolve(`/matches/${entry.matchId}`)}
+            href={resolve(`matches/${entry.matchId}`)}
             class="pod-row"
             class:rank-gold={entry.rank === 1}
             class:rank-silver={entry.rank === 2}
@@ -223,7 +223,7 @@
                   class="track-option"
                   class:active={option.key === recordTrack.key}
                   aria-current={option.key === recordTrack.key ? 'page' : undefined}
-                  data-sveltekit-noscroll
+                  data-sveltekit-reset="false"
                 >
                   {option.label}{option.isPast ? ' (archived)' : ''}
                 </a>
@@ -270,11 +270,11 @@
                 {#each seasonChampions as champ (champ.code)}
                   <div class="champ">
                     <div class="champ-season">
-                      <a href={resolve(`/events/${champ.code}`)}>{cleanName(champ.name)}</a>
+                      <a href={resolve(`events/${champ.code}`)}>{cleanName(champ.name)}</a>
                       {#if champ.ends_on}<span>Ended {formatMonth(champ.ends_on)}</span>{/if}
                     </div>
                     {#if champ.winner}
-                      <a href={resolve(`/teams/${champ.winner.id}`)} class="champ-team">
+                      <a href={resolve(`teams/${champ.winner.id}`)} class="champ-team">
                         {#if champ.winner.logo_url}
                           <img src={champ.winner.logo_url} alt="" class="champ-logo" />
                         {:else}
@@ -290,7 +290,7 @@
                       <div class="champ-mvp">
                         <span class="champ-mvp-label">MVP</span>
                         {#if champ.mvp.id}
-                          <a href={resolve(`/players/${champ.mvp.id}`)}>{champ.mvp.name}</a>
+                          <a href={resolve(`players/${champ.mvp.id}`)}>{champ.mvp.name}</a>
                         {:else}
                           <span>{champ.mvp.name}</span>
                         {/if}
@@ -360,7 +360,7 @@
                       {/if}
                       {#if record.holder}
                         {#if record.holder.id}
-                          <a href={resolve(`/players/${record.holder.id}`)} class="plain-holder">
+                          <a href={resolve(`players/${record.holder.id}`)} class="plain-holder">
                             {record.holder.name}
                           </a>
                         {:else}
@@ -391,7 +391,7 @@
                       <span class="plain-title">{award.title}</span>
                       {#if award.holder}
                         {#if award.holder.id}
-                          <a href={resolve(`/players/${award.holder.id}`)} class="plain-holder">
+                          <a href={resolve(`players/${award.holder.id}`)} class="plain-holder">
                             {award.holder.name}
                           </a>
                         {:else}
@@ -425,7 +425,7 @@
                     <div class="moment-meta">
                       {#if moment.holder}
                         {#if moment.holder.id}
-                          <a href={resolve(`/players/${moment.holder.id}`)}>{moment.holder.name}</a>
+                          <a href={resolve(`players/${moment.holder.id}`)}>{moment.holder.name}</a>
                         {:else}
                           {moment.holder.name}
                         {/if}
@@ -435,7 +435,7 @@
                       {/if}
                       {#if moment.match}
                         <span>·</span>
-                        <a href={resolve(`/matches/${moment.match.id}`)}>
+                        <a href={resolve(`matches/${moment.match.id}`)}>
                           {[
                             moment.match.label,
                             moment.match.scheduledAt ? formatDate(moment.match.scheduledAt) : null,

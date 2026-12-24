@@ -1,16 +1,16 @@
-import { scrimsEnabled } from '$lib/scrims/enabled'
+import { scrimsEnabled } from '#lib/scrims/enabled.ts'
 import { createHash } from 'node:crypto'
-import { dev } from '$app/environment'
+import { dev } from '$app/env'
 import { error, json } from '@sveltejs/kit'
-import { requireProfile } from '$lib/server/auth/profile'
-import { enforceLocalRateLimit, enforceRateLimit } from '$lib/server/rate-limit'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { getActiveMemberships, isCaptainLike } from '$lib/server/teams/membership'
-import { sideForProfile } from '$lib/server/scrims/sides'
-import { threadState } from '$lib/server/scrims/thread-messages'
-import { previewConfig } from '$lib/server/scrims/test-preview'
-import { isUuid } from '$lib/server/scrims/store'
-import { discordConfig, listMessages, sendMessage } from '$lib/server/discord-events/api'
+import { requireProfile } from '#lib/server/auth/profile.ts'
+import { enforceLocalRateLimit, enforceRateLimit } from '#lib/server/rate-limit.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { getActiveMemberships, isCaptainLike } from '#lib/server/teams/membership.ts'
+import { sideForProfile } from '#lib/server/scrims/sides.ts'
+import { threadState } from '#lib/server/scrims/thread-messages.ts'
+import { previewConfig } from '#lib/server/scrims/test-preview.ts'
+import { isUuid } from '#lib/server/scrims/store.ts'
+import { discordConfig, listMessages, sendMessage } from '#lib/server/discord-events/api.ts'
 import type { RequestHandler, RequestEvent } from './$types'
 
 /** Discord is outside the site: its failures (errors, timeouts) are a 502 for the chat, not a 500. */
@@ -103,7 +103,7 @@ export const GET: RequestHandler = async (event) => {
   enforceLocalRateLimit(`scrim-chat-read:${profileId}`, { limit: 150, windowMs: 60_000 })
   if (event.url.searchParams.has('live')) {
     if (dev) {
-      const { liveChat } = await import('$lib/server/scrims/live-chat')
+      const { liveChat } = await import('#lib/server/scrims/live-chat.ts')
       return liveChat(config, id, event.request.signal)
     }
     error(404)

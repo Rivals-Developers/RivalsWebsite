@@ -1,8 +1,8 @@
-import { dev } from '$app/environment'
+import { dev } from '$app/env'
 import { waitUntil } from '@vercel/functions'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { isDryRun, webhookUrlFor } from '$lib/server/discord/config'
-import { executeWebhook } from '$lib/server/discord/webhook'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { isDryRun, webhookUrlFor } from '#lib/server/discord/config.ts'
+import { executeWebhook } from '#lib/server/discord/webhook.ts'
 
 /*
  * Every handled failure on the server ends in `console.error('what failed:', err)`, which only

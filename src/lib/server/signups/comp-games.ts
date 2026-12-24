@@ -1,7 +1,7 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchV26Games, type LookupOptions } from '$lib/server/riot/henrik'
-import { linkedRiotAccountsFor } from '$lib/server/players/riot-accounts'
-import { bestAccountGames, type AccountGames, type GamesAccount } from '$lib/signups/comp-games'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchV26Games, type LookupOptions } from '#lib/server/riot/henrik.ts'
+import { linkedRiotAccountsFor } from '#lib/server/players/riot-accounts.ts'
+import { bestAccountGames, type AccountGames, type GamesAccount } from '#lib/signups/comp-games.ts'
 
 /**
  * The account to count each player's games on: only the main is held to the

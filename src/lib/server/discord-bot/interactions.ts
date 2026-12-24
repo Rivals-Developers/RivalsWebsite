@@ -1,7 +1,7 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { TtlCache } from '$lib/server/cache'
-import { loadActiveSeasonTeams, siteOrigin } from '$lib/server/discord-events/sync'
-import { matchUrl, parseMatchTitle } from '$lib/server/discord-events/plan'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { TtlCache } from '#lib/server/cache.ts'
+import { loadActiveSeasonTeams, siteOrigin } from '#lib/server/discord-events/sync.ts'
+import { matchUrl, parseMatchTitle } from '#lib/server/discord-events/plan.ts'
 import {
   CANCEL_MATCH,
   CREATE_MATCH,
@@ -11,11 +11,11 @@ import {
   SET_TIME,
   STREAM,
 } from './commands'
-import { setMatchDmOptIn } from '$lib/server/discord/match-dms'
+import { setMatchDmOptIn } from '#lib/server/discord/match-dms.ts'
 import { cancelMatchProblem, matchCancelledMessage } from './cancel'
-import { editOriginalResponse } from '$lib/server/discord-events/api'
-import { inBackground } from '$lib/server/discord/announce'
-import { profileForDiscordUser } from '$lib/server/discord-events/sync'
+import { editOriginalResponse } from '#lib/server/discord-events/api.ts'
+import { inBackground } from '#lib/server/discord/announce.ts'
+import { profileForDiscordUser } from '#lib/server/discord-events/sync.ts'
 import {
   eveningTimeChoices,
   parseClock,
@@ -31,15 +31,15 @@ import {
   setTimeConfirmation,
   setTimeProblem,
 } from './set-time'
-import { loadVetoImportState, updateImportedVeto } from '$lib/server/matches/veto'
+import { loadVetoImportState, updateImportedVeto } from '#lib/server/matches/veto.ts'
 import { isHttpError } from '@sveltejs/kit'
-import { enforceRateLimit } from '$lib/server/rate-limit'
-import { scrimsEnabled } from '$lib/scrims/enabled'
-import { kickScrimSync, scrimModRoleIds } from '$lib/server/scrims/discord'
-import { makeMove, type Move } from '$lib/server/scrims/moves'
-import { sideForProfile } from '$lib/server/scrims/sides'
-import { requestIdOfOffer } from '$lib/server/scrims/store'
-import { parseScrimButtonId, type ScrimButton } from '$lib/server/scrims/thread-messages'
+import { enforceRateLimit } from '#lib/server/rate-limit.ts'
+import { scrimsEnabled } from '#lib/scrims/enabled.ts'
+import { kickScrimSync, scrimModRoleIds } from '#lib/server/scrims/discord.ts'
+import { makeMove, type Move } from '#lib/server/scrims/moves.ts'
+import { sideForProfile } from '#lib/server/scrims/sides.ts'
+import { requestIdOfOffer } from '#lib/server/scrims/store.ts'
+import { parseScrimButtonId, type ScrimButton } from '#lib/server/scrims/thread-messages.ts'
 import {
   linkThreadToMatch,
   loadCursor,

@@ -1,6 +1,6 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 import { env } from '$env/dynamic/private'
-import { syncCompetitiveMapPools } from '$lib/server/seasons/competitive-map-pool'
+import { syncCompetitiveMapPools } from '#lib/server/seasons/competitive-map-pool.ts'
 
 /*
  * Daily (vercel.json): adds any newly rotated-in ranked maps to seasons whose

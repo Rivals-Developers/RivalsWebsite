@@ -1,9 +1,9 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { authorLabel } from '$lib/server/comments'
-import { invalidateRecentComments } from '$lib/server/comments/recent'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { authorLabel } from '#lib/server/comments/index.ts'
+import { invalidateRecentComments } from '#lib/server/comments/recent.ts'
 
 type ProfileRow = {
   id: string

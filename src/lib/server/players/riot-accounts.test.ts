@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The Riot API is the only outside call; the database is the in-memory fake.
-vi.mock('$lib/supabase/admin', async () => ({
-  supabaseAdmin: (await import('$lib/server/players/fake-supabase')).supabaseAdmin,
+vi.mock('#lib/supabase/admin.ts', async () => ({
+  supabaseAdmin: (await import('#lib/server/players/fake-supabase.ts')).supabaseAdmin,
 }))
-vi.mock('$lib/server/riot/henrik', () => {
+vi.mock('#lib/server/riot/henrik.ts', () => {
   class RiotLookupError extends Error {
     status: number
     retryAfterMs: number | null = null
@@ -16,8 +16,8 @@ vi.mock('$lib/server/riot/henrik', () => {
   return { RiotLookupError, fetchAccount: vi.fn() }
 })
 
-import { fetchAccount, RiotLookupError } from '$lib/server/riot/henrik'
-import { failWrites, resetFakeDb, rowsOf, type Row } from '$lib/server/players/fake-supabase'
+import { fetchAccount, RiotLookupError } from '#lib/server/riot/henrik.ts'
+import { failWrites, resetFakeDb, rowsOf, type Row } from '#lib/server/players/fake-supabase.ts'
 import {
   addAltRiotAccount,
   claimRiotName,

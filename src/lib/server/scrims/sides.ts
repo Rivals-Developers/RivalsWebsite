@@ -1,8 +1,8 @@
 // Who acts on the scrim board, for the site and the Discord buttons alike.
 import { error } from '@sveltejs/kit'
-import { isRestrictedRole } from '$lib/server/auth/profile'
-import { getActiveMemberships, isCaptainLike } from '$lib/server/teams/membership'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { isRestrictedRole } from '#lib/server/auth/profile.ts'
+import { getActiveMemberships, isCaptainLike } from '#lib/server/teams/membership.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 /**
  * A league team its captain or manager speaks for, or a signed-in player's own pickup side

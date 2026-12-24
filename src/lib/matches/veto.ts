@@ -245,8 +245,7 @@ export function vetoStep(
 export type VetoActor = { teamId: string | null; captainTeamId: string | null; isAdmin: boolean }
 type VetoAudit = { actionType: string; details: Record<string, unknown> }
 type VetoResult =
-  | { veto: VetoSnapshot; audit: VetoAudit | null }
-  | { status: number; error: string }
+  { veto: VetoSnapshot; audit: VetoAudit | null } | { status: number; error: string }
 
 const coin = <T>(pair: [T, T]) => pair[crypto.getRandomValues(new Uint8Array(1))[0] & 1]
 

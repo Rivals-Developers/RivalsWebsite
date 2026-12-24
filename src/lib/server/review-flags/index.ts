@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 /** Entities a user can flag for admin review. */
 export const REVIEW_ENTITY_TYPES = ['match', 'player'] as const

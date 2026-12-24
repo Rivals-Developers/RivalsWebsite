@@ -1,7 +1,7 @@
 // Display helpers for the scrim finder. Times read in Central, the league's clock.
-import { centralClock } from '$lib/central-time'
-import { LEAGUE_TIME_ZONE } from '$lib/meta'
-import { ordinal } from '$lib/format/ordinal'
+import { centralClock } from '#lib/central-time.ts'
+import { LEAGUE_TIME_ZONE } from '#lib/meta.ts'
+import { ordinal } from '#lib/format/ordinal.ts'
 import { blockEnd, type Offer, type ScrimRequest, type Team } from './rules'
 
 const tz = { timeZone: LEAGUE_TIME_ZONE }

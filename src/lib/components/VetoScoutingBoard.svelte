@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { VetoSnapshot, vetoView } from '$lib/matches/veto'
+  import type { VetoSnapshot, vetoView } from '#lib/matches/veto.ts'
   import { SIDE_LABEL, teamAbbreviation, type VetoTeam } from './vetoPresentation'
 
   let {

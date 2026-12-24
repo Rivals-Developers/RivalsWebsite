@@ -1,9 +1,9 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { claimRelinkAfterProfileUpdate } from '$lib/server/players/claim-relink'
-import { createNotification } from '$lib/server/notifications'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { claimRelinkAfterProfileUpdate } from '#lib/server/players/claim-relink.ts'
+import { createNotification } from '#lib/server/notifications/index.ts'
 
 /**
  * Admin review of alternate Riot accounts. Approving pools the alt's historic

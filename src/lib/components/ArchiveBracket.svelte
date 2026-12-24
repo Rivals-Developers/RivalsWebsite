@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { PickemSlot } from '$lib/pickems'
+  import type { PickemSlot } from '#lib/pickems.ts'
 
   type BracketTeam = { id: string; name: string; tag: string | null; logo_url?: string | null }
   /** Score, date and forfeit of a slot's real match, oriented to the slot's teams. */

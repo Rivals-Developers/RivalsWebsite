@@ -45,7 +45,7 @@ describe('/write/[id] author', () => {
   ] as const) {
     it(`lets an admin search for and save another author (${name})`, async () => {
       await page.viewport(width, 800)
-      render(Page, { data: adminData } as never)
+      await render(Page, { data: adminData } as never)
 
       await page.getByRole('button', { name: 'Alice' }).click()
       await page.getByLabelText('Search options').fill('bo')
@@ -59,12 +59,12 @@ describe('/write/[id] author', () => {
   }
 
   it('credits a new article to the admin writing it unless they choose someone', async () => {
-    render(Page, { data: { ...adminData, article: null } } as never)
+    await render(Page, { data: { ...adminData, article: null } } as never)
     await expect.element(page.getByRole('button', { name: 'Alice' })).toBeInTheDocument()
   })
 
   it('hides the choice from writers', async () => {
-    render(Page, { data: { ...adminData, isAdmin: false, authors: [] } } as never)
+    await render(Page, { data: { ...adminData, isAdmin: false, authors: [] } } as never)
     await expect.element(page.getByRole('button', { name: 'Save draft' })).toBeInTheDocument()
     await expect.element(page.getByText('Author', { exact: true })).not.toBeInTheDocument()
 

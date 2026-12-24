@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { PageProps } from './$types'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import { ArrowLeft, Loader2, RefreshCw, Pencil, X } from 'lucide-svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import { ArrowLeft, Loader2, RefreshCw, Pencil, X } from '@lucide/svelte'
   import { resolve } from '$app/paths'
-  import { goto, invalidateAll } from '$app/navigation'
-  import { DEFAULT_GROUP_NAMES } from '$lib/seasons/groups'
+  import { goto, refreshAll } from '$app/navigation'
+  import { DEFAULT_GROUP_NAMES } from '#lib/seasons/groups.ts'
 
   let { data }: PageProps = $props()
 
@@ -101,7 +101,7 @@
     })
     const result = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error(result.message ?? 'Request failed')
-    await invalidateAll()
+    await refreshAll()
   }
 
   async function recalculate() {
@@ -151,7 +151,7 @@
       message = { kind: 'error', text: result.message ?? 'Saving groups failed' }
       return false
     }
-    await invalidateAll()
+    await refreshAll()
     message = { kind: 'ok', text: okText }
     return true
   }

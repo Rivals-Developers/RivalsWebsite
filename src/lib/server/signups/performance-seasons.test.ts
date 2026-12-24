@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveSeasonStatBatchIds } from '$lib/server/stats/season-batches'
+import { resolveSeasonStatBatchIds } from '#lib/server/stats/season-batches.ts'
 import { pickPerformanceSeasons, wholeSeasonBatchIds, type SeasonRow } from './performance-seasons'
 
 const season = (n: number, over: Partial<SeasonRow> = {}): SeasonRow => ({

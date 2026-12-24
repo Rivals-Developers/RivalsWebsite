@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Play, ExternalLink } from 'lucide-svelte'
-  import { parseClipUrl } from '$lib/media/clip-embed'
+  import { Play, ExternalLink } from '@lucide/svelte'
+  import { parseClipUrl } from '#lib/media/clip-embed.ts'
 
   interface Props {
     url: string

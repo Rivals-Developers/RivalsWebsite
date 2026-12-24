@@ -1,10 +1,10 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import { loadCurrentStandings } from '$lib/server/leaderboard/standings'
-import { loadCurrentWeeklyPerformers } from '$lib/server/leaderboard/weekly-performers'
-import { cardVersion, STATIC_PAGE_META, type PageMeta } from '$lib/meta'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { loadCurrentStandings } from '#lib/server/leaderboard/standings.ts'
+import { loadCurrentWeeklyPerformers } from '#lib/server/leaderboard/weekly-performers.ts'
+import { cardVersion, STATIC_PAGE_META, type PageMeta } from '#lib/meta.ts'
 
-export type { StandingsRow } from '$lib/server/leaderboard/standings'
+export type { StandingsRow } from '#lib/server/leaderboard/standings.ts'
 
 type TeamRel = {
   id: string

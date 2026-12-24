@@ -361,7 +361,7 @@ it('preflights all pending files and signals only completed applies', needsShell
     spawnSync(process.execPath, ['scripts/apply-migrations.mjs', '--mode', mode, '--dir', dir], {
       encoding: 'utf8',
       env: {
-        PATH: dir + ':/usr/bin',
+        PATH: dir + ':/usr/bin:/bin',
         LOG: log,
         STATUS: String(status),
         SUPABASE_DB_URL: 'postgres://localhost/db',
@@ -402,7 +402,7 @@ it('changes a remote database only from GitHub Actions', needsShell, (t) => {
     spawnSync(process.execPath, ['scripts/apply-migrations.mjs', '--mode', mode, '--dir', dir], {
       encoding: 'utf8',
       env: {
-        PATH: dir + ':/usr/bin',
+        PATH: dir + ':/usr/bin:/bin',
         LOG: log,
         SUPABASE_DB_URL: 'postgres://db.example.com/db',
         ...env,
@@ -432,7 +432,7 @@ it('refuses to apply before the ledger exists', needsShell, (t) => {
   const result = spawnSync(process.execPath, ['scripts/apply-migrations.mjs', '--dir', dir], {
     encoding: 'utf8',
     env: {
-      PATH: dir + ':/usr/bin',
+      PATH: dir + ':/usr/bin:/bin',
       LOG: join(dir, 'log'),
       SUPABASE_DB_URL: 'postgres://localhost/db',
     },

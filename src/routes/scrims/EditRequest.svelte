@@ -3,10 +3,10 @@
   rest of the board. Pending offers that no longer fit the new details are declined by the server.
 -->
 <script lang="ts">
-  import { X } from 'lucide-svelte'
-  import { centralInputValue, parseCentralDateTime } from '$lib/central-time'
-  import { MAX_MAPS } from '$lib/scrims/input'
-  import type { MapOption, ScrimRequest } from '$lib/scrims/rules'
+  import { X } from '@lucide/svelte'
+  import { centralInputValue, parseCentralDateTime } from '#lib/central-time.ts'
+  import { MAX_MAPS } from '#lib/scrims/input.ts'
+  import type { MapOption, ScrimRequest } from '#lib/scrims/rules.ts'
   import type { Board } from './board.svelte'
 
   let { b, mapOptions }: { b: Board; mapOptions: MapOption[] } = $props()

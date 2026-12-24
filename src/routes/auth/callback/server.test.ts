@@ -8,11 +8,14 @@ const h = vi.hoisted(() => ({
 }))
 vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_AUTH0_DOMAIN: 'auth.test' } }))
 vi.mock('$env/dynamic/private', () => ({ env: {} }))
-vi.mock('$lib/server/auth/session', () => ({ setSessionCookie: vi.fn(), SESSION_TTL_SECONDS: 60 }))
-vi.mock('$lib/server/players/claim-relink', () => ({
+vi.mock('#lib/server/auth/session.ts', () => ({
+  setSessionCookie: vi.fn(),
+  SESSION_TTL_SECONDS: 60,
+}))
+vi.mock('#lib/server/players/claim-relink.ts', () => ({
   claimRelinkAfterProfileUpdate: h.claimRelink,
 }))
-vi.mock('$lib/server/players/riot-accounts', () => ({ hasLinkedRiotAccount: h.hasLinked }))
+vi.mock('#lib/server/players/riot-accounts.ts', () => ({ hasLinkedRiotAccount: h.hasLinked }))
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     from: () => {

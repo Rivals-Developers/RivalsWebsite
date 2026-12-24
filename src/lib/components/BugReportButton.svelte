@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Bug, X } from 'lucide-svelte'
+  import { Bug, X } from '@lucide/svelte'
   import { resolve } from '$app/paths'
-  import { page } from '$app/stores'
-  import { bugReport } from '$lib/stores/bug-report.svelte'
+  import { page } from '$app/state'
+  import { bugReport } from '#lib/stores/bug-report.svelte.ts'
 
   interface Props {
     /** Whether a viewer is signed in — bug reports require an account. */
@@ -55,7 +55,7 @@
         body: JSON.stringify({
           description,
           // The route the user was on, so an admin can reproduce it.
-          pagePath: $page.url.pathname + $page.url.search,
+          pagePath: page.url.pathname + page.url.search,
         }),
       })
       const payload = await response.json().catch(() => ({}))
@@ -128,14 +128,13 @@
         rows="5"
         maxlength="2000"
         placeholder="What went wrong? What were you trying to do?"
-        disabled={busy}
-      ></textarea>
+        disabled={busy}></textarea>
 
       <div class="bug-panel-foot">
         {#if notice}
           <span class="bug-notice" class:is-error={noticeKind === 'error'}>{notice}</span>
         {:else}
-          <span class="bug-path">On: {$page.url.pathname}</span>
+          <span class="bug-path">On: {page.url.pathname}</span>
         {/if}
         <button type="button" class="bug-submit" disabled={busy} onclick={submit}>
           {busy ? 'Sending…' : 'Send report'}

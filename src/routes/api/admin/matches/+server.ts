@@ -1,10 +1,10 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { syncMatchToDiscord } from '$lib/server/discord-events/sync'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { listAdminMatches } from '$lib/server/admin/dashboard'
-import { resolveTargetSeasonId } from '$lib/server/seasons/resolve'
-import { normalizeSectionKey } from '$lib/stats/sections'
+import { syncMatchToDiscord } from '#lib/server/discord-events/sync.ts'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { listAdminMatches } from '#lib/server/admin/dashboard.ts'
+import { resolveTargetSeasonId } from '#lib/server/seasons/resolve.ts'
+import { normalizeSectionKey } from '#lib/stats/sections.ts'
 
 function normalizeOptional(value: unknown): string | null {
   if (typeof value !== 'string') return null

@@ -2,12 +2,12 @@
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { untrack } from 'svelte'
-  import { X } from 'lucide-svelte'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import BatchPicker from '$lib/components/stats/BatchPicker.svelte'
-  import CompareAddSlot from '$lib/components/CompareAddSlot.svelte'
-  import { MAX_COMPARE, type CompareKind } from '$lib/compare'
-  import { compareTray } from '$lib/stores/search.svelte'
+  import { X } from '@lucide/svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import BatchPicker from '#lib/components/stats/BatchPicker.svelte'
+  import CompareAddSlot from '#lib/components/CompareAddSlot.svelte'
+  import { MAX_COMPARE, type CompareKind } from '#lib/compare.ts'
+  import { compareTray } from '#lib/stores/search.svelte.ts'
   import type {
     MapPoolEntry,
     Meeting,
@@ -16,11 +16,11 @@
     RowAggregate,
     TeamPair,
     TeamSummary,
-  } from '$lib/server/compare/compute'
+  } from '#lib/server/compare/compute.ts'
   import type { CompareEntity, StatsRow } from './+page.server'
-  import type { Finish, PlayerHonors } from '$lib/server/compare/honors'
-  import type { CompareSuggestions } from '$lib/server/compare/suggestions'
-  import { ordinal } from '$lib/format/ordinal'
+  import type { Finish, PlayerHonors } from '#lib/server/compare/honors.ts'
+  import type { CompareSuggestions } from '#lib/server/compare/suggestions.ts'
+  import { ordinal } from '#lib/format/ordinal.ts'
 
   let { data } = $props()
 
@@ -80,7 +80,7 @@
         entities.map((e) => e.id),
         batchId
       ),
-      { noScroll: true, keepFocus: true }
+      { reset: false }
     )
   }
 
@@ -480,7 +480,7 @@
     <a
       class="ent-x"
       href={hrefFor(entities.filter((e) => e.id !== entity.id).map((e) => e.id))}
-      data-sveltekit-noscroll
+      data-sveltekit-reset="false"
       title="Remove from comparison"
       aria-label={`Remove ${entity.name}`}><X class="h-3 w-3" /></a
     >
@@ -584,7 +584,7 @@
                   <a
                     class="sugg-chip"
                     href={hrefFor([...entities.map((e) => e.id), p.id])}
-                    data-sveltekit-noscroll
+                    data-sveltekit-reset="false"
                     title={`Add ${p.name}`}
                   >
                     {#if p.imageUrl && !brokenImages[p.imageUrl]}

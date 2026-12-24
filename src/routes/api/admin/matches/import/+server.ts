@@ -1,1 +1,1 @@
-export { POST } from '$lib/server/matches/import-lifecycle'
+export { POST } from '#lib/server/matches/import-lifecycle.ts'

@@ -6,14 +6,14 @@
   import './board.css'
   import { onMount, tick } from 'svelte'
   import { SvelteMap } from 'svelte/reactivity'
-  import { Check, Inbox, X } from 'lucide-svelte'
-  import EmptyState from '$lib/components/EmptyState.svelte'
+  import { Check, Inbox, X } from '@lucide/svelte'
+  import EmptyState from '#lib/components/EmptyState.svelte'
   import ScrimChat from './ScrimChat.svelte'
   import TeamBadge from './TeamBadge.svelte'
   import CardBoard from './CardBoard.svelte'
   import QuickPost from './QuickPost.svelte'
   import EditRequest from './EditRequest.svelte'
-  import { MAX_OPEN_REQUESTS } from '$lib/scrims/input'
+  import { MAX_OPEN_REQUESTS } from '#lib/scrims/input.ts'
   import {
     SCRIM_THREAD_WINDOW_MS,
     type Offer,
@@ -22,8 +22,8 @@
     type MapOption,
     FALLBACK_MAP_OPTIONS,
     bookableStarts,
-  } from '$lib/scrims/rules'
-  import { canBookOffer, canCancelScrim } from '$lib/scrims/lifecycle'
+  } from '#lib/scrims/rules.ts'
+  import { canBookOffer, canCancelScrim } from '#lib/scrims/lifecycle.ts'
   import {
     artFor,
     startsIn,
@@ -35,7 +35,7 @@
     fmtWindow,
     formatLabel,
     type Art,
-  } from '$lib/scrims/format'
+  } from '#lib/scrims/format.ts'
   import { type Board } from './board.svelte'
 
   let {
@@ -369,7 +369,7 @@
     if (!action || b.board.pending) return
     confirmError = ''
     const { request } = action
-    let ok = false
+    let ok: boolean
     let result: string
     switch (action.kind) {
       case 'accept':

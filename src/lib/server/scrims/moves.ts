@@ -1,12 +1,12 @@
 // Runs one lifecycle move for a side and writes it. The site's form actions and the
 // Discord thread buttons both come through here, so a move behaves the same in either place.
 import { error } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { enforceRateLimit } from '$lib/server/rate-limit'
-import * as lifecycle from '$lib/scrims/lifecycle'
-import type { Refusal } from '$lib/scrims/lifecycle'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { enforceRateLimit } from '#lib/server/rate-limit.ts'
+import * as lifecycle from '#lib/scrims/lifecycle.ts'
+import type { Refusal } from '#lib/scrims/lifecycle.ts'
 import { applyMove, loadScrim, refusal, requestIdOfOffer } from './store'
-import type { ScrimRequest } from '$lib/scrims/rules'
+import type { ScrimRequest } from '#lib/scrims/rules.ts'
 import type { Side } from './sides'
 
 export type Move =
@@ -16,8 +16,7 @@ export type Move =
   | { kind: 'accept' | 'decline' | 'undoDecline' | 'withdrawOffer'; offerId: string }
 
 export type MoveResult =
-  | { ok: true }
-  | { ok: false; status: number; message: string; reason: Refusal | 'conflict' }
+  { ok: true } | { ok: false; status: number; message: string; reason: Refusal | 'conflict' }
 
 const CANCEL_MESSAGES = {
   elapsed: 'This scrim has already started and can no longer be cancelled.',

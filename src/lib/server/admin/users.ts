@@ -1,12 +1,12 @@
-import { loadRiotLinks, type RiotLink } from '$lib/server/players/riot-accounts'
+import { loadRiotLinks, type RiotLink } from '#lib/server/players/riot-accounts.ts'
 import {
   listUnclaimedIdentities,
   type UnclaimedIdentity,
-} from '$lib/server/players/riot-identities'
-import { loadPlayerDirectory, type PlayerDirectoryEntry } from '$lib/server/players/directory'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchAllRowsResult } from '$lib/server/supabase/fetch-all'
-import { IDENTITY_USER_PREFIX, type AdminUser } from '$lib/admin/types'
+} from '#lib/server/players/riot-identities.ts'
+import { loadPlayerDirectory, type PlayerDirectoryEntry } from '#lib/server/players/directory.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
+import { IDENTITY_USER_PREFIX, type AdminUser } from '#lib/admin/types.ts'
 
 function formatRiotId(name: string | null, tag: string | null): string | null {
   return name ? `${name}${tag ? `#${tag}` : ''}` : null

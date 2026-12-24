@@ -1,13 +1,13 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { publicDataCache } from '$lib/server/cache'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import type { MatchStreamRow } from '$lib/server/db-rows'
-import { isUnreachableError } from '$lib/server/supabase/unreachable'
-import { getSeasonStandingsRanks } from '$lib/server/leaderboard/ranks'
-import { loadPublishedArticles } from '$lib/server/articles'
-import { loadSignupSeason } from '$lib/server/signups/season'
-import { getSeasonLogoUrl } from '$lib/server/seasons/logo'
-import { resolveSeasonSchedule } from '$lib/seasons/schedule'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { publicDataCache } from '#lib/server/cache.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import type { MatchStreamRow } from '#lib/server/db-rows.ts'
+import { isUnreachableError } from '#lib/server/supabase/unreachable.ts'
+import { getSeasonStandingsRanks } from '#lib/server/leaderboard/ranks.ts'
+import { loadPublishedArticles } from '#lib/server/articles/index.ts'
+import { loadSignupSeason } from '#lib/server/signups/season.ts'
+import { getSeasonLogoUrl } from '#lib/server/seasons/logo.ts'
+import { resolveSeasonSchedule } from '#lib/seasons/schedule.ts'
 
 const MATCH_COLUMNS = `
   id,

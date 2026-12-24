@@ -1,11 +1,11 @@
 <script lang="ts">
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import AdminActionConfirmationModal from '$lib/components/admin/AdminActionConfirmationModal.svelte'
-  import { adminJsonRequest } from '$lib/admin/api'
-  import { invalidateAll } from '$app/navigation'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import AdminActionConfirmationModal from '#lib/components/admin/AdminActionConfirmationModal.svelte'
+  import { adminJsonRequest } from '#lib/admin/api.ts'
+  import { refreshAll } from '$app/navigation'
   import { resolve } from '$app/paths'
-  import { ArrowLeft, Check, Link2, Loader2, RotateCcw, X } from 'lucide-svelte'
+  import { ArrowLeft, Check, Link2, Loader2, RotateCcw, X } from '@lucide/svelte'
   import type { PageProps } from './$types'
 
   let { data }: PageProps = $props()
@@ -108,7 +108,7 @@
         }
       )
       successMessage = done(result)
-      await invalidateAll()
+      await refreshAll()
     } catch (err) {
       errorMessage = err instanceof Error ? err.message : 'Failed to save the decision'
     } finally {

@@ -45,8 +45,8 @@ const DRY_RUN_URL = 'https://discord.com/api/webhooks/0/dry-run'
  * An env var by its documented `DISCORD_*` name, or the same name without the
  * prefix (some hosts refuse names containing "discord").
  */
-function readEnv(name: string): string | undefined {
-  const value = env[name] ?? env[name.replace(/^DISCORD_/, '')]
+function readEnv(name: keyof typeof env): string | undefined {
+  const value = env[name] ?? env[name.replace(/^DISCORD_/, '') as keyof typeof env]
   return value?.trim() || undefined
 }
 
@@ -77,7 +77,7 @@ export const DISCORD_ROLES = {
   streamPing: { id: '1363712736713773116', env: 'DISCORD_STREAM_PING_ROLE_ID' },
   /** @Rivals Player: pinged on every #rivals-annoucements post. */
   rivalsPlayer: { id: '1319836124016934912', env: 'DISCORD_ANNOUNCEMENTS_PING_ROLE_ID' },
-} as const satisfies Record<string, { id: string; env?: string }>
+} as const satisfies Record<string, { id: string; env?: keyof typeof env }>
 
 export type DiscordRole = keyof typeof DISCORD_ROLES
 
@@ -85,7 +85,7 @@ const isSnowflake = (id: string | undefined): id is string => !!id && /^\d+$/.te
 
 /** A role's id: its env override when set and valid, otherwise the id above. */
 export function roleId(role: DiscordRole): string | null {
-  const { id, env: envName } = DISCORD_ROLES[role] as { id: string; env?: string }
+  const { id, env: envName } = DISCORD_ROLES[role] as { id: string; env?: keyof typeof env }
   const override = envName ? readEnv(envName) : undefined
   if (isSnowflake(override)) return override
   if (override) console.warn(`${envName} is not a Discord role id; using the default.`)

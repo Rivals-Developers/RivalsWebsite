@@ -1,6 +1,6 @@
 import { json, type RequestHandler } from '@sveltejs/kit'
 
-import { getViewerProfileId } from '$lib/server/auth/viewer'
+import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
 import {
   clearAllNotifications,
   clearNotifications,
@@ -8,8 +8,8 @@ import {
   listNotifications,
   markAllRead,
   markRead,
-} from '$lib/server/notifications'
-import { getAdminQueue } from '$lib/server/admin/pending-counts'
+} from '#lib/server/notifications/index.ts'
+import { getAdminQueue } from '#lib/server/admin/pending-counts.ts'
 
 export const GET: RequestHandler = async ({ locals }) => {
   const profileId = await getViewerProfileId(locals.user)

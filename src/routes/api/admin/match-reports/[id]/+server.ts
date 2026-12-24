@@ -1,9 +1,9 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { createNotification } from '$lib/server/notifications'
-import { parseRegion } from '$lib/server/matches/riot-series'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { createNotification } from '#lib/server/notifications/index.ts'
+import { parseRegion } from '#lib/server/matches/riot-series.ts'
 import {
   applySeriesForfeit,
   applySubmission,
@@ -11,7 +11,7 @@ import {
   loadReportableMatch,
   MATCH_REPORT_SELECT,
   type MatchReportRow,
-} from '$lib/server/matches/reports'
+} from '#lib/server/matches/reports.ts'
 
 /**
  * Approve or reject a captain result submission that was held for review.

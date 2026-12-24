@@ -1,9 +1,9 @@
 import { redirect } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
-import { generateCodeVerifier, generateCodeChallenge, generateState } from '$lib/auth/pkce'
+import { generateCodeVerifier, generateCodeChallenge, generateState } from '#lib/auth/pkce.ts'
 import { env } from '$env/dynamic/public'
-import { isSandbox } from '$lib/server/auth/sandbox'
-import { toSameSitePath } from '$lib/server/same-site-path'
+import { isSandbox } from '#lib/server/auth/sandbox.ts'
+import { toSameSitePath } from '#lib/server/same-site-path.ts'
 
 export const GET: RequestHandler = async ({ url, cookies }) => {
   const returnTo = toSameSitePath(url.searchParams.get('returnTo')) ?? '/'
@@ -49,5 +49,5 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   authUrl.searchParams.set('state', state)
   authUrl.searchParams.set('connection', 'discord') // Force Discord login only
 
-  redirect(303, authUrl.toString())
+  redirect(303, authUrl, { external: [authUrl.origin] })
 }

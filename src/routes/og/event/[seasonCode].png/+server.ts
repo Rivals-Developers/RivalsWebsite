@@ -1,7 +1,7 @@
 import { error, type RequestHandler } from '@sveltejs/kit'
-import { dev } from '$app/environment'
-import { buildEventCard, loadEventCard } from '$lib/server/og/event-card'
-import { CACHE_FINAL, CACHE_HOURS, cardResponse } from '$lib/server/og/kit'
+import { dev } from '$app/env'
+import { buildEventCard, loadEventCard } from '#lib/server/og/event-card.ts'
+import { CACHE_FINAL, CACHE_HOURS, cardResponse } from '#lib/server/og/kit.ts'
 
 /**
  * The preview card for /events/[seasonCode]. A finished event's podium is

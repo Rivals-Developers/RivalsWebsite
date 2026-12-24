@@ -1,4 +1,4 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import {
   DEFAULT_SITE_CONTENT,
   normalizePublish,
@@ -6,7 +6,7 @@ import {
   type SiteContentDocuments,
   type SiteContentKey,
   type SiteContentRecord,
-} from '$lib/content/documents'
+} from '#lib/content/documents.ts'
 
 /**
  * Loads an editable site document, falling back to the built-in default when

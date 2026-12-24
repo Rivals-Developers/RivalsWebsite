@@ -29,7 +29,7 @@ export function rememberAdminSeason(seasonId: string) {
  * that this picker does not offer).
  */
 export function readRememberedAdminSeason(validValues: readonly string[]): string | null {
-  let stored: string | null = null
+  let stored: string | null
   try {
     stored = localStorage.getItem(REMEMBERED_SEASON_STORAGE_KEY)
   } catch {

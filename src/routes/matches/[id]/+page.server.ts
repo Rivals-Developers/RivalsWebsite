@@ -1,28 +1,28 @@
 import { error, isHttpError } from '@sveltejs/kit'
-import { joinDescription, leagueTime, type PageMeta } from '$lib/meta'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { average, sum, weightedAverage } from '$lib/server/math'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import { resolveMatchStageKey } from '$lib/stats/sections'
-import { loadCommentThread } from '$lib/server/comments'
-import { getViewerProfileId } from '$lib/server/auth/viewer'
-import { getSeasonStandingsRanks } from '$lib/server/leaderboard/ranks'
-import { getMatchReportState } from '$lib/server/matches/reports'
-import { loadMatchPreview } from '$lib/server/matches/preview'
-import { loadVeto, loadVetoMatch, loadVetoRosters, vetoActorFor } from '$lib/server/matches/veto'
-import { importedVetoLines } from '$lib/matches/veto'
+import { joinDescription, leagueTime, type PageMeta } from '#lib/meta.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { average, sum, weightedAverage } from '#lib/server/math.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { resolveMatchStageKey } from '#lib/stats/sections.ts'
+import { loadCommentThread } from '#lib/server/comments/index.ts'
+import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
+import { getSeasonStandingsRanks } from '#lib/server/leaderboard/ranks.ts'
+import { getMatchReportState } from '#lib/server/matches/reports.ts'
+import { loadMatchPreview } from '#lib/server/matches/preview.ts'
+import { loadVeto, loadVetoMatch, loadVetoRosters, vetoActorFor } from '#lib/server/matches/veto.ts'
+import { importedVetoLines } from '#lib/matches/veto.ts'
 import {
   getValorantMapLookup,
   mapThumbFor,
   parseVetoLine,
   resolveVetoActions,
-} from '$lib/server/valorant/maps'
+} from '#lib/server/valorant/maps.ts'
 import {
   loadRosterSets,
   loadMatchSubOverrides,
   matchRosterTime,
   resolveIsSub,
-} from '$lib/server/matches/subs'
+} from '#lib/server/matches/subs.ts'
 
 function normalizePlayerKey(
   teamId: string | null | undefined,

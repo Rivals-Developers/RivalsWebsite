@@ -1,17 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { PageProps } from './$types'
-  import StatsImport from '$lib/components/admin/StatsImport.svelte'
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import { readRememberedAdminSeason, rememberAdminSeason } from '$lib/admin/remembered-season'
-  import { Loader2, RefreshCw, Save, Trash2, Wand2 } from 'lucide-svelte'
+  import StatsImport from '#lib/components/admin/StatsImport.svelte'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import { readRememberedAdminSeason, rememberAdminSeason } from '#lib/admin/remembered-season.ts'
+  import { Loader2, RefreshCw, Save, Trash2, Wand2 } from '@lucide/svelte'
   import {
     MATCH_STAGES,
     SECTIONS,
     resolveBatchSection,
     sectionLabel,
     isWeekBatch,
-  } from '$lib/stats/sections'
+  } from '#lib/stats/sections.ts'
 
   let { data }: PageProps = $props()
 

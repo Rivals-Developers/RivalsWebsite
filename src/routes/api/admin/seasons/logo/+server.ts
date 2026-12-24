@@ -1,10 +1,10 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { logAdminAction } from '$lib/server/audit/admin-actions'
-import { uploadLogo } from '$lib/server/logo-upload'
-import { getSeasonLogoUrl } from '$lib/server/seasons/logo'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { logAdminAction } from '#lib/server/audit/admin-actions.ts'
+import { uploadLogo } from '#lib/server/logo-upload.ts'
+import { getSeasonLogoUrl } from '#lib/server/seasons/logo.ts'
 
 /** Upload or replace a season's logo. Multipart, so it cannot share the JSON route. */
 export const POST: RequestHandler = async ({ locals, request }) => {

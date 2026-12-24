@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { GraphMapRow, GraphMatch, MatchGraph } from '$lib/server/compare/compute'
+import type { GraphMapRow, GraphMatch, MatchGraph } from '#lib/server/compare/compute.ts'
 import { buildMatchPreview, topAgents, type PreviewInput } from './preview'
 
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: {} }))
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: {} }))
 
 const match = (
   id: string,

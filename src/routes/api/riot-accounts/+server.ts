@@ -1,14 +1,14 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireProfile } from '$lib/server/auth/profile'
-import { enforceRateLimit } from '$lib/server/rate-limit'
-import { normalizeRiotBase, isValidRiotBase, normalizeRiotTag } from '$lib/server/riot-id'
+import { requireProfile } from '#lib/server/auth/profile.ts'
+import { enforceRateLimit } from '#lib/server/rate-limit.ts'
+import { normalizeRiotBase, isValidRiotBase, normalizeRiotTag } from '#lib/server/riot-id.ts'
 import {
   addAltRiotAccount,
   listRiotAccounts,
   removeAltRiotAccount,
   RiotAccountError,
-} from '$lib/server/players/riot-accounts'
+} from '#lib/server/players/riot-accounts.ts'
 
 /**
  * Self-serve alternate Riot accounts. A player links extra Riot IDs (alts,

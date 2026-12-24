@@ -1,10 +1,10 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { publicDataCache } from '$lib/server/cache'
-import { fetchAllRows } from '$lib/server/supabase/fetch-all'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import { currentRiotIdsByPuuid, loadPlayerDirectory } from '$lib/server/players/directory'
-import { leagueDayEnd, leagueWeekday } from '$lib/server/discord/embeds'
-import { LEAGUE_TIME_ZONE } from '$lib/meta'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { publicDataCache } from '#lib/server/cache.ts'
+import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { currentRiotIdsByPuuid, loadPlayerDirectory } from '#lib/server/players/directory.ts'
+import { leagueDayEnd, leagueWeekday } from '#lib/server/discord/embeds.ts'
+import { LEAGUE_TIME_ZONE } from '#lib/meta.ts'
 
 /**
  * "Top performers" under the /leaderboard standings: the five best single-map

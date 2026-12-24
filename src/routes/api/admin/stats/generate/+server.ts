@@ -1,12 +1,12 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { logAdminAction } from '$lib/server/audit/admin-actions'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { logAdminAction } from '#lib/server/audit/admin-actions.ts'
 import {
   generateStatsBatchFromMatches,
   regenerateStatsBatch,
   selectMatchesForStages,
-} from '$lib/server/stats/from-matches'
-import { normalizeSectionKey, type SectionKey } from '$lib/stats/sections'
+} from '#lib/server/stats/from-matches.ts'
+import { normalizeSectionKey, type SectionKey } from '#lib/stats/sections.ts'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

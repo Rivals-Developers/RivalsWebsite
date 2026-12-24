@@ -1,8 +1,8 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
-  import EmptyState from '$lib/components/EmptyState.svelte'
-  import { MessageSquare, CalendarClock, Newspaper, Swords, User } from 'lucide-svelte'
-  import type { RecentComment } from '$lib/server/comments/recent'
+  import EmptyState from '#lib/components/EmptyState.svelte'
+  import { MessageSquare, CalendarClock, Newspaper, Swords, User } from '@lucide/svelte'
+  import type { RecentComment } from '#lib/server/comments/recent.ts'
 
   interface Props {
     comments?: RecentComment[]
@@ -18,13 +18,13 @@
   function threadHref(comment: RecentComment) {
     switch (comment.entityType) {
       case 'match':
-        return resolve(`/matches/${comment.entityRef}`)
+        return resolve(`matches/${comment.entityRef}`)
       case 'player':
-        return resolve(`/players/${comment.entityRef}`)
+        return resolve(`players/${comment.entityRef}`)
       case 'season':
-        return resolve(`/events/${comment.entityRef}`)
+        return resolve(`events/${comment.entityRef}`)
       case 'article':
-        return resolve(`/articles/${comment.entityRef}`)
+        return resolve(`articles/${comment.entityRef}`)
     }
   }
 

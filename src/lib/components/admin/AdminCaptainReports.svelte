@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { invalidateAll } from '$app/navigation'
+  import { refreshAll } from '$app/navigation'
   import { resolve } from '$app/paths'
-  import { ClipboardList, Loader2, ExternalLink } from 'lucide-svelte'
+  import { ClipboardList, Loader2, ExternalLink } from '@lucide/svelte'
 
   type PreviewMap = { matchId: string; mapName: string | null; score: string; isForfeit: boolean }
   type Report = {
@@ -56,7 +56,7 @@
         errorById = { ...errorById, [report.id]: body?.message ?? `Failed (${res.status}).` }
         return
       }
-      await invalidateAll()
+      await refreshAll()
     } finally {
       busyId = null
     }
@@ -106,7 +106,7 @@
       {#each pending as report (report.id)}
         <article class="admin-subcard item">
           <div class="item-head">
-            <a href={resolve(`/matches/${report.matchId}`)} class="match-link">
+            <a href={resolve(`matches/${report.matchId}`)} class="match-link">
               {report.matchLabel}
               <ExternalLink size={12} />
             </a>
@@ -218,7 +218,7 @@
       {#if showRecent}
         {#each recent as report (report.id)}
           <div class="admin-row">
-            <a href={resolve(`/matches/${report.matchId}`)} class="match-link">
+            <a href={resolve(`matches/${report.matchId}`)} class="match-link">
               {report.matchLabel}
             </a>
             <span class="admin-hint">

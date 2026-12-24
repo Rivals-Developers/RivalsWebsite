@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { PageProps } from './$types'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import { ChevronRight, Trophy } from 'lucide-svelte'
-  import EmptyState from '$lib/components/EmptyState.svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import { ChevronRight, Trophy } from '@lucide/svelte'
+  import EmptyState from '#lib/components/EmptyState.svelte'
   import { resolve } from '$app/paths'
-  import ExternalEventsToggle from '$lib/components/ExternalEventsToggle.svelte'
-  import { externalEvents } from '$lib/stores/external-events.svelte'
+  import ExternalEventsToggle from '#lib/components/ExternalEventsToggle.svelte'
+  import { externalEvents } from '#lib/stores/external-events.svelte.ts'
 
   let { data }: PageProps = $props()
   const hideExternal = $derived(!externalEvents.show)
@@ -167,7 +167,7 @@
                 {/if}
 
                 <div class="ev-main">
-                  <a href={resolve(`/events/${season.code}`)} class="ev-name">{season.name}</a>
+                  <a href={resolve(`events/${season.code}`)} class="ev-name">{season.name}</a>
                   <div class="ev-meta">
                     {formatRange(season.starts_on, season.ends_on)}<span class="ev-mcounts"
                       >{` · ${compactCounts(season)}`}</span

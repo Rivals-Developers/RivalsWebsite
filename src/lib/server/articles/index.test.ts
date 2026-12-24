@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 type Row = Record<string, unknown>
 const db = vi.hoisted(() => ({ articles: [] as Row[], profiles: [] as Row[], clock: 0 }))
 
-vi.mock('$lib/supabase/admin', () => {
+vi.mock('#lib/supabase/admin.ts', () => {
   function from(table: string) {
     const filters: [string, unknown][] = []
     let op: 'select' | 'update' | 'insert' | 'delete' = 'select'

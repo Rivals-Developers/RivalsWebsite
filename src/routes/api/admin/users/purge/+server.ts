@@ -1,8 +1,8 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { logAdminAction } from '$lib/server/audit/admin-actions'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { errorMessage } from '$lib/server/errors'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { logAdminAction } from '#lib/server/audit/admin-actions.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { errorMessage } from '#lib/server/errors.ts'
 
 function normalizeOptional(value: unknown): string | null {
   if (typeof value !== 'string') return null

@@ -3,16 +3,16 @@
 // sets `board.error` and the reload replaces local state with the database's.
 /* eslint-disable svelte/prefer-svelte-reactivity -- Dates here are never mutated */
 import { deserialize } from '$app/forms'
-import { invalidateAll } from '$app/navigation'
-import * as lifecycle from '$lib/scrims/lifecycle'
+import { refreshAll } from '$app/navigation'
+import * as lifecycle from '#lib/scrims/lifecycle.ts'
 import {
   isBooked,
   type BookedRequest,
   type Offer,
   type ScrimRequest,
   type Team,
-} from '$lib/scrims/rules'
-import { MAX_OPEN_REQUESTS } from '$lib/scrims/input'
+} from '#lib/scrims/rules.ts'
+import { MAX_OPEN_REQUESTS } from '#lib/scrims/input.ts'
 import { SvelteMap } from 'svelte/reactivity'
 
 export type BoardData = {
@@ -82,7 +82,7 @@ export function createBoard(initial: BoardData) {
       message = 'Couldn’t reach the server. Nothing was saved — reconnect and try again.'
     }
     board.error = message
-    await invalidateAll()
+    await refreshAll()
     board.pending = null
     return !message
   }

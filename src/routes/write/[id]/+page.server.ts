@@ -1,6 +1,10 @@
 import { error, redirect } from '@sveltejs/kit'
-import { requireWriter } from '$lib/server/auth/profile'
-import { canEditArticle, loadArticleAuthorOptions, loadArticleById } from '$lib/server/articles'
+import { requireWriter } from '#lib/server/auth/profile.ts'
+import {
+  canEditArticle,
+  loadArticleAuthorOptions,
+  loadArticleById,
+} from '#lib/server/articles/index.ts'
 import type { PageServerLoad } from './$types'
 
 /** `/write/new` opens an empty editor; the first save creates the article. */

@@ -1,11 +1,11 @@
 import type { PageServerLoad } from './$types'
-import { cacheForGuests } from '$lib/server/cache'
-import { parseCompareIds, parseCompareKind } from '$lib/compare'
-import { loadComparison } from '$lib/server/compare/load'
-import { getValorantMapList } from '$lib/server/valorant/maps'
-import { loadCompareSuggestions } from '$lib/server/compare/suggestions'
+import { cacheForGuests } from '#lib/server/cache.ts'
+import { parseCompareIds, parseCompareKind } from '#lib/compare.ts'
+import { loadComparison } from '#lib/server/compare/load.ts'
+import { getValorantMapList } from '#lib/server/valorant/maps.ts'
+import { loadCompareSuggestions } from '#lib/server/compare/suggestions.ts'
 
-export type { CompareEntity, StatsRow } from '$lib/server/compare/load'
+export type { CompareEntity, StatsRow } from '#lib/server/compare/load.ts'
 
 export const load: PageServerLoad = ({ url, fetch, locals }) => {
   const query = ['type', 'ids', 'batchId'].map((name) => url.searchParams.get(name))

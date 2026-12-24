@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit'
 
-import { finishedVetoActions, type VetoRun } from '$lib/matches/veto'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { finishedVetoActions, type VetoRun } from '#lib/matches/veto.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 type VetoMetadataVersion = {
   metadata: Record<string, unknown> | null

@@ -3,8 +3,8 @@ import { GET as demoGet, POST as demoPost } from '../../../routes/api/matches/de
 import { GET as liveGet, POST as livePost } from '../../../routes/api/matches/[id]/veto/+server'
 
 const { from, environment } = vi.hoisted(() => ({ from: vi.fn(), environment: { dev: true } }))
-vi.mock('$app/environment', () => environment)
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: { from } }))
+vi.mock('$app/env', () => environment)
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: { from } }))
 
 function event(body?: string, user = true): Parameters<typeof livePost>[0] {
   return {

@@ -1,8 +1,8 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { TtlCache } from '$lib/server/cache'
-import { bracketSeedsWithOpponents } from '$lib/pickems'
-import { getSeasonStandingsRanks } from '$lib/server/leaderboard/ranks'
-import { getPublishedPickemContextBySeasonId } from '$lib/server/pickems'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { TtlCache } from '#lib/server/cache.ts'
+import { bracketSeedsWithOpponents } from '#lib/pickems.ts'
+import { getSeasonStandingsRanks } from '#lib/server/leaderboard/ranks.ts'
+import { getPublishedPickemContextBySeasonId } from '#lib/server/pickems.ts'
 
 /**
  * Playoff seeds, keyed by team id.
