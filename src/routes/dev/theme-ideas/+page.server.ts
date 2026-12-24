@@ -1,7 +1,7 @@
-import { dev } from '$app/environment'
+import { dev } from '$app/env'
 import { error } from '@sveltejs/kit'
 import type { PageServerLoad } from './$types'
-import { getValorantMapLookup, mapThumbFor } from '$lib/server/valorant/maps'
+import { getValorantMapLookup, mapThumbFor } from '#lib/server/valorant/maps.ts'
 
 // Dev-only mockup of theme ideas (textures, banners, clipped corners, empty states).
 export const load: PageServerLoad = async () => {

@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 type Bucket = {
   /** Timestamps of requests still inside the window. */

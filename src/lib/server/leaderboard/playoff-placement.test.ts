@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPickemSlots, standardDoubleElim8Template } from '$lib/pickems'
+import { buildPickemSlots, standardDoubleElim8Template } from '#lib/pickems.ts'
 import { bracketPlacement, describePlacement, placementAt } from './playoff-placement'
 
 const event = { seeds: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ seed: n, teamId: `t${n}` })) }

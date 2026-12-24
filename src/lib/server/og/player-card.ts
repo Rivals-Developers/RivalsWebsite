@@ -1,17 +1,17 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import { statText } from '$lib/meta'
-import { loadPlayerDirectory } from '$lib/server/players/directory'
-import { listProfileRiotAccounts } from '$lib/server/players/riot-accounts'
-import { loadTeamHistory, type TeamRel } from '$lib/server/players/team-history'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { statText } from '#lib/meta.ts'
+import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
+import { listProfileRiotAccounts } from '#lib/server/players/riot-accounts.ts'
+import { loadTeamHistory, type TeamRel } from '#lib/server/players/team-history.ts'
 import {
   loadPeakRank,
   PROFILE_SEASON_COLUMNS,
   PROFILE_STAT_COLUMNS,
   selectProfileStats,
   type ProfileSeasonRow,
-} from '$lib/server/players/profile-stat-selection'
-import type { StatRow } from '$lib/server/players/profile-stats'
+} from '#lib/server/players/profile-stat-selection.ts'
+import type { StatRow } from '#lib/server/players/profile-stats.ts'
 import { cardRoot, COLORS, h, headerRow, INNER_WIDTH, logoDataUri, picture, type Node } from './kit'
 
 /**

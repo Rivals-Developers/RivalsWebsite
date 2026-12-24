@@ -1,11 +1,11 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchCompetitiveMapRotation } from '$lib/server/riot/henrik'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchCompetitiveMapRotation } from '#lib/server/riot/henrik.ts'
 import {
   applyRotation,
   resolveMapPool,
   resolveMapPoolMode,
   resolveRetiredMaps,
-} from '$lib/seasons/mapPool'
+} from '#lib/seasons/mapPool.ts'
 
 /**
  * Folds the live ranked rotation into every season whose map pool follows it.

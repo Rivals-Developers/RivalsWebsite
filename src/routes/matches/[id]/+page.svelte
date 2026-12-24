@@ -1,21 +1,21 @@
 <script lang="ts">
   import type { PageProps } from './$types'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import AdminEditLink from '$lib/components/AdminEditLink.svelte'
-  import CommentThread from '$lib/components/CommentThread.svelte'
-  import ReviewFlagButton from '$lib/components/ReviewFlagButton.svelte'
-  import MatchPerformance from '$lib/components/MatchPerformance.svelte'
-  import MatchPreview from '$lib/components/MatchPreview.svelte'
-  import MatchReassignPanel from '$lib/components/MatchReassignPanel.svelte'
-  import MatchSubPanel from '$lib/components/MatchSubPanel.svelte'
-  import MatchReportPanel from '$lib/components/MatchReportPanel.svelte'
-  import TeamSeed from '$lib/components/TeamSeed.svelte'
-  import VetoPanel from '$lib/components/VetoPanel.svelte'
-  import { ChevronRight, RadioTower, Video, AlertTriangle } from 'lucide-svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import AdminEditLink from '#lib/components/AdminEditLink.svelte'
+  import CommentThread from '#lib/components/CommentThread.svelte'
+  import ReviewFlagButton from '#lib/components/ReviewFlagButton.svelte'
+  import MatchPerformance from '#lib/components/MatchPerformance.svelte'
+  import MatchPreview from '#lib/components/MatchPreview.svelte'
+  import MatchReassignPanel from '#lib/components/MatchReassignPanel.svelte'
+  import MatchSubPanel from '#lib/components/MatchSubPanel.svelte'
+  import MatchReportPanel from '#lib/components/MatchReportPanel.svelte'
+  import TeamSeed from '#lib/components/TeamSeed.svelte'
+  import VetoPanel from '#lib/components/VetoPanel.svelte'
+  import { ChevronRight, RadioTower, Video, AlertTriangle } from '@lucide/svelte'
   import { resolve } from '$app/paths'
-  import { displayPlayerName } from '$lib/stats/ui'
-  import { agentIconUrl } from '$lib/icons'
-  import { wrapPoints } from '$lib/format/wrap-points'
+  import { displayPlayerName } from '#lib/stats/ui.ts'
+  import { agentIconUrl } from '#lib/icons.ts'
+  import { wrapPoints } from '#lib/format/wrap-points.ts'
 
   let { data }: PageProps = $props()
 
@@ -159,7 +159,7 @@
   }
 
   function playerHref(row: { profile_id?: string | null; player_name?: string | null }) {
-    if (row.profile_id) return resolve(`/players/${row.profile_id}`)
+    if (row.profile_id) return resolve(`players/${row.profile_id}`)
     return `${resolve('/players/unclaimed')}?name=${encodeURIComponent(row.player_name ?? '')}`
   }
 
@@ -352,7 +352,7 @@
   {@const id = teamId(team)}
   <!-- Both branches are resolve() calls; the rule cannot see through the ternary -->
   <a
-    href={id ? resolve(`/teams/${id}`) : resolve('/')}
+    href={id ? resolve(`teams/${id}`) : resolve('/')}
     class="sb-team"
     class:sb-team-b={side === 'b'}
     class:sb-loser={winnerId != null && id !== winnerId}

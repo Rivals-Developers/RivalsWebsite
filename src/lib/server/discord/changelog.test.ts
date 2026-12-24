@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeFaq, normalizeRulebook } from '$lib/content/documents'
+import { normalizeFaq, normalizeRulebook } from '#lib/content/documents.ts'
 import { changelogPayloads, diffSiteContent } from './changelog'
 
 const sub = (key: string, title: string, body: string, hidden = false) => ({

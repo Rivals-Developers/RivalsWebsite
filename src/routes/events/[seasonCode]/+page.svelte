@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { PageProps } from './$types'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import ArchiveBracket from '$lib/components/ArchiveBracket.svelte'
-  import CommentThread from '$lib/components/CommentThread.svelte'
-  import TeamSeed from '$lib/components/TeamSeed.svelte'
-  import EmptyState from '$lib/components/EmptyState.svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import ArchiveBracket from '#lib/components/ArchiveBracket.svelte'
+  import CommentThread from '#lib/components/CommentThread.svelte'
+  import TeamSeed from '#lib/components/TeamSeed.svelte'
+  import EmptyState from '#lib/components/EmptyState.svelte'
   import {
     ArrowLeft,
     BookOpen,
@@ -12,11 +12,11 @@
     ChevronRight,
     ClipboardList,
     HelpCircle,
-  } from 'lucide-svelte'
+  } from '@lucide/svelte'
   import { resolve } from '$app/paths'
-  import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte'
-  import { formatMatchTime } from '$lib/format/match-time'
-  import { SEASON_STAGE_KEYS, SEASON_STAGE_LABELS } from '$lib/seasons/schedule'
+  import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
+  import { formatMatchTime } from '#lib/format/match-time.ts'
+  import { SEASON_STAGE_KEYS, SEASON_STAGE_LABELS } from '#lib/seasons/schedule.ts'
 
   let { data }: PageProps = $props()
 
@@ -173,7 +173,7 @@
         {#if hasPodium}
           <div class="podium">
             {#if season.winner}
-              <a href={resolve(`/teams/${season.winner.id}`)} class="podium-cell">
+              <a href={resolve(`teams/${season.winner.id}`)} class="podium-cell">
                 <div class="podium-label podium-gold">Champion</div>
                 <div class="podium-value">
                   {#if season.winner.logo_url}
@@ -184,7 +184,7 @@
               </a>
             {/if}
             {#if season.runner_up}
-              <a href={resolve(`/teams/${season.runner_up.id}`)} class="podium-cell">
+              <a href={resolve(`teams/${season.runner_up.id}`)} class="podium-cell">
                 <div class="podium-label podium-silver">Runner-up</div>
                 <div class="podium-value">
                   {#if season.runner_up.logo_url}
@@ -195,7 +195,7 @@
               </a>
             {/if}
             {#if season.third_place}
-              <a href={resolve(`/teams/${season.third_place.id}`)} class="podium-cell">
+              <a href={resolve(`teams/${season.third_place.id}`)} class="podium-cell">
                 <div class="podium-label podium-bronze">3rd place</div>
                 <div class="podium-value">
                   {#if season.third_place.logo_url}
@@ -206,7 +206,7 @@
               </a>
             {/if}
             {#if season.mvp?.id}
-              <a href={resolve(`/players/${season.mvp.id}`)} class="podium-cell">
+              <a href={resolve(`players/${season.mvp.id}`)} class="podium-cell">
                 <div class="podium-label podium-mvp">MVP</div>
                 <div class="podium-value"><span class="podium-name">{season.mvp.name}</span></div>
               </a>
@@ -519,7 +519,7 @@
             </td>
             <td>
               {#if row.team}
-                <a href={resolve(`/teams/${row.team.id}`)} class="team-cell">
+                <a href={resolve(`teams/${row.team.id}`)} class="team-cell">
                   {#if row.team.logo_url}
                     <img src={row.team.logo_url} alt="" class="cell-logo" />
                   {/if}
@@ -540,7 +540,7 @@
   <div class="team-list">
     {#each sortedTeams as team (team.id)}
       <a
-        href={resolve(`/teams/${team.id}`)}
+        href={resolve(`teams/${team.id}`)}
         class="team-item"
         class:team-item-disbanded={team.disbanded}
       >
@@ -603,7 +603,7 @@
             <td>
               {#if row.team}
                 <div class="team-cell-wrap">
-                  <a href={resolve(`/teams/${row.team.id}`)} class="team-cell">
+                  <a href={resolve(`teams/${row.team.id}`)} class="team-cell">
                     {#if row.team.logo_url}
                       <img src={row.team.logo_url} alt="" class="cell-logo" />
                     {/if}
@@ -631,7 +631,7 @@
 {#snippet matchList()}
   <div class="match-list">
     {#each matches as match (match.id)}
-      <a href={resolve(`/matches/${match.id}`)} class="match-row">
+      <a href={resolve(`matches/${match.id}`)} class="match-row">
         <!-- Always rendered, even when empty, so the grid columns line up
              across rows whether or not a match has a designation. -->
         <span class="match-designation">

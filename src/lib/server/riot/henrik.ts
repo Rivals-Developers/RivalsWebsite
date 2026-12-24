@@ -1,5 +1,5 @@
 import { env } from '$env/dynamic/private'
-import { TtlCache } from '$lib/server/cache'
+import { TtlCache } from '#lib/server/cache.ts'
 import { toLeagueRank } from './rank-map'
 import {
   peakRankBetween,

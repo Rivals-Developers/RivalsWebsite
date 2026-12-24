@@ -2,41 +2,41 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   buildProfileMatcher,
   rematchPlayerMatchMapStatsForBase,
-} from '$lib/server/imports/matching'
-import { normalizedProfileNameKeys } from '$lib/server/players/claim-relink'
+} from '#lib/server/imports/matching.ts'
+import { normalizedProfileNameKeys } from '#lib/server/players/claim-relink.ts'
 
 // The database is the in-memory fake. Follow-on work (stat rebuilds, accolades,
 // batch regeneration) is mocked so each test shows only the relink decisions.
-vi.mock('$lib/supabase/admin', async () => ({
-  supabaseAdmin: (await import('$lib/server/players/fake-supabase')).supabaseAdmin,
+vi.mock('#lib/supabase/admin.ts', async () => ({
+  supabaseAdmin: (await import('#lib/server/players/fake-supabase.ts')).supabaseAdmin,
 }))
-vi.mock('$lib/server/imports/matching', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('$lib/server/imports/matching')>()),
+vi.mock('#lib/server/imports/matching.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#lib/server/imports/matching.ts')>()),
   rebuildPlayerMatchStats: vi.fn(async () => {}),
 }))
-vi.mock('$lib/server/accolades/season-sync', () => ({
+vi.mock('#lib/server/accolades/season-sync.ts', () => ({
   syncSeasonAccoladesSafely: vi.fn(async () => {}),
 }))
-vi.mock('$lib/server/stats/from-matches', () => ({
+vi.mock('#lib/server/stats/from-matches.ts', () => ({
   regenerateBatchesHoldingMatches: vi.fn(async () => 0),
 }))
 
-import { syncSeasonAccoladesSafely } from '$lib/server/accolades/season-sync'
-import { rebuildPlayerMatchStats } from '$lib/server/imports/matching'
-import { regenerateBatchesHoldingMatches } from '$lib/server/stats/from-matches'
+import { syncSeasonAccoladesSafely } from '#lib/server/accolades/season-sync.ts'
+import { rebuildPlayerMatchStats } from '#lib/server/imports/matching.ts'
+import { regenerateBatchesHoldingMatches } from '#lib/server/stats/from-matches.ts'
 import {
   claimRelinkAfterProfileUpdate,
   relinkPlayerMatchMapStatsForClaim,
   relinkTeamMembershipsForClaim,
   syncRivalsGroupStatsByProfileNames,
-} from '$lib/server/players/claim-relink'
+} from '#lib/server/players/claim-relink.ts'
 import {
   failRpc,
   failWrites,
   resetFakeDb,
   rowsOf,
   type Row,
-} from '$lib/server/players/fake-supabase'
+} from '#lib/server/players/fake-supabase.ts'
 
 describe('normalizedProfileNameKeys', () => {
   it('collects unique normalized names from the profile and its accounts', () => {

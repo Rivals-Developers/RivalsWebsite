@@ -1,5 +1,5 @@
 import { error, redirect } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import type { PageServerLoad } from './$types'
 
 export const load: PageServerLoad = async () => {

@@ -1,4 +1,4 @@
-import { TEAM_BALANCE_RANKS } from '$lib/team-balance'
+import { TEAM_BALANCE_RANKS } from '#lib/team-balance.ts'
 
 /**
  * Map a Riot competitive tier onto the league's rank scale.

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { extractVetoLogLines, normalizeVetoLines } from '$lib/matches/vetoLog'
+import { extractVetoLogLines, normalizeVetoLines } from '#lib/matches/vetoLog.ts'
 import { parseShorthandVeto, type ShorthandContext } from './shorthand-veto'
 
 /**

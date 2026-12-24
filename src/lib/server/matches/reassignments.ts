@@ -1,5 +1,5 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { rebuildPlayerMatchStats } from '$lib/server/imports/matching'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { rebuildPlayerMatchStats } from '#lib/server/imports/matching.ts'
 
 /**
  * Manual per-match stat overrides.

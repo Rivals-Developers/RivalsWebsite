@@ -59,14 +59,14 @@ const h = vi.hoisted(() => {
   }
 })
 
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: h.supabase }))
-vi.mock('$lib/server/accolades/season-sync', () => ({
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: h.supabase }))
+vi.mock('#lib/server/accolades/season-sync.ts', () => ({
   syncSeasonAccoladesSafely: h.syncSeasonAccoladesSafely,
 }))
-vi.mock('$lib/server/seasons/finalPlacementsCache', () => ({
+vi.mock('#lib/server/seasons/finalPlacementsCache.ts', () => ({
   invalidateFinalPlacements: h.invalidateFinalPlacements,
 }))
-vi.mock('$lib/server/riot/henrik', () => ({
+vi.mock('#lib/server/riot/henrik.ts', () => ({
   fetchCompetitiveMapRotation: h.fetchCompetitiveMapRotation,
   RiotLookupError: class RiotLookupError extends Error {},
 }))

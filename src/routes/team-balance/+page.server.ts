@@ -1,10 +1,10 @@
-import { requireNavPage } from '$lib/server/nav-visibility'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { effectiveValue } from '$lib/server/signups'
-import { loadScoringContext } from '$lib/server/signups/performance'
-import { computePlayerScore } from '$lib/signups/formula'
-import { isCalculatorOpen, loadSignupSeason } from '$lib/server/signups/season'
-import { loadPlayerDirectory } from '$lib/server/players/directory'
+import { requireNavPage } from '#lib/server/nav-visibility.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { effectiveValue } from '#lib/server/signups/index.ts'
+import { loadScoringContext } from '#lib/server/signups/performance.ts'
+import { computePlayerScore } from '#lib/signups/formula.ts'
+import { isCalculatorOpen, loadSignupSeason } from '#lib/server/signups/season.ts'
+import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
 import {
   TEAM_MIN_TOTAL,
   TEAM_MAX_TOTAL,
@@ -13,7 +13,7 @@ import {
   highCapReason,
   isImmortalPeak,
   MAX_IMMORTAL_PLAYERS,
-} from '$lib/team-balance'
+} from '#lib/team-balance.ts'
 
 /**
  * Players with an approved signup carry a rating from the signup formula.

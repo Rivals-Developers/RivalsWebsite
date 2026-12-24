@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { summarizeHonors } from './honors'
-import type { TeamHistoryRow } from '$lib/server/players/team-history'
+import type { TeamHistoryRow } from '#lib/server/players/team-history.ts'
 
 function row(
   partial: Partial<TeamHistoryRow> & { seasonId: string; teamId: string }

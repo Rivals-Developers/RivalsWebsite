@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { loadAliasReview } from '$lib/server/players/stat-aliases'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { loadAliasReview } from '#lib/server/players/stat-aliases.ts'
 
 export const load = async ({ locals }: { locals: App.Locals }) => {
   if (!locals.user) {

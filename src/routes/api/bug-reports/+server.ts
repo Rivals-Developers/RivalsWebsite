@@ -1,10 +1,10 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireProfile, assertCanParticipate } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { enforceRateLimit } from '$lib/server/rate-limit'
-import { normalizeBugDescription, normalizeBugPagePath } from '$lib/server/bug-reports'
-import { inBackground, postAdminAlert } from '$lib/server/discord/announce'
+import { requireProfile, assertCanParticipate } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { enforceRateLimit } from '#lib/server/rate-limit.ts'
+import { normalizeBugDescription, normalizeBugPagePath } from '#lib/server/bug-reports/index.ts'
+import { inBackground, postAdminAlert } from '#lib/server/discord/announce.ts'
 
 export const POST: RequestHandler = async ({ request, locals }) => {
   const profile = await requireProfile(locals.user)

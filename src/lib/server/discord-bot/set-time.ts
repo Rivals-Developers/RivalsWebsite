@@ -1,6 +1,6 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { notifyMatchScheduled } from '$lib/server/notifications/events'
-import { syncMatchToDiscord } from '$lib/server/discord-events/sync'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { notifyMatchScheduled } from '#lib/server/notifications/events.ts'
+import { syncMatchToDiscord } from '#lib/server/discord-events/sync.ts'
 
 /**
  * `/set-time`: give a match its start time from its scheduling thread. Runs

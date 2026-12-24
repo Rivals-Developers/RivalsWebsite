@@ -1,4 +1,4 @@
-import { TtlCache } from '$lib/server/cache'
+import { TtlCache } from '#lib/server/cache.ts'
 import { RiotLookupError, henrikFetch, rateLimitedError } from './henrik'
 import { derivePlayerStats, type DerivedPlayerStats, type RiotMatch } from './match-stats'
 import { roundStartTime } from './round-start-time'

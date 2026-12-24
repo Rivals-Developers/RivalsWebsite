@@ -1,8 +1,8 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { TtlCache } from '$lib/server/cache'
-import { fetchAllRows } from '$lib/server/supabase/fetch-all'
-import { loadIdentityIndex } from '$lib/server/players/identity'
-import { resolveMatchStageKey } from '$lib/stats/sections'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { TtlCache } from '#lib/server/cache.ts'
+import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { loadIdentityIndex } from '#lib/server/players/identity.ts'
+import { resolveMatchStageKey } from '#lib/stats/sections.ts'
 import {
   normalizeRosterDates,
   type GraphMap,

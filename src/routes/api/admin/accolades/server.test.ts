@@ -78,12 +78,12 @@ const h = vi.hoisted(() => {
   }
 })
 
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: h.supabase }))
-vi.mock('$lib/server/logo-upload', () => ({ uploadLogo: h.uploadLogo }))
-vi.mock('$lib/server/players/directory', () => ({ lookupPlayer: h.lookupPlayer }))
-vi.mock('$lib/server/notifications', () => ({ createNotification: h.createNotification }))
-vi.mock('$lib/server/audit/admin-actions', () => ({ logAdminAction: h.logAdminAction }))
-vi.mock('$lib/server/accolades/season-sync', () => ({
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: h.supabase }))
+vi.mock('#lib/server/logo-upload.ts', () => ({ uploadLogo: h.uploadLogo }))
+vi.mock('#lib/server/players/directory.ts', () => ({ lookupPlayer: h.lookupPlayer }))
+vi.mock('#lib/server/notifications/index.ts', () => ({ createNotification: h.createNotification }))
+vi.mock('#lib/server/audit/admin-actions.ts', () => ({ logAdminAction: h.logAdminAction }))
+vi.mock('#lib/server/accolades/season-sync.ts', () => ({
   syncSeasonAccolades: h.syncSeasonAccolades,
 }))
 

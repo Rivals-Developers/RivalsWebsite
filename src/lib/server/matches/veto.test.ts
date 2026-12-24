@@ -11,7 +11,7 @@ import {
 import { loadWritableMatchVeto, saveMatchVeto } from './veto-metadata'
 
 const { from } = vi.hoisted(() => ({ from: vi.fn() }))
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: { from } }))
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: { from } }))
 
 function query() {
   const builder = {

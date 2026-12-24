@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { VetoPrep } from '$lib/matches/veto'
-  import type { VetoPrepCommand } from '$lib/matches/vetoCommand'
+  import type { VetoPrep } from '#lib/matches/veto.ts'
+  import type { VetoPrepCommand } from '#lib/matches/vetoCommand.ts'
   import CoinFlip from './CoinFlip.svelte'
   import type { VetoTeam } from './vetoPresentation'
 

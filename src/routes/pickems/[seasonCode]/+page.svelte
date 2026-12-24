@@ -2,8 +2,8 @@
   import { untrack } from 'svelte'
 
   import { page } from '$app/state'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import type { PickemFormat } from '$lib/pickems'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import type { PickemFormat } from '#lib/pickems.ts'
   import PickemDisplay from './PickemDisplay.svelte'
   import type { PageProps } from './$types'
 

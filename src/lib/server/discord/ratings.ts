@@ -1,5 +1,5 @@
-import { isCalculatorOpen, loadSignupSeason } from '$lib/server/signups/season'
-import { loadApprovedSignupRatings } from '$lib/server/signups/ratings-list'
+import { isCalculatorOpen, loadSignupSeason } from '#lib/server/signups/season.ts'
+import { loadApprovedSignupRatings } from '#lib/server/signups/ratings-list.ts'
 import { webhookOptions, webhookUrlFor } from './config'
 import { discordTimestamp, escapeMarkdown, ratingsListPayloads } from './embeds'
 import { deletePost, getPost, upsertPost, type PostKey } from './posts'

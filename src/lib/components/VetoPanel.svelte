@@ -5,9 +5,9 @@
 -->
 <script lang="ts">
   import { tick } from 'svelte'
-  import { invalidateAll } from '$app/navigation'
-  import { VETO_CONFLICT, vetoView, type VetoSnapshot, type VetoState } from '$lib/matches/veto'
-  import type { VetoPrepCommand } from '$lib/matches/vetoCommand'
+  import { refreshAll } from '$app/navigation'
+  import { VETO_CONFLICT, vetoView, type VetoSnapshot, type VetoState } from '#lib/matches/veto.ts'
+  import type { VetoPrepCommand } from '#lib/matches/vetoCommand.ts'
   import VetoTimeline from './VetoTimeline.svelte'
   import VetoReadyCheck from './VetoReadyCheck.svelte'
   import VetoLockedLineup from './VetoLockedLineup.svelte'
@@ -180,7 +180,7 @@
       transport.channel &&
       (!extendsRun || !added.length || previousView?.done !== v?.done || standInsChanged)
     ) {
-      void invalidateAll()
+      void refreshAll()
     }
     if (abandonedConfirm) void handOffFocus(abandonedConfirm)
   }

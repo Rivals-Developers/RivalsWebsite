@@ -13,7 +13,7 @@ const m = vi.hoisted(() => ({
   rateLimit: vi.fn(),
 }))
 
-vi.mock('$lib/supabase/admin', () => {
+vi.mock('#lib/supabase/admin.ts', () => {
   const q = {
     select: () => q,
     eq: () => q,
@@ -21,14 +21,14 @@ vi.mock('$lib/supabase/admin', () => {
   }
   return { supabaseAdmin: { from: () => q } }
 })
-vi.mock('$lib/server/scrims/sides', () => ({ sideForProfile: m.sideForProfile }))
-vi.mock('$lib/server/scrims/moves', () => ({ makeMove: m.makeMove }))
-vi.mock('$lib/server/scrims/store', () => ({ requestIdOfOffer: async () => 'req-1' }))
-vi.mock('$lib/server/scrims/discord', () => ({
+vi.mock('#lib/server/scrims/sides.ts', () => ({ sideForProfile: m.sideForProfile }))
+vi.mock('#lib/server/scrims/moves.ts', () => ({ makeMove: m.makeMove }))
+vi.mock('#lib/server/scrims/store.ts', () => ({ requestIdOfOffer: async () => 'req-1' }))
+vi.mock('#lib/server/scrims/discord.ts', () => ({
   kickScrimSync: m.kickScrimSync,
   scrimModRoleIds: () => m.modRoles,
 }))
-vi.mock('$lib/server/rate-limit', () => ({ enforceRateLimit: m.rateLimit }))
+vi.mock('#lib/server/rate-limit.ts', () => ({ enforceRateLimit: m.rateLimit }))
 
 import { handleInteraction } from './interactions'
 

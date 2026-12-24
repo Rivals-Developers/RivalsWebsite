@@ -4,7 +4,7 @@ import {
   roundRating,
   type Performance,
   type PerformanceScale,
-} from '$lib/signups/formula'
+} from '#lib/signups/formula.ts'
 
 export const MAX_TRACKER_LINKS = 5
 

@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import type { ComponentType } from 'svelte'
+  import type { Component } from 'svelte'
 
   interface Props {
     title: string
     subtitle?: string
-    icon?: ComponentType
+    icon?: Component
     actions?: Snippet
     /** Inline beside the title, e.g. a help button. */
     titleAside?: Snippet

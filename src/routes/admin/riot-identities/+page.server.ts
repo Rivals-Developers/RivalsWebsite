@@ -1,9 +1,9 @@
 import { redirect } from '@sveltejs/kit'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchAllRowsResult } from '$lib/server/supabase/fetch-all'
-import { listUnlinkedIdentities } from '$lib/server/players/riot-identities'
-import { listNameOnlyRosterSlots } from '$lib/server/teams/roster-slots'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
+import { listUnlinkedIdentities } from '#lib/server/players/riot-identities.ts'
+import { listNameOnlyRosterSlots } from '#lib/server/teams/roster-slots.ts'
 
 export const load = async ({ locals }: { locals: App.Locals }) => {
   if (!locals.user) {

@@ -77,9 +77,7 @@ export type SiteChanges = {
 }
 
 export type DiscordAction =
-  | { type: 'none' }
-  | { type: 'update'; body: EventBody }
-  | { type: 'delete' }
+  { type: 'none' } | { type: 'update'; body: EventBody } | { type: 'delete' }
 
 export type LinkedPlan = {
   site: SiteChanges

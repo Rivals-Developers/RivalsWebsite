@@ -7,7 +7,7 @@ const bot = vi.hoisted(() => ({
   sendMessage: vi.fn(async () => ({ id: 'prompt' })),
   updateThread: vi.fn(),
 }))
-vi.mock('$lib/server/discord-events/api', () => bot)
+vi.mock('#lib/server/discord-events/api.ts', () => bot)
 vi.mock('$env/dynamic/private', () => ({
   env: {
     LOCAL_SCRIM_TEST_TOKEN: 'test',
@@ -15,7 +15,7 @@ vi.mock('$env/dynamic/private', () => ({
     LOCAL_SCRIM_TEST_CHANNEL: 'scrims',
   },
 }))
-vi.mock('$lib/supabase/admin', () => ({
+vi.mock('#lib/supabase/admin.ts', () => ({
   supabaseAdmin: {
     from: (table: string) => {
       const query = {

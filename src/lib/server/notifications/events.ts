@@ -1,11 +1,11 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { notifyMany } from '$lib/server/notifications'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { notifyMany } from '#lib/server/notifications/index.ts'
 import {
   inBackground,
   postMatchCancelled,
   postMatchResult,
   postMatchScheduled,
-} from '$lib/server/discord/announce'
+} from '#lib/server/discord/announce.ts'
 
 /*
  * Fan-out notifications for league events that concern more than one person:
@@ -14,7 +14,7 @@ import {
  * has already succeeded.
  *
  * Each one also queues the matching Discord post (after the response, see
- * $lib/server/discord/announce). Pass `announce: false` from any rebuild,
+ * #lib/server/discord/announce). Pass `announce: false` from any rebuild,
  * backfill or re-import path that reuses these, so Discord stays quiet.
  */
 

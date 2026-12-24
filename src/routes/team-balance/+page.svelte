@@ -1,9 +1,9 @@
 <script lang="ts">
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import { CheckCircle, XCircle, RotateCcw, Search, AlertCircle, Copy, Check } from 'lucide-svelte'
-  import { browser } from '$app/environment'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import { CheckCircle, XCircle, RotateCcw, Search, AlertCircle, Copy, Check } from '@lucide/svelte'
+  import { browser } from '$app/env'
   import { resolve } from '$app/paths'
-  import { capTagText, type HighCapReason } from '$lib/team-balance'
+  import { capTagText, type HighCapReason } from '#lib/team-balance.ts'
   import type { PageProps } from './$types'
 
   let { data }: PageProps = $props()

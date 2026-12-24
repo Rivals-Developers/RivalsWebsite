@@ -6,7 +6,7 @@ import AdminDashboardShellTestHost from './AdminDashboardShellTestHost.svelte'
 
 describe('AdminDashboardShell', () => {
   it('renders dashboard chrome, counts, status messages, and slot content', async () => {
-    render(AdminDashboardShellTestHost)
+    await render(AdminDashboardShellTestHost)
 
     await expect.element(page.getByRole('heading', { name: 'Admin Dashboard' })).toBeInTheDocument()
     await expect.element(page.getByRole('tab', { name: 'Users 3' })).toBeInTheDocument()

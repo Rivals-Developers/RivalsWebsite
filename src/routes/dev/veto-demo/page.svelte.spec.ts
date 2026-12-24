@@ -7,8 +7,8 @@ import type { PageData } from './$types'
 vi.mock('$app/state', () => ({
   page: { url: new URL('http://localhost/dev/veto-demo?a=Same&b=Same') },
 }))
-vi.mock('$app/navigation', () => ({ invalidateAll: vi.fn(), goto: vi.fn() }))
-vi.mock('$lib/supabase/client', () => ({ supabase: { channel: vi.fn() } }))
+vi.mock('$app/navigation', () => ({ refreshAll: vi.fn(), goto: vi.fn() }))
+vi.mock('#lib/supabase/client.ts', () => ({ supabase: { channel: vi.fn() } }))
 
 const DEMO_POOL = ['Ascent', 'Bind', 'Haven', 'Icebox', 'Lotus', 'Pearl', 'Split']
 
@@ -48,7 +48,7 @@ it('keeps captain roles distinct when their display names match', async () => {
       },
     },
   }
-  render(Demo, { data })
+  await render(Demo, { data })
 
   const captainA = page.getByRole('button', { name: 'Team A captain, Same' })
   const captainB = page.getByRole('button', { name: 'Team B captain, Same' })

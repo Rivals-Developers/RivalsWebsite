@@ -1,8 +1,8 @@
-import type { SignupAltCheck } from '$lib/signups/alt-check'
+import type { SignupAltCheck } from '#lib/signups/alt-check.ts'
 import { computeSignupValue } from './index'
-import type { Performance, PerformanceScale } from '$lib/signups/formula'
+import type { Performance, PerformanceScale } from '#lib/signups/formula.ts'
 import type { RankTarget } from './rank-account'
-import { meetsGamesMinimum, type AccountGames, type GamesAccount } from '$lib/signups/comp-games'
+import { meetsGamesMinimum, type AccountGames, type GamesAccount } from '#lib/signups/comp-games.ts'
 
 /**
  * Bulk fill of signup ranks from the HenrikDev Riot lookup, run from a single

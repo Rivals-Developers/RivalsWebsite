@@ -1,12 +1,12 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
 import {
   loadMatchStatReassignments,
   removeMatchStatReassignment,
   upsertMatchStatReassignment,
-} from '$lib/server/matches/reassignments'
-import { refreshLiveBatchesForMatch } from '$lib/server/stats/from-matches'
+} from '#lib/server/matches/reassignments.ts'
+import { refreshLiveBatchesForMatch } from '#lib/server/stats/from-matches.ts'
 
 /**
  * Admin per-match stat reassignment: move one source account's rows in this

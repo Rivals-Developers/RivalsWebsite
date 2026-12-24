@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit'
 
-import { requireAdmin, requireProfile } from '$lib/server/auth/profile'
+import { requireAdmin, requireProfile } from '#lib/server/auth/profile.ts'
 import {
   getPickemContextBySeasonCode,
   getPickemResults,
@@ -8,8 +8,8 @@ import {
   getPickemTeamsByIds,
   listPickemPublicSubmissions,
   type PickemContext,
-} from '$lib/server/pickems'
-import { getSeasonStandingsRanks } from '$lib/server/leaderboard/ranks'
+} from '#lib/server/pickems.ts'
+import { getSeasonStandingsRanks } from '#lib/server/leaderboard/ranks.ts'
 import {
   bracketSeedsWithOpponents,
   combinePickemSeasonTotals,
@@ -17,7 +17,7 @@ import {
   isPickemLocked,
   rankPickemLeaderboardEntries,
   type PickemFormat,
-} from '$lib/pickems'
+} from '#lib/pickems.ts'
 import type { PageServerLoad } from './$types'
 
 type Profile = Awaited<ReturnType<typeof requireProfile>> | null

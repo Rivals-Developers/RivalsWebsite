@@ -1,7 +1,7 @@
 import { onMount, untrack } from 'svelte'
-import { invalidateAll } from '$app/navigation'
-import type { VetoCommand, VetoState } from '$lib/matches/veto'
-import { supabase } from '$lib/supabase/client'
+import { refreshAll } from '$app/navigation'
+import type { VetoCommand, VetoState } from '#lib/matches/veto.ts'
+import { supabase } from '#lib/supabase/client.ts'
 import type { VetoTransport } from './vetoPresentation'
 
 export function createVetoSession(
@@ -34,7 +34,7 @@ export function createVetoSession(
         const next: VetoState = await res.json()
         if (request === latestRefetch) apply(next)
       } else if (request === latestRefetch && res.status === 404) {
-        await invalidateAll()
+        await refreshAll()
       }
     } catch {
       // The next broadcast or a tab switch tries again.

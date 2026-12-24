@@ -12,12 +12,12 @@ const h = vi.hoisted(() => ({
   loadSeasonTabOptions: vi.fn(),
   getAdminTabCounts: vi.fn(),
 }))
-vi.mock('$lib/server/auth/profile', () => ({ requireAdmin: h.requireAdmin }))
-vi.mock('$lib/server/admin/users', () => ({ listAdminUsers: h.listAdminUsers }))
-vi.mock('$lib/server/admin/pending-counts', () => ({
+vi.mock('#lib/server/auth/profile.ts', () => ({ requireAdmin: h.requireAdmin }))
+vi.mock('#lib/server/admin/users.ts', () => ({ listAdminUsers: h.listAdminUsers }))
+vi.mock('#lib/server/admin/pending-counts.ts', () => ({
   getAdminPendingCounts: h.getAdminPendingCounts,
 }))
-vi.mock('$lib/server/admin/dashboard', () => h)
+vi.mock('#lib/server/admin/dashboard.ts', () => h)
 
 import { load } from './+page.server'
 

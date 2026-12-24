@@ -7,10 +7,12 @@ const mocks = vi.hoisted(() => ({
   createNotification: vi.fn(),
 }))
 
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: { from: mocks.from } }))
-vi.mock('$lib/server/auth/profile', () => ({ requireAdmin: mocks.requireAdmin }))
-vi.mock('$lib/server/notifications', () => ({ createNotification: mocks.createNotification }))
-vi.mock('$lib/server/comments', () => ({ authorLabel: () => 'Reporter' }))
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: { from: mocks.from } }))
+vi.mock('#lib/server/auth/profile.ts', () => ({ requireAdmin: mocks.requireAdmin }))
+vi.mock('#lib/server/notifications/index.ts', () => ({
+  createNotification: mocks.createNotification,
+}))
+vi.mock('#lib/server/comments/index.ts', () => ({ authorLabel: () => 'Reporter' }))
 
 function tableQuery(result: { data: unknown; error?: unknown }) {
   const q: Record<string, unknown> = { data: result.data, error: result.error ?? null }

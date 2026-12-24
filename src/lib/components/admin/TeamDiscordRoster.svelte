@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { formatRoles, notableRoles, type RosterRole as Role } from '$lib/teams/roles'
+  import { formatRoles, notableRoles, type RosterRole as Role } from '#lib/teams/roles.ts'
 
   /*
    * Publishes a team's roster to Discord on purpose, instead of on every edit.
    * Shows what changed since the last publish; mistakes undone before
-   * publishing never appear. See $lib/server/discord/team-roster.ts.
+   * publishing never appear. See #lib/server/discord/team-roster.ts.
    */
   interface Props {
     teamId: string

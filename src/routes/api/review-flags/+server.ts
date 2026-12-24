@@ -1,13 +1,13 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireProfile, assertCanParticipate } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { enforceRateLimit } from '$lib/server/rate-limit'
+import { requireProfile, assertCanParticipate } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { enforceRateLimit } from '#lib/server/rate-limit.ts'
 import {
   normalizeReviewReason,
   parseReviewEntityType,
   reviewEntityExists,
-} from '$lib/server/review-flags'
+} from '#lib/server/review-flags/index.ts'
 
 export const POST: RequestHandler = async ({ request, locals }) => {
   const profile = await requireProfile(locals.user)

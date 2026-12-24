@@ -1,6 +1,6 @@
 import { json, error } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { requireAdmin } from '$lib/server/auth/profile'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
 
 type RawStatRow = {
   player_name?: string | null

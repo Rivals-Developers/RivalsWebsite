@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { removeMatchFromDiscord, runDiscordSync, syncMatchToDiscord } from './sync'
-import { notifyMatchCancelled, notifyMatchScheduled } from '$lib/server/notifications/events'
+import { notifyMatchCancelled, notifyMatchScheduled } from '#lib/server/notifications/events.ts'
 
 // A small in-memory stand-in for the supabase-js query builder. It filters,
 // writes and embeds the way sync.ts uses them, and records every write.
@@ -181,9 +181,9 @@ const api = vi.hoisted(() => {
 const env = vi.hoisted(() => ({}) as Record<string, string | undefined>)
 
 vi.mock('$env/dynamic/private', () => ({ env }))
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: db.client }))
-vi.mock('$lib/server/seasons/resolve', () => ({ resolveTargetSeasonId: async () => 'season-1' }))
-vi.mock('$lib/server/notifications/events', () => ({
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: db.client }))
+vi.mock('#lib/server/seasons/resolve.ts', () => ({ resolveTargetSeasonId: async () => 'season-1' }))
+vi.mock('#lib/server/notifications/events.ts', () => ({
   notifyMatchCancelled: vi.fn(async () => {}),
   notifyMatchScheduled: vi.fn(async () => {}),
 }))

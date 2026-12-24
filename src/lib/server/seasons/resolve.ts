@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 /** Sentinel meaning "file this against no season at all". */
 export const NO_SEASON = '__none__'

@@ -6,8 +6,8 @@
  * stored in.
  */
 
-import { zonedClock, zonedToUtc } from '$lib/central-time'
-import { LEAGUE_TIME_ZONE } from '$lib/meta'
+import { zonedClock, zonedToUtc } from '#lib/central-time.ts'
+import { LEAGUE_TIME_ZONE } from '#lib/meta.ts'
 
 /** The timezones a time can be typed in. Keep in step with the choices in ./commands.ts. */
 const ZONES = {

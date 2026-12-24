@@ -1,9 +1,9 @@
 import { redirect, error } from '@sveltejs/kit'
 import type { PageServerLoad } from './$types'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { errorMessage } from '$lib/server/errors'
-import { runRivalsBatchQuery } from '$lib/server/stats/rivals-batch'
-import { isAllTimeBatch } from '$lib/server/stats/all-time'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { errorMessage } from '#lib/server/errors.ts'
+import { runRivalsBatchQuery } from '#lib/server/stats/rivals-batch.ts'
+import { isAllTimeBatch } from '#lib/server/stats/all-time.ts'
 
 type StatBatchRow = {
   id: string

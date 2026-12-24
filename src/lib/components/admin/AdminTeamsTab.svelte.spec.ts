@@ -18,7 +18,7 @@ describe('AdminTeamsTab', () => {
       vi.fn(async () => Response.json({ seasonOpen: false }))
     )
 
-    const { container } = render(AdminTeamsTab, {
+    const { container } = await render(AdminTeamsTab, {
       teamsSearch: '',
       createTeamName: '',
       createTeamTag: '',

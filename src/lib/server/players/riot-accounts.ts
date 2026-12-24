@@ -1,6 +1,6 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchAllRows } from '$lib/server/supabase/fetch-all'
-import { RiotLookupError, fetchAccount } from '$lib/server/riot/henrik'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { RiotLookupError, fetchAccount } from '#lib/server/riot/henrik.ts'
 
 /**
  * Service layer for `riot_accounts` — every Riot ID and PUUID we know about,

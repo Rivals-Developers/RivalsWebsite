@@ -1,15 +1,15 @@
 <script lang="ts">
-  import { notableRoles } from '$lib/teams/roles'
+  import { notableRoles } from '#lib/teams/roles.ts'
   import type { PageProps } from './$types'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import AdminEditLink from '$lib/components/AdminEditLink.svelte'
-  import { Users, ChevronRight } from 'lucide-svelte'
-  import TeamSeed from '$lib/components/TeamSeed.svelte'
-  import EmptyState from '$lib/components/EmptyState.svelte'
-  import RankHistoryChart from '$lib/components/RankHistoryChart.svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import AdminEditLink from '#lib/components/AdminEditLink.svelte'
+  import { Users, ChevronRight } from '@lucide/svelte'
+  import TeamSeed from '#lib/components/TeamSeed.svelte'
+  import EmptyState from '#lib/components/EmptyState.svelte'
+  import RankHistoryChart from '#lib/components/RankHistoryChart.svelte'
   import { resolve } from '$app/paths'
-  import { formatLeftDay } from '$lib/players/roster-dates'
-  import { invalidateAll } from '$app/navigation'
+  import { formatLeftDay } from '#lib/players/roster-dates.ts'
+  import { refreshAll } from '$app/navigation'
 
   let { data }: PageProps = $props()
 
@@ -62,7 +62,7 @@
         formerError = body?.message ?? 'Failed to update former player'
         return
       }
-      await invalidateAll()
+      await refreshAll()
     } finally {
       formerBusy = null
     }
@@ -285,7 +285,7 @@
                     <li class="player">
                       <span class="player-head">
                         {#if player.profile_id}
-                          <a href={resolve(`/players/${player.profile_id}`)} class="player-name">
+                          <a href={resolve(`players/${player.profile_id}`)} class="player-name">
                             {playerName(player)}
                           </a>
                         {:else}
@@ -319,7 +319,7 @@
                     {#each formerPlayers as player, fi (player.profile_id ?? `former-${fi}`)}
                       <li class="former-row" class:former-hidden={player.hidden}>
                         {#if player.profile_id}
-                          <a href={resolve(`/players/${player.profile_id}`)} class="former-name">
+                          <a href={resolve(`players/${player.profile_id}`)} class="former-name">
                             {playerName(player)}
                           </a>
                         {:else}
@@ -396,7 +396,7 @@
                 <div class="match-rows">
                   {#each upcomingMatches as match (match.id)}
                     {@const opp = opponentFor(match, team.id)}
-                    <a href={resolve(`/matches/${match.id}`)} class="match-row">
+                    <a href={resolve(`matches/${match.id}`)} class="match-row">
                       <span class="row-badge row-badge-vs">vs</span>
                       <span class="row-seed">
                         <TeamSeed seed={opp?.id ? (seeds[opp.id] ?? null) : null} />
@@ -432,7 +432,7 @@
                     {@const opp = opponentFor(match, team.id)}
                     {@const score = scoreFor(match, team.id)}
                     {@const won = score.us > score.them}
-                    <a href={resolve(`/matches/${match.id}`)} class="match-row">
+                    <a href={resolve(`matches/${match.id}`)} class="match-row">
                       <span
                         class="row-badge"
                         class:row-win={won}

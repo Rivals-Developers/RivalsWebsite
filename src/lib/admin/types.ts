@@ -1,10 +1,10 @@
-import type { RosterRole } from '$lib/teams/roles'
-import type { MatchStreamRow } from '$lib/server/db-rows'
-import type { SeasonExternalLink, SeasonKind, SeasonSectionKey } from '$lib/seasons/profile'
-import type { SeasonSchedule } from '$lib/seasons/schedule'
-import type { MapPoolMode } from '$lib/seasons/mapPool'
-import type { SignupAltCheck } from '$lib/signups/alt-check'
-import type { Performance, PerformanceScale } from '$lib/signups/formula'
+import type { MatchStreamRow } from '#lib/server/db-rows.ts'
+import type { SeasonExternalLink, SeasonKind, SeasonSectionKey } from '#lib/seasons/profile.ts'
+import type { SeasonSchedule } from '#lib/seasons/schedule.ts'
+import type { MapPoolMode } from '#lib/seasons/mapPool.ts'
+import type { SignupAltCheck } from '#lib/signups/alt-check.ts'
+import type { Performance, PerformanceScale } from '#lib/signups/formula.ts'
+import type { RosterRole } from '#lib/teams/roles.ts'
 
 /** League performance as the admin signups list receives it. */
 export type SignupPerformance = Performance & {
@@ -300,7 +300,7 @@ export type AdminMatch = {
   streams: MatchStreamRow[]
   vod_url: string | null
   season_id: string | null
-  /** Competition section key — see `$lib/stats/sections`. */
+  /** Competition section key — see `#lib/stats/sections`. */
   stage: string | null
 }
 

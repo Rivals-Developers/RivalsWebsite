@@ -1,5 +1,5 @@
-import { TEAM_BALANCE_RANKS } from '$lib/team-balance'
-import { MATCH_STAGES } from '$lib/stats/sections'
+import { TEAM_BALANCE_RANKS } from '#lib/team-balance.ts'
+import { MATCH_STAGES } from '#lib/stats/sections.ts'
 
 import type { AdminSelectOption } from './types'
 

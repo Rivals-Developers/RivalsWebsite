@@ -1,39 +1,42 @@
-import { membershipRoles } from '$lib/teams/roles'
+import { membershipRoles } from '#lib/teams/roles.ts'
 import { error, redirect } from '@sveltejs/kit'
-import { cardVersion, joinDescription, statText, type PageMeta } from '$lib/meta'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchAllRowsResult } from '$lib/server/supabase/fetch-all'
-import { claimRelinkAfterProfileUpdate } from '$lib/server/players/claim-relink'
-import { normalizeRiotBase, isValidRiotBase } from '$lib/server/riot-id'
-import { average, sum } from '$lib/server/math'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import { parseFullSeasonBatchId, resolveSeasonStatBatchIds } from '$lib/server/stats/season-batches'
-import { getValorantMapLookup, mapThumbFor } from '$lib/server/valorant/maps'
-import { rematchPlayerMatchMapStatsForBase } from '$lib/server/imports/matching'
-import { loadCommentThread } from '$lib/server/comments'
-import { getViewerProfileId } from '$lib/server/auth/viewer'
-import { loadProfileSeasonRating } from '$lib/server/signups/profile-rating'
+import { cardVersion, joinDescription, statText, type PageMeta } from '#lib/meta.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
+import { claimRelinkAfterProfileUpdate } from '#lib/server/players/claim-relink.ts'
+import { normalizeRiotBase, isValidRiotBase } from '#lib/server/riot-id.ts'
+import { average, sum } from '#lib/server/math.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import {
+  parseFullSeasonBatchId,
+  resolveSeasonStatBatchIds,
+} from '#lib/server/stats/season-batches.ts'
+import { getValorantMapLookup, mapThumbFor } from '#lib/server/valorant/maps.ts'
+import { rematchPlayerMatchMapStatsForBase } from '#lib/server/imports/matching.ts'
+import { loadCommentThread } from '#lib/server/comments/index.ts'
+import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
+import { loadProfileSeasonRating } from '#lib/server/signups/profile-rating.ts'
 import {
   loadRosterTimeline,
   loadSubOverridesForMatches,
   matchRosterTime,
   resolveIsSub,
   type RosterTimeline,
-} from '$lib/server/matches/subs'
+} from '#lib/server/matches/subs.ts'
 import {
   claimRiotName,
   listProfileRiotAccounts,
   riotNameOwnedByOther,
   setStatsNameAlias,
   statsNameAlias,
-} from '$lib/server/players/riot-accounts'
-import { loadPlayerDirectory, riotNamesByProfile } from '$lib/server/players/directory'
+} from '#lib/server/players/riot-accounts.ts'
+import { loadPlayerDirectory, riotNamesByProfile } from '#lib/server/players/directory.ts'
 import {
   loadReassignmentsForMatches,
   loadReassignmentsToProfile,
   reassignedProfileFor,
   type MatchStatReassignment,
-} from '$lib/server/matches/reassignments'
+} from '#lib/server/matches/reassignments.ts'
 
 import {
   loadPeakRank,
@@ -41,8 +44,8 @@ import {
   PROFILE_STAT_COLUMNS,
   selectProfileStats,
   type ProfileSeasonRow,
-} from '$lib/server/players/profile-stat-selection'
-import { type TeamRel, loadTeamHistory } from '$lib/server/players/team-history'
+} from '#lib/server/players/profile-stat-selection.ts'
+import { type TeamRel, loadTeamHistory } from '#lib/server/players/team-history.ts'
 import {
   type StatRow,
   type MatchRel,
@@ -51,7 +54,7 @@ import {
   type PerMapStatRow,
   aggregateStats,
   buildBreakdowns,
-} from '$lib/server/players/profile-stats'
+} from '#lib/server/players/profile-stats.ts'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 

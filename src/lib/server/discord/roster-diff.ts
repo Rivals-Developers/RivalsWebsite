@@ -10,7 +10,7 @@ import {
   sortRoles,
   splitRoles,
   type RosterRole,
-} from '$lib/teams/roles'
+} from '#lib/teams/roles.ts'
 
 export type { RosterRole }
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-svelte'
+  import { AlertTriangle, CheckCircle2, RefreshCw } from '@lucide/svelte'
 
   /*
    * What each past season is still missing. Loaded on its own so the admin

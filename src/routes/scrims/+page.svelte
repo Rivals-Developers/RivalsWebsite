@@ -10,7 +10,7 @@
   import { createBoard } from './board.svelte'
   import PublicBoard from './PublicBoard.svelte'
   import ScrimBoard from './ScrimBoard.svelte'
-  import PageContainer from '$lib/components/PageContainer.svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
 
   let { data } = $props()
   // Created once so drafts and focus survive reloads; server data replaces its state after each action.

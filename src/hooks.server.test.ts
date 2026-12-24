@@ -1,13 +1,13 @@
 import type { RequestEvent } from '@sveltejs/kit'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: {} }))
-vi.mock('$lib/server/auth/session', () => ({
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: {} }))
+vi.mock('#lib/server/auth/session.ts', () => ({
   readSessionCookie: async () => null,
   renewSessionCookieIfStale: async () => {},
 }))
 
-import { handle } from './hooks.server'
+import { handle, handleError } from './hooks.server'
 
 /** What a signed-out GET renders: the headers, and an hour in the request's time zone. */
 async function guestGet(pathname: string, isDataRequest = false) {
@@ -59,5 +59,31 @@ describe('page caching', () => {
 
   it("renders signed-out pages in the reader's own time zone", async () => {
     expect(await (await guestGet('/events')).text()).toBe('15')
+  })
+})
+
+describe('error logging', () => {
+  const event = {
+    request: new Request('https://rivals.test/api/x', { method: 'POST' }),
+    route: { id: '/api/x' },
+  }
+  /** Which console methods an error reaches. `console.error` posts to Discord. */
+  async function logged(input: { kind: string; error: unknown }) {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await handleError({ ...input, event } as unknown as Parameters<typeof handleError>[0])
+    const calls = { warn: warn.mock.calls.length, error: error.mock.calls.length }
+    warn.mockRestore()
+    error.mockRestore()
+    return calls
+  }
+
+  it.each([
+    ['a crash', { kind: 'unknown', error: new Error('boom') }, { warn: 0, error: 1 }],
+    ['error(502) from a route', { kind: 'app', error: { status: 502 } }, { warn: 0, error: 0 }],
+    ['a missing page', { kind: 'framework', error: { status: 404 } }, { warn: 0, error: 0 }],
+    ['a bad request', { kind: 'framework', error: { status: 405 } }, { warn: 1, error: 0 }],
+  ])('handles %s', async (_name, input, expected) => {
+    expect(await logged(input)).toEqual(expected)
   })
 })

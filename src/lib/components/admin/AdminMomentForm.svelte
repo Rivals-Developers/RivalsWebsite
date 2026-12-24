@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import ClipPlayer from '$lib/components/ClipPlayer.svelte'
-  import { adminJsonRequest } from '$lib/admin/api'
-  import { parseClipUrl } from '$lib/media/clip-embed'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import ClipPlayer from '#lib/components/ClipPlayer.svelte'
+  import { adminJsonRequest } from '#lib/admin/api.ts'
+  import { parseClipUrl } from '#lib/media/clip-embed.ts'
 
   interface Props {
     teamOptions: Array<{ value: string; label: string }>
@@ -193,8 +193,7 @@
         class="admin-input leading-5"
         placeholder="What happened (optional)"
         value={form.description}
-        oninput={(e) => (form.description = e.currentTarget.value)}
-      ></textarea>
+        oninput={(e) => (form.description = e.currentTarget.value)}></textarea>
       <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-xs" style="color: rgba(255,255,255,0.7);">{message ?? ''}</span>
         <button

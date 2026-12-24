@@ -60,14 +60,14 @@ const h = vi.hoisted(() => {
   }
 })
 
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: h.supabase }))
-vi.mock('$lib/server/audit/admin-actions', () => ({ logAdminAction: h.logAdminAction }))
-vi.mock('$lib/server/notifications', () => ({ createNotification: h.createNotification }))
-vi.mock('$lib/server/teams/membership', () => ({
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: h.supabase }))
+vi.mock('#lib/server/audit/admin-actions.ts', () => ({ logAdminAction: h.logAdminAction }))
+vi.mock('#lib/server/notifications/index.ts', () => ({ createNotification: h.createNotification }))
+vi.mock('#lib/server/teams/membership.ts', () => ({
   resolveRosterIdentity: h.resolveRosterIdentity,
   resolveRosterIdentityByPuuid: h.resolveRosterIdentityByPuuid,
 }))
-vi.mock('$lib/server/seasons/finalPlacementsCache', () => ({
+vi.mock('#lib/server/seasons/finalPlacementsCache.ts', () => ({
   invalidateFinalPlacements: h.invalidateFinalPlacements,
 }))
 

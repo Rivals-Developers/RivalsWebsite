@@ -1,21 +1,21 @@
-import { requireNavPage } from '$lib/server/nav-visibility'
+import { requireNavPage } from '#lib/server/nav-visibility.ts'
 import { redirect, fail } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { requireProfile } from '$lib/server/auth/profile'
-import { normalizeRiotBase, isValidRiotBase, normalizeRiotTag } from '$lib/server/riot-id'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { requireProfile } from '#lib/server/auth/profile.ts'
+import { normalizeRiotBase, isValidRiotBase, normalizeRiotTag } from '#lib/server/riot-id.ts'
 import {
   effectiveValue,
   normalizeDiscordHandle,
   normalizeTrackerLinks,
   MAX_TRACKER_LINKS,
-} from '$lib/server/signups'
-import { isCalculatorOpen, loadSignupSeason } from '$lib/server/signups/season'
-import { loadSignupRatings } from '$lib/server/signups/ratings-list'
-import { riotIdOwnedByOther, upsertPrimaryRiotAccount } from '$lib/server/players/riot-accounts'
-import { lookupPlayer } from '$lib/server/players/directory'
-import { addAltsFromTrackerLinks } from '$lib/server/signups/alts'
-import { withSignupRiotIds } from '$lib/server/signups/riot-ids'
-import { trackerProfileUrl } from '$lib/players/tracker-url'
+} from '#lib/server/signups/index.ts'
+import { isCalculatorOpen, loadSignupSeason } from '#lib/server/signups/season.ts'
+import { loadSignupRatings } from '#lib/server/signups/ratings-list.ts'
+import { riotIdOwnedByOther, upsertPrimaryRiotAccount } from '#lib/server/players/riot-accounts.ts'
+import { lookupPlayer } from '#lib/server/players/directory.ts'
+import { addAltsFromTrackerLinks } from '#lib/server/signups/alts.ts'
+import { withSignupRiotIds } from '#lib/server/signups/riot-ids.ts'
+import { trackerProfileUrl } from '#lib/players/tracker-url.ts'
 
 const SIGNUP_COLUMNS = `
   id,

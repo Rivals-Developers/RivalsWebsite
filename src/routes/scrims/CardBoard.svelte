@@ -3,11 +3,11 @@
   (read-only, sign in to offer) and captains, who also get a composer above and a desk beside it.
 -->
 <script lang="ts">
-  import { scrollFade } from '$lib/actions/scroll-fade'
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import PageHeading from '$lib/components/PageHeading.svelte'
-  import EmptyState from '$lib/components/EmptyState.svelte'
-  import { Crosshair } from 'lucide-svelte'
+  import { scrollFade } from '#lib/actions/scroll-fade.ts'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import PageHeading from '#lib/components/PageHeading.svelte'
+  import EmptyState from '#lib/components/EmptyState.svelte'
+  import { Crosshair } from '@lucide/svelte'
   import { resolve } from '$app/paths'
   import { onMount, tick, type Snippet } from 'svelte'
   import HowScrimsWork from './HowScrimsWork.svelte'
@@ -19,9 +19,9 @@
     sameLeagueTeam,
     type Offer,
     type ScrimRequest,
-  } from '$lib/scrims/rules'
-  import { MAX_OPEN_REQUESTS } from '$lib/scrims/input'
-  import { ctHour, fmtDay, fmtTime, type Art } from '$lib/scrims/format'
+  } from '#lib/scrims/rules.ts'
+  import { MAX_OPEN_REQUESTS } from '#lib/scrims/input.ts'
+  import { ctHour, fmtDay, fmtTime, type Art } from '#lib/scrims/format.ts'
 
   let {
     requests,

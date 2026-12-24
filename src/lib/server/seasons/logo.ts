@@ -1,4 +1,4 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 /**
  * Season logos share the `team-logos` bucket — same visibility rules, and a

@@ -1,9 +1,9 @@
 // The maps a scrim request may ask for: every competitive map, with the season's pool marked.
 /* eslint-disable @typescript-eslint/no-explicit-any -- the query builder's generic type is unwieldy here */
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { mapKey, resolveVetoPool, sanitizeMapPool } from '$lib/seasons/mapPool'
-import { getValorantMapList } from '$lib/server/valorant/maps'
-import { MAP_POOL, type MapOption } from '$lib/scrims/rules'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { mapKey, resolveVetoPool, sanitizeMapPool } from '#lib/seasons/mapPool.ts'
+import { getValorantMapList } from '#lib/server/valorant/maps.ts'
+import { MAP_POOL, type MapOption } from '#lib/scrims/rules.ts'
 
 /**
  * The season whose pool scrims follow: the active one, else the one taking signups, else the

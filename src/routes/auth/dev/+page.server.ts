@@ -2,10 +2,10 @@
 import { error, redirect } from '@sveltejs/kit'
 import type { Actions, PageServerLoad } from './$types'
 import { env } from '$env/dynamic/public'
-import { isSandbox } from '$lib/server/auth/sandbox'
-import { SESSION_TTL_SECONDS, setSessionCookie } from '$lib/server/auth/session'
-import { toSameSitePath } from '$lib/server/same-site-path'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { isSandbox } from '#lib/server/auth/sandbox.ts'
+import { SESSION_TTL_SECONDS, setSessionCookie } from '#lib/server/auth/session.ts'
+import { toSameSitePath } from '#lib/server/same-site-path.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 export const load: PageServerLoad = async ({ url }) => {
   if (!isSandbox()) error(404)

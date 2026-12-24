@@ -1,6 +1,6 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { findProfileIdByName, normalizeNameKey } from '$lib/server/players/identity'
-import { fetchAccount, RiotLookupError } from '$lib/server/riot/henrik'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { findProfileIdByName, normalizeNameKey } from '#lib/server/players/identity.ts'
+import { fetchAccount, RiotLookupError } from '#lib/server/riot/henrik.ts'
 
 const normalize = normalizeNameKey
 

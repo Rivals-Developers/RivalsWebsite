@@ -1,7 +1,7 @@
 import { page } from 'vitest/browser'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
-import { parseCentralDateTime } from '$lib/central-time'
+import { parseCentralDateTime } from '#lib/central-time.ts'
 import QuickPost from './QuickPost.svelte'
 import type { Board } from './board.svelte'
 
@@ -32,7 +32,7 @@ describe('QuickPost calendar composer', () => {
   it('sets the block length from the map count, not from how many maps are picked', async () => {
     const { board, post } = makeBoard()
     const onPosted = vi.fn()
-    const { container } = render(QuickPost, { b: board, now, onPosted })
+    const { container } = await render(QuickPost, { b: board, now, onPosted })
 
     // Old inputs are gone.
     expect(container.querySelector('select')).toBeNull()
@@ -74,7 +74,7 @@ describe('QuickPost calendar composer', () => {
 
   it('starts a block at the chosen minutes, even in the hour already under way', async () => {
     const { board, post } = makeBoard()
-    const { container } = render(QuickPost, { b: board, now, onPosted: vi.fn() })
+    const { container } = await render(QuickPost, { b: board, now, onPosted: vi.fn() })
 
     await page.getByRole('button', { name: ':45', exact: true }).click()
     // It is 4:30 PM: 4:45 today is still ahead, though 4:00 isn't.
@@ -94,7 +94,7 @@ describe('QuickPost calendar composer', () => {
 
   it('posts one map chosen from several picked maps', async () => {
     const { board, post } = makeBoard()
-    render(QuickPost, { b: board, now, onPosted: vi.fn() })
+    await render(QuickPost, { b: board, now, onPosted: vi.fn() })
 
     for (const m of ['Haven', 'Bind', 'Split'])
       await page.getByRole('button', { name: m, exact: true }).click()
@@ -120,7 +120,7 @@ describe('QuickPost calendar composer', () => {
   it('places an any-map block and removes a placed block before submitting', async () => {
     const { board, post } = makeBoard()
     const onPosted = vi.fn()
-    const { container } = render(QuickPost, { b: board, now, onPosted })
+    const { container } = await render(QuickPost, { b: board, now, onPosted })
 
     // No maps picked means any map; two maps to play makes a 2-hour block.
     await page.getByRole('button', { name: 'One map more' }).click()

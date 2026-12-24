@@ -1,6 +1,6 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { normalizeBaseName } from '$lib/server/imports/matching'
-import { isShortStint } from '$lib/server/matches/subs'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { normalizeBaseName } from '#lib/server/imports/matching.ts'
+import { isShortStint } from '#lib/server/matches/subs.ts'
 
 /**
  * Roster slots that carry neither a PUUID nor a profile — matched to stats by

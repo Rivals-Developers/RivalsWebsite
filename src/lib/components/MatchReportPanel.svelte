@@ -1,9 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { invalidateAll } from '$app/navigation'
-  import { ClipboardList, ChevronDown, Loader2 } from 'lucide-svelte'
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import { normalizeVetoLines } from '$lib/matches/vetoLog'
+  import { refreshAll } from '$app/navigation'
+  import { ClipboardList, ChevronDown, Loader2 } from '@lucide/svelte'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import { normalizeVetoLines } from '#lib/matches/vetoLog.ts'
 
   type Team = { id: string; name: string }
   type ReportState = {
@@ -136,7 +136,7 @@
       const body = await res.json().catch(() => ({}))
       if (!res.ok) {
         errorMessage = body?.message ?? `Something went wrong (${res.status}).`
-        if (res.status === 409) await invalidateAll()
+        if (res.status === 409) await refreshAll()
         return
       }
       if (dryRun) {
@@ -162,7 +162,7 @@
       seriesFf = false
       seriesFfWinnerTeamId = ''
       seriesFfReason = ''
-      await invalidateAll()
+      await refreshAll()
     } finally {
       busy = null
     }
@@ -245,8 +245,7 @@
               rows="4"
               class="admin-textarea text-xs"
               placeholder="Paste the veto bot's log as-is"
-              disabled={busy !== null}
-            ></textarea>
+              disabled={busy !== null}></textarea>
             {#if siteVeto === 'unfinished'}
               <span class="admin-hint">Submitting a log replaces the unfinished site veto.</span>
             {/if}
@@ -304,8 +303,7 @@
               rows="3"
               class="admin-textarea text-xs"
               placeholder="https://tracker.gg/valorant/match/…&#10;https://tracker.gg/valorant/match/…"
-              disabled={busy !== null}
-            ></textarea>
+              disabled={busy !== null}></textarea>
             <span class="admin-hint">One per map, in the order they were played.</span>
           </label>
 

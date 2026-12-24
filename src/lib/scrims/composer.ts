@@ -1,5 +1,5 @@
 // Pure calendar & block-placement logic for the scrim finder's QuickPost composer.
-import { centralClock, centralToUtc, parseCentralDateTime } from '$lib/central-time'
+import { centralClock, centralToUtc, parseCentralDateTime } from '#lib/central-time.ts'
 
 import { MAX_MAPS } from './input'
 

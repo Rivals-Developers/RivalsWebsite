@@ -1,12 +1,12 @@
 <script lang="ts">
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import { byLabel } from '$lib/admin/options'
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import AdminActionConfirmationModal from '$lib/components/admin/AdminActionConfirmationModal.svelte'
-  import { adminJsonRequest } from '$lib/admin/api'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import { byLabel } from '#lib/admin/options.ts'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import AdminActionConfirmationModal from '#lib/components/admin/AdminActionConfirmationModal.svelte'
+  import { adminJsonRequest } from '#lib/admin/api.ts'
   import { resolve } from '$app/paths'
-  import { formatLeftDay } from '$lib/players/roster-dates'
-  import { ArrowLeft, Link2, Loader2 } from 'lucide-svelte'
+  import { formatLeftDay } from '#lib/players/roster-dates.ts'
+  import { ArrowLeft, Link2, Loader2 } from '@lucide/svelte'
   import type { PageProps } from './$types'
 
   type Identity = {
@@ -468,7 +468,7 @@
                     </td>
                     <td class="px-3 py-2">
                       <a
-                        href={resolve(`/teams/${slot.team.id}`)}
+                        href={resolve(`teams/${slot.team.id}`)}
                         class="font-semibold"
                         style="color: var(--text);"
                       >

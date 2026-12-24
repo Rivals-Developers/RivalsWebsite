@@ -1,21 +1,21 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { listAdminSeasons, SEASON_COLUMNS } from '$lib/server/admin/dashboard'
-import { sanitizeSeasonProfile, type SeasonKind } from '$lib/seasons/profile'
-import { sanitizeSeasonSchedule } from '$lib/seasons/schedule'
-import { syncSeasonAccoladesSafely } from '$lib/server/accolades/season-sync'
-import { invalidateNavVisibility } from '$lib/server/nav-visibility'
-import { invalidateFinalPlacements } from '$lib/server/seasons/finalPlacementsCache'
-import { fetchCompetitiveMapRotation, RiotLookupError } from '$lib/server/riot/henrik'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { listAdminSeasons, SEASON_COLUMNS } from '#lib/server/admin/dashboard.ts'
+import { sanitizeSeasonProfile, type SeasonKind } from '#lib/seasons/profile.ts'
+import { sanitizeSeasonSchedule } from '#lib/seasons/schedule.ts'
+import { syncSeasonAccoladesSafely } from '#lib/server/accolades/season-sync.ts'
+import { invalidateNavVisibility } from '#lib/server/nav-visibility.ts'
+import { invalidateFinalPlacements } from '#lib/server/seasons/finalPlacementsCache.ts'
+import { fetchCompetitiveMapRotation, RiotLookupError } from '#lib/server/riot/henrik.ts'
 import {
   applyRotation,
   normalizeMapPoolMode,
   resolveMapPool,
   resolveMapPoolMode,
   sanitizeMapPool,
-} from '$lib/seasons/mapPool'
+} from '#lib/seasons/mapPool.ts'
 
 function normalizeOptional(value: unknown): string | null {
   if (typeof value !== 'string') return null

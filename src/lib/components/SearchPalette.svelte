@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { SearchIndex } from '$lib/search'
+  import type { SearchIndex } from '#lib/search.ts'
 
   // One fetch per page load, shared by every open of the palette.
   let indexPromise: Promise<SearchIndex> | null = null
@@ -24,11 +24,11 @@
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { tick } from 'svelte'
-  import { Check, GitCompareArrows, Plus, Search, Users, User, X } from 'lucide-svelte'
-  import { searchIndex, type SearchPlayer, type SearchTeam } from '$lib/search'
-  import { externalEvents } from '$lib/stores/external-events.svelte'
-  import { compareTray, type TrayItem } from '$lib/stores/search.svelte'
-  import { MAX_COMPARE, type CompareKind } from '$lib/compare'
+  import { Check, GitCompareArrows, Plus, Search, Users, User, X } from '@lucide/svelte'
+  import { searchIndex, type SearchPlayer, type SearchTeam } from '#lib/search.ts'
+  import { externalEvents } from '#lib/stores/external-events.svelte.ts'
+  import { compareTray, type TrayItem } from '#lib/stores/search.svelte.ts'
+  import { MAX_COMPARE, type CompareKind } from '#lib/compare.ts'
 
   let { open = $bindable(false) }: { open?: boolean } = $props()
 

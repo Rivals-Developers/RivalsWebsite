@@ -1,8 +1,8 @@
 <script lang="ts">
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import { byLabel } from '$lib/admin/options'
-  import { Upload, Plus, X } from 'lucide-svelte'
-  import type { AdminSeason, SeasonEditState, SeasonTeamEntry } from '$lib/admin/types'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import { byLabel } from '#lib/admin/options.ts'
+  import { Upload, Plus, X } from '@lucide/svelte'
+  import type { AdminSeason, SeasonEditState, SeasonTeamEntry } from '#lib/admin/types.ts'
   import {
     SEASON_SECTION_KEYS,
     SEASON_SECTION_LABELS,
@@ -10,7 +10,7 @@
     type SeasonExternalLink,
     type SeasonKind,
     type SeasonSectionKey,
-  } from '$lib/seasons/profile'
+  } from '#lib/seasons/profile.ts'
   import {
     SEASON_STAGE_KEYS,
     SEASON_STAGE_LABELS,
@@ -18,16 +18,16 @@
     resolveSeasonSchedule,
     type SeasonSchedule,
     type SeasonStageKey,
-  } from '$lib/seasons/schedule'
-  import { seasonMvpName } from '$lib/seasons/mvp'
+  } from '#lib/seasons/schedule.ts'
+  import { seasonMvpName } from '#lib/seasons/mvp.ts'
   import {
     mapKey,
     resolveMapPoolMode,
     resolveRetiredMaps,
     type MapPoolMode,
-  } from '$lib/seasons/mapPool'
+  } from '#lib/seasons/mapPool.ts'
   import AdminSeasonBackfillCheck from './AdminSeasonBackfillCheck.svelte'
-  import { toDatetimeLocal } from '$lib/admin/match-ui'
+  import { toDatetimeLocal } from '#lib/admin/match-ui.ts'
 
   /** Calculator state from the saved open time: closed, scheduled, or open. */
   function calculatorStatus(opensAt: string | null | undefined) {
@@ -819,8 +819,7 @@
                         onSeasonEditChange(season.id, {
                           ...state,
                           summary: (e.currentTarget as HTMLTextAreaElement).value,
-                        })}
-                    ></textarea>
+                        })}></textarea>
                   </label>
 
                   <div class="admin-bordered mt-2 p-2">

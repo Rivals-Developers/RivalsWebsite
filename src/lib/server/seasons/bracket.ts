@@ -3,9 +3,9 @@ import {
   getPickemResults,
   getPickemTeamsByIds,
   getPublishedPickemContextBySeasonId,
-} from '$lib/server/pickems'
-import type { PickemSlot, PickemTeam } from '$lib/pickems'
-import { supabaseAdmin } from '$lib/supabase/admin'
+} from '#lib/server/pickems.ts'
+import type { PickemSlot, PickemTeam } from '#lib/pickems.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 /**
  * The played (or scheduled) result of a slot's real match, oriented to the

@@ -1,12 +1,12 @@
 <script lang="ts">
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
   import TeamDiscordRoster from './TeamDiscordRoster.svelte'
   import { resolve } from '$app/paths'
 
-  import { teamStatusOptions } from '$lib/admin/options'
-  import { normalizeSearchValue, profileLabel } from '$lib/admin/ui'
-  import { IDENTITY_USER_PREFIX, type AdminUser } from '$lib/admin/types'
-  import { notableRoles, ROLE_LABEL, toggleRole, type RosterRole } from '$lib/teams/roles'
+  import { teamStatusOptions } from '#lib/admin/options.ts'
+  import { normalizeSearchValue, profileLabel } from '#lib/admin/ui.ts'
+  import { IDENTITY_USER_PREFIX, type AdminUser } from '#lib/admin/types.ts'
+  import { notableRoles, ROLE_LABEL, toggleRole, type RosterRole } from '#lib/teams/roles.ts'
 
   interface TeamRecord {
     id: string
@@ -570,7 +570,7 @@
             >
               Remove Team
             </button>
-            <a href={resolve(`/teams/${team.id}`)} class="admin-btn admin-btn-sm admin-btn-info">
+            <a href={resolve(`teams/${team.id}`)} class="admin-btn admin-btn-sm admin-btn-info">
               Open Team Page
             </a>
           </div>

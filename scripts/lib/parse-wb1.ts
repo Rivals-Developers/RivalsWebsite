@@ -8,9 +8,7 @@ export type Wb1MapScore = {
 }
 
 export type Wb1SeriesScore =
-  | { kind: 'score'; teamWins: number; oppWins: number }
-  | { kind: 'ffw' }
-  | { kind: 'ffl' }
+  { kind: 'score'; teamWins: number; oppWins: number } | { kind: 'ffw' } | { kind: 'ffl' }
 
 export type Wb1Row = {
   tabTeam: string

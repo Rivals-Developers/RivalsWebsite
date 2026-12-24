@@ -1,21 +1,21 @@
 <script lang="ts">
-  import { notableRoles } from '$lib/teams/roles'
+  import { notableRoles } from '#lib/teams/roles.ts'
   import type { PageProps } from './$types'
-  import { formatLeftDay } from '$lib/players/roster-dates'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import BatchPicker from '$lib/components/stats/BatchPicker.svelte'
-  import ExternalEventsToggle from '$lib/components/ExternalEventsToggle.svelte'
-  import { externalEvents } from '$lib/stores/external-events.svelte'
-  import CommentThread from '$lib/components/CommentThread.svelte'
-  import ReviewFlagButton from '$lib/components/ReviewFlagButton.svelte'
-  import RiotAccountsPanel from '$lib/components/RiotAccountsPanel.svelte'
-  import { AlertTriangle, User } from 'lucide-svelte'
-  import { ordinal } from '$lib/format/ordinal'
+  import { formatLeftDay } from '#lib/players/roster-dates.ts'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import BatchPicker from '#lib/components/stats/BatchPicker.svelte'
+  import ExternalEventsToggle from '#lib/components/ExternalEventsToggle.svelte'
+  import { externalEvents } from '#lib/stores/external-events.svelte.ts'
+  import CommentThread from '#lib/components/CommentThread.svelte'
+  import ReviewFlagButton from '#lib/components/ReviewFlagButton.svelte'
+  import RiotAccountsPanel from '#lib/components/RiotAccountsPanel.svelte'
+  import { AlertTriangle, User } from '@lucide/svelte'
+  import { ordinal } from '#lib/format/ordinal.ts'
   import { resolve } from '$app/paths'
-  import { agentIconUrl, rankIconUrlByKey } from '$lib/icons'
-  import { builtInAccoladeIcons } from '$lib/accolades/icons'
+  import { agentIconUrl, rankIconUrlByKey } from '#lib/icons.ts'
+  import { builtInAccoladeIcons } from '#lib/accolades/icons.ts'
   import { enhance } from '$app/forms'
-  import { rankImageKey, rankLabel } from '$lib/ranks/ranks'
+  import { rankImageKey, rankLabel } from '#lib/ranks/ranks.ts'
 
   let { data, form }: PageProps = $props()
 
@@ -541,7 +541,7 @@
               {/each}
             </div>
             {#if activeTeam}
-              <a href={resolve(`/teams/${activeTeam.id}`)} class="identity-team">
+              <a href={resolve(`teams/${activeTeam.id}`)} class="identity-team">
                 <span class="identity-team-name">{activeTeam.name}</span>
                 {#if activeTeam.tag}
                   <span class="identity-dim">[{String(activeTeam.tag).toUpperCase()}]</span>
@@ -847,7 +847,7 @@
           {/if}
           <div class="team-rows">
             {#each shownTeamHistory as entry (entry.team.id)}
-              <a href={resolve(`/teams/${entry.team.id}`)} class="team-row">
+              <a href={resolve(`teams/${entry.team.id}`)} class="team-row">
                 {#if entry.team.logo_url}
                   <img src={entry.team.logo_url} alt="" class="row-logo" />
                 {:else}
@@ -1005,7 +1005,7 @@
               {@const opp = entry.opponent}
               {@const score = entry.score}
               {@const won = score.us > score.them}
-              <a href={resolve(`/matches/${match.id}`)} class="match-grid match-row">
+              <a href={resolve(`matches/${match.id}`)} class="match-grid match-row">
                 <span class="row-badge" class:row-win={won} class:row-loss={!won}>
                   {won ? 'W' : 'L'}
                 </span>

@@ -1,18 +1,18 @@
 import { error } from '@sveltejs/kit'
 import type { Actions, PageServerLoad } from './$types'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchAllRowsResult } from '$lib/server/supabase/fetch-all'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
 import {
   buildProfileMatcher,
   getProfilesForImports,
   getRiotAccountsForImports,
   rebuildPlayerMatchStats,
   rematchPlayerMatchMapStatsForBase,
-} from '$lib/server/imports/matching'
-import { errorMessage } from '$lib/server/errors'
-import { loadRosterTimeline, matchRosterTime } from '$lib/server/matches/subs'
-import { refreshDerivedDataForMatch } from '$lib/server/matches/refresh-derived'
+} from '#lib/server/imports/matching.ts'
+import { errorMessage } from '#lib/server/errors.ts'
+import { loadRosterTimeline, matchRosterTime } from '#lib/server/matches/subs.ts'
+import { refreshDerivedDataForMatch } from '#lib/server/matches/refresh-derived.ts'
 
 type MatchMapRow = {
   id: string

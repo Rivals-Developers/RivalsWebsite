@@ -1,19 +1,19 @@
 <script lang="ts">
   import type { PageProps } from './$types'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import { ClipboardList, Plus, X, Lock, Info, ChevronDown, Search } from 'lucide-svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import { ClipboardList, Plus, X, Lock, Info, ChevronDown, Search } from '@lucide/svelte'
   import { resolve } from '$app/paths'
-  import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte'
+  import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
   import { enhance } from '$app/forms'
   import { untrack } from 'svelte'
-  import { formatMatchTime } from '$lib/format/match-time'
+  import { formatMatchTime } from '#lib/format/match-time.ts'
   import {
     capTagText,
     HIGH_SCORE_THRESHOLD,
     type HighCapReason,
     MAX_IMMORTAL_PLAYERS,
     TEAM_MAX_HIGH_TOTAL,
-  } from '$lib/team-balance'
+  } from '#lib/team-balance.ts'
 
   let { data, form }: PageProps = $props()
 
@@ -453,7 +453,7 @@
                           <tr>
                             <td class="col-place">{row.place}</td>
                             <td>
-                              <a href={resolve(`/players/${row.profileId}`)} class="su-player">
+                              <a href={resolve(`players/${row.profileId}`)} class="su-player">
                                 {row.riotId ?? 'Unknown'}
                               </a>
                             </td>

@@ -1,4 +1,4 @@
-import type { VetoActionRow } from '$lib/matches/veto'
+import type { VetoActionRow } from '#lib/matches/veto.ts'
 /**
  * Map art from valorant-api.com, used to illustrate the map-veto list.
  *

@@ -1,4 +1,4 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 type AuthUser = { sub: string; role?: string } | null | undefined
 

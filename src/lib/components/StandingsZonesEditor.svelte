@@ -1,15 +1,15 @@
 <script lang="ts">
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import { Plus, X, Loader2 } from 'lucide-svelte'
-  import { invalidateAll } from '$app/navigation'
-  import { adminJsonRequest } from '$lib/admin/api'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import { Plus, X, Loader2 } from '@lucide/svelte'
+  import { refreshAll } from '$app/navigation'
+  import { adminJsonRequest } from '#lib/admin/api.ts'
   import {
     STANDINGS_ZONE_TONES,
     ZONE_TONE_COLORS,
     type StandingsConfig,
     type StandingsZone,
     type StandingsZoneTone,
-  } from '$lib/seasons/standingsZones'
+  } from '#lib/seasons/standingsZones.ts'
 
   interface Props {
     seasonId: string
@@ -108,7 +108,7 @@
         body: { seasonId, config: { stage, zones, locked } },
         fallbackMessage: 'Failed to save standings zones',
       })
-      await invalidateAll()
+      await refreshAll()
       onClose()
     } catch (err) {
       errorText = err instanceof Error ? err.message : 'Failed to save standings zones'

@@ -1,18 +1,19 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { loadMatchGraph } from '$lib/server/compare/graph'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { loadMatchGraph } from '#lib/server/compare/graph.ts'
 import {
   aggregateRows,
   compareTeams,
   type MatchGraph,
   type Record2,
-} from '$lib/server/compare/compute'
-import { getValorantMapLookup, mapThumbFor } from '$lib/server/valorant/maps'
-import { resolveMapPool, resolveRetiredMaps } from '$lib/seasons/mapPool'
+} from '#lib/server/compare/compute.ts'
+import { getValorantMapLookup, mapThumbFor } from '#lib/server/valorant/maps.ts'
+import { teamVetoStats, type VetoStatsMatch } from '#lib/matches/vetoStats.ts'
+import { resolveMapPool, resolveRetiredMaps } from '#lib/seasons/mapPool.ts'
 
 /**
- * What a match page shows before the match is played: each team's record and
- * form, their earlier meetings, their record on each map of the pool, and the
- * players to watch. Team ids belong to one season, so all of it is this season.
+ * What a match page shows before the match is played: each team's recent
+ * form, their earlier meetings, their record, picks and bans on each map of the
+ * pool, and the players to watch. Team ids belong to one season, so all of it is this season.
  */
 
 const FORM_LENGTH = 5
@@ -37,9 +38,12 @@ export type PreviewPlayer = {
   agents: string[]
 }
 
+/** How often a team picked and banned a map in its site vetoes. */
+export type PreviewVeto = { picks: number; bans: number }
+
 export type PreviewTeam = {
-  series: Record2
-  maps: Record2
+  /** Finished site vetoes behind the pick and ban counts. */
+  vetoes: number
   /** Latest result first. */
   form: PreviewResult[]
   players: PreviewPlayer[]
@@ -50,7 +54,12 @@ export type MatchPreview = {
   b: PreviewTeam
   /** Earlier meetings, latest first; scores read team A – team B. */
   meetings: Array<{ matchId: string; scheduledAt: string | null; scoreA: number; scoreB: number }>
-  maps: Array<{ map: string; art: string | null; a: Record2; b: Record2 }>
+  maps: Array<{
+    map: string
+    art: string | null
+    a: Record2 & PreviewVeto
+    b: Record2 & PreviewVeto
+  }>
 }
 
 export type PreviewRosterSpot = {
@@ -68,6 +77,7 @@ export type PreviewInput = {
   mapPool: string[]
   roster: PreviewRosterSpot[]
   teamNames: Map<string, string>
+  vetoRuns?: Array<VetoStatsMatch & { id: string }>
   mapArt?: (map: string) => string | null
 }
 
@@ -152,9 +162,14 @@ export function buildMatchPreview(graph: MatchGraph, input: PreviewInput): Match
       .slice(0, PLAYERS_PER_TEAM)
   }
 
+  // The same counts as the team pages, without this match's own veto.
+  const vetoRuns = (input.vetoRuns ?? []).filter((m) => m.id !== input.matchId)
+  const vetoStats = new Map(
+    [teamAId, teamBId].map((id) => [id, teamVetoStats(id, vetoRuns, [])] as const)
+  )
+
   const team = (summary: typeof a): PreviewTeam => ({
-    series: summary.series,
-    maps: summary.maps,
+    vetoes: vetoStats.get(summary.teamId)?.vetoes ?? 0,
     form: form(summary.teamId),
     players: players(summary.teamId),
   })
@@ -163,9 +178,15 @@ export function buildMatchPreview(graph: MatchGraph, input: PreviewInput): Match
   if (!teamA.form.length && !teamB.form.length) return null
 
   const key = (name: string) => name.trim().toLowerCase()
-  const onMap = (summary: typeof a, map: string): Record2 => {
+  const onMap = (summary: typeof a, map: string): Record2 & PreviewVeto => {
     const entry = summary.mapPool.find((m) => key(m.map) === key(map))
-    return { won: entry?.won ?? 0, lost: entry ? entry.played - entry.won : 0 }
+    const veto = vetoStats.get(summary.teamId)?.maps.find((m) => key(m.map) === key(map))
+    return {
+      won: entry?.won ?? 0,
+      lost: entry ? entry.played - entry.won : 0,
+      picks: veto?.picks ?? 0,
+      bans: veto?.bans ?? 0,
+    }
   }
   const played = [...new Map([...a.mapPool, ...b.mapPool].map((m) => [key(m.map), m.map])).values()]
   const maps = (input.mapPool.length ? input.mapPool : played)
@@ -194,7 +215,8 @@ export async function loadMatchPreview(match: {
   const { team_a_id: teamAId, team_b_id: teamBId } = match
   if (!teamAId || !teamBId) return null
 
-  const [graph, rosterRes, seasonRes, agentsRes, mapLookup] = await Promise.all([
+  const teamIds = `(${teamAId},${teamBId})`
+  const [graph, rosterRes, seasonRes, agentsRes, vetoRes, mapLookup] = await Promise.all([
     loadMatchGraph(),
     supabaseAdmin
       .from('team_memberships')
@@ -211,12 +233,20 @@ export async function loadMatchPreview(match: {
       .select('profile_id, agents')
       .in('team_id', [teamAId, teamBId])
       .order('id'),
+    supabaseAdmin
+      .from('matches')
+      .select('id, team_a_id, team_b_id, veto_run')
+      .eq('approval_status', 'approved')
+      .neq('status', 'cancelled')
+      .not('veto_run', 'is', null)
+      .or(`team_a_id.in.${teamIds},team_b_id.in.${teamIds}`),
     getValorantMapLookup(),
   ])
   if (rosterRes.error) throw new Error(`Failed to load rosters: ${rosterRes.error.message}`)
   if (seasonRes.error) throw new Error(`Failed to load the map pool: ${seasonRes.error.message}`)
 
   if (agentsRes.error) throw new Error(`Failed to load agents: ${agentsRes.error.message}`)
+  if (vetoRes.error) throw new Error(`Failed to load vetoes: ${vetoRes.error.message}`)
   const agents = topAgents(agentsRes.data ?? [])
 
   const opponentIds = new Set<string>([teamAId, teamBId])
@@ -252,6 +282,7 @@ export async function loadMatchPreview(match: {
     mapPool: resolveMapPool(metadata).filter((m) => !retired.has(m.toLowerCase())),
     roster: [...roster.values()],
     teamNames: new Map((teams ?? []).map((t) => [t.id as string, t.name as string])),
+    vetoRuns: vetoRes.data ?? [],
     mapArt: (map) => mapThumbFor(mapLookup, map),
   })
 }

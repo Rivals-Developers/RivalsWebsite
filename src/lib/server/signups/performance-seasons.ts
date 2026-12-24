@@ -1,4 +1,4 @@
-import { resolveSeasonStatBatchIds } from '$lib/server/stats/season-batches'
+import { resolveSeasonStatBatchIds } from '#lib/server/stats/season-batches.ts'
 
 /**
  * Which past seasons a season's ratings look back on: the two most recent

@@ -1,5 +1,5 @@
-import { TtlCache } from '$lib/server/cache'
-import type { SeasonFinalPlacements } from '$lib/server/seasons/finalPlacements'
+import { TtlCache } from '#lib/server/cache.ts'
+import type { SeasonFinalPlacements } from '#lib/server/seasons/finalPlacements.ts'
 
 /**
  * Kept apart from the calculation so the standings code can clear it after an

@@ -1,12 +1,12 @@
 // Scrim finder board and actions. See docs/scrim-finder-design.md.
-import { scrimsEnabled } from '$lib/scrims/enabled'
-import { dev } from '$app/environment'
+import { scrimsEnabled } from '#lib/scrims/enabled.ts'
+import { dev } from '$app/env'
 import { error, fail, type Actions } from '@sveltejs/kit'
-import { requireProfile } from '$lib/server/auth/profile'
-import { enforceRateLimit } from '$lib/server/rate-limit'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { MAX_OPEN_REQUESTS, parseEdit, parseOffer, parsePost } from '$lib/scrims/input'
-import * as lifecycle from '$lib/scrims/lifecycle'
+import { requireProfile } from '#lib/server/auth/profile.ts'
+import { enforceRateLimit } from '#lib/server/rate-limit.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { MAX_OPEN_REQUESTS, parseEdit, parseOffer, parsePost } from '#lib/scrims/input.ts'
+import * as lifecycle from '#lib/scrims/lifecycle.ts'
 import {
   loadPersonalTeams,
   loadScrim,
@@ -14,28 +14,28 @@ import {
   refusal,
   REQUEST_COLUMNS,
   toScrimRequest,
-} from '$lib/server/scrims/store'
+} from '#lib/server/scrims/store.ts'
 import {
   leagueTeamOf,
   sideForProfile,
   sideOf,
   type Side,
   type SideRow,
-} from '$lib/server/scrims/sides'
-import { actorFor, makeMove, type Move } from '$lib/server/scrims/moves'
-import { inBackground } from '$lib/server/discord/announce'
-import { previewConfig, sendTestPreview } from '$lib/server/scrims/test-preview'
-import { kickScrimSync, refreshRequestAnnouncement } from '$lib/server/scrims/discord'
-import { loadStandings } from '$lib/server/leaderboard/standings'
-import { getValorantMapList } from '$lib/server/valorant/maps'
-import { findOwnOverlap, overlapMessage } from '$lib/server/scrims/overlap'
-import { loadScrimMapOptions } from '$lib/server/scrims/maps'
+} from '#lib/server/scrims/sides.ts'
+import { actorFor, makeMove, type Move } from '#lib/server/scrims/moves.ts'
+import { inBackground } from '#lib/server/discord/announce.ts'
+import { previewConfig, sendTestPreview } from '#lib/server/scrims/test-preview.ts'
+import { kickScrimSync, refreshRequestAnnouncement } from '#lib/server/scrims/discord.ts'
+import { loadStandings } from '#lib/server/leaderboard/standings.ts'
+import { getValorantMapList } from '#lib/server/valorant/maps.ts'
+import { findOwnOverlap, overlapMessage } from '#lib/server/scrims/overlap.ts'
+import { loadScrimMapOptions } from '#lib/server/scrims/maps.ts'
 import {
   personalTeam,
   SCRIM_THREAD_WINDOW_MS,
   type ScrimRequest,
   type Team,
-} from '$lib/scrims/rules'
+} from '#lib/scrims/rules.ts'
 import type { BoardData } from './board.svelte'
 
 export const load = async ({ locals }) => {

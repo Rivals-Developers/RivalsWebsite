@@ -1,11 +1,11 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { uploadLogo } from '$lib/server/logo-upload'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { listAdminTeams } from '$lib/server/admin/dashboard'
-import { logAdminAction } from '$lib/server/audit/admin-actions'
-import { inBackground, postTeamLogo } from '$lib/server/discord/announce'
-import { resolveTargetSeasonId } from '$lib/server/seasons/resolve'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { uploadLogo } from '#lib/server/logo-upload.ts'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { listAdminTeams } from '#lib/server/admin/dashboard.ts'
+import { logAdminAction } from '#lib/server/audit/admin-actions.ts'
+import { inBackground, postTeamLogo } from '#lib/server/discord/announce.ts'
+import { resolveTargetSeasonId } from '#lib/server/seasons/resolve.ts'
 
 function normalizeOptional(value: unknown): string | null {
   if (typeof value !== 'string') return null

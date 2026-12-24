@@ -1,7 +1,7 @@
-import { rankScore } from '$lib/signups/formula'
-import type { CheckedAccount, SignupAltCheck } from '$lib/signups/alt-check'
-import { meetsGamesMinimum } from '$lib/signups/comp-games'
-import type { RankLookup } from '$lib/server/riot/henrik'
+import { rankScore } from '#lib/signups/formula.ts'
+import type { CheckedAccount, SignupAltCheck } from '#lib/signups/alt-check.ts'
+import { meetsGamesMinimum } from '#lib/signups/comp-games.ts'
+import type { RankLookup } from '#lib/server/riot/henrik.ts'
 
 /**
  * Which of a player's accounts a signup's ranks come from.

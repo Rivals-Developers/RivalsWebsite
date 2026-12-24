@@ -1,9 +1,9 @@
 <script lang="ts">
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import PageHeading from '$lib/components/PageHeading.svelte'
-  import ContentBody from '$lib/components/content/ContentBody.svelte'
-  import { HelpCircle, ChevronRight } from 'lucide-svelte'
-  import { contentPlainText } from '$lib/content/format'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import PageHeading from '#lib/components/PageHeading.svelte'
+  import ContentBody from '#lib/components/content/ContentBody.svelte'
+  import { HelpCircle, ChevronRight } from '@lucide/svelte'
+  import { contentPlainText } from '#lib/content/format.ts'
   import type { PageProps } from './$types'
 
   let { data }: PageProps = $props()

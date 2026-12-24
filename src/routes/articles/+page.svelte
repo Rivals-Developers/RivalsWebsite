@@ -1,10 +1,10 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
-  import { Newspaper, Pin, PenLine } from 'lucide-svelte'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import PageHeading from '$lib/components/PageHeading.svelte'
-  import EmptyState from '$lib/components/EmptyState.svelte'
-  import { articleDate } from '$lib/components/articles/format-date'
+  import { Newspaper, Pin, PenLine } from '@lucide/svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import PageHeading from '#lib/components/PageHeading.svelte'
+  import EmptyState from '#lib/components/EmptyState.svelte'
+  import { articleDate } from '#lib/components/articles/format-date.ts'
   import type { PageProps } from './$types'
 
   let { data }: PageProps = $props()
@@ -47,7 +47,7 @@
         {/snippet}
       </EmptyState>
     {:else}
-      <a href={resolve(`/articles/${lead.slug}`)} class="ar-lead">
+      <a href={resolve(`articles/${lead.slug}`)} class="ar-lead">
         {#if lead.coverUrl}
           <img src={lead.coverUrl} alt="" class="ar-lead-cover" />
         {:else}
@@ -64,7 +64,7 @@
       {#if rest.length > 0}
         <div class="ar-grid">
           {#each rest as article (article.id)}
-            <a href={resolve(`/articles/${article.slug}`)} class="ar-card">
+            <a href={resolve(`articles/${article.slug}`)} class="ar-card">
               {#if article.coverUrl}
                 <img src={article.coverUrl} alt="" class="ar-card-cover" loading="lazy" />
               {:else}

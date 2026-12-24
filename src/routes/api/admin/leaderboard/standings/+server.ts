@@ -1,14 +1,14 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { logAdminAction } from '$lib/server/audit/admin-actions'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { logAdminAction } from '#lib/server/audit/admin-actions.ts'
 import {
   calculateSeasonStandings,
   publishSeasonStandings,
   refreshStandingsForSeason,
-} from '$lib/server/leaderboard/computed'
-import { publicDataCache } from '$lib/server/cache'
-import { sanitizeGroupNames, seasonGroupNames } from '$lib/seasons/groups'
+} from '#lib/server/leaderboard/computed.ts'
+import { publicDataCache } from '#lib/server/cache.ts'
+import { sanitizeGroupNames, seasonGroupNames } from '#lib/seasons/groups.ts'
 
 function normalizeOptional(value: unknown): string | null {
   if (typeof value !== 'string') return null

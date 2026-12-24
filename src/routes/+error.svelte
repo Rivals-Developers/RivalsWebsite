@@ -1,9 +1,9 @@
 <script lang="ts">
   import { page } from '$app/state'
   import { resolve } from '$app/paths'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte'
-  import { Home, RotateCcw } from 'lucide-svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
+  import { Home, RotateCcw } from '@lucide/svelte'
 
   /**
    * Pages that 404 until they are opened (season info, articles), so a link

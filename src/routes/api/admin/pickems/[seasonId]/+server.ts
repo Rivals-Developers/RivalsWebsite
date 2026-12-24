@@ -1,20 +1,20 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { publicDataCache } from '$lib/server/cache'
-import { normalizePickemFormat } from '$lib/pickems'
-import { savePickemForSeason } from '$lib/server/pickems'
-import { invalidateNavVisibility } from '$lib/server/nav-visibility'
-import { invalidateSeasonSeeds } from '$lib/server/seasons/seeds'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { notifyPickemOpened, notifyPickemScored } from '$lib/server/notifications/events'
-import { syncSeasonAccoladesSafely } from '$lib/server/accolades/season-sync'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { publicDataCache } from '#lib/server/cache.ts'
+import { normalizePickemFormat } from '#lib/pickems.ts'
+import { savePickemForSeason } from '#lib/server/pickems.ts'
+import { invalidateNavVisibility } from '#lib/server/nav-visibility.ts'
+import { invalidateSeasonSeeds } from '#lib/server/seasons/seeds.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { notifyPickemOpened, notifyPickemScored } from '#lib/server/notifications/events.ts'
+import { syncSeasonAccoladesSafely } from '#lib/server/accolades/season-sync.ts'
 import {
   inBackground,
   postPickemLocked,
   postPickemOpened,
   postPickemFinal,
-} from '$lib/server/discord/announce'
+} from '#lib/server/discord/announce.ts'
 
 export const PATCH: RequestHandler = async ({ locals, params, request }) => {
   await requireAdmin(locals.user)

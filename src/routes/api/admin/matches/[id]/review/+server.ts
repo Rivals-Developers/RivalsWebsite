@@ -1,6 +1,6 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { settleReview } from '$lib/server/discord-bot/thread-match'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { settleReview } from '#lib/server/discord-bot/thread-match.ts'
 
 /**
  * Approve what a player set from the match's Discord thread (the match, its

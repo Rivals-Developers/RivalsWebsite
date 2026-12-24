@@ -124,18 +124,18 @@ const fake = vi.hoisted(() => {
   return { state, supabaseAdmin: { from } }
 })
 
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: fake.supabaseAdmin }))
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: fake.supabaseAdmin }))
 
 const events = vi.hoisted(() => ({ notifyMatchResult: vi.fn(async () => {}) }))
-vi.mock('$lib/server/notifications/events', () => events)
+vi.mock('#lib/server/notifications/events.ts', () => events)
 
 // Riot fetches are the slow, external part: stub them and keep the real id parser.
 const riot = vi.hoisted(() => ({
   prepareRiotSeries: vi.fn(),
   commitRiotSeries: vi.fn(),
 }))
-vi.mock('$lib/server/matches/riot-series', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('$lib/server/matches/riot-series')>()),
+vi.mock('#lib/server/matches/riot-series.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#lib/server/matches/riot-series.ts')>()),
   prepareRiotSeries: riot.prepareRiotSeries,
   commitRiotSeries: riot.commitRiotSeries,
 }))

@@ -1,7 +1,7 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 import { env } from '$env/dynamic/private'
-import { verifyDiscordSignature } from '$lib/server/discord-bot/verify'
-import { handleInteraction, type Interaction } from '$lib/server/discord-bot/interactions'
+import { verifyDiscordSignature } from '#lib/server/discord-bot/verify.ts'
+import { handleInteraction, type Interaction } from '#lib/server/discord-bot/interactions.ts'
 
 /**
  * Discord's Interactions Endpoint URL: slash commands and their autocomplete.

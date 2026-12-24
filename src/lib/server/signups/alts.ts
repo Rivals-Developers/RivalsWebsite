@@ -1,10 +1,10 @@
-import { RiotAccountError, addAltRiotAccount } from '$lib/server/players/riot-accounts'
+import { RiotAccountError, addAltRiotAccount } from '#lib/server/players/riot-accounts.ts'
 import {
   newRiotIdsFromTrackerLinks,
   riotIdFromTrackerUrl,
   riotIdKey,
-} from '$lib/players/tracker-url'
-import { supabaseAdmin } from '$lib/supabase/admin'
+} from '#lib/players/tracker-url.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 /**
  * A stored tracker link. `riotIdNotFound` is set by the server when Riot has no

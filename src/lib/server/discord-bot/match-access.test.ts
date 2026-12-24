@@ -20,7 +20,7 @@ const m = vi.hoisted(() => ({
 }))
 
 vi.mock('$env/dynamic/private', () => ({ env: {} }))
-vi.mock('$lib/supabase/admin', () => ({
+vi.mock('#lib/supabase/admin.ts', () => ({
   supabaseAdmin: {
     from: () => ({
       insert: (row: unknown) => {
@@ -30,21 +30,21 @@ vi.mock('$lib/supabase/admin', () => ({
     }),
   },
 }))
-vi.mock('$lib/server/seasons/resolve', () => ({ resolveTargetSeasonId: async () => 's5' }))
-vi.mock('$lib/server/notifications/events', () => ({
+vi.mock('#lib/server/seasons/resolve.ts', () => ({ resolveTargetSeasonId: async () => 's5' }))
+vi.mock('#lib/server/notifications/events.ts', () => ({
   notifyMatchScheduled: async () => {},
   notifyMatchCancelled: async () => {},
 }))
-vi.mock('$lib/server/discord/announce', () => ({
+vi.mock('#lib/server/discord/announce.ts', () => ({
   inBackground: (_label: string, work: () => Promise<unknown>) => void work(),
   postStreamSaved: async () => {},
 }))
-vi.mock('$lib/server/discord-events/api', async (original) => ({
-  ...(await original<typeof import('$lib/server/discord-events/api')>()),
+vi.mock('#lib/server/discord-events/api.ts', async (original) => ({
+  ...(await original<typeof import('#lib/server/discord-events/api.ts')>()),
   editOriginalResponse: m.editOriginalResponse,
 }))
-vi.mock('$lib/server/discord-events/sync', async (original) => ({
-  ...(await original<typeof import('$lib/server/discord-events/sync')>()),
+vi.mock('#lib/server/discord-events/sync.ts', async (original) => ({
+  ...(await original<typeof import('#lib/server/discord-events/sync.ts')>()),
   profileForDiscordUser: async () => 'profile-1',
   syncMatchToDiscord: async () => {},
 }))

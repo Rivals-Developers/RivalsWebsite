@@ -1,14 +1,14 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import {
   normalizeRivalsGroupStatBatchFromDb,
   runRivalsBatchQuery,
   type NormalizedRivalsGroupStatBatch,
   type StatImportBatchRow,
-} from '$lib/server/stats/rivals-batch'
-import { resolveSeasonStatBatchIds, toFullSeasonBatchId } from '$lib/server/stats/season-batches'
-import { groupBatchesByEvent, type BatchEvent } from '$lib/server/stats/batch-events'
-import { isAllTimeBatch } from '$lib/server/stats/all-time'
-import { isWeekBatch } from '$lib/stats/sections'
+} from '#lib/server/stats/rivals-batch.ts'
+import { resolveSeasonStatBatchIds, toFullSeasonBatchId } from '#lib/server/stats/season-batches.ts'
+import { groupBatchesByEvent, type BatchEvent } from '#lib/server/stats/batch-events.ts'
+import { isAllTimeBatch } from '#lib/server/stats/all-time.ts'
+import { isWeekBatch } from '#lib/stats/sections.ts'
 
 export type PickerBatch = NormalizedRivalsGroupStatBatch & { event: string }
 

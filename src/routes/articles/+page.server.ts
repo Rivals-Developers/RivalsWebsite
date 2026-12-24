@@ -1,5 +1,5 @@
-import { requireNavPage } from '$lib/server/nav-visibility'
-import { loadPublishedArticles } from '$lib/server/articles'
+import { requireNavPage } from '#lib/server/nav-visibility.ts'
+import { loadPublishedArticles } from '#lib/server/articles/index.ts'
 import type { PageServerLoad } from './$types'
 
 export const load: PageServerLoad = async ({ locals }) => {

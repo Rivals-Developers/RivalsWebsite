@@ -1,4 +1,4 @@
-import type { TeamHistoryRow } from '$lib/server/players/team-history'
+import type { TeamHistoryRow } from '#lib/server/players/team-history.ts'
 
 /** A finish, possibly shared ("5th–6th"), out of how many teams. */
 export type Finish = { start: number; end: number; of: number }

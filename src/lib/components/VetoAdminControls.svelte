@@ -3,7 +3,7 @@
   to the ready check (armed by a first click).
 -->
 <script lang="ts">
-  import { Undo2, RotateCcw } from 'lucide-svelte'
+  import { Undo2, RotateCcw } from '@lucide/svelte'
 
   let {
     label,

@@ -21,10 +21,10 @@ import {
   type PickemResults,
   type PickemSeed,
   type PickemTeam,
-} from '$lib/pickems'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import { resolveMatchStageKey } from '$lib/stats/sections'
-import { supabaseAdmin } from '$lib/supabase/admin'
+} from '#lib/pickems.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { resolveMatchStageKey } from '#lib/stats/sections.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 type SeasonRow = { id: string; code: string; name: string }
 

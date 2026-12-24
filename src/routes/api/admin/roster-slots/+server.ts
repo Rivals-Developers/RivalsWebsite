@@ -1,7 +1,7 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { logAdminAction } from '$lib/server/audit/admin-actions'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { logAdminAction } from '#lib/server/audit/admin-actions.ts'
 
 /**
  * Delete a mis-entered roster slot outright.

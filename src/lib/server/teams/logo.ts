@@ -1,4 +1,4 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 export function getTeamLogoUrl(
   team: { logo_path?: string | null } | null | undefined

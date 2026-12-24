@@ -1,14 +1,14 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { TtlCache } from '$lib/server/cache'
-import { orderStandingsBatches } from '$lib/server/leaderboard/batch'
-import { invalidateFinalPlacements } from '$lib/server/seasons/finalPlacementsCache'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { TtlCache } from '#lib/server/cache.ts'
+import { orderStandingsBatches } from '#lib/server/leaderboard/batch.ts'
+import { invalidateFinalPlacements } from '#lib/server/seasons/finalPlacementsCache.ts'
 
 /**
  * Standings position, keyed by team id.
  *
  * This is the team's rank in the full leaderboard — every team in the season,
  * not just the eight that made the bracket. Playoff seeding lives in
- * `$lib/server/seasons/seeds` and belongs only to bracket surfaces; anywhere a
+ * `#lib/server/seasons/seeds` and belongs only to bracket surfaces; anywhere a
  * team appears in league context (the match feed, a match page) the number
  * people expect is where that team sits in the standings.
  */

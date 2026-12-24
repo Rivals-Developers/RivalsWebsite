@@ -9,11 +9,11 @@
     BookOpen,
     Calculator,
     HelpCircle,
-  } from 'lucide-svelte'
-  import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte'
-  import TeamSeed from '$lib/components/TeamSeed.svelte'
-  import tcRivalsLogo from '$lib/assets/img/tcrivals.png'
-  import { localDateKey, seasonPhaseLabel, type SeasonSchedule } from '$lib/seasons/schedule'
+  } from '@lucide/svelte'
+  import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
+  import TeamSeed from '#lib/components/TeamSeed.svelte'
+  import tcRivalsLogo from '#lib/assets/img/tcrivals.png'
+  import { localDateKey, seasonPhaseLabel, type SeasonSchedule } from '#lib/seasons/schedule.ts'
 
   type HeroTeam = { id: string; name: string; logo_url: string | null } | null
   type HeroMatch = {
@@ -239,7 +239,7 @@
           <a href={streamUrl} target="_blank" rel="noopener noreferrer" class="btn btn-primary">
             <Radio size={17} /> Watch live
           </a>
-          <a href={resolve(`/matches/${liveMatch.id}`)} class="btn btn-ghost">
+          <a href={resolve(`matches/${liveMatch.id}`)} class="btn btn-ghost">
             Match page <ArrowRight size={16} />
           </a>
         {:else if mode === 'signups' && calculatorOpen}
@@ -297,7 +297,7 @@
 
     {#if featured}
       <a
-        href={resolve(`/matches/${featured.id}`)}
+        href={resolve(`matches/${featured.id}`)}
         class="feature-card"
         class:feature-live={featuredKind === 'live'}
       >

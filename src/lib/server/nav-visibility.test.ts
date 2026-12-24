@@ -5,16 +5,16 @@ const h = vi.hoisted(() => ({
   loadSignupSeason: vi.fn(),
   loadPublishedContent: vi.fn(),
 }))
-vi.mock('$lib/supabase/admin', () => {
+vi.mock('#lib/supabase/admin.ts', () => {
   const query = { select: () => query, eq: () => query, maybeSingle: h.readSeason }
   return { supabaseAdmin: { from: () => query } }
 })
-vi.mock('$lib/server/articles', () => ({ hasPublishedArticles: async () => true }))
-vi.mock('$lib/server/content/site-content', () => ({
+vi.mock('#lib/server/articles/index.ts', () => ({ hasPublishedArticles: async () => true }))
+vi.mock('#lib/server/content/site-content.ts', () => ({
   loadPublishedContent: h.loadPublishedContent,
 }))
-vi.mock('$lib/server/signups/season', async (original) => ({
-  ...(await original<typeof import('$lib/server/signups/season')>()),
+vi.mock('#lib/server/signups/season.ts', async (original) => ({
+  ...(await original<typeof import('#lib/server/signups/season.ts')>()),
   loadSignupSeason: h.loadSignupSeason,
 }))
 

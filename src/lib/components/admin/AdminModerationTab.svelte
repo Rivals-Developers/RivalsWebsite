@@ -1,7 +1,7 @@
 <script lang="ts">
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
   import { resolve } from '$app/paths'
-  import type { CommentReport, ReviewFlag, BugReport } from '$lib/admin/types'
+  import type { CommentReport, ReviewFlag, BugReport } from '#lib/admin/types.ts'
 
   interface Props {
     reports: CommentReport[]
@@ -61,21 +61,21 @@
   function entityHref(report: CommentReport) {
     const comment = report.comment
     if (!comment) return null
-    if (comment.entity_type === 'match') return resolve(`/matches/${comment.entity_id}`)
+    if (comment.entity_type === 'match') return resolve(`matches/${comment.entity_id}`)
     if (comment.entity_type === 'season') {
       // Event pages are addressed by code; without one there is nothing to link to.
-      return comment.entity_slug ? resolve(`/events/${comment.entity_slug}`) : null
+      return comment.entity_slug ? resolve(`events/${comment.entity_slug}`) : null
     }
     if (comment.entity_type === 'article') {
-      return comment.entity_slug ? resolve(`/articles/${comment.entity_slug}`) : null
+      return comment.entity_slug ? resolve(`articles/${comment.entity_slug}`) : null
     }
-    return resolve(`/players/${comment.entity_id}`)
+    return resolve(`players/${comment.entity_id}`)
   }
 
   function flagHref(flag: ReviewFlag) {
     return flag.entity_type === 'match'
-      ? resolve(`/matches/${flag.entity_id}`)
-      : resolve(`/players/${flag.entity_id}`)
+      ? resolve(`matches/${flag.entity_id}`)
+      : resolve(`players/${flag.entity_id}`)
   }
 
   function isBanned(until: string | null | undefined) {

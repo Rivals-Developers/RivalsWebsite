@@ -1,4 +1,4 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 type Matcher = {
   resolve: (playerName: string, puuid?: string | null) => string | null

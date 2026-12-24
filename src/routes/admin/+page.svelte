@@ -1,29 +1,29 @@
 <script lang="ts">
-  import type { RosterRole } from '$lib/teams/roles'
-  import { SignupsAdmin, type AdminMessages } from '$lib/admin/signups.svelte'
-  import { byLabel } from '$lib/admin/options'
-  import { ModerationAdmin } from '$lib/admin/moderation.svelte'
-  import { AccoladesAdmin } from '$lib/admin/accolades.svelte'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import { fromDatetimeLocal, teamName, toDatetimeLocal } from '$lib/admin/match-ui'
+  import { SignupsAdmin, type AdminMessages } from '#lib/admin/signups.svelte.ts'
+  import { byLabel } from '#lib/admin/options.ts'
+  import { ModerationAdmin } from '#lib/admin/moderation.svelte.ts'
+  import { AccoladesAdmin } from '#lib/admin/accolades.svelte.ts'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import { fromDatetimeLocal, teamName, toDatetimeLocal } from '#lib/admin/match-ui.ts'
+  import type { RosterRole } from '#lib/teams/roles.ts'
   import {
     AdminRequestError,
     adminDashboardFetchAdapter,
     adminFormRequest,
     adminJsonRequest,
-  } from '$lib/admin/api'
-  import { createAdminDashboardState } from '$lib/admin/dashboard/state'
-  import { readLeaderboardCsvFile } from '$lib/admin/leaderboard-csv'
+  } from '#lib/admin/api.ts'
+  import { createAdminDashboardState } from '#lib/admin/dashboard/state.ts'
+  import { readLeaderboardCsvFile } from '#lib/admin/leaderboard-csv.ts'
   import {
     buildApprovedTeamOptions,
     filterAdminMatches,
     normalizeSearchValue,
     profileLabel,
-  } from '$lib/admin/ui'
-  import { invalidateAll } from '$app/navigation'
-  import { shrinkLogo } from '$lib/images/shrink-logo'
-  import AdminDashboardShell from '$lib/components/admin/AdminDashboardShell.svelte'
-  import AdminActionConfirmationModal from '$lib/components/admin/AdminActionConfirmationModal.svelte'
+  } from '#lib/admin/ui.ts'
+  import { refreshAll } from '$app/navigation'
+  import { shrinkLogo } from '#lib/images/shrink-logo.ts'
+  import AdminDashboardShell from '#lib/components/admin/AdminDashboardShell.svelte'
+  import AdminActionConfirmationModal from '#lib/components/admin/AdminActionConfirmationModal.svelte'
   import type {
     ApprovedTeamEntry,
     SeasonMatchEntry,
@@ -42,20 +42,20 @@
     PendingRoleChange,
     SeasonEditState,
     TeamEditState,
-  } from '$lib/admin/types'
-  import { resolveSeasonProfile } from '$lib/seasons/profile'
-  import { resolveSeasonSchedule } from '$lib/seasons/schedule'
-  import { resolveMapPoolMode, resolveRetiredMaps } from '$lib/seasons/mapPool'
-  import { seasonMvpName } from '$lib/seasons/mvp'
+  } from '#lib/admin/types.ts'
+  import { resolveSeasonProfile } from '#lib/seasons/profile.ts'
+  import { resolveSeasonSchedule } from '#lib/seasons/schedule.ts'
+  import { resolveMapPoolMode, resolveRetiredMaps } from '#lib/seasons/mapPool.ts'
+  import { seasonMvpName } from '#lib/seasons/mvp.ts'
   import {
     isAdminTab,
     setAdminSeasonCookie,
     setAdminTabCookie,
     tabNeedsUsers,
-  } from '$lib/admin/view'
-  import { loadAdminTabComponent, type AdminTabComponents } from '$lib/admin/tab-components'
-  import type { PickemTabData, SeasonTabOptions } from '$lib/server/admin/dashboard'
-  import { readRememberedAdminSeason, rememberAdminSeason } from '$lib/admin/remembered-season'
+  } from '#lib/admin/view.ts'
+  import { loadAdminTabComponent, type AdminTabComponents } from '#lib/admin/tab-components.ts'
+  import type { PickemTabData, SeasonTabOptions } from '#lib/server/admin/dashboard.ts'
+  import { readRememberedAdminSeason, rememberAdminSeason } from '#lib/admin/remembered-season.ts'
   import { onMount, tick } from 'svelte'
   import type { PageData, PageProps } from './$types'
 
@@ -1413,7 +1413,7 @@
       })
       successMessage = "Pick'em saved."
       // The nav's Pick'ems link follows the saved status, so page data reloads too.
-      await Promise.all([loadPickemTab(), invalidateAll()])
+      await Promise.all([loadPickemTab(), refreshAll()])
     } catch (err) {
       errorMessage = err instanceof Error ? err.message : "Failed to save pick'em"
     }

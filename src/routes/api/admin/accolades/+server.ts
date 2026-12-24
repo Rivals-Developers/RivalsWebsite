@@ -1,12 +1,12 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { uploadLogo } from '$lib/server/logo-upload'
-import { lookupPlayer } from '$lib/server/players/directory'
-import { createNotification } from '$lib/server/notifications'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { logAdminAction } from '$lib/server/audit/admin-actions'
-import { normalizeOptional, isImageFile } from '$lib/server/upload'
-import { syncSeasonAccolades } from '$lib/server/accolades/season-sync'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { uploadLogo } from '#lib/server/logo-upload.ts'
+import { lookupPlayer } from '#lib/server/players/directory.ts'
+import { createNotification } from '#lib/server/notifications/index.ts'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { logAdminAction } from '#lib/server/audit/admin-actions.ts'
+import { normalizeOptional, isImageFile } from '#lib/server/upload.ts'
+import { syncSeasonAccolades } from '#lib/server/accolades/season-sync.ts'
 
 export const GET: RequestHandler = async ({ locals }) => {
   await requireAdmin(locals.user)

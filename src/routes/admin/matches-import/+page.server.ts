@@ -1,7 +1,7 @@
 import { error, redirect } from '@sveltejs/kit'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { MATCH_REPORT_SELECT, type MatchReportRow } from '$lib/server/matches/reports'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { MATCH_REPORT_SELECT, type MatchReportRow } from '#lib/server/matches/reports.ts'
 
 /** How far back a scheduled match still counts as "recent" for the picker. */
 const RECENT_WINDOW_MS = 21 * 24 * 60 * 60_000

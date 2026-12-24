@@ -1,10 +1,10 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { combinePickemSeasonTotals, normalizePickemFormat } from '$lib/pickems'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { combinePickemSeasonTotals, normalizePickemFormat } from '#lib/pickems.ts'
 import {
   getPickemResults,
   getPublishedPickemContextBySeasonId,
   listPickemPublicSubmissions,
-} from '$lib/server/pickems'
+} from '#lib/server/pickems.ts'
 import { cardRoot, COLORS, h, headerRow, INNER_WIDTH, type Node } from './kit'
 
 /**

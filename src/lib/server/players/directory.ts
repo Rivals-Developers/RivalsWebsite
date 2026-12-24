@@ -1,6 +1,6 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { accountNames, loadApprovedRiotAccounts } from '$lib/server/players/identity'
-import { fetchAllRows } from '$lib/server/supabase/fetch-all'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { accountNames, loadApprovedRiotAccounts } from '#lib/server/players/identity.ts'
+import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
 
 /**
  * One row per player, from the `player_directory` view: the profile (display

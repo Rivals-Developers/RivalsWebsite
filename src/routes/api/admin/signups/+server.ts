@@ -1,26 +1,26 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import {
   computeSignupValue,
   normalizeDiscordHandle,
   normalizeOptional,
   parseAdjustment,
   parseScore,
-} from '$lib/server/signups'
+} from '#lib/server/signups/index.ts'
 import {
   loadPerformanceFor,
   loadPerformanceForPlayers,
   loadScoringContext,
-} from '$lib/server/signups/performance'
-import { rescoreSeasonSignups } from '$lib/server/signups/rescore'
-import type { PerformanceScale } from '$lib/signups/formula'
-import { createNotification } from '$lib/server/notifications'
-import { loadAltAccounts, syncPrimaryRiotName } from '$lib/server/players/riot-accounts'
-import { withSignupRiotIds } from '$lib/server/signups/riot-ids'
-import { inBackground } from '$lib/server/discord/announce'
-import { syncRatingsList } from '$lib/server/discord/ratings'
+} from '#lib/server/signups/performance.ts'
+import { rescoreSeasonSignups } from '#lib/server/signups/rescore.ts'
+import type { PerformanceScale } from '#lib/signups/formula.ts'
+import { createNotification } from '#lib/server/notifications/index.ts'
+import { loadAltAccounts, syncPrimaryRiotName } from '#lib/server/players/riot-accounts.ts'
+import { withSignupRiotIds } from '#lib/server/signups/riot-ids.ts'
+import { inBackground } from '#lib/server/discord/announce.ts'
+import { syncRatingsList } from '#lib/server/discord/ratings.ts'
 
 // Every column, so a deploy that lands before the high_cap_override migration still loads.
 const SELECT_COLUMNS = '*'

@@ -1,6 +1,6 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { claimRelinkAfterProfileUpdate } from '$lib/server/players/claim-relink'
-import { fetchAllRows } from '$lib/server/supabase/fetch-all'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { claimRelinkAfterProfileUpdate } from '#lib/server/players/claim-relink.ts'
+import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
 
 /**
  * The PUUID side of `riot_accounts`: every PUUID seen in a match import gets an

@@ -1,7 +1,7 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { assertCanParticipate, requireProfile } from '$lib/server/auth/profile'
-import { upsertPickemSubmission } from '$lib/server/pickems'
+import { assertCanParticipate, requireProfile } from '#lib/server/auth/profile.ts'
+import { upsertPickemSubmission } from '#lib/server/pickems.ts'
 
 export const POST: RequestHandler = async ({ locals, params, request }) => {
   const profile = await requireProfile(locals.user)

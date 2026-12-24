@@ -81,7 +81,7 @@ without any webhook URLs set. Posts are still recorded in `discord_posts`, so ed
 - `announce.ts`: loads data and posts. Callers use `inBackground(...)` (Vercel `waitUntil`), so Discord never
   slows down or breaks the action that triggered it.
 
-The notification events in `$lib/server/notifications/events.ts` take `{ announce: false }` for any rebuild,
+The notification events in `#lib/server/notifications/events.ts` take `{ announce: false }` for any rebuild,
 backfill or re-import path that reuses them.
 
 **For the Discord bot:** link a forum thread to its match by upserting a `discord_posts` row with

@@ -1,9 +1,9 @@
 import { error } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { TtlCache } from '$lib/server/cache'
-import { loadPublishedContent } from '$lib/server/content/site-content'
-import { hasPublishedArticles } from '$lib/server/articles'
-import { isCalculatorOpen, loadSignupSeason } from '$lib/server/signups/season'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { TtlCache } from '#lib/server/cache.ts'
+import { loadPublishedContent } from '#lib/server/content/site-content.ts'
+import { hasPublishedArticles } from '#lib/server/articles/index.ts'
+import { isCalculatorOpen, loadSignupSeason } from '#lib/server/signups/season.ts'
 
 export type NavVisibility = {
   activeSeasonKind: 'rivals' | 'external'
@@ -19,12 +19,7 @@ export type NavVisibility = {
 
 /** Pages that can drop out of the header. Everything else in the nav is always shown. */
 export type GatedNavPage =
-  | 'hall-of-fame'
-  | 'team-balance'
-  | 'rulebook'
-  | 'faq'
-  | 'signup'
-  | 'articles'
+  'hall-of-fame' | 'team-balance' | 'rulebook' | 'faq' | 'signup' | 'articles'
 
 /** The database reads behind the header. Every page view needs them, and they rarely change. */
 async function readNavData() {

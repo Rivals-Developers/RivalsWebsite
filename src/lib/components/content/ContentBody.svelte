@@ -4,9 +4,9 @@
     parseContent,
     splitTableRows,
     type InlineSegment,
-  } from '$lib/content/format'
-  import { Link, Check } from 'lucide-svelte'
-  import ClipPlayer from '$lib/components/ClipPlayer.svelte'
+  } from '#lib/content/format.ts'
+  import { Link, Check } from '@lucide/svelte'
+  import ClipPlayer from '#lib/components/ClipPlayer.svelte'
 
   /**
    * `headingIds` (from claimHeadingIds) gives each `### heading` an id, so

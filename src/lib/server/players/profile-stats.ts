@@ -1,5 +1,5 @@
-import { average, sum, weightedAverage } from '$lib/server/math'
-import type { NormalizedRivalsGroupStatBatch } from '$lib/server/stats/rivals-batch'
+import { average, sum, weightedAverage } from '#lib/server/math.ts'
+import type { NormalizedRivalsGroupStatBatch } from '#lib/server/stats/rivals-batch.ts'
 
 /* Row shapes and per-map aggregation for the player profile page. */
 

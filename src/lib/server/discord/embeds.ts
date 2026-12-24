@@ -1,5 +1,5 @@
-import { formatRoles, notableRoles } from '$lib/teams/roles'
-import { LEAGUE_TIME_ZONE, SITE_NAME } from '$lib/meta'
+import { LEAGUE_TIME_ZONE, SITE_NAME } from '#lib/meta.ts'
+import { formatRoles, notableRoles } from '#lib/teams/roles.ts'
 import type { DiscordEmbed, WebhookPayload } from './webhook'
 import {
   rolesOf,

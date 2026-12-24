@@ -1,13 +1,13 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import {
   type AdminAwardResolution,
   parseMapNotes,
   parseOptionalUuid,
   resolveAdminAwardForfeit,
   winnerFromMapSeriesScore,
-} from '$lib/server/imports/matchImportForfeit'
+} from '#lib/server/imports/matchImportForfeit.ts'
 import {
   buildProfileMatcher,
   buildTeamMatcher,
@@ -16,13 +16,13 @@ import {
   getRiotAccountsForImports,
   parseMatchCsvDate,
   rebuildPlayerMatchStats,
-} from '$lib/server/imports/matching'
-import { applyMatchStatReassignments } from '$lib/server/matches/reassignments'
-import { loadRosterTimeline, matchRosterTime } from '$lib/server/matches/subs'
-import { refreshDerivedDataForMatch } from '$lib/server/matches/refresh-derived'
-import { inBackground, postMatchResult } from '$lib/server/discord/announce'
-import { resolveTargetSeasonId } from '$lib/server/seasons/resolve'
-import { MATCH_STAGES, normalizeSectionKey, type SectionKey } from '$lib/stats/sections'
+} from '#lib/server/imports/matching.ts'
+import { applyMatchStatReassignments } from '#lib/server/matches/reassignments.ts'
+import { loadRosterTimeline, matchRosterTime } from '#lib/server/matches/subs.ts'
+import { refreshDerivedDataForMatch } from '#lib/server/matches/refresh-derived.ts'
+import { inBackground, postMatchResult } from '#lib/server/discord/announce.ts'
+import { resolveTargetSeasonId } from '#lib/server/seasons/resolve.ts'
+import { MATCH_STAGES, normalizeSectionKey, type SectionKey } from '#lib/stats/sections.ts'
 
 type PlayerRowInput = {
   player_name?: unknown
@@ -709,8 +709,8 @@ export async function importCompletedSeries({
   const mapNotes = parseMapNotes(body.mapNotes)
 
   let winnerTeamId: string | null
-  let adminMatchForfeit: AdminAwardResolution['matchForfeit'] = null
-  let perMapForfeitMeta: AdminAwardResolution['perMapForfeitMeta'] = new Map()
+  let adminMatchForfeit: AdminAwardResolution['matchForfeit']
+  let perMapForfeitMeta: AdminAwardResolution['perMapForfeitMeta']
 
   try {
     const resolved = resolveAdminAwardForfeit({

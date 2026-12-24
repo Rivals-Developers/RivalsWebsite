@@ -1,8 +1,8 @@
 import { error, redirect } from '@sveltejs/kit'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { calculateSeasonStandings } from '$lib/server/leaderboard/computed'
-import { isComputedBatch, pickStandingsBatch } from '$lib/server/leaderboard/batch'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { calculateSeasonStandings } from '#lib/server/leaderboard/computed.ts'
+import { isComputedBatch, pickStandingsBatch } from '#lib/server/leaderboard/batch.ts'
 
 type SeasonRow = { id: string; name: string; is_active: boolean | null }
 

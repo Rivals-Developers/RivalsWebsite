@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit'
-import { toSameSitePath } from '$lib/server/same-site-path'
+import { toSameSitePath } from '#lib/server/same-site-path.ts'
 
 export const BUG_DESCRIPTION_MAX_LENGTH = 2000
 export const BUG_DESCRIPTION_MIN_LENGTH = 10

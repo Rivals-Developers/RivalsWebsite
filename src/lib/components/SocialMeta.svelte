@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from '$app/state'
-  import siteLogo from '$lib/assets/rivals_logo.webp'
-  import { DEFAULT_DESCRIPTION, SITE_NAME, STATIC_PAGE_META, type PageMeta } from '$lib/meta'
+  import siteLogo from '#lib/assets/rivals_logo.webp'
+  import { DEFAULT_DESCRIPTION, SITE_NAME, STATIC_PAGE_META, type PageMeta } from '#lib/meta.ts'
 
   /**
    * Open Graph tags for link previews (Discord, iMessage, Slack…), from the

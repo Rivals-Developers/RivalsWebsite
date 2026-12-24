@@ -1,4 +1,4 @@
-import { normalizeTwitchUrl } from '$lib/server/discord-events/plan'
+import { normalizeTwitchUrl } from '#lib/server/discord-events/plan.ts'
 import type { BotMessage } from './threads'
 
 /**
@@ -17,7 +17,7 @@ export {
   type DiscordReview,
   type ReviewEntry,
   type TimeReview,
-} from '$lib/matches/discordReview'
+} from '#lib/matches/discordReview.ts'
 
 // ---------------------------------------------------------------------------
 // Buttons
@@ -138,7 +138,7 @@ export function pickMatchTeams(input: {
   opponent: CreatorTeam
 }): { ok: true; teamA: CreatorTeam; teamB: CreatorTeam } | { ok: false; error: string } {
   const { isStaff, ownTeams, team, opponent } = input
-  let teamA: CreatorTeam | null = null
+  let teamA: CreatorTeam
   if (team) {
     if (!isStaff && !ownTeams.some((t) => t.id === team.id)) {
       return { ok: false, error: `You’re not on **${team.name}**’s roster this season.` }

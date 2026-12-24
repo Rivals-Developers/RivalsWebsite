@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { builtInAccoladeIcons } from '$lib/accolades/icons'
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
+  import { builtInAccoladeIcons } from '#lib/accolades/icons.ts'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
 
   type Accolade = {
     id: string
