@@ -1,7 +1,8 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
-    "lint": {},
+    // CI lints with type information (see eslint.config.js), so it needs its own cache entry.
+    "lint": { "env": ["CI"] },
     // Docs and migrations can't affect types or unit tests. `verify` syncs the
     // generated types first, so these three can run at the same time.
     "check:types": {
