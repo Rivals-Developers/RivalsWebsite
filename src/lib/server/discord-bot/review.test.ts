@@ -150,6 +150,7 @@ describe('messages', () => {
     const msg = matchCreatedMessage({
       pairing: 'Sentinels vs Cloud9',
       bestOf: 3,
+      outOfGroup: true,
       matchId: ID,
       matchUrl: 'https://x/matches/1',
       vetoUrl: 'https://x/matches/1#veto',
@@ -159,6 +160,7 @@ describe('messages', () => {
     })
     expect(msg.content).toContain('https://x/matches/1#veto')
     expect(msg.content).toContain('/set-time')
+    expect(msg.content).toContain('(Bo3, out of group)')
     expect(JSON.stringify(msg.components)).toContain(matchReviewButtonId('approve', ID))
     expect(msg.allowed_mentions.parse).toEqual([])
   })
@@ -167,6 +169,7 @@ describe('messages', () => {
     const msg = matchCreatedMessage({
       pairing: 'A vs B',
       bestOf: 5,
+      outOfGroup: false,
       matchId: ID,
       matchUrl: 'u',
       vetoUrl: 'v',
@@ -176,6 +179,7 @@ describe('messages', () => {
     })
     expect(msg.components).toEqual([])
     expect(msg.content).toContain('<t:1764374400:F>')
+    expect(msg.content).toContain('(Bo5) created')
   })
 
   it('offers to clear a first time, or revert a moved one', () => {

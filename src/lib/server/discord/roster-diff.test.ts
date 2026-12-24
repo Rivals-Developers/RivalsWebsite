@@ -59,6 +59,17 @@ describe('diffRosters', () => {
       { type: 'role', name: 'Alpha', from: 'player', to: 'substitute' },
     ])
   })
+
+  it('sees a second role being added, also after a trip through the database', () => {
+    const before = [entry('Dee', 'substitute')]
+    const after = [entry('Dee', 'substitute', { extraRoles: ['coach'] })]
+    const changes = diffRosters(before, after)
+    expect(changes).toEqual([
+      { type: 'role', name: 'Dee', from: 'substitute', to: 'substitute', extraTo: ['coach'] },
+    ])
+    expect(parseChanges(JSON.parse(JSON.stringify(changes)))).toEqual(changes)
+    expect(diffRosters(parseRoster(JSON.parse(JSON.stringify(after))), after)).toEqual([])
+  })
 })
 
 describe('snapshot parsing', () => {
@@ -115,6 +126,34 @@ describe('roster posts', () => {
         `**<t:${Date.parse('2026-11-25T00:00:00.000Z') / 1000}:D>**\n• **Bo** joined\n• **Old** left`,
       ],
     ])
+  })
+
+  it('lists a sub who also coaches in both sections', () => {
+    const dee = entry('Dee', 'substitute', { extraRoles: ['coach'] })
+    const e = embed(teamRosterPayload(team, [entry('Alpha', 'captain'), dee], []))
+    expect(e.description).toBe('1 player · 1 sub · 1 staff')
+    expect(e.fields.map((f) => [f.name, f.value])).toEqual([
+      ['Players', '• **Alpha** · *Captain*'],
+      ['Substitutes', '• Dee'],
+      ['Staff', '• Dee · *Coach*'],
+    ])
+
+    const update = embed(
+      teamUpdatePayload(
+        team,
+        [
+          ...diffRosters([], [dee]),
+          ...diffRosters(
+            [entry('Bo', 'player')],
+            [entry('Bo', 'player', { extraRoles: ['coach'] })]
+          ),
+        ],
+        '2026-11-25T00:00:00.000Z'
+      )
+    )
+    expect(update.description).toBe(
+      '• **Dee** joined as Sub / Coach\n• **Bo**: Player → Player / Coach'
+    )
   })
 
   it('says so when the roster is empty', () => {

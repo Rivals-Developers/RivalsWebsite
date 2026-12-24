@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { formatRoles, notableRoles, type RosterRole as Role } from '$lib/teams/roles'
+
   /*
    * Publishes a team's roster to Discord on purpose, instead of on every edit.
    * Shows what changed since the last publish; mistakes undone before
@@ -12,11 +14,17 @@
 
   let { teamId, rosterKey }: Props = $props()
 
-  type Role = 'captain' | 'player' | 'substitute' | 'coach' | 'manager'
   type Change =
-    | { type: 'added'; name: string; role: Role }
-    | { type: 'removed'; name: string; role: Role }
-    | { type: 'role'; name: string; from: Role; to: Role }
+    | { type: 'added'; name: string; role: Role; extraRoles?: Role[] }
+    | { type: 'removed'; name: string; role: Role; extraRoles?: Role[] }
+    | {
+        type: 'role'
+        name: string
+        from: Role
+        to: Role
+        extraFrom?: Role[]
+        extraTo?: Role[]
+      }
   type Embed = {
     title?: string
     description?: string
@@ -31,14 +39,6 @@
     lastPublishedAt: string | null
     updateCount: number
     preview: { update: { embeds: Embed[] } | null; creation: { embeds: Embed[] } }
-  }
-
-  const ROLE: Record<Role, string> = {
-    captain: 'Captain',
-    player: 'Player',
-    substitute: 'Sub',
-    coach: 'Coach',
-    manager: 'Manager',
   }
 
   let info = $state<Info | null>(null)
@@ -104,9 +104,14 @@
   }
 
   function changeText(c: Change): string {
-    if (c.type === 'added') return `+ ${c.name}${c.role === 'player' ? '' : ` (${ROLE[c.role]})`}`
+    if (c.type === 'added') {
+      const label = notableRoles([c.role, ...(c.extraRoles ?? [])])
+      return `+ ${c.name}${label ? ` (${label})` : ''}`
+    }
     if (c.type === 'removed') return `− ${c.name}`
-    return `↻ ${c.name}: ${ROLE[c.from]} → ${ROLE[c.to]}`
+    const from = formatRoles([c.from, ...(c.extraFrom ?? [])])
+    const to = formatRoles([c.to, ...(c.extraTo ?? [])])
+    return `↻ ${c.name}: ${from} → ${to}`
   }
 
   const when = (iso: string | null) =>

@@ -5,7 +5,14 @@
   import CommentThread from '$lib/components/CommentThread.svelte'
   import TeamSeed from '$lib/components/TeamSeed.svelte'
   import EmptyState from '$lib/components/EmptyState.svelte'
-  import { ArrowLeft, BookOpen, Calculator, ClipboardList, HelpCircle } from 'lucide-svelte'
+  import {
+    ArrowLeft,
+    BookOpen,
+    Calculator,
+    ChevronRight,
+    ClipboardList,
+    HelpCircle,
+  } from 'lucide-svelte'
   import { resolve } from '$app/paths'
   import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte'
   import { formatMatchTime } from '$lib/format/match-time'
@@ -235,9 +242,10 @@
         <!-- Overview is the whole season on one sheet; the other tabs are
              focused views of the same sections. -->
         {#if guide}
-          <section class="sheet-section guide" aria-labelledby="guide-title">
-            <div class="sheet-head">
-              <h2 class="sheet-title" id="guide-title">Season guide</h2>
+          <details class="sheet-section guide">
+            <summary class="sheet-head guide-summary">
+              <ChevronRight size={16} class="guide-chevron" />
+              <h2 class="sheet-title">Season guide</h2>
               {#if guide.approvedPlayers > 0}
                 <span class="sheet-note head-note"
                   >{guide.approvedPlayers} approved {guide.approvedPlayers === 1
@@ -245,7 +253,7 @@
                     : 'players'}</span
                 >
               {/if}
-            </div>
+            </summary>
             <div class="sheet-body guide-grid">
               <div class="guide-card">
                 <h3 class="guide-card-title">Key dates</h3>
@@ -361,7 +369,7 @@
                 rel="noopener noreferrer"><DiscordIcon size={15} /> Discord</a
               >
             </nav>
-          </section>
+          </details>
         {/if}
         {#if showMaps}
           <section class="sheet-section">

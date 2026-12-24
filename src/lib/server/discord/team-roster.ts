@@ -7,7 +7,7 @@ import { seasonTakesTeamPosts, type SeasonOpenFields } from './season-open'
 import {
   diffRosters,
   displayName,
-  normalizeRole,
+  entryRoles,
   parseChanges,
   parseRoster,
   sortRoster,
@@ -73,7 +73,7 @@ const one = <T>(rel: T | T[] | null | undefined): T | null =>
 async function loadCurrentRoster(teamId: string): Promise<RosterEntry[]> {
   const { data, error } = await supabaseAdmin
     .from('team_memberships')
-    .select('profile_id, puuid, player_name, role, profiles (display_name)')
+    .select('profile_id, puuid, player_name, role, metadata, profiles (display_name)')
     .eq('team_id', teamId)
     .eq('is_active', true)
     .is('left_at', null)
@@ -84,7 +84,7 @@ async function loadCurrentRoster(teamId: string): Promise<RosterEntry[]> {
       const playerName = (m.player_name as string | null) ?? null
       return {
         name: displayName(playerName, profile?.display_name ?? null),
-        role: normalizeRole(m.role),
+        ...entryRoles(m),
         profileId: (m.profile_id as string | null) ?? null,
         puuid: (m.puuid as string | null) ?? null,
         nameKey: (playerName ?? '').trim().toLowerCase(),

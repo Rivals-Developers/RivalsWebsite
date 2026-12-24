@@ -737,6 +737,29 @@ th.col-num {
 }
 
 /* ── Season guide (upcoming and running Rivals seasons) ─────────────── */
+.guide-summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.guide-summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Even space above and below the header while the guide is closed. */
+.guide:not([open]) > .guide-summary {
+  padding-bottom: 1rem;
+}
+
+:global(.guide-chevron) {
+  flex-shrink: 0;
+  transition: transform 0.15s;
+}
+
+.guide[open] :global(.guide-chevron) {
+  transform: rotate(90deg);
+}
+
 .guide-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));

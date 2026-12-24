@@ -156,6 +156,24 @@ describe('/set-time', () => {
     const evening = (await ask('time', '7:')).data?.choices as Array<{ value: string }>
     expect(evening.map((c) => c.value)).toEqual(['7:00 PM', '7:30 PM'])
   })
+
+  it('labels the evening times with the timezone picked', async () => {
+    const res = await handleInteraction(
+      {
+        type: 4,
+        data: {
+          name: 'set-time',
+          options: [
+            { name: 'timezone', type: 3, value: 'ET' },
+            { name: 'time', type: 3, value: '7:', focused: true },
+          ],
+        },
+      },
+      ORIGIN
+    )
+    const choices = res.data?.choices as Array<{ name: string }>
+    expect(choices.map((c) => c.name)).toEqual(['7:00 PM ET', '7:30 PM ET'])
+  })
 })
 
 describe('linkMatchChannelProblem', () => {

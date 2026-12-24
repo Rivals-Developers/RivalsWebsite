@@ -1,3 +1,4 @@
+import { membershipRoles, type RosterRole } from '$lib/teams/roles'
 import { supabaseAdmin } from '$lib/supabase/admin'
 import { getTeamLogoUrl } from '$lib/server/teams/logo'
 import { isShortStint } from '$lib/server/matches/subs'
@@ -34,7 +35,7 @@ export type TeamHistoryRow = {
   /** Team id doubles as the key — one row per team, however many stints. */
   team: { id: string; name: string; tag: string | null; logo_url: string | null }
   season: { id: string; name: string; code: string | null } | null
-  role: string | null
+  roles: RosterRole[]
   joined_at: string | null
   /** When the player left this team; null while any stint on it is still open. */
   left_at: string | null
@@ -80,6 +81,7 @@ export async function loadTeamHistory(profileId: string): Promise<TeamHistoryRow
       `
       id,
       role,
+      metadata,
       is_active,
       joined_at,
       left_at,
@@ -102,6 +104,7 @@ export async function loadTeamHistory(profileId: string): Promise<TeamHistoryRow
   type Row = {
     id: number
     role?: string | null
+    metadata?: unknown
     is_active?: boolean | null
     joined_at?: string | null
     left_at?: string | null
@@ -129,8 +132,8 @@ export async function loadTeamHistory(profileId: string): Promise<TeamHistoryRow
       if (row.joined_at && (!existing.joined_at || row.joined_at < existing.joined_at)) {
         existing.joined_at = row.joined_at
       }
-      // An open stint's role is the one worth showing.
-      if (isOpen && row.role) existing.role = row.role
+      // An open stint's roles are the ones worth showing.
+      if (isOpen && row.role) existing.roles = membershipRoles(row)
       if (isOpen) openTeams.add(team.id)
       else if (row.left_at && (!existing.left_at || row.left_at > existing.left_at)) {
         existing.left_at = row.left_at
@@ -148,7 +151,7 @@ export async function loadTeamHistory(profileId: string): Promise<TeamHistoryRow
       season: seasonRel
         ? { id: seasonRel.id, name: seasonRel.name ?? 'Season', code: seasonRel.code ?? null }
         : null,
-      role: row.role ?? null,
+      roles: membershipRoles(row),
       joined_at: row.joined_at ?? null,
       left_at: isOpen ? null : (row.left_at ?? null),
       season_started_on: seasonRel?.starts_on ?? '',

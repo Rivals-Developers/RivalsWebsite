@@ -1,11 +1,44 @@
 /**
  * Reading a match time typed in Discord. The league plays on Central time
  * (America/Chicago), so "Fri 7pm" means 7 PM in Chicago, daylight saving
- * included. The result is a UTC ISO string, the only form `scheduled_at` is
+ * included, unless the person picks a timezone or types one ("7pm ET").
+ * The result is a UTC ISO string, the only form `scheduled_at` is
  * stored in.
  */
 
-import { centralClock, centralToUtc } from '$lib/central-time'
+import { zonedClock, zonedToUtc } from '$lib/central-time'
+import { LEAGUE_TIME_ZONE } from '$lib/meta'
+
+/** The timezones a time can be typed in. Keep in step with the choices in ./commands.ts. */
+const ZONES = {
+  ET: { timeZone: 'America/New_York', name: 'Eastern' },
+  CT: { timeZone: LEAGUE_TIME_ZONE, name: 'Central' },
+  MT: { timeZone: 'America/Denver', name: 'Mountain' },
+  PT: { timeZone: 'America/Los_Angeles', name: 'Pacific' },
+} as const
+
+export type ZoneCode = keyof typeof ZONES
+
+/** The league's own timezone, used when none is given. */
+export const DEFAULT_ZONE: ZoneCode = 'CT'
+
+/** A `timezone` option's value, or null when it's missing or unknown. */
+export function parseZone(value: string): ZoneCode | null {
+  return Object.hasOwn(ZONES, value) ? (value as ZoneCode) : null
+}
+
+/**
+ * Split a timezone off the end of a typed time: "7pm ET", "7:30 PM Pacific".
+ * "EST" and "EDT" both mean Eastern as it is on the day: people write either
+ * all year round.
+ */
+function splitZone(text: string): { clock: string; zone: ZoneCode | null } {
+  const value = text.trim().toLowerCase().replace(/\s+/g, '')
+  const m = /^(.*?)(?:([ecmp])(?:t|st|dt)|(eastern|central|mountain|pacific))$/.exec(value)
+  if (!m) return { clock: value, zone: null }
+  const letter = (m[2] ?? m[3]![0]!).toUpperCase()
+  return { clock: m[1]!, zone: `${letter}T` as ZoneCode }
+}
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
@@ -42,9 +75,13 @@ function withYear(month: number, day: number, today: CalendarDay): CalendarDay {
  * A day typed as "today", "tomorrow", a weekday ("fri", "Friday": the next
  * one, today included), "11/28", "11/28/2026", "2026-11-28" or "Nov 28".
  */
-export function parseDay(text: string, now: Date): CalendarDay | null {
+export function parseDay(
+  text: string,
+  now: Date,
+  zone: ZoneCode = DEFAULT_ZONE
+): CalendarDay | null {
   const value = text.trim().toLowerCase().replace(/,/g, ' ').replace(/\s+/g, ' ')
-  const clock = centralClock(now)
+  const clock = zonedClock(now, ZONES[zone].timeZone)
   const today: CalendarDay = { year: clock.year, month: clock.month, day: clock.day }
 
   if (value === 'today' || value === 'tonight') return today
@@ -91,14 +128,11 @@ export function parseDay(text: string, now: Date): CalendarDay | null {
 
 /**
  * A time typed as "7pm", "7:30 PM", "7.30pm", "noon" or a 24-hour "19:30".
- * A 12-hour time needs its am or pm: "7:30" alone could be either.
+ * A 12-hour time needs its am or pm: "7:30" alone could be either. A timezone
+ * after it is allowed and ignored here; `parseMatchTime` reads it.
  */
 export function parseClock(text: string): { hour: number; minute: number } | null {
-  const value = text
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, '')
-    .replace(/ct$|cst$|cdt$|central$/, '')
+  const value = splitZone(text).clock
   if (value === 'noon') return { hour: 12, minute: 0 }
   if (value === 'midnight') return { hour: 0, minute: 0 }
 
@@ -123,9 +157,26 @@ export function parseClock(text: string): { hour: number; minute: number } | nul
 
 export type ParsedMatchTime = { ok: true; iso: string; unix: number } | { ok: false; error: string }
 
-/** The instant "date" + "time" (Central) names, or why it can't be read. */
-export function parseMatchTime(dateText: string, timeText: string, now: Date): ParsedMatchTime {
-  const day = parseDay(dateText, now)
+/**
+ * The instant "date" + "time" names, or why it can't be read. The timezone is
+ * the one typed after the time, else the one picked, else Central; "today" and
+ * weekdays are read in it too.
+ */
+export function parseMatchTime(
+  dateText: string,
+  timeText: string,
+  now: Date,
+  picked: ZoneCode | null = null
+): ParsedMatchTime {
+  const typed = splitZone(timeText).zone
+  if (typed && picked && typed !== picked) {
+    return {
+      ok: false,
+      error: `You typed ${ZONES[typed].name} time but picked ${ZONES[picked].name}. Use one or the other.`,
+    }
+  }
+  const zone = typed ?? picked ?? DEFAULT_ZONE
+  const day = parseDay(dateText, now, zone)
   if (!day) {
     return {
       ok: false,
@@ -136,10 +187,17 @@ export function parseMatchTime(dateText: string, timeText: string, now: Date): P
   if (!clock) {
     return {
       ok: false,
-      error: `I couldn't read the time "${timeText}". Try "7pm" or "7:30 PM" (Central).`,
+      error: `I couldn't read the time "${timeText}". Try "7pm" or "7:30 PM" (Central), or add your timezone: "8pm ET".`,
     }
   }
-  const when = centralToUtc(day.year, day.month, day.day, clock.hour, clock.minute)
+  const when = zonedToUtc(
+    ZONES[zone].timeZone,
+    day.year,
+    day.month,
+    day.day,
+    clock.hour,
+    clock.minute
+  )
   if (when.getTime() <= now.getTime()) {
     return { ok: false, error: 'That time has already passed. Pick a time in the future.' }
   }
@@ -154,8 +212,12 @@ const DAY_LABEL = new Intl.DateTimeFormat('en-US', {
 })
 
 /** The next two weeks of days, for the date picker. Values are YYYY-MM-DD. */
-export function upcomingDayChoices(now: Date, days = 14): Array<{ name: string; value: string }> {
-  const clock = centralClock(now)
+export function upcomingDayChoices(
+  now: Date,
+  zone: ZoneCode = DEFAULT_ZONE,
+  days = 14
+): Array<{ name: string; value: string }> {
+  const clock = zonedClock(now, ZONES[zone].timeZone)
   const today = { year: clock.year, month: clock.month, day: clock.day }
   return Array.from({ length: days }, (_, i) => {
     const d = addDays(today, i)
@@ -166,13 +228,15 @@ export function upcomingDayChoices(now: Date, days = 14): Array<{ name: string; 
 }
 
 /** Evening start times every half hour, for the time picker. */
-export function eveningTimeChoices(): Array<{ name: string; value: string }> {
+export function eveningTimeChoices(
+  zone: ZoneCode = DEFAULT_ZONE
+): Array<{ name: string; value: string }> {
   const choices: Array<{ name: string; value: string }> = []
   for (let minutes = 17 * 60; minutes <= 23 * 60; minutes += 30) {
     const hour = Math.floor(minutes / 60)
     const minute = minutes % 60
     const label = `${hour > 12 ? hour - 12 : hour}:${String(minute).padStart(2, '0')} PM`
-    choices.push({ name: `${label} CT`, value: label })
+    choices.push({ name: `${label} ${zone}`, value: label })
   }
   return choices
 }

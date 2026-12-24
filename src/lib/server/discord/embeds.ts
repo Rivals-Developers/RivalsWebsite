@@ -1,6 +1,13 @@
+import { formatRoles, notableRoles } from '$lib/teams/roles'
 import { LEAGUE_TIME_ZONE, SITE_NAME } from '$lib/meta'
 import type { DiscordEmbed, WebhookPayload } from './webhook'
-import { sortRoster, type RosterChange, type RosterEntry, type RosterRole } from './roster-diff'
+import {
+  rolesOf,
+  sortRoster,
+  type RosterChange,
+  type RosterEntry,
+  type RosterRole,
+} from './roster-diff'
 
 /*
  * Pure builders for every automatic Discord post. They take plain data
@@ -518,14 +525,6 @@ export type RosterTeam = {
 
 export type RosterHistoryEntry = { at: string; changes: RosterChange[] }
 
-const ROLE_LABEL: Record<RosterRole, string> = {
-  captain: 'Captain',
-  player: 'Player',
-  substitute: 'Sub',
-  coach: 'Coach',
-  manager: 'Manager',
-}
-
 /** Embed field values are capped at 1024 characters. */
 const FIELD_MAX = 1024
 
@@ -542,13 +541,16 @@ export function rosterChangeLine(change: RosterChange): string {
   const name = `**${escapeMarkdown(change.name)}**`
   switch (change.type) {
     case 'added':
-      return change.role === 'player'
-        ? `• ${name} joined`
-        : `• ${name} joined as ${ROLE_LABEL[change.role]}`
+      return notableRoles(rolesOf(change))
+        ? `• ${name} joined as ${formatRoles(rolesOf(change))}`
+        : `• ${name} joined`
     case 'removed':
       return `• ${name} left`
-    case 'role':
-      return `• ${name}: ${ROLE_LABEL[change.from]} → ${ROLE_LABEL[change.to]}`
+    case 'role': {
+      const from = rolesOf({ role: change.from, extraRoles: change.extraFrom })
+      const to = rolesOf({ role: change.to, extraRoles: change.extraTo })
+      return `• ${name}: ${formatRoles(from)} → ${formatRoles(to)}`
+    }
   }
 }
 
@@ -557,17 +559,22 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /**
  * The roster as full-width sections, one under another: Players (captain
  * first, crowned), Substitutes, Staff (coaches and managers, labeled).
+ * Someone with two roles, such as Sub and Coach, is in both sections.
  */
 function rosterFields(roster: RosterEntry[]): Array<{ name: string; value: string }> {
   const sorted = sortRoster(roster)
-  const of = (...roles: RosterRole[]) => sorted.filter((e) => roles.includes(e.role))
+  const of = (...roles: RosterRole[]) =>
+    sorted.filter((e) => rolesOf(e).some((role) => roles.includes(role)))
   const name = (e: RosterEntry) => escapeMarkdown(e.name)
 
   const players = of('captain', 'player').map((e) =>
     e.role === 'captain' ? `• **${name(e)}** · *Captain*` : `• ${name(e)}`
   )
   const subs = of('substitute').map((e) => `• ${name(e)}`)
-  const staff = of('coach', 'manager').map((e) => `• ${name(e)} · *${ROLE_LABEL[e.role]}*`)
+  const staff = of('coach', 'manager').map((e) => {
+    const roles = rolesOf(e).filter((role) => role === 'coach' || role === 'manager')
+    return `• ${name(e)} · *${formatRoles(roles)}*`
+  })
 
   const sections = [
     { name: 'Players', lines: players },
@@ -580,7 +587,8 @@ function rosterFields(roster: RosterEntry[]): Array<{ name: string; value: strin
 
 /** "5 players · 1 sub · 1 staff", for the line under the title. */
 function rosterSummary(roster: RosterEntry[]): string {
-  const count = (...roles: RosterRole[]) => roster.filter((e) => roles.includes(e.role)).length
+  const count = (...roles: RosterRole[]) =>
+    roster.filter((e) => rolesOf(e).some((role) => roles.includes(role))).length
   const parts = [
     plural(count('captain', 'player'), 'player', 'players'),
     count('substitute') > 0 ? plural(count('substitute'), 'sub', 'subs') : null,

@@ -6,6 +6,16 @@ import { resolveRosterIdentity, resolveRosterIdentityByPuuid } from '$lib/server
 import { createNotification } from '$lib/server/notifications'
 import { invalidateFinalPlacements } from '$lib/server/seasons/finalPlacementsCache'
 import { refreshStandingsForSeason } from '$lib/server/leaderboard/computed'
+import {
+  formatRoles,
+  hasRoleConflict,
+  isRosterRole,
+  membershipRoles,
+  notableRoles,
+  sortRoles,
+  splitRoles,
+  type RosterRole,
+} from '$lib/teams/roles'
 
 function normalizeOptional(value: unknown): string | null {
   if (typeof value !== 'string') return null
@@ -25,15 +35,15 @@ function conflictLabel(row: ExistingMembershipRow): string {
   return name ? `"${name}"` : 'a team'
 }
 
-const MEMBERSHIP_ROLES = ['player', 'captain', 'substitute', 'coach', 'manager'] as const
-type MembershipRole = (typeof MEMBERSHIP_ROLES)[number]
-
-function normalizeMembershipRole(value: unknown): MembershipRole {
-  const raw = normalizeOptional(value)
-  if (!raw) return 'player'
-  const lowered = raw.toLowerCase()
-  if ((MEMBERSHIP_ROLES as readonly string[]).includes(lowered)) return lowered as MembershipRole
-  throw error(400, 'Invalid membership role')
+/** `roles` lists everything the person does; a lone `role` still works. */
+function parseRoles(body: { roles?: unknown; role?: unknown }): RosterRole[] {
+  const values = Array.isArray(body.roles) ? body.roles : [normalizeOptional(body.role) ?? 'player']
+  const roles = values.map((value) => normalizeOptional(value)?.toLowerCase())
+  if (roles.length === 0 || !roles.every(isRosterRole)) throw error(400, 'Invalid membership role')
+  if (hasRoleConflict(roles)) {
+    throw error(400, 'Pick only one of Captain, Player and Sub')
+  }
+  return sortRoles(roles)
 }
 
 export const POST: RequestHandler = async ({ locals, request }) => {
@@ -43,7 +53,8 @@ export const POST: RequestHandler = async ({ locals, request }) => {
   const teamId = normalizeOptional(body.teamId)
   const profileId = normalizeOptional(body.profileId)
   const playerName = normalizeOptional(body.playerName)
-  const role = normalizeMembershipRole(body.role)
+  const roles = parseRoles(body)
+  const { role, extraRoles } = splitRoles(roles)
   // A player moving teams mid-event: close their current stint instead of
   // refusing, so the event keeps a record of both teams.
   const transfer = body.transfer === true
@@ -180,6 +191,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
       player_name: playerName,
       puuid: resolvedPuuid,
       role,
+      ...(extraRoles.length > 0 ? { metadata: { extra_roles: extraRoles } } : {}),
       joined_at: now,
       is_active: true,
     })
@@ -197,7 +209,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
       teamId,
       profileId: resolvedProfileId,
       playerName,
-      role,
+      roles,
       ...(closedIds.length > 0
         ? {
             fromTeamIds: Array.from(new Set(conflicts.map((row) => row.team_id))),
@@ -214,7 +226,9 @@ export const POST: RequestHandler = async ({ locals, request }) => {
       recipientProfileId: resolvedProfileId,
       type: 'team_roster_added',
       title: `You were added to ${team.name || 'a team'}`,
-      body: role === 'player' ? null : `Roster role: ${role}`,
+      body: notableRoles(roles)
+        ? `Roster ${roles.length > 1 ? 'roles' : 'role'}: ${formatRoles(roles)}`
+        : null,
       link: `/teams/${teamId}`,
       actorProfileId: adminProfile.id,
       entityType: 'team',
@@ -333,7 +347,7 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
 
   let query = supabaseAdmin
     .from('team_memberships')
-    .select('id, role, profile_id, player_name')
+    .select('id, role, metadata, profile_id, player_name')
     .eq('team_id', teamId)
     .eq('is_active', true)
     .is('left_at', null)
@@ -373,7 +387,7 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
       teamId,
       profileId,
       playerName: membership.player_name ?? null,
-      role: membership.role,
+      roles: membershipRoles(membership),
     },
   })
 

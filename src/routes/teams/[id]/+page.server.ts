@@ -1,3 +1,4 @@
+import { membershipRoles } from '$lib/teams/roles'
 import { error } from '@sveltejs/kit'
 import { cardVersion, joinDescription, type PageMeta } from '$lib/meta'
 import { loadSearchIndex } from '$lib/server/search'
@@ -257,6 +258,7 @@ async function loadTeam({ params, locals }: LoadInput) {
       profile_id: m.profile_id,
       player_name: m.player_name ?? null,
       role: m.role ?? 'player',
+      roles: membershipRoles(m),
       display_name: p?.display_name ?? null,
     }
   }

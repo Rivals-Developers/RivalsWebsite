@@ -202,8 +202,9 @@
 
 .player-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.4375rem;
+  gap: 0.125rem 0.4375rem;
   min-width: 0;
 }
 

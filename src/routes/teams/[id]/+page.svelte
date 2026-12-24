@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { notableRoles } from '$lib/teams/roles'
   import type { PageProps } from './$types'
   import PageContainer from '$lib/components/PageContainer.svelte'
   import AdminEditLink from '$lib/components/AdminEditLink.svelte'
@@ -290,8 +291,8 @@
                         {:else}
                           <span class="player-name">{playerName(player)}</span>
                         {/if}
-                        {#if player.role && player.role !== 'player'}
-                          <span class="player-role">{player.role}</span>
+                        {#if notableRoles(player.roles)}
+                          <span class="player-role">{notableRoles(player.roles)}</span>
                         {/if}
                       </span>
                       <span class="num" title="ACS"

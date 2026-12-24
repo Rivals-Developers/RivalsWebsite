@@ -1,3 +1,4 @@
+import { membershipRoles } from '$lib/teams/roles'
 import { error } from '@sveltejs/kit'
 import { supabaseAdmin } from '$lib/supabase/admin'
 import { fetchAllRowsResult } from '$lib/server/supabase/fetch-all'
@@ -62,6 +63,7 @@ type MembershipRow = {
   profile_id: string | null
   player_name: string | null
   role: string
+  metadata: unknown
   profiles: { display_name: string | null } | { display_name: string | null }[] | null
 }
 
@@ -93,6 +95,7 @@ export async function listAdminTeams(seasonId?: string | null) {
         profile_id,
         player_name,
         role,
+        metadata,
         profiles!team_memberships_profile_id_fkey (display_name)
       )
     `
@@ -113,6 +116,7 @@ export async function listAdminTeams(seasonId?: string | null) {
       profile_id: row.profile_id,
       player_name: row.player_name ?? null,
       role: row.role,
+      roles: membershipRoles(row),
       display_name: [row.profiles].flat()[0]?.display_name ?? null,
     }))
     const captain = roster.find((player) => player.role === 'captain')

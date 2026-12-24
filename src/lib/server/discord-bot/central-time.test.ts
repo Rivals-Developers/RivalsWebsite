@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest'
+import { CREATE_MATCH, SET_TIME } from './commands'
 import {
   eveningTimeChoices,
   parseClock,
   parseDay,
   parseMatchTime,
+  parseZone,
   upcomingDayChoices,
+  type ZoneCode,
 } from './central-time'
 
 // Tuesday 24 November 2026, noon in Chicago (CST, UTC-6).
 const NOW = new Date('2026-11-24T18:00:00Z')
 
-function iso(date: string, time: string) {
-  const parsed = parseMatchTime(date, time, NOW)
+function iso(date: string, time: string, zone: ZoneCode | null = null, now = NOW) {
+  const parsed = parseMatchTime(date, time, now, zone)
   return parsed.ok ? parsed.iso : parsed.error
 }
 
@@ -44,6 +47,53 @@ describe('parseMatchTime', () => {
     expect(iso('fri', '7:30')).toContain("couldn't read the time")
     expect(iso('fri', '13pm')).toContain("couldn't read the time")
     expect(iso('today', '9am')).toContain('already passed')
+  })
+})
+
+describe('timezones', () => {
+  it('reads the time in the timezone picked, Central without one', () => {
+    expect(iso('fri', '8pm', 'ET')).toBe('2026-11-28T01:00:00.000Z')
+    expect(iso('fri', '7pm', 'CT')).toBe('2026-11-28T01:00:00.000Z')
+    expect(iso('fri', '6pm', 'MT')).toBe('2026-11-28T01:00:00.000Z')
+    expect(iso('fri', '5pm', 'PT')).toBe('2026-11-28T01:00:00.000Z')
+    expect(iso('fri', '7pm')).toBe('2026-11-28T01:00:00.000Z')
+  })
+
+  it('reads one typed after the time', () => {
+    for (const time of ['8pm ET', '8:00 PM est', '8pm EDT', '8p eastern', '20:00 ET']) {
+      expect(iso('fri', time)).toBe('2026-11-28T01:00:00.000Z')
+    }
+    expect(iso('fri', '5pm PST')).toBe('2026-11-28T01:00:00.000Z')
+    expect(iso('fri', '6pm mountain')).toBe('2026-11-28T01:00:00.000Z')
+    expect(iso('fri', '8pm ET', 'ET')).toBe('2026-11-28T01:00:00.000Z')
+  })
+
+  it('refuses a typed timezone that disagrees with the one picked', () => {
+    expect(iso('fri', '8pm ET', 'PT')).toContain('typed Eastern time but picked Pacific')
+  })
+
+  it('follows daylight saving', () => {
+    expect(iso('7/4', '8pm', 'ET')).toBe('2027-07-05T00:00:00.000Z')
+    expect(iso('7/4', '8pm EST')).toBe('2027-07-05T00:00:00.000Z')
+  })
+
+  it('counts "today" from the day it is in that timezone', () => {
+    // 11:30 PM Tuesday in Chicago, already Wednesday in New York.
+    const late = new Date('2026-11-25T05:30:00Z')
+    expect(iso('today', '8pm', 'ET', late)).toBe('2026-11-26T01:00:00.000Z')
+    expect(upcomingDayChoices(late, 'ET')[0]!.value).toBe('2026-11-25')
+    expect(upcomingDayChoices(late)[0]!.value).toBe('2026-11-24')
+  })
+
+  it('knows every timezone the commands offer', () => {
+    for (const command of [SET_TIME, CREATE_MATCH]) {
+      const option = command.options.find((o) => o.name === 'timezone')
+      const values = option && 'choices' in option ? option.choices.map((c) => String(c.value)) : []
+      expect(values).toHaveLength(4)
+      for (const value of values) expect(parseZone(value)).toBe(value)
+    }
+    expect(parseZone('')).toBeNull()
+    expect(parseZone('toString')).toBeNull()
   })
 })
 

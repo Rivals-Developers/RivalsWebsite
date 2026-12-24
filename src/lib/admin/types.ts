@@ -1,3 +1,4 @@
+import type { RosterRole } from '$lib/teams/roles'
 import type { MatchStreamRow } from '$lib/server/db-rows'
 import type { SeasonExternalLink, SeasonKind, SeasonSectionKey } from '$lib/seasons/profile'
 import type { SeasonSchedule } from '$lib/seasons/schedule'
@@ -142,6 +143,7 @@ export type TeamQueueEntry = {
     profile_id: string
     player_name?: string | null
     role: string
+    roles: RosterRole[]
     display_name: string | null
   }>
   profiles?: { id?: string; display_name?: string | null }[] | null

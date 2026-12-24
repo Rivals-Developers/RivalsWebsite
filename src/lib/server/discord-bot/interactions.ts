@@ -21,10 +21,12 @@ import {
   parseClock,
   parseDay,
   parseMatchTime,
+  parseZone,
   upcomingDayChoices,
 } from './central-time'
 import {
   loadSettableMatch,
+  matchAccessProblem,
   matchForThread,
   postponeProblem,
   setMatchTime,
@@ -198,8 +200,11 @@ function autocompleteSetTime(interaction: Interaction): InteractionResponse {
   const typed = typeof focused?.value === 'string' ? focused.value.trim() : ''
   const lower = typed.toLowerCase()
   const now = new Date()
-  const list = focused?.name === 'time' ? eveningTimeChoices() : upcomingDayChoices(now)
-  const readable = typed && (focused?.name === 'time' ? parseClock(typed) : parseDay(typed, now))
+  // Discord sends the options filled in so far, so a timezone picked first labels the list.
+  const zone = parseZone(optionValue(interaction, 'timezone')) ?? undefined
+  const list = focused?.name === 'time' ? eveningTimeChoices(zone) : upcomingDayChoices(now, zone)
+  const readable =
+    typed && (focused?.name === 'time' ? parseClock(typed) : parseDay(typed, now, zone))
   const choices = [
     ...(readable ? [{ name: typed.slice(0, 100), value: typed.slice(0, 100) }] : []),
     ...list.filter((c) => !lower || c.name.toLowerCase().includes(lower)),
@@ -207,12 +212,19 @@ function autocompleteSetTime(interaction: Interaction): InteractionResponse {
   return { type: Response.AutocompleteResult, data: { choices } }
 }
 
+/** The active-season teams the person who ran this is on; not looked up for staff, who don't need one. */
+async function callerTeamIds(interaction: Interaction): Promise<string[]> {
+  if (canSetMatchTime(interaction.member)) return []
+  const profileId = await profileForDiscordUser(interaction.member?.user?.id)
+  return (await loadRosteredTeams(profileId)).map((t) => t.id)
+}
+
 /**
- * Checks that are quick (where, what was typed) answer at once and privately.
+ * Checks that are quick (where, who, what was typed) answer at once and privately.
  * Staff set the time straight away: the save runs after a deferred reply,
  * since it also updates the Discord event and the schedule post, then fills
- * the reply in. Anyone else proposes it: the bot posts the time with Approve
- * and Reject buttons for staff (see `answerTimeProposal`).
+ * the reply in. A time from a player on either team is saved the same way, and
+ * the reply carries Approve and Reject buttons for staff (see `answerReview`).
  */
 async function runSetTime(
   interaction: Interaction,
@@ -226,14 +238,19 @@ async function runSetTime(
   if (!matchId) {
     return reply('This thread has no match yet. Create it with `/create-match` first.', true)
   }
-  const match = await loadSettableMatch(matchId)
-  const problem = setTimeProblem(match)
+  const isStaff = canSetMatchTime(interaction.member)
+  const [match, ownTeamIds] = await Promise.all([
+    loadSettableMatch(matchId),
+    callerTeamIds(interaction),
+  ])
+  const problem = setTimeProblem(match) ?? matchAccessProblem(match!, isStaff, ownTeamIds)
   if (problem) return reply(problem, true)
 
   const parsed = parseMatchTime(
     optionValue(interaction, 'date'),
     optionValue(interaction, 'time'),
-    new Date()
+    new Date(),
+    parseZone(optionValue(interaction, 'timezone'))
   )
   if (!parsed.ok) return reply(parsed.error, true)
 
@@ -242,7 +259,6 @@ async function runSetTime(
 
   // Staff set it outright. A player's time takes effect too, so a last-minute
   // match isn't held up, and staff get buttons to keep it or undo it.
-  const isStaff = canSetMatchTime(interaction.member)
   const userId = interaction.member?.user?.id ?? null
   const previous = match!.scheduled_at
   const previousUnix = previous ? Math.floor(new Date(previous).getTime() / 1000) : null
@@ -370,13 +386,20 @@ async function runCreateMatch(
 
   const bestOfRaw = interaction.data?.options?.find((o) => o.name === 'best-of')?.value
   const bestOf: 3 | 5 = bestOfRaw === 5 ? 5 : 3
+  const outOfGroup =
+    interaction.data?.options?.find((o) => o.name === 'out-of-group')?.value === true
 
   const date = optionValue(interaction, 'date')
   const time = optionValue(interaction, 'time')
   let scheduled: { iso: string; unix: number } | null = null
   if (date || time) {
     if (!date || !time) return reply('Give both `date` and `time`, or neither.', true)
-    const parsed = parseMatchTime(date, time, new Date())
+    const parsed = parseMatchTime(
+      date,
+      time,
+      new Date(),
+      parseZone(optionValue(interaction, 'timezone'))
+    )
     if (!parsed.ok) return reply(parsed.error, true)
     scheduled = { iso: parsed.iso, unix: parsed.unix }
   }
@@ -401,6 +424,7 @@ async function runCreateMatch(
         teamA: picked.teamA,
         teamB: picked.teamB,
         bestOf,
+        outOfGroup,
         scheduledAt: scheduled?.iso ?? null,
         creatorDiscordId: userId,
         creatorProfileId: profileId,
@@ -410,6 +434,7 @@ async function runCreateMatch(
       body = matchCreatedMessage({
         pairing: `${picked.teamA.name} vs ${picked.teamB.name}`,
         bestOf,
+        outOfGroup,
         matchId,
         matchUrl: matchUrl(origin, matchId),
         vetoUrl: vetoUrl(origin, matchId),
@@ -440,8 +465,13 @@ async function runStream(
   if (!matchId) {
     return reply('This thread has no match yet. Create it with `/create-match` first.', true)
   }
-  const match = await loadSettableMatch(matchId)
-  const matchProblem = setTimeProblem(match)
+  const [match, ownTeamIds] = await Promise.all([
+    loadSettableMatch(matchId),
+    callerTeamIds(interaction),
+  ])
+  const matchProblem =
+    setTimeProblem(match) ??
+    matchAccessProblem(match!, canSetMatchTime(interaction.member), ownTeamIds)
   if (matchProblem) return reply(matchProblem, true)
   const link = parseStreamLink(optionValue(interaction, 'link'))
   if (!link) {
@@ -538,13 +568,20 @@ async function runPostpone(
   if (problem) return reply(problem, true)
   const matchId = await matchForThread(interaction.channel!.id)
   if (!matchId) return reply('This thread has no match to postpone.', true)
-  const match = await loadSettableMatch(matchId)
-  const refusal = postponeProblem(match)
+  const isStaff = canSetMatchTime(interaction.member)
+  const [match, ownTeamIds] = await Promise.all([
+    loadSettableMatch(matchId),
+    callerTeamIds(interaction),
+  ])
+  // Who before what: an outsider isn't told to set a time they can't set.
+  const refusal =
+    setTimeProblem(match) ??
+    matchAccessProblem(match!, isStaff, ownTeamIds) ??
+    postponeProblem(match)
   if (refusal) return reply(refusal, true)
 
   const { application_id: appId, token } = interaction
   if (!appId || !token) return reply('Discord sent an incomplete request. Try again.', true)
-  const isStaff = canSetMatchTime(interaction.member)
   const userId = interaction.member?.user?.id ?? null
   const previous = match!.scheduled_at!
   const reason = optionValue(interaction, 'reason').slice(0, 200)
@@ -709,6 +746,10 @@ async function answerReview(
   return { type: Response.DeferredUpdate }
 }
 
+/**
+ * `/link-match`: staff link any thread to any match. A player links only to a
+ * match their team is in, and can't take a thread off another pair's open match.
+ */
 async function runLinkMatch(
   interaction: Interaction,
   requestOrigin: string
@@ -722,26 +763,34 @@ async function runLinkMatch(
     return reply('Pick a match from the list as you type.', true)
   }
 
-  const { data: match } = await supabaseAdmin
-    .from('matches')
-    .select(
-      `id, approval_status,
-       team_a:teams!matches_team_a_id_fkey (name),
-       team_b:teams!matches_team_b_id_fkey (name)`
-    )
-    .eq('id', matchId)
-    .maybeSingle()
+  const threadId = interaction.channel!.id
+  const isStaff = canSetMatchTime(interaction.member)
+  const [match, ownTeamIds, linkedId] = await Promise.all([
+    loadSettableMatch(matchId),
+    callerTeamIds(interaction),
+    isStaff ? null : matchForThread(threadId),
+  ])
   if (!match || match.approval_status !== 'approved') {
     return reply('That match isn’t on the site.', true)
   }
+  const refusal = matchAccessProblem(match, isStaff, ownTeamIds)
+  if (refusal) return reply(refusal, true)
+  if (linkedId && linkedId !== matchId) {
+    const linked = await loadSettableMatch(linkedId)
+    const open = linked?.status === 'scheduled' || linked?.status === 'live'
+    if (linked && open && matchAccessProblem(linked, isStaff, ownTeamIds)) {
+      return reply(
+        `This thread is already for **${linked.pairing}**. Only its players or staff can point it elsewhere.`,
+        true
+      )
+    }
+  }
 
-  await linkThreadToMatch(interaction.channel!.id, matchId)
+  await linkThreadToMatch(threadId, matchId)
 
-  const name = (rel: unknown) =>
-    (Array.isArray(rel) ? rel[0]?.name : (rel as { name?: string } | null)?.name) ?? 'TBD'
   const url = matchUrl(siteOrigin(requestOrigin), matchId)
   return reply(
-    `🔗 Linked this thread to **${name(match.team_a)} vs ${name(match.team_b)}**: ${url}\n` +
+    `🔗 Linked this thread to **${match.pairing}**: ${url}\n` +
       'Schedule updates for the match will post here, and a veto log pasted here is copied to the match.'
   )
 }

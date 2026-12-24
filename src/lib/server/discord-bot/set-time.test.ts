@@ -13,6 +13,7 @@ const match: SettableMatch = {
   approval_status: 'approved',
   scheduled_at: null,
   pairing: 'DOM vs NABI',
+  teamIds: ['dom', 'nabi'],
 }
 
 describe('setTimeProblem', () => {

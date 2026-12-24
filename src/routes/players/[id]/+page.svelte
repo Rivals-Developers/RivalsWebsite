@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { notableRoles } from '$lib/teams/roles'
   import type { PageProps } from './$types'
   import { formatLeftDay } from '$lib/players/roster-dates'
   import PageContainer from '$lib/components/PageContainer.svelte'
@@ -545,8 +546,8 @@
                 {#if activeTeam.tag}
                   <span class="identity-dim">[{String(activeTeam.tag).toUpperCase()}]</span>
                 {/if}
-                {#if activeTeam.role && activeTeam.role !== 'player'}
-                  <span class="identity-role">{activeTeam.role}</span>
+                {#if notableRoles(activeTeam.roles)}
+                  <span class="identity-role">{notableRoles(activeTeam.roles)}</span>
                 {/if}
               </a>
             {:else}
@@ -860,8 +861,8 @@
                   {/if}
                 </span>
 
-                {#if entry.role && entry.role !== 'player'}
-                  <span class="team-row-role">{entry.role}</span>
+                {#if notableRoles(entry.roles)}
+                  <span class="team-row-role">{notableRoles(entry.roles)}</span>
                 {/if}
 
                 {#if entry.placement || entry.is_mvp}

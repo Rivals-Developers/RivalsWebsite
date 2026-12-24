@@ -263,6 +263,33 @@ describe('admin team roster API: POST adds a player', () => {
     )
   })
 
+  it('stores a sub who also coaches as one spot with both roles', async () => {
+    const body = { teamId: 't-1', profileId: 'player-2', roles: ['coach', 'substitute'] }
+    await POST(event(body, ADMIN_USER))
+
+    const inserts = writesTo('team_memberships')
+    expect(inserts).toHaveLength(1)
+    expect(inserts[0].values).toMatchObject({
+      role: 'substitute',
+      metadata: { extra_roles: ['coach'] },
+    })
+    expect(h.createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ body: 'Roster roles: Sub / Coach' })
+    )
+  })
+
+  it.each([[['player', 'substitute']], [['coach', 'wizard']], [[]]])(
+    'refuses roles %j and writes nothing',
+    async (roles) => {
+      const status = await statusOf(() =>
+        POST(event({ teamId: 't-1', profileId: 'player-2', roles }, ADMIN_USER))
+      )
+
+      expect(status).toBe(400)
+      expect(h.state.writes).toEqual([])
+    }
+  )
+
   it('does not notify anyone when backfilling a past season', async () => {
     h.state.reads.teams = h.ok({ ...ACTIVE_TEAM, seasons: { is_active: false } })
 

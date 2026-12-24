@@ -9,13 +9,6 @@ export const bestOfOptions: AdminSelectOption[] = [
   { value: '5', label: 'BO5' },
 ]
 
-export const membershipRoleOptions: AdminSelectOption[] = [
-  { value: 'player', label: 'Player' },
-  { value: 'captain', label: 'Captain' },
-  { value: 'substitute', label: 'Sub' },
-  { value: 'coach', label: 'Coach' },
-]
-
 export const teamStatusOptions: AdminSelectOption[] = [
   { value: 'active', label: 'Active' },
   { value: 'inactive', label: 'Inactive' },

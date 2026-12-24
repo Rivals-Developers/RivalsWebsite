@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { RosterRole } from '$lib/teams/roles'
   import { SignupsAdmin, type AdminMessages } from '$lib/admin/signups.svelte'
   import { byLabel } from '$lib/admin/options'
   import { ModerationAdmin } from '$lib/admin/moderation.svelte'
@@ -490,14 +491,14 @@
   let isCreatingTeam = $state(false)
 
   /** `profileId` is set when the admin picks a suggested player, and wins over the typed name. */
-  type AddPlayerState = { playerName: string; role: string; profileId: string | null }
+  type AddPlayerState = { playerName: string; roles: RosterRole[]; profileId: string | null }
 
   let addPlayerForm = $state<Record<string, AddPlayerState>>({})
   let teamEditForm = $state<Record<string, TeamEditState>>({})
   let teamLogoFileById = $state<Record<string, File | null>>({})
 
   function updateAddPlayerForm(teamId: string, patch: Partial<AddPlayerState>) {
-    const current = addPlayerForm[teamId] ?? { playerName: '', role: 'player', profileId: null }
+    const current = addPlayerForm[teamId] ?? { playerName: '', roles: ['player'], profileId: null }
     addPlayerForm = {
       ...addPlayerForm,
       [teamId]: {
@@ -512,7 +513,7 @@
     const ids = new Set((approvedTeams ?? []).map((t) => t.id))
     const next: Record<string, AddPlayerState> = {}
     for (const id of ids) {
-      next[id] = addPlayerForm[id] ?? { playerName: '', role: 'player', profileId: null }
+      next[id] = addPlayerForm[id] ?? { playerName: '', roles: ['player'], profileId: null }
     }
     // Preserve object identity when no changes.
     const prevKeys = Object.keys(addPlayerForm)
@@ -523,7 +524,7 @@
         (k) =>
           !addPlayerForm[k] ||
           addPlayerForm[k].playerName !== next[k].playerName ||
-          addPlayerForm[k].role !== next[k].role
+          addPlayerForm[k].roles !== next[k].roles
       )
     if (changed) addPlayerForm = next
   })
@@ -1479,7 +1480,7 @@
   }
 
   async function addPlayerToTeam(teamId: string) {
-    const state = addPlayerForm[teamId] ?? { playerName: '', role: 'player', profileId: null }
+    const state = addPlayerForm[teamId] ?? { playerName: '', roles: ['player'], profileId: null }
     if (!state.playerName.trim()) {
       errorMessage = 'Enter a player name to add'
       return
@@ -1495,7 +1496,7 @@
           teamId,
           playerName: state.playerName.trim(),
           profileId: state.profileId,
-          role: state.role,
+          roles: state.roles,
           transfer,
         },
         fallbackMessage: 'Failed to add player',
@@ -1522,7 +1523,7 @@
       }
 
       successMessage = result.transferred ? 'Player moved to team.' : 'Player added to team.'
-      updateAddPlayerForm(teamId, { playerName: '', role: 'player', profileId: null })
+      updateAddPlayerForm(teamId, { playerName: '', roles: ['player'], profileId: null })
       await refreshData()
     } catch (err) {
       errorMessage = err instanceof Error ? err.message : 'Failed to add player'

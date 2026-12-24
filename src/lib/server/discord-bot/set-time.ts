@@ -30,6 +30,7 @@ export type SettableMatch = {
   approval_status: string | null
   scheduled_at: string | null
   pairing: string
+  teamIds: string[]
 }
 
 type TeamRel = { name: string } | Array<{ name: string }> | null
@@ -42,7 +43,7 @@ export async function loadSettableMatch(matchId: string): Promise<SettableMatch 
   const { data } = await supabaseAdmin
     .from('matches')
     .select(
-      `id, status, approval_status, scheduled_at,
+      `id, status, approval_status, scheduled_at, team_a_id, team_b_id,
        team_a:teams!matches_team_a_id_fkey (name),
        team_b:teams!matches_team_b_id_fkey (name)`
     )
@@ -54,6 +55,8 @@ export async function loadSettableMatch(matchId: string): Promise<SettableMatch 
     status: string | null
     approval_status: string | null
     scheduled_at: string | null
+    team_a_id: string | null
+    team_b_id: string | null
     team_a: TeamRel
     team_b: TeamRel
   }
@@ -63,7 +66,24 @@ export async function loadSettableMatch(matchId: string): Promise<SettableMatch 
     approval_status: row.approval_status,
     scheduled_at: row.scheduled_at,
     pairing: `${teamName(row.team_a)} vs ${teamName(row.team_b)}`,
+    teamIds: [row.team_a_id, row.team_b_id].filter((id): id is string => Boolean(id)),
   }
+}
+
+/**
+ * Why this person can't change this match from Discord, or null if they can:
+ * staff change any match, players only one their own team plays in.
+ */
+export function matchAccessProblem(
+  match: Pick<SettableMatch, 'pairing' | 'teamIds'>,
+  isStaff: boolean,
+  ownTeamIds: string[]
+): string | null {
+  if (isStaff || ownTeamIds.some((id) => match.teamIds.includes(id))) return null
+  return (
+    `Only players rostered on one of the two teams in **${match.pairing}** (or staff) can do that. ` +
+    'If you are, sign in to the site with Discord so the bot knows which team you’re on.'
+  )
 }
 
 /** Why this match's time can't be set from Discord, or null if it can. */
@@ -76,7 +96,7 @@ export function setTimeProblem(match: SettableMatch | null): string | null {
 
 /**
  * Why this match can't be postponed (its time taken off, match kept), or null
- * if it can. Anyone who can post in the thread may postpone; a player's
+ * if it can. Who may postpone is `matchAccessProblem`; a player's
  * postponement is flagged for staff review like a player's `/set-time`.
  */
 export function postponeProblem(match: SettableMatch | null): string | null {

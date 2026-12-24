@@ -7,6 +7,20 @@
 /** Discord's application command option type for a string. */
 const STRING_OPTION = 3
 
+/** Which timezone `time` is in. The values are `ZoneCode`s (./central-time.ts). */
+const TIMEZONE_OPTION = {
+  type: STRING_OPTION,
+  name: 'timezone',
+  description: 'The timezone of the time you typed (default Central)',
+  required: false,
+  choices: [
+    { name: 'Eastern (ET)', value: 'ET' },
+    { name: 'Central (CT)', value: 'CT' },
+    { name: 'Mountain (MT)', value: 'MT' },
+    { name: 'Pacific (PT)', value: 'PT' },
+  ],
+} as const
+
 export const LINK_MATCH = {
   name: 'link-match',
   description: 'Link this scheduling thread to its match on the site',
@@ -26,7 +40,8 @@ export const LINK_MATCH = {
 
 export const SET_TIME = {
   name: 'set-time',
-  description: 'Set this match’s start time (Central time); staff review times set by players',
+  description:
+    'Set this match’s start time (Central by default); staff review times set by players',
   type: 1,
   contexts: [0],
   options: [
@@ -40,15 +55,18 @@ export const SET_TIME = {
     {
       type: STRING_OPTION,
       name: 'time',
-      description: 'Central time, e.g. 7pm or 7:30 PM',
+      description: 'e.g. 7pm or 7:30 PM; Central unless you pick a timezone',
       required: true,
       autocomplete: true,
     },
+    TIMEZONE_OPTION,
   ],
 } as const
 
 /** Discord's application command option type for an integer. */
 const INTEGER_OPTION = 4
+/** ...and for true or false. */
+const BOOLEAN_OPTION = 5
 
 export const CREATE_MATCH = {
   name: 'create-match',
@@ -83,16 +101,23 @@ export const CREATE_MATCH = {
     {
       type: STRING_OPTION,
       name: 'time',
-      description: 'Central time, if agreed: 7pm or 7:30 PM',
+      description: 'If agreed: 7pm or 7:30 PM; Central unless you pick a timezone',
       required: false,
       autocomplete: true,
     },
+    TIMEZONE_OPTION,
     {
       type: STRING_OPTION,
       name: 'team',
       description: 'Your team, if you’re on more than one (staff: the other side)',
       required: false,
       autocomplete: true,
+    },
+    {
+      type: BOOLEAN_OPTION,
+      name: 'out-of-group',
+      description: 'True if this is an out-of-group match (default: a group match)',
+      required: false,
     },
   ],
 } as const

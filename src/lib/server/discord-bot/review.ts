@@ -171,6 +171,7 @@ export function pickMatchTeams(input: {
 export function matchCreatedMessage(input: {
   pairing: string
   bestOf: number
+  outOfGroup: boolean
   matchId: string
   matchUrl: string
   vetoUrl: string
@@ -180,7 +181,7 @@ export function matchCreatedMessage(input: {
 }): BotMessage {
   const who = input.creatorId ? ` by <@${input.creatorId}>` : ''
   const lines = [
-    `🆕 **${input.pairing}** (Bo${input.bestOf}) created${who}: ${input.matchUrl}`,
+    `🆕 **${input.pairing}** (Bo${input.bestOf}${input.outOfGroup ? ', out of group' : ''}) created${who}: ${input.matchUrl}`,
     `🗺️ Map veto: ${input.vetoUrl}`,
     input.unix
       ? `🕒 Starts <t:${input.unix}:F> (<t:${input.unix}:R>).`

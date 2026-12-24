@@ -9,7 +9,7 @@ function row(
   return {
     team: { id: teamId, name: teamId, tag: null, logo_url: null },
     season: { id: seasonId, name: seasonId, code: seasonId },
-    role: null,
+    roles: ['player'],
     joined_at: null,
     left_at: null,
     season_started_on: '',

@@ -3,9 +3,10 @@
   import TeamDiscordRoster from './TeamDiscordRoster.svelte'
   import { resolve } from '$app/paths'
 
-  import { membershipRoleOptions, teamStatusOptions } from '$lib/admin/options'
+  import { teamStatusOptions } from '$lib/admin/options'
   import { normalizeSearchValue, profileLabel } from '$lib/admin/ui'
   import { IDENTITY_USER_PREFIX, type AdminUser } from '$lib/admin/types'
+  import { notableRoles, ROLE_LABEL, toggleRole, type RosterRole } from '$lib/teams/roles'
 
   interface TeamRecord {
     id: string
@@ -21,12 +22,13 @@
       player_name?: string | null
       display_name?: string | null
       role: string
+      roles: RosterRole[]
     }>
   }
 
   interface AddState {
     playerName: string
-    role: string
+    roles: RosterRole[]
     profileId: string | null
   }
 
@@ -98,6 +100,8 @@
     onRemoveTeam,
     onDisbandTeam,
   }: Props = $props()
+
+  const ADDABLE_ROLES: RosterRole[] = ['player', 'captain', 'substitute', 'coach']
 
   let createTeamLogoInput: HTMLInputElement | null = null
 
@@ -269,7 +273,7 @@
       {#each displayedApprovedTeams as team (team.id)}
         {@const addState = addPlayerForm[team.id] ?? {
           playerName: '',
-          role: 'player',
+          roles: ['player'] as RosterRole[],
           profileId: null,
         }}
         {@const suggestions =
@@ -394,12 +398,14 @@
                         >{player.display_name ?? player.player_name ?? 'User'}</span
                       >
                       <span class="opacity-75"> - {profileLabel(player)}</span>
-                      {#if player.role === 'captain'}
+                      {#if notableRoles(player.roles)}
                         <span
-                          class="ml-2 rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase"
-                          style="background: rgba(250,204,21,0.2); color: var(--gold-text);"
+                          class="ml-2 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap uppercase"
+                          style={player.role === 'captain'
+                            ? 'background: rgba(250,204,21,0.2); color: var(--gold-text);'
+                            : 'background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.75);'}
                         >
-                          Captain
+                          {notableRoles(player.roles)}
                         </span>
                       {/if}
                     </div>
@@ -507,12 +513,23 @@
                 </p>
               </div>
               <div>
-                <CustomSelect
-                  options={membershipRoleOptions}
-                  value={addState.role}
-                  placeholder="Role"
-                  onSelect={(value) => onAddPlayerChange(team.id, { role: value })}
-                />
+                <div class="flex flex-wrap gap-1.5" role="group" aria-label="Roles">
+                  {#each ADDABLE_ROLES as role (role)}
+                    {@const selected = addState.roles.includes(role)}
+                    <button
+                      type="button"
+                      class="admin-btn admin-btn-sm {selected ? 'admin-btn-info' : ''}"
+                      aria-pressed={selected}
+                      onclick={() =>
+                        onAddPlayerChange(team.id, { roles: toggleRole(addState.roles, role) })}
+                    >
+                      {ROLE_LABEL[role]}
+                    </button>
+                  {/each}
+                </div>
+                <p class="mt-1 text-[10px]" style="color: rgba(255,255,255,0.45);">
+                  Coach can be added to any other role.
+                </p>
               </div>
             </div>
 
@@ -530,11 +547,11 @@
           <TeamDiscordRoster
             teamId={team.id}
             rosterKey={(team.roster ?? [])
-              .map((p) => `${p.membership_id ?? p.profile_id}:${p.role}`)
+              .map((p) => `${p.membership_id ?? p.profile_id}:${p.roles.join('+')}`)
               .join(',')}
           />
 
-          <div class="mt-3 flex justify-end gap-2">
+          <div class="mt-3 flex flex-wrap justify-end gap-2">
             {#if team.status !== 'disbanded'}
               <button
                 type="button"

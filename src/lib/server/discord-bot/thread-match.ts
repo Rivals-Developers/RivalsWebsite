@@ -91,6 +91,8 @@ export async function createThreadMatch(input: {
   teamA: CreatorTeam
   teamB: CreatorTeam
   bestOf: 3 | 5
+  /** Left out of the group standings, and players may cancel it (see ./cancel.ts). */
+  outOfGroup: boolean
   scheduledAt: string | null
   creatorDiscordId: string | null
   creatorProfileId: string | null
@@ -116,6 +118,7 @@ export async function createThreadMatch(input: {
       approved_by_profile_id: input.needsReview ? null : input.creatorProfileId,
       approved_at: now,
       discord_review: review,
+      ...(input.outOfGroup ? { metadata: { out_of_group: true } } : {}),
     })
     .select('id')
     .single()

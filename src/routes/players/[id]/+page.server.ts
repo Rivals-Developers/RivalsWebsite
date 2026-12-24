@@ -1,3 +1,4 @@
+import { membershipRoles } from '$lib/teams/roles'
 import { error, redirect } from '@sveltejs/kit'
 import { cardVersion, joinDescription, statText, type PageMeta } from '$lib/meta'
 import { supabaseAdmin } from '$lib/supabase/admin'
@@ -140,6 +141,7 @@ export const load = async ({
         `
       team_id,
       role,
+      metadata,
       season_id,
       teams (id, name, tag, logo_path, approval_status)
     `
@@ -179,6 +181,7 @@ export const load = async ({
 
   type ActiveMembershipRow = {
     role?: string | null
+    metadata?: unknown
     season_id?: string | null
     teams?: TeamRel | TeamRel[] | null
   }
@@ -207,7 +210,7 @@ export const load = async ({
           name: teamRel.name,
           tag: teamRel.tag ?? null,
           logo_url: getTeamLogoUrl(teamRel),
-          role: membership?.role ?? null,
+          roles: membershipRoles(membership ?? {}),
         }
       : null
 
