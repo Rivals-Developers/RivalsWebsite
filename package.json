@@ -20,7 +20,7 @@
     "check": "svelte-kit sync && npm run check:types",
     "check:types": "svelte-check --tsgo --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsgo --tsconfig ./tsconfig.json --watch",
-    "lint": "prettier --check --cache --cache-strategy content . && eslint --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ .",
+    "lint": "prettier --check --cache --cache-strategy content --cache-location node_modules/.cache/prettier-check . && eslint --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ .",
     "format": "prettier --write .",
     "verify": "svelte-kit sync && turbo run lint check:types test:server test:client db:test --output-logs=errors-only",
     "test:e2e": "playwright test",
