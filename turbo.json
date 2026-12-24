@@ -2,10 +2,17 @@
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
     "lint": {},
-    "check": {},
-    // Vitest startup rewrites the generated $types files that check reads.
-    "test:server": { "dependsOn": ["check"] },
-    "test:client": { "dependsOn": ["check"] },
+    // Docs and migrations can't affect types or unit tests. `verify` syncs the
+    // generated types first, so these three can run at the same time.
+    "check:types": {
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!docs/**", "!supabase/migrations/**"]
+    },
+    "test:server": {
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!docs/**", "!supabase/migrations/**"]
+    },
+    "test:client": {
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "!docs/**", "!supabase/migrations/**"]
+    },
     "db:test": {
       "inputs": [
         "scripts/check-migrations.mjs",
