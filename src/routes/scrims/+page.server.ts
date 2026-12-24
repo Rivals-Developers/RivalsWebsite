@@ -37,8 +37,9 @@ import {
   type Team,
 } from '#lib/scrims/rules.ts'
 import type { BoardData } from './board.svelte'
+import type { PageServerLoad } from './$types'
 
-export const load = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals }) => {
   if (!scrimsEnabled()) throw error(404)
   const { rows } = await loadStandings().catch(() => ({ rows: [] }))
   const teams = new Map<string, Team>(
