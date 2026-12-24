@@ -1,6 +1,6 @@
 <!-- "How scrims work" button beside the page title, opening the three-step guide in a modal. -->
 <script lang="ts">
-  import { CircleHelp, X } from 'lucide-svelte'
+  import { CircleHelp, X } from '@lucide/svelte'
 
   let dialog: HTMLDialogElement | undefined = $state()
 </script>

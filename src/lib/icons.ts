@@ -53,7 +53,7 @@ const AGENT_ICON_BY_KEY: Record<string, string> = {
 // British spelling that shows up in some imported data.
 AGENT_ICON_BY_KEY.harbour = AGENT_ICON_BY_KEY.harbor
 
-// Keyed by the imageKey produced by parseRank() (see $lib/ranks/ranks.ts).
+// Keyed by the imageKey produced by parseRank() (see #lib/ranks/ranks.ts).
 const RANK_ICON_BY_KEY: Record<string, string> = {
   Iron_1_Rank:
     'https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/3/largeicon.png',

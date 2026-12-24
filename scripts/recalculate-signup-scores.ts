@@ -1,6 +1,6 @@
 /**
  * Recompute every signup's stored score with the current formula (rank and
- * league performance, see `$lib/signups/formula`). Run once after the formula
+ * league performance, see `#lib/signups/formula`). Run once after the formula
  * changes.
  *
  *   npx tsx --env-file=.env --tsconfig scripts/tsconfig.json scripts/recalculate-signup-scores.ts [season-code] [--apply]
@@ -11,9 +11,9 @@
  */
 import { supabaseAdmin as db } from './lib/db'
 import { assertWriteAllowed } from './lib/guard'
-import { computeSignupValue } from '$lib/server/signups'
-import { loadScoringContext } from '$lib/server/signups/performance'
-import { loadPlayerDirectory } from '$lib/server/players/directory'
+import { computeSignupValue } from '#lib/server/signups/index.ts'
+import { loadScoringContext } from '#lib/server/signups/performance.ts'
+import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
 
 const args = process.argv.slice(2)
 const apply = args.includes('--apply')

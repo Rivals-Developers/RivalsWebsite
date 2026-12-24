@@ -1,9 +1,9 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchAllRows } from '$lib/server/supabase/fetch-all'
-import { RECORD_CATEGORIES } from '$lib/records/categories'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { RECORD_CATEGORIES } from '#lib/records/categories.ts'
 import { loadRecordTracks, type RecordTrack } from './tracks'
 import { CATEGORY_ENTRY_KEY } from './overrides'
-import { resolveMatchStageKey } from '$lib/stats/sections'
+import { resolveMatchStageKey } from '#lib/stats/sections.ts'
 import {
   computeStatRecords,
   type MapResult,

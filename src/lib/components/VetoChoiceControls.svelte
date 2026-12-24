@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { VetoChoice } from '$lib/matches/veto'
+  import type { VetoChoice } from '#lib/matches/veto.ts'
 
   export type VetoVersion = { revision: number; runId: string }
   export type VetoPending = VetoVersion & { choice: VetoChoice }
@@ -7,7 +7,7 @@
 
 <script lang="ts">
   import { tick } from 'svelte'
-  import type { VetoActionRow, VetoSide, vetoView } from '$lib/matches/veto'
+  import type { VetoActionRow, VetoSide, vetoView } from '#lib/matches/veto.ts'
   import { SIDE_LABEL } from './vetoPresentation'
 
   let {

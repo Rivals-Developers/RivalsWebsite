@@ -1,7 +1,7 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchAllRowsResult } from '$lib/server/supabase/fetch-all'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
 
 export const GET: RequestHandler = async ({ locals }) => {
   await requireAdmin(locals.user)

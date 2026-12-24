@@ -1,9 +1,9 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { publicDataCache } from '$lib/server/cache'
-import { sanitizeStandingsConfig } from '$lib/seasons/standingsZones'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { publicDataCache } from '#lib/server/cache.ts'
+import { sanitizeStandingsConfig } from '#lib/seasons/standingsZones.ts'
 
 /**
  * Save a season's standings zones and stage (`seasons.metadata.standings`).

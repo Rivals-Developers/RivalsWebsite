@@ -9,8 +9,8 @@
  */
 import { supabaseAdmin as db } from './lib/db'
 import { assertWriteAllowed } from './lib/guard'
-import { loadSignupSeason } from '$lib/server/signups/season'
-import { syncRatingsList } from '$lib/server/discord/ratings'
+import { loadSignupSeason } from '#lib/server/signups/season.ts'
+import { syncRatingsList } from '#lib/server/discord/ratings.ts'
 
 const SUB_PREFIX = 'dummy-ratings|'
 const DUMMIES = [

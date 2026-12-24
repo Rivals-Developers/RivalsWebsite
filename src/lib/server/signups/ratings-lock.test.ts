@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { isRatingsLocked } from './performance'
 
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: {} }))
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: {} }))
 
 describe('isRatingsLocked', () => {
   const opens = '2026-12-13T20:00:00Z'

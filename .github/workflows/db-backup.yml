@@ -19,7 +19,7 @@ jobs:
     environment: Production
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Dump and encrypt
         env:
@@ -29,7 +29,7 @@ jobs:
 
       # This repository is public, so anyone signed in to GitHub can download this. It is
       # encrypted for that reason.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: db-backup
           path: '*.dump.gpg'

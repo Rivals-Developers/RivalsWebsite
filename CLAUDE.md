@@ -71,7 +71,7 @@ Merging to `main` applies the migration to production. Never apply one yourself:
 ## Code Conventions & Guardrails
 
 - **Svelte 5 runes only:** use `$props`, `$state`, `$derived`, `$effect`, snippets, and `SvelteSet`/`SvelteMap` from `svelte/reactivity`. Never introduce Svelte 4 syntax (`export let`, `$:`, `createEventDispatcher`, `<slot>`).
-- **Client/server boundary:** `.svelte` files may only import from `$lib/server/*` using `import type`.
+- **Client/server boundary:** `.svelte` files may only import from `#lib/server/*` using `import type`.
 - **Internal links:** use `resolve()` from `$app/paths` for typed routes; lint does not enforce it (the app has no base path).
 - **Admin routes:** every `/api/admin/*` handler must call `requireAdmin(locals.user)` (`src/lib/server/auth/profile.ts`) — `src/hooks.server.ts` does not enforce admin globally.
 - **Errors:** use SvelteKit `error(status, message)` consistently in API handlers and server loads.

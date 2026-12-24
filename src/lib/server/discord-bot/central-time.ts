@@ -5,7 +5,7 @@
  * stored in.
  */
 
-import { centralClock, centralToUtc } from '$lib/central-time'
+import { centralClock, centralToUtc } from '#lib/central-time.ts'
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 

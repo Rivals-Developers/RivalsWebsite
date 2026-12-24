@@ -1,9 +1,9 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { loadSeasonFinalPlacements } from '$lib/server/seasons/finalPlacements'
-import { seasonMvpName } from '$lib/seasons/mvp'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { loadSeasonFinalPlacements } from '#lib/server/seasons/finalPlacements.ts'
+import { seasonMvpName } from '#lib/seasons/mvp.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 /**
  * Backfill check for past seasons: what each one is still missing.

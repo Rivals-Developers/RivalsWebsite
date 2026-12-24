@@ -1,21 +1,21 @@
 import { error } from '@sveltejs/kit'
-import { cardVersion, joinDescription, type PageMeta } from '$lib/meta'
-import { loadSearchIndex } from '$lib/server/search'
-import { isComputedBatch, pickStandingsBatch } from '$lib/server/leaderboard/batch'
-import { loadTeamRankHistory } from '$lib/server/leaderboard/history'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { cacheForGuests } from '$lib/server/cache'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import { getSeasonSeeds } from '$lib/server/seasons/seeds'
-import { isShortStint } from '$lib/server/matches/subs'
-import { riotNamesByProfile } from '$lib/server/players/directory'
-import { getValorantMapLookup, mapThumbFor } from '$lib/server/valorant/maps'
-import { teamVetoStats, type VetoStatsMap, type VetoStatsMatch } from '$lib/matches/vetoStats'
+import { cardVersion, joinDescription, type PageMeta } from '#lib/meta.ts'
+import { loadSearchIndex } from '#lib/server/search/index.ts'
+import { isComputedBatch, pickStandingsBatch } from '#lib/server/leaderboard/batch.ts'
+import { loadTeamRankHistory } from '#lib/server/leaderboard/history.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { cacheForGuests } from '#lib/server/cache.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { getSeasonSeeds } from '#lib/server/seasons/seeds.ts'
+import { isShortStint } from '#lib/server/matches/subs.ts'
+import { riotNamesByProfile } from '#lib/server/players/directory.ts'
+import { getValorantMapLookup, mapThumbFor } from '#lib/server/valorant/maps.ts'
+import { teamVetoStats, type VetoStatsMap, type VetoStatsMatch } from '#lib/matches/vetoStats.ts'
 import {
   aggregateRoster,
   resolveSeasonStatBatchIds,
   type SeasonStatRow,
-} from '$lib/server/stats/season-batches'
+} from '#lib/server/stats/season-batches.ts'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 

@@ -1,9 +1,9 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { uploadLogo } from '$lib/server/logo-upload'
-import { invalidateFinalPlacements } from '$lib/server/seasons/finalPlacementsCache'
-import { inBackground, postTeamLogo } from '$lib/server/discord/announce'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { uploadLogo } from '#lib/server/logo-upload.ts'
+import { invalidateFinalPlacements } from '#lib/server/seasons/finalPlacementsCache.ts'
+import { inBackground, postTeamLogo } from '#lib/server/discord/announce.ts'
 
 function normalizeOptional(value: unknown): string | null {
   if (typeof value !== 'string') return null

@@ -1,5 +1,5 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { toBatchLabel } from '$lib/server/stats/batch-label'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { toBatchLabel } from '#lib/server/stats/batch-label.ts'
 import {
   extractNumericLabel,
   isLatestLabel,
@@ -7,13 +7,13 @@ import {
   runRivalsBatchQuery,
   type NormalizedRivalsGroupStatBatch,
   type StatImportBatchRow,
-} from '$lib/server/stats/rivals-batch'
-import { isWeekBatch } from '$lib/stats/sections'
-import { resolveSeasonStatBatchIds, toFullSeasonBatchId } from '$lib/server/stats/season-batches'
-import { aggregateFullSeasonRows } from '$lib/server/stats/aggregate-full-season'
-import { groupBatchesByEvent } from '$lib/server/stats/batch-events'
-import { rankValue } from '$lib/ranks/ranks'
-import type { NormalizedStatRow, StatRow } from '$lib/server/players/profile-stats'
+} from '#lib/server/stats/rivals-batch.ts'
+import { isWeekBatch } from '#lib/stats/sections.ts'
+import { resolveSeasonStatBatchIds, toFullSeasonBatchId } from '#lib/server/stats/season-batches.ts'
+import { aggregateFullSeasonRows } from '#lib/server/stats/aggregate-full-season.ts'
+import { groupBatchesByEvent } from '#lib/server/stats/batch-events.ts'
+import { rankValue } from '#lib/ranks/ranks.ts'
+import type { NormalizedStatRow, StatRow } from '#lib/server/players/profile-stats.ts'
 
 /**
  * Which leaderboard-stats row a player profile shows: shared by the profile

@@ -1,8 +1,8 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { resolveTargetSeasonId } from '$lib/server/seasons/resolve'
-import { notifyMatchCancelled, notifyMatchScheduled } from '$lib/server/notifications/events'
-import { removeMatchFromDiscord, syncMatchToDiscord } from '$lib/server/discord-events/sync'
-import { inBackground, postStreamSaved } from '$lib/server/discord/announce'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { resolveTargetSeasonId } from '#lib/server/seasons/resolve.ts'
+import { notifyMatchCancelled, notifyMatchScheduled } from '#lib/server/notifications/events.ts'
+import { removeMatchFromDiscord, syncMatchToDiscord } from '#lib/server/discord-events/sync.ts'
+import { inBackground, postStreamSaved } from '#lib/server/discord/announce.ts'
 import { linkThreadToMatch, saveCursor } from './thread-sync'
 import {
   clearReview,

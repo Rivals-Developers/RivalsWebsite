@@ -1,15 +1,15 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { logAdminAction } from '$lib/server/audit/admin-actions'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { logAdminAction } from '#lib/server/audit/admin-actions.ts'
 import {
   correctLastPublish,
   publishRoster,
   rosterPreview,
   RosterPublishError,
-} from '$lib/server/discord/team-roster'
+} from '#lib/server/discord/team-roster.ts'
 
 /*
- * Roster announcements for one team (see $lib/server/discord/team-roster.ts).
+ * Roster announcements for one team (see #lib/server/discord/team-roster.ts).
  *   GET                       pending changes and a preview of the posts
  *   POST { action: 'publish' } announce the team, or post the pending update
  *   POST { action: 'correct' } re-do the last publish against the live roster

@@ -1,7 +1,7 @@
 import { page, userEvent } from 'vitest/browser'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
-import { parseCentralDateTime } from '$lib/central-time'
+import { parseCentralDateTime } from '#lib/central-time.ts'
 import ScrimBoard from './ScrimBoard.svelte'
 import type { Board } from './board.svelte'
 
@@ -50,7 +50,7 @@ function makeBoard(): Board {
 
 describe('ScrimBoard view separation', () => {
   it('keeps Looking for a scrim and Post your time as two separate non-merging views', async () => {
-    const { container } = render(ScrimBoard, { b: makeBoard(), art: {} })
+    const { container } = await render(ScrimBoard, { b: makeBoard(), art: {} })
 
     const browseTab = page.getByRole('tab', { name: /Looking for a scrim/ })
     const postTab = page.getByRole('tab', { name: /Post your time/ })
@@ -78,7 +78,7 @@ describe('ScrimBoard view separation', () => {
   })
 
   it('shows offers and bookings in their own My scrims tab, not beside the board', async () => {
-    const { container } = render(ScrimBoard, { b: makeBoard(), art: {} })
+    const { container } = await render(ScrimBoard, { b: makeBoard(), art: {} })
     const mineTab = page.getByRole('tab', { name: /My scrims/ })
 
     await mineTab.click()
@@ -99,7 +99,7 @@ describe('ScrimBoard view separation', () => {
 it.each([2, 1])('sends one offer for %i consecutive hours', async (hours) => {
   const b = makeBoard()
   b.sendOffer = vi.fn().mockResolvedValue('sent')
-  render(ScrimBoard, { b, art: {} })
+  await render(ScrimBoard, { b, art: {} })
   await expect.element(page.getByText('Choose your time (CT)')).toBeVisible()
   await expect
     .element(page.getByRole('button', { name: '2 hours' }))
@@ -113,7 +113,7 @@ it.each([2, 1])('sends one offer for %i consecutive hours', async (hours) => {
 it('updates the offer when a later start leaves just one hour', async () => {
   const b = makeBoard()
   b.sendOffer = vi.fn().mockResolvedValue('sent')
-  render(ScrimBoard, { b, art: {} })
+  await render(ScrimBoard, { b, art: {} })
   await page.getByRole('button', { name: '8 PM', exact: true }).click()
   await expect.element(page.getByText('1 hour · ends at 9:00 PM')).toBeVisible()
   await page.getByRole('button', { name: 'Review offer · 8:00 PM–9:00 PM' }).click()
@@ -129,7 +129,7 @@ it('updates the offer when a later start leaves just one hour', async () => {
 it('offers a quarter-hour start, kept when switching hours only if it still fits', async () => {
   const b = makeBoard()
   b.sendOffer = vi.fn().mockResolvedValue('sent')
-  render(ScrimBoard, { b, art: {} })
+  await render(ScrimBoard, { b, art: {} })
   await page.getByRole('button', { name: '7:15 PM', exact: true }).click()
   await expect.element(page.getByText('1 hour · ends at 8:15 PM')).toBeVisible()
   // 8:15 would run past the 9 PM end, so the hour falls back to 8:00.
@@ -149,7 +149,7 @@ it('offers a quarter-hour start, kept when switching hours only if it still fits
 
 describe('ScrimBoard incoming offers empty state', () => {
   it('says there are no offers yet and links to posting and browsing', async () => {
-    render(ScrimBoard, { b: makeBoard(), art: {} })
+    await render(ScrimBoard, { b: makeBoard(), art: {} })
 
     await page.getByRole('tab', { name: /My scrims/ }).click()
     await expect.element(page.getByText('No offers yet')).toBeVisible()
@@ -189,7 +189,7 @@ it('lets a captain re-pick once their offered time has passed', async () => {
   }
   r.offers.push(offer)
   b.board.sent.push({ requestId: r.id, offer })
-  render(ScrimBoard, { b, art: {} })
+  await render(ScrimBoard, { b, art: {} })
   await expect.element(page.getByText(/Your offered start, .* CT, has passed/)).toBeVisible()
   await expect.element(page.getByText(/waiting/)).not.toBeInTheDocument()
   await expect
@@ -200,7 +200,7 @@ it('lets a captain re-pick once their offered time has passed', async () => {
 it('says a deep-linked request is gone when under an hour is left to book', async () => {
   history.replaceState(null, '', '?request=req-1')
   try {
-    render(ScrimBoard, { b: boardAt(-50, 40), art: {} })
+    await render(ScrimBoard, { b: boardAt(-50, 40), art: {} })
     await expect.element(page.getByText(/no longer available to offer on/)).toBeVisible()
   } finally {
     history.replaceState(null, '', location.pathname)

@@ -1,9 +1,9 @@
 import type { PageServerLoad } from './$types'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { cacheForGuests } from '$lib/server/cache'
-import { safeInt } from '$lib/server/parse'
-import { loadIdentityDisplayNames } from '$lib/server/players/riot-identities'
-import { loadPickerBatches } from '$lib/server/stats/picker-batches'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { cacheForGuests } from '#lib/server/cache.ts'
+import { safeInt } from '#lib/server/parse.ts'
+import { loadIdentityDisplayNames } from '#lib/server/players/riot-identities.ts'
+import { loadPickerBatches } from '#lib/server/stats/picker-batches.ts'
 
 function normalizeSort(value: string | null): string {
   const v = String(value ?? '')

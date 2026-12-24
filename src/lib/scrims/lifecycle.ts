@@ -19,8 +19,7 @@ export type Effect =
   | { kind: 'offer'; id: string; from: Offer['status']; to: Offer['status'] | 'withdrawn' }
 
 export type Transition =
-  | { ok: true; next: ScrimRequest; effects: Effect[] }
-  | { ok: false; reason: Refusal }
+  { ok: true; next: ScrimRequest; effects: Effect[] } | { ok: false; reason: Refusal }
 
 const refuse = (reason: Refusal) => ({ ok: false, reason }) as const
 const isOpen = (r: ScrimRequest, now: Date) => r.status === 'open' && r.window_end > now

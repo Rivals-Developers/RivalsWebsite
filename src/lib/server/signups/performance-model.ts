@@ -1,5 +1,5 @@
-import { TEAM_BALANCE_RANKS } from '$lib/team-balance'
-import type { Performance } from '$lib/signups/formula'
+import { TEAM_BALANCE_RANKS } from '#lib/team-balance.ts'
+import type { Performance } from '#lib/signups/formula.ts'
 
 /**
  * League performance, measured against the whole league.

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import { roleSelectOptions } from '$lib/admin/options'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import { roleSelectOptions } from '#lib/admin/options.ts'
 
   interface UserRecord {
     id: string

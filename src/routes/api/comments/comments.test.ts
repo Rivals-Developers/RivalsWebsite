@@ -110,15 +110,15 @@ const fake = vi.hoisted(() => {
   }
 })
 
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: fake.supabaseAdmin }))
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: fake.supabaseAdmin }))
 
 const notify = vi.hoisted(() => ({ createNotification: vi.fn(async () => {}) }))
-vi.mock('$lib/server/notifications', () => ({
+vi.mock('#lib/server/notifications/index.ts', () => ({
   createNotification: notify.createNotification,
   buildCommentLink: async (type: string, id: string, comment?: string) =>
     `/${type}/${id}${comment ? `#${comment}` : ''}`,
 }))
-vi.mock('$lib/server/comments/recent', () => ({ invalidateRecentComments: () => {} }))
+vi.mock('#lib/server/comments/recent.ts', () => ({ invalidateRecentComments: () => {} }))
 
 import { DELETE, GET, PATCH, POST } from './+server'
 

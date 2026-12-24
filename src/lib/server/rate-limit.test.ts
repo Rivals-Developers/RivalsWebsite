@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const rpc = vi.fn()
-vi.mock('$lib/supabase/admin', () => ({
+vi.mock('#lib/supabase/admin.ts', () => ({
   supabaseAdmin: { rpc: (...args: unknown[]) => rpc(...args) },
 }))
 

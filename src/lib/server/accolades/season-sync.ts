@@ -1,15 +1,15 @@
-import { combinePickemSeasonTotals, isPickemComplete } from '$lib/pickems'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchAllRows } from '$lib/server/supabase/fetch-all'
-import { createNotification } from '$lib/server/notifications'
+import { combinePickemSeasonTotals, isPickemComplete } from '#lib/pickems.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { createNotification } from '#lib/server/notifications/index.ts'
 import {
   getPickemResults,
   getPublishedPickemContextBySeasonId,
   listPickemPublicSubmissions,
-} from '$lib/server/pickems'
-import { loadSeasonThirdPlaceTeamIds } from '$lib/server/seasons/thirdPlace'
-import { isShortStint } from '$lib/server/matches/subs'
-import { loadIdentityIndex } from '$lib/server/players/identity'
+} from '#lib/server/pickems.ts'
+import { loadSeasonThirdPlaceTeamIds } from '#lib/server/seasons/thirdPlace.ts'
+import { isShortStint } from '#lib/server/matches/subs.ts'
+import { loadIdentityIndex } from '#lib/server/players/identity.ts'
 import {
   planAccoladeSync,
   regularMapPlayers,
@@ -17,7 +17,7 @@ import {
   type AwardDismissal,
   type ExistingAssignment,
   type SeasonAward,
-} from '$lib/server/accolades/season-plan'
+} from '#lib/server/accolades/season-plan.ts'
 
 /**
  * Season accolades assigned from the results a season records, instead of by

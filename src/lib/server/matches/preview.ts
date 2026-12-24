@@ -1,14 +1,14 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { loadMatchGraph } from '$lib/server/compare/graph'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { loadMatchGraph } from '#lib/server/compare/graph.ts'
 import {
   aggregateRows,
   compareTeams,
   type MatchGraph,
   type Record2,
-} from '$lib/server/compare/compute'
-import { getValorantMapLookup, mapThumbFor } from '$lib/server/valorant/maps'
-import { teamVetoStats, type VetoStatsMatch } from '$lib/matches/vetoStats'
-import { resolveMapPool, resolveRetiredMaps } from '$lib/seasons/mapPool'
+} from '#lib/server/compare/compute.ts'
+import { getValorantMapLookup, mapThumbFor } from '#lib/server/valorant/maps.ts'
+import { teamVetoStats, type VetoStatsMatch } from '#lib/matches/vetoStats.ts'
+import { resolveMapPool, resolveRetiredMaps } from '#lib/seasons/mapPool.ts'
 
 /**
  * What a match page shows before the match is played: each team's recent

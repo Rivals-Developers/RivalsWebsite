@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { invalidateAll } from '$app/navigation'
-  import { UserCog, ChevronDown } from 'lucide-svelte'
+  import { refreshAll } from '$app/navigation'
+  import { UserCog, ChevronDown } from '@lucide/svelte'
 
   type RosterPlayer = {
     puuid: string | null
@@ -57,7 +57,7 @@
         errorMessage = body?.message ?? `Failed to update (${res.status}).`
         return
       }
-      await invalidateAll()
+      await refreshAll()
     } finally {
       busyKey = null
     }

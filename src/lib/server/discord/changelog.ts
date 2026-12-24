@@ -3,7 +3,7 @@ import type {
   RulebookDocument,
   SiteContentDocuments,
   SiteContentKey,
-} from '$lib/content/documents'
+} from '#lib/content/documents.ts'
 import type { WebhookPayload } from './webhook'
 
 /*

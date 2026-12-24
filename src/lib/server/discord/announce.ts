@@ -1,15 +1,15 @@
-import { runInBackground } from '$lib/server/background'
+import { runInBackground } from '#lib/server/background.ts'
 import { filterMatchDmOptIns } from './match-dms'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import { sectionLabel } from '$lib/stats/sections'
-import type { PickemEvent } from '$lib/pickems'
-import { loadPickemFinal } from '$lib/server/og/pickem-card'
-import { loadStandings, saveAnnouncedOrder } from '$lib/server/leaderboard/standings'
-import { loadSeasonReplay } from '$lib/server/leaderboard/history'
-import { loadLeagueWeekPerformers } from '$lib/server/leaderboard/weekly-performers'
-import { ranksAsOf, seriesPlayedBetween } from '$lib/server/leaderboard/rank-history'
-import { cardVersion } from '$lib/meta'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { sectionLabel } from '#lib/stats/sections.ts'
+import type { PickemEvent } from '#lib/pickems.ts'
+import { loadPickemFinal } from '#lib/server/og/pickem-card.ts'
+import { loadStandings, saveAnnouncedOrder } from '#lib/server/leaderboard/standings.ts'
+import { loadSeasonReplay } from '#lib/server/leaderboard/history.ts'
+import { loadLeagueWeekPerformers } from '#lib/server/leaderboard/weekly-performers.ts'
+import { ranksAsOf, seriesPlayedBetween } from '#lib/server/leaderboard/rank-history.ts'
+import { cardVersion } from '#lib/meta.ts'
 import {
   isDryRun,
   siteUrl,
@@ -54,10 +54,10 @@ import {
   type PostKey,
   type UpsertMode,
 } from './posts'
-import { discordConfig, sendDirectMessage } from '$lib/server/discord-events/api'
+import { discordConfig, sendDirectMessage } from '#lib/server/discord-events/api.ts'
 import { executeWebhook, type WebhookPayload } from './webhook'
 import { changelogPayloads, diffSiteContent } from './changelog'
-import type { SiteContentDocuments, SiteContentKey } from '$lib/content/documents'
+import type { SiteContentDocuments, SiteContentKey } from '#lib/content/documents.ts'
 
 /*
  * Automatic Discord posts for site events.

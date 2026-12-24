@@ -1,15 +1,15 @@
 <script lang="ts">
   import type { PageProps } from './$types'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import { BarChart3 } from 'lucide-svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import { BarChart3 } from '@lucide/svelte'
   import { SvelteURLSearchParams } from 'svelte/reactivity'
   import { resolve } from '$app/paths'
   import { enhance } from '$app/forms'
-  import { agentIconUrl, rankIconUrlByKey } from '$lib/icons'
-  import { rankImageKey, rankLabel } from '$lib/ranks/ranks'
-  import ExternalEventsToggle from '$lib/components/ExternalEventsToggle.svelte'
-  import { externalEvents } from '$lib/stores/external-events.svelte'
+  import { agentIconUrl, rankIconUrlByKey } from '#lib/icons.ts'
+  import { rankImageKey, rankLabel } from '#lib/ranks/ranks.ts'
+  import ExternalEventsToggle from '#lib/components/ExternalEventsToggle.svelte'
+  import { externalEvents } from '#lib/stores/external-events.svelte.ts'
 
   let { data, form }: PageProps = $props()
 
@@ -372,7 +372,7 @@
               {@const opp = entry.opponent}
               {@const score = entry.score}
               {@const won = score.us > score.them}
-              <a href={resolve(`/matches/${match.id}`)} class="match-row">
+              <a href={resolve(`matches/${match.id}`)} class="match-row">
                 <span class="row-badge" class:row-win={won} class:row-loss={!won}>
                   {won ? 'W' : 'L'}
                 </span>

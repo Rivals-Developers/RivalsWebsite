@@ -10,18 +10,18 @@ const h = vi.hoisted(() => ({
   wait: 0,
   dev: false,
 }))
-vi.mock('$app/environment', () => ({
+vi.mock('$app/env', () => ({
   get dev() {
     return h.dev
   },
 }))
 vi.mock('$env/dynamic/private', () => ({ env: h.env }))
 vi.mock('@vercel/functions', () => ({ waitUntil: () => {} }))
-vi.mock('$lib/supabase/admin', () => ({
+vi.mock('#lib/supabase/admin.ts', () => ({
   supabaseAdmin: { rpc: async () => ({ data: h.wait, error: null }) },
 }))
-vi.mock('$lib/server/discord/webhook', async (original) => ({
-  ...(await original<typeof import('$lib/server/discord/webhook')>()),
+vi.mock('#lib/server/discord/webhook.ts', async (original) => ({
+  ...(await original<typeof import('#lib/server/discord/webhook.ts')>()),
   executeWebhook: vi.fn(async (_url, payload) => {
     h.sent.push(payload.embeds[0].description)
     // A failing webhook logs an error of its own.

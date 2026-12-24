@@ -1,4 +1,4 @@
-import type { VetoActionRow, VetoKind, VetoSide, vetoView } from '$lib/matches/veto'
+import type { VetoActionRow, VetoKind, VetoSide, vetoView } from '#lib/matches/veto.ts'
 
 export type VetoTeam = { id: string; name: string; logo: string | null; tag: string | null }
 export type VetoTimelineStep = {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DiscordConfig } from '$lib/server/discord-events/api'
+import type { DiscordConfig } from '#lib/server/discord-events/api.ts'
 
 // Shared with the mocks below, which are hoisted above the imports.
 const h = vi.hoisted(() => ({
@@ -17,10 +17,10 @@ vi.mock('$env/dynamic/private', () => ({
     DISCORD_SCRIMS_MOD_ROLE_IDS: '123456789012345678',
   },
 }))
-vi.mock('$lib/scrims/enabled', () => ({ scrimsEnabled: () => true }))
-vi.mock('$lib/server/discord-events/sync', () => ({ siteOrigin: (origin: string) => origin }))
-vi.mock('$lib/server/discord/announce', () => ({ inBackground: vi.fn() }))
-vi.mock('$lib/server/discord-events/api', () => ({
+vi.mock('#lib/scrims/enabled.ts', () => ({ scrimsEnabled: () => true }))
+vi.mock('#lib/server/discord-events/sync.ts', () => ({ siteOrigin: (origin: string) => origin }))
+vi.mock('#lib/server/discord/announce.ts', () => ({ inBackground: vi.fn() }))
+vi.mock('#lib/server/discord-events/api.ts', () => ({
   DiscordApiError: class extends Error {
     status = 0
   },
@@ -42,7 +42,7 @@ vi.mock('$lib/server/discord-events/api', () => ({
     throw new Error('Missing Permissions')
   }),
 }))
-vi.mock('$lib/supabase/admin', () => {
+vi.mock('#lib/supabase/admin.ts', () => {
   // Answers just the queries the sync makes: open offers, requests, and team names.
   function query(table: string) {
     const filters: Array<[string, unknown[]]> = []
@@ -100,7 +100,7 @@ vi.mock('$lib/supabase/admin', () => {
   return { supabaseAdmin: { from: query } }
 })
 
-import { createPrivateThread, editMessage, sendMessage } from '$lib/server/discord-events/api'
+import { createPrivateThread, editMessage, sendMessage } from '#lib/server/discord-events/api.ts'
 import { promptVersion, runScrimSync } from './discord'
 
 const CONFIG = { botToken: 'x', guildId: 'guild' } as unknown as DiscordConfig

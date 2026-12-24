@@ -1,5 +1,5 @@
 import { Client, Events, GatewayIntentBits } from 'discord.js'
-import type { DiscordConfig } from '$lib/server/discord-events/api'
+import type { DiscordConfig } from '#lib/server/discord-events/api.ts'
 
 type Listener = (channel?: string) => void
 const gateways = new Map<string, ReturnType<typeof connect>>()

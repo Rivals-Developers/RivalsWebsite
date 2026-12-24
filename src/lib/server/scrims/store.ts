@@ -1,15 +1,15 @@
 // Reads scrim rows into the lifecycle's shape and writes a transition's effects back.
 import { error } from '@sveltejs/kit'
-import { dev } from '$app/environment'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import type { Effect, Refusal } from '$lib/scrims/lifecycle'
+import { dev } from '$app/env'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import type { Effect, Refusal } from '#lib/scrims/lifecycle.ts'
 import {
   personalTeam,
   type Booking,
   type Offer,
   type ScrimRequest,
   type Team,
-} from '$lib/scrims/rules'
+} from '#lib/scrims/rules.ts'
 import { scrimThreadUrl, scrimThreadsEnabled } from './discord'
 import { leagueTeamsOf, sideOf, type SideRow } from './sides'
 
@@ -76,17 +76,15 @@ export function toScrimRequest(
   team: (id: string) => Team,
   now = new Date()
 ): ScrimRequest | null {
-  const offers = offerRows.map(
-    (o): Offer => ({
-      id: o.id,
-      team: team(sideOf(o)),
-      proposed_at: new Date(o.proposed_at),
-      chat: !!o.discord_thread_id || scrimThreadsEnabled() || (dev && o.note === '[test]'),
-      block_count: o.block_count ?? undefined,
-      note: o.note ?? '',
-      status: o.status as Offer['status'],
-    })
-  )
+  const offers = offerRows.map((o): Offer => ({
+    id: o.id,
+    team: team(sideOf(o)),
+    proposed_at: new Date(o.proposed_at),
+    chat: !!o.discord_thread_id || scrimThreadsEnabled() || (dev && o.note === '[test]'),
+    block_count: o.block_count ?? undefined,
+    note: o.note ?? '',
+    status: o.status as Offer['status'],
+  }))
   const base = {
     id: row.id,
     team: team(sideOf(row)),

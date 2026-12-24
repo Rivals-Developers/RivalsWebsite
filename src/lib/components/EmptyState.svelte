@@ -5,14 +5,14 @@
   `fill` stretches it to fill a flex parent and centers the content.
 -->
 <script lang="ts">
-  import type { ComponentType, Snippet } from 'svelte'
+  import type { Component, Snippet } from 'svelte'
 
   interface Props {
     title: string
     /** Plain text under the title. For links or markup, pass children instead. */
     text?: string
-    /** A lucide-svelte icon, as PageHeading takes. */
-    icon?: ComponentType
+    /** A @lucide/svelte icon, as PageHeading takes. */
+    icon?: Component
     /** Outlined watermark text in the corner, e.g. "No matches". Large size only. */
     mark?: string
     size?: 'lg' | 'sm'

@@ -9,10 +9,10 @@
     Check,
     ChevronUp,
     ChevronDown,
-  } from 'lucide-svelte'
+  } from '@lucide/svelte'
   import { resolve } from '$app/paths'
   import type { Snippet } from 'svelte'
-  import type { CommentNode, CommentEntityType } from '$lib/server/comments'
+  import type { CommentNode, CommentEntityType } from '#lib/server/comments/index.ts'
 
   interface Props {
     entityType: CommentEntityType
@@ -228,8 +228,7 @@
         maxlength={MAX_LENGTH}
         class="composer-input"
         placeholder="Add a comment..."
-        disabled={busy}
-      ></textarea>
+        disabled={busy}></textarea>
       <div class="composer-footer">
         <span class="char-count" class:char-count-warn={draft.length > MAX_LENGTH * 0.9}>
           {draft.length}/{MAX_LENGTH}
@@ -279,7 +278,7 @@
     {:else}
       <div class="comment-head">
         {#if node.author}
-          <a href={resolve(`/players/${node.author.id}`)} class="comment-author">
+          <a href={resolve(`players/${node.author.id}`)} class="comment-author">
             {node.author.name}
           </a>
           {#if node.author.role === 'admin'}
@@ -307,8 +306,7 @@
           rows="3"
           maxlength={MAX_LENGTH}
           class="composer-input"
-          disabled={busy}
-        ></textarea>
+          disabled={busy}></textarea>
         <div class="comment-actions">
           <button
             type="button"
@@ -406,8 +404,7 @@
             maxlength={MAX_LENGTH}
             class="composer-input"
             placeholder="Write a reply..."
-            disabled={busy}
-          ></textarea>
+            disabled={busy}></textarea>
           <div class="composer-footer">
             <button type="button" class="action" onclick={() => (replyingTo = null)}>Cancel</button>
             <button

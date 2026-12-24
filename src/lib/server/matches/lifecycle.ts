@@ -1,5 +1,5 @@
-import { logAdminAction } from '$lib/server/audit/admin-actions'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { logAdminAction } from '#lib/server/audit/admin-actions.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 export class MatchLifecycleError extends Error {
   constructor(

@@ -1,4 +1,4 @@
-import { MAX_COMPARE, type CompareKind } from '$lib/compare'
+import { MAX_COMPARE, type CompareKind } from '#lib/compare.ts'
 
 /**
  * Site-wide search state. The palette lives once, in the header; anything

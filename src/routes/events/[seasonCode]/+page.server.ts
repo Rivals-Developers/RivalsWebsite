@@ -1,28 +1,32 @@
 import { error } from '@sveltejs/kit'
-import { cardVersion, joinDescription, type PageMeta } from '$lib/meta'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { cacheForGuests } from '$lib/server/cache'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
+import { cardVersion, joinDescription, type PageMeta } from '#lib/meta.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { cacheForGuests } from '#lib/server/cache.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import {
   buildPickemSlots,
   getPickemResults,
   getPublishedPickemContextBySeasonId,
-} from '$lib/server/pickems'
-import { safeNumber } from '$lib/server/parse'
-import { loadCommentThread } from '$lib/server/comments'
-import { getViewerProfileId } from '$lib/server/auth/viewer'
-import { getSeasonLogoUrl } from '$lib/server/seasons/logo'
-import { loadLegacyBracket } from '$lib/server/seasons/legacyBracket'
-import { FIXED_PLAYOFF_PLACEMENTS } from '$lib/server/seasons/fixedPlacements'
-import { getSeasonSeeds } from '$lib/server/seasons/seeds'
-import { loadBracketSeries, type BracketSeries } from '$lib/server/seasons/bracket'
-import { isUnreachableError } from '$lib/server/supabase/unreachable'
-import { getValorantMapLookup, resolveMapPool, type MapPoolEntry } from '$lib/server/valorant/maps'
-import { resolveSeasonProfile } from '$lib/seasons/profile'
-import { resolveMapPool as resolveSeasonMapPool, resolveRetiredMaps } from '$lib/seasons/mapPool'
-import { resolveSeasonMvp } from '$lib/seasons/mvp'
-import { pickStandingsBatch } from '$lib/server/leaderboard/batch'
-import { loadSeasonGuide } from '$lib/server/seasons/guide'
+} from '#lib/server/pickems.ts'
+import { safeNumber } from '#lib/server/parse.ts'
+import { loadCommentThread } from '#lib/server/comments/index.ts'
+import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
+import { getSeasonLogoUrl } from '#lib/server/seasons/logo.ts'
+import { loadLegacyBracket } from '#lib/server/seasons/legacyBracket.ts'
+import { FIXED_PLAYOFF_PLACEMENTS } from '#lib/server/seasons/fixedPlacements.ts'
+import { getSeasonSeeds } from '#lib/server/seasons/seeds.ts'
+import { loadBracketSeries, type BracketSeries } from '#lib/server/seasons/bracket.ts'
+import { isUnreachableError } from '#lib/server/supabase/unreachable.ts'
+import {
+  getValorantMapLookup,
+  resolveMapPool,
+  type MapPoolEntry,
+} from '#lib/server/valorant/maps.ts'
+import { resolveSeasonProfile } from '#lib/seasons/profile.ts'
+import { resolveMapPool as resolveSeasonMapPool, resolveRetiredMaps } from '#lib/seasons/mapPool.ts'
+import { resolveSeasonMvp } from '#lib/seasons/mvp.ts'
+import { pickStandingsBatch } from '#lib/server/leaderboard/batch.ts'
+import { loadSeasonGuide } from '#lib/server/seasons/guide.ts'
 
 type TeamRel = { id: string; name: string; tag?: string | null; logo_path?: string | null }
 type ProfileRel = { id: string; display_name: string | null }

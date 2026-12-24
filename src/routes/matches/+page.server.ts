@@ -1,10 +1,10 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchAllRowsResult } from '$lib/server/supabase/fetch-all'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import type { MatchStreamRow } from '$lib/server/db-rows'
-import { isUnreachableError } from '$lib/server/supabase/unreachable'
-import { getStandingsRanksForSeasons } from '$lib/server/leaderboard/ranks'
-import { loadRecentComments } from '$lib/server/comments/recent'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import type { MatchStreamRow } from '#lib/server/db-rows.ts'
+import { isUnreachableError } from '#lib/server/supabase/unreachable.ts'
+import { getStandingsRanksForSeasons } from '#lib/server/leaderboard/ranks.ts'
+import { loadRecentComments } from '#lib/server/comments/recent.ts'
 
 export const load = async ({ locals }: { locals: App.Locals }) => {
   const isAdmin = locals.user?.role === 'admin'

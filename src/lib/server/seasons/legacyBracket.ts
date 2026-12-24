@@ -5,8 +5,8 @@ import {
   type PickemMatch,
   type PickemSeed,
   type PickemSlot,
-} from '$lib/pickems'
-import { supabaseAdmin } from '$lib/supabase/admin'
+} from '#lib/pickems.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 /**
  * Legacy playoff bracket reader.

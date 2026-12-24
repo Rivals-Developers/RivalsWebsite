@@ -1,8 +1,8 @@
 import type { LayoutServerLoad } from './$types'
-import { getViewerProfileId } from '$lib/server/auth/viewer'
-import { countUnread } from '$lib/server/notifications'
-import { getAdminQueue } from '$lib/server/admin/pending-counts'
-import { loadNavVisibility } from '$lib/server/nav-visibility'
+import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
+import { countUnread } from '#lib/server/notifications/index.ts'
+import { getAdminQueue } from '#lib/server/admin/pending-counts.ts'
+import { loadNavVisibility } from '#lib/server/nav-visibility.ts'
 
 export const load: LayoutServerLoad = async ({ locals }) => {
   const {

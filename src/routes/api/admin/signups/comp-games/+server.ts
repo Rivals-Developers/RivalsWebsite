@@ -1,12 +1,12 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { enforceRateLimit } from '$lib/server/rate-limit'
-import { RiotLookupError } from '$lib/server/riot/henrik'
-import { checkSignupGames, gamesAccountsFor } from '$lib/server/signups/comp-games'
-import { normalizeOptional } from '$lib/server/signups'
-import { withSignupRiotIds } from '$lib/server/signups/riot-ids'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { enforceRateLimit } from '#lib/server/rate-limit.ts'
+import { RiotLookupError } from '#lib/server/riot/henrik.ts'
+import { checkSignupGames, gamesAccountsFor } from '#lib/server/signups/comp-games.ts'
+import { normalizeOptional } from '#lib/server/signups/index.ts'
+import { withSignupRiotIds } from '#lib/server/signups/riot-ids.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 /** Re-count one signup's V26 competitive games and store the result. */
 export const POST: RequestHandler = async ({ locals, request }) => {

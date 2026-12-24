@@ -1,14 +1,14 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireProfile, assertCanParticipate } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { enforceRateLimit } from '$lib/server/rate-limit'
+import { requireProfile, assertCanParticipate } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { enforceRateLimit } from '#lib/server/rate-limit.ts'
 import {
   assertNotCommentBanned,
   loadCommentThread,
   type CommentEntityType,
-} from '$lib/server/comments'
-import { buildCommentLink, createNotification } from '$lib/server/notifications'
+} from '#lib/server/comments/index.ts'
+import { buildCommentLink, createNotification } from '#lib/server/notifications/index.ts'
 
 /** Accepts 1, -1, or 0 — where 0 means "take my vote back". */
 function parseVote(value: unknown): -1 | 0 | 1 {

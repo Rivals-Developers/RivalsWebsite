@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Flag } from 'lucide-svelte'
+  import { Flag } from '@lucide/svelte'
 
   interface Props {
     /** What is being flagged. */

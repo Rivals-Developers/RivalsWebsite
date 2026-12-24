@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { LEAGUE_TIME_ZONE } from '$lib/meta'
-import { TIME_ZONE_COOKIE } from '$lib/time-zone'
+import { LEAGUE_TIME_ZONE } from '#lib/meta.ts'
+import { TIME_ZONE_COOKIE } from '#lib/time-zone.ts'
 
 /*
  * Dates on the server render in the reader's own time zone, so the page

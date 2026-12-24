@@ -1,10 +1,10 @@
 <script lang="ts">
   import { enhance } from '$app/forms'
-  import { invalidateAll } from '$app/navigation'
+  import { refreshAll } from '$app/navigation'
   import { onMount } from 'svelte'
-  import { Plus, X, Star, Pencil, ExternalLink, ChevronDown } from 'lucide-svelte'
-  import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte'
-  import { trackerProfileUrl } from '$lib/players/tracker-url'
+  import { Plus, X, Star, Pencil, ExternalLink, ChevronDown } from '@lucide/svelte'
+  import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
+  import { trackerProfileUrl } from '#lib/players/tracker-url.ts'
 
   type RiotAccount = {
     id: string
@@ -104,7 +104,7 @@
       altTag = ''
       altLabel = ''
       addingAlt = false
-      await invalidateAll()
+      await refreshAll()
     } finally {
       busy = false
     }
@@ -117,7 +117,7 @@
       const res = await fetch(`/api/riot-accounts?id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
       })
-      if (res.ok) await invalidateAll()
+      if (res.ok) await refreshAll()
     } finally {
       busy = false
     }

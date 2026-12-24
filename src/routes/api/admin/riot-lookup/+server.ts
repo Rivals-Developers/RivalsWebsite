@@ -1,11 +1,11 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { enforceRateLimit } from '$lib/server/rate-limit'
-import { RiotLookupError, lookupSignupRank } from '$lib/server/riot/henrik'
-import { linkedPuuidsFor, loadAltAccounts } from '$lib/server/players/riot-accounts'
-import { pickSignupAccount } from '$lib/server/signups/rank-account'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { enforceRateLimit } from '#lib/server/rate-limit.ts'
+import { RiotLookupError, lookupSignupRank } from '#lib/server/riot/henrik.ts'
+import { linkedPuuidsFor, loadAltAccounts } from '#lib/server/players/riot-accounts.ts'
+import { pickSignupAccount } from '#lib/server/signups/rank-account.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 /**
  * Look a player's rank up through HenrikDev.

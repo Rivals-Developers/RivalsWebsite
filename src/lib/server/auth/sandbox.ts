@@ -1,4 +1,4 @@
-import { dev } from '$app/environment'
+import { dev } from '$app/env'
 import { env } from '$env/dynamic/private'
 
 /** True only under `npm run sandbox`. `dev` is false in every build, so this can't be on in production. */

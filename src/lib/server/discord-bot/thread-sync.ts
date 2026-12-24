@@ -1,7 +1,7 @@
 import { env } from '$env/dynamic/private'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { resolveTargetSeasonId } from '$lib/server/seasons/resolve'
-import { loadVetoImportState, updateImportedVeto } from '$lib/server/matches/veto'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { resolveTargetSeasonId } from '#lib/server/seasons/resolve.ts'
+import { loadVetoImportState, updateImportedVeto } from '#lib/server/matches/veto.ts'
 import {
   discordConfig,
   editMessage,
@@ -11,9 +11,9 @@ import {
   updateThread,
   type DiscordConfig,
   type DiscordThread,
-} from '$lib/server/discord-events/api'
-import { loadActiveSeasonTeams, siteOrigin } from '$lib/server/discord-events/sync'
-import { matchUrl, parseMatchTitle } from '$lib/server/discord-events/plan'
+} from '#lib/server/discord-events/api.ts'
+import { loadActiveSeasonTeams, siteOrigin } from '#lib/server/discord-events/sync.ts'
+import { matchUrl, parseMatchTitle } from '#lib/server/discord-events/plan.ts'
 import {
   ORPHAN_GRACE_MS,
   latestVeto,
@@ -36,7 +36,7 @@ import {
   type PingTeam,
 } from './threads'
 import type { ShorthandContext } from './shorthand-veto'
-import { resolveVetoPool } from '$lib/seasons/mapPool'
+import { resolveVetoPool } from '#lib/seasons/mapPool.ts'
 
 /**
  * Match scheduling threads, run with the minute sync. Players open the

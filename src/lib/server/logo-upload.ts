@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { isImageFile, sanitizeFilename } from '$lib/server/upload'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { isImageFile, sanitizeFilename } from '#lib/server/upload.ts'
 
 export const LOGO_BUCKET = 'team-logos'
 
@@ -14,7 +14,7 @@ export const LOGO_CACHE_CONTROL = '31536000'
 
 /**
  * The admin UI shrinks logos to ~256px WebP before upload (see
- * `$lib/images/shrink-logo`), which lands well under this. The cap is a
+ * `#lib/images/shrink-logo`), which lands well under this. The cap is a
  * backstop so a multi-megabyte original can't reach the CDN again.
  */
 export const MAX_LOGO_BYTES = 512 * 1024

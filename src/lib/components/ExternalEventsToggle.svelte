@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { externalEvents } from '$lib/stores/external-events.svelte'
+  import { externalEvents } from '#lib/stores/external-events.svelte.ts'
 
   let { label = 'Show external events' }: { label?: string } = $props()
 </script>

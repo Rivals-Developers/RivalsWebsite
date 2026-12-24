@@ -1,12 +1,12 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { getRecordCategory } from '$lib/records/categories'
-import { CATEGORY_ENTRY_KEY } from '$lib/server/records/overrides'
-import { loadTrackRecords } from '$lib/server/records/read'
-import { rebuildStatRecords } from '$lib/server/records/rebuild'
-import { loadRecordTracks } from '$lib/server/records/tracks'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { getRecordCategory } from '#lib/records/categories.ts'
+import { CATEGORY_ENTRY_KEY } from '#lib/server/records/overrides.ts'
+import { loadTrackRecords } from '#lib/server/records/read.ts'
+import { rebuildStatRecords } from '#lib/server/records/rebuild.ts'
+import { loadRecordTracks } from '#lib/server/records/tracks.ts'
 
 function normalizeOptional(value: unknown): string | null {
   if (typeof value !== 'string') return null

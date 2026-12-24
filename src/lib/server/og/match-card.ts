@@ -1,6 +1,6 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import { leagueTime } from '$lib/meta'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { leagueTime } from '#lib/meta.ts'
 import {
   cardRoot,
   COLORS,

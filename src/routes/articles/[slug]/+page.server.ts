@@ -1,9 +1,9 @@
 import { error } from '@sveltejs/kit'
-import { canEditArticle, loadArticleBySlug } from '$lib/server/articles'
-import { loadCommentThread } from '$lib/server/comments'
-import { getViewerProfileId } from '$lib/server/auth/viewer'
-import { contentPlainText } from '$lib/content/format'
-import { joinDescription, type PageMeta } from '$lib/meta'
+import { canEditArticle, loadArticleBySlug } from '#lib/server/articles/index.ts'
+import { loadCommentThread } from '#lib/server/comments/index.ts'
+import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
+import { contentPlainText } from '#lib/content/format.ts'
+import { joinDescription, type PageMeta } from '#lib/meta.ts'
 import type { PageServerLoad } from './$types'
 
 export const load: PageServerLoad = async ({ locals, params }) => {

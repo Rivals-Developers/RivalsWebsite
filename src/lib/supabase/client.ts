@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { env } from '$env/dynamic/public'
-import { browser } from '$app/environment'
+import { browser } from '$app/env'
 
 let cached: SupabaseClient | null = null
 

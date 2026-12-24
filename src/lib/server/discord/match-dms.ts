@@ -1,4 +1,4 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 /*
  * Match-day DM opt-ins, set from Discord with `/match-dms on|off`

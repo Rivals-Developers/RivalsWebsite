@@ -1,8 +1,8 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import { isShortStint } from '$lib/server/matches/subs'
-import { loadSeasonThirdPlaceTeamIds } from '$lib/server/seasons/thirdPlace'
-import { loadSeasonFinalPlacements } from '$lib/server/seasons/finalPlacements'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { isShortStint } from '#lib/server/matches/subs.ts'
+import { loadSeasonThirdPlaceTeamIds } from '#lib/server/seasons/thirdPlace.ts'
+import { loadSeasonFinalPlacements } from '#lib/server/seasons/finalPlacements.ts'
 
 /* Team history for the player profile page. */
 

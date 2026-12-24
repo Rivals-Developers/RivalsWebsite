@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: {} }))
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: {} }))
 
 import {
   deletePost,

@@ -1,4 +1,4 @@
-import { eventLabelFromBatchName, resolveBatchSection } from '$lib/stats/sections'
+import { eventLabelFromBatchName, resolveBatchSection } from '#lib/stats/sections.ts'
 import { resolveSeasonStatBatchIds, toFullSeasonBatchId } from './season-batches'
 
 type SeasonRow = {

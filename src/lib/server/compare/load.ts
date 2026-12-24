@@ -1,21 +1,21 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { loadSearchIndex } from '$lib/server/search'
-import { loadMatchGraph } from '$lib/server/compare/graph'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { loadSearchIndex } from '#lib/server/search/index.ts'
+import { loadMatchGraph } from '#lib/server/compare/graph.ts'
 import {
   comparePlayers,
   compareTeams,
   scopeGraph,
   type GraphScope,
   type TeamSummary,
-} from '$lib/server/compare/compute'
-import { loadPickerBatches, type PickerBatch } from '$lib/server/stats/picker-batches'
-import { MATCH_STAGES, resolveBatchSection, sectionLabel } from '$lib/stats/sections'
-import { loadTeamHistory } from '$lib/server/players/team-history'
-import { loadSeasonFinalPlacements } from '$lib/server/seasons/finalPlacements'
-import { summarizeHonors, type Finish, type PlayerHonors } from '$lib/server/compare/honors'
-import { cardVersion, joinDescription, type PageMeta } from '$lib/meta'
-import type { CompareKind } from '$lib/compare'
-import { finishLabel } from '$lib/format/finish'
+} from '#lib/server/compare/compute.ts'
+import { loadPickerBatches, type PickerBatch } from '#lib/server/stats/picker-batches.ts'
+import { MATCH_STAGES, resolveBatchSection, sectionLabel } from '#lib/stats/sections.ts'
+import { loadTeamHistory } from '#lib/server/players/team-history.ts'
+import { loadSeasonFinalPlacements } from '#lib/server/seasons/finalPlacements.ts'
+import { summarizeHonors, type Finish, type PlayerHonors } from '#lib/server/compare/honors.ts'
+import { cardVersion, joinDescription, type PageMeta } from '#lib/meta.ts'
+import type { CompareKind } from '#lib/compare.ts'
+import { finishLabel } from '#lib/format/finish.ts'
 
 /**
  * Everything /compare shows, shared by the page and its preview card

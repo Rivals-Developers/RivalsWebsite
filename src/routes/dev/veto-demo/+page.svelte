@@ -1,6 +1,6 @@
 <script lang="ts">
-  import VetoPanel from '$lib/components/VetoPanel.svelte'
-  import { teamAbbreviation } from '$lib/components/vetoPresentation'
+  import VetoPanel from '#lib/components/VetoPanel.svelte'
+  import { teamAbbreviation } from '#lib/components/vetoPresentation.ts'
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
@@ -50,8 +50,8 @@
 
   function shuffleTeams() {
     void goto(`${resolve('/dev/veto-demo')}?teams=random&r=${Date.now()}`, {
-      replaceState: true,
-      noScroll: true,
+      replace: true,
+      reset: false,
     })
   }
 </script>

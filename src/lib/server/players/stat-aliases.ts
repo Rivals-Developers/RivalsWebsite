@@ -1,15 +1,15 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchAllRows } from '$lib/server/supabase/fetch-all'
-import { resolveSeasonStatBatchIds } from '$lib/server/stats/season-batches'
-import { loadSignupSeason, type SignupSeason } from '$lib/server/signups/season'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { resolveSeasonStatBatchIds } from '#lib/server/stats/season-batches.ts'
+import { loadSignupSeason, type SignupSeason } from '#lib/server/signups/season.ts'
 import {
   clearPerformanceCache,
   loadPerformanceForPlayers,
   loadPerformanceSeasons,
-} from '$lib/server/signups/performance'
-import { rescoreSeasonSignups } from '$lib/server/signups/rescore'
-import { loadPlayerDirectory } from '$lib/server/players/directory'
-import { logAdminAction } from '$lib/server/audit/admin-actions'
+} from '#lib/server/signups/performance.ts'
+import { rescoreSeasonSignups } from '#lib/server/signups/rescore.ts'
+import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
+import { logAdminAction } from '#lib/server/audit/admin-actions.ts'
 import { compareNames, escapeLike, statNameBase } from './stat-alias-match'
 
 /**

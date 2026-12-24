@@ -1,9 +1,9 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { TtlCache } from '$lib/server/cache'
-import { fetchAllRows } from '$lib/server/supabase/fetch-all'
-import { loadPlayerDirectory } from '$lib/server/players/directory'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import type { SearchIndex, SearchPlayer, SearchTeam } from '$lib/search'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { TtlCache } from '#lib/server/cache.ts'
+import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import type { SearchIndex, SearchPlayer, SearchTeam } from '#lib/search.ts'
 
 type SeasonRel = {
   code: string | null

@@ -1,5 +1,5 @@
-import { adminJsonRequest } from '$lib/admin/api'
-import type { PlayerSignup, SignupEditState } from '$lib/admin/types'
+import { adminJsonRequest } from '#lib/admin/api.ts'
+import type { PlayerSignup, SignupEditState } from '#lib/admin/types.ts'
 
 /*
  * State and actions for the admin Signups tab.

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 
 import AdminSignupsTab from './AdminSignupsTab.svelte'
-import type { PlayerSignup } from '$lib/admin/types'
+import type { PlayerSignup } from '#lib/admin/types.ts'
 
 function signup(id: string, values: Partial<PlayerSignup>) {
   return {
@@ -24,7 +24,7 @@ const noop = () => {}
 
 describe('AdminSignupsTab', () => {
   it('sorts by final score on request, with unscored signups last', async () => {
-    const { container } = render(AdminSignupsTab, {
+    const { container } = await render(AdminSignupsTab, {
       signups: [
         signup('unscored', {}),
         signup('low', { computed_value: 10 }),
@@ -61,7 +61,7 @@ describe('AdminSignupsTab', () => {
 
   it('lets an admin decide who counts toward the Immortal-level limit', async () => {
     const onSetHighCap = vi.fn()
-    render(AdminSignupsTab, {
+    await render(AdminSignupsTab, {
       signups: [signup('widow', { peak_rank: 'Ascendant 3', computed_value: 21 })],
       signupsLoaded: true,
       statusFilter: 'approved',
@@ -82,7 +82,7 @@ describe('AdminSignupsTab', () => {
 
     await page.getByRole('button', { name: /widow/ }).click()
     const select = page.getByRole('group', { name: 'Immortal-level limit' }).getByRole('button')
-    await expect.element(select).toHaveTextContent("Automatic (doesn't count)")
+    await expect.element(select).toMatchTextContent("Automatic (doesn't count)")
 
     await select.click()
     await page.getByRole('option', { name: 'Always counts' }).click()

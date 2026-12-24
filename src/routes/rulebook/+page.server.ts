@@ -1,6 +1,6 @@
-import { requireNavPage } from '$lib/server/nav-visibility'
-import { loadSiteContent } from '$lib/server/content/site-content'
-import { DEFAULT_RULEBOOK_UPDATED } from '$lib/content/documents'
+import { requireNavPage } from '#lib/server/nav-visibility.ts'
+import { loadSiteContent } from '#lib/server/content/site-content.ts'
+import { DEFAULT_RULEBOOK_UPDATED } from '#lib/content/documents.ts'
 import type { PageServerLoad } from './$types'
 
 export const load: PageServerLoad = async ({ locals }) => {

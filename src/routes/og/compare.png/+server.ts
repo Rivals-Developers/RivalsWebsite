@@ -1,9 +1,9 @@
 import { error, type RequestHandler } from '@sveltejs/kit'
-import { dev } from '$app/environment'
-import { parseCompareIds, parseCompareKind } from '$lib/compare'
-import { loadComparison } from '$lib/server/compare/load'
-import { buildCompareCard } from '$lib/server/og/compare-card'
-import { CACHE_FINAL, CACHE_HOURS, cardResponse } from '$lib/server/og/kit'
+import { dev } from '$app/env'
+import { parseCompareIds, parseCompareKind } from '#lib/compare.ts'
+import { loadComparison } from '#lib/server/compare/load.ts'
+import { buildCompareCard } from '#lib/server/og/compare-card.ts'
+import { CACHE_FINAL, CACHE_HOURS, cardResponse } from '#lib/server/og/kit.ts'
 
 /**
  * The preview card for /compare, from the same query string (`type`, `ids`,

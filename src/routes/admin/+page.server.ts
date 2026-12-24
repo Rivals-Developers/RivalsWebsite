@@ -1,9 +1,9 @@
 import { redirect } from '@sveltejs/kit'
 
 import type { PageServerLoad } from './$types'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { getAdminPendingCounts } from '$lib/server/admin/pending-counts'
-import { listAdminUsers } from '$lib/server/admin/users'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { getAdminPendingCounts } from '#lib/server/admin/pending-counts.ts'
+import { listAdminUsers } from '#lib/server/admin/users.ts'
 import {
   getAdminTabCounts,
   listAdminMatches,
@@ -11,14 +11,14 @@ import {
   listAdminTeams,
   listSeasonTeams,
   loadPickemTab,
-} from '$lib/server/admin/dashboard'
+} from '#lib/server/admin/dashboard.ts'
 import {
   ADMIN_SEASON_COOKIE,
   ADMIN_TAB_COOKIE,
   resolveAdminSeason,
   resolveAdminTab,
   tabNeedsUsers,
-} from '$lib/admin/view'
+} from '#lib/admin/view.ts'
 
 /** One failed list leaves its tab empty rather than taking the dashboard down. */
 async function orElse<T, F>(label: string, load: Promise<T>, fallback: F): Promise<T | F> {

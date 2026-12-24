@@ -1,8 +1,8 @@
 // What the bot posts for scrims: the #scrims announcement of a request, and each offer's
 // private thread (the prompt with its buttons, and a note on every status change). Pure.
-import { escapeMarkdown } from '$lib/server/discord/embeds'
-import type { BotMessage } from '$lib/server/discord-bot/threads'
-import { SCRIM_THREAD_WINDOW_MS } from '$lib/scrims/rules'
+import { escapeMarkdown } from '#lib/server/discord/embeds.ts'
+import type { BotMessage } from '#lib/server/discord-bot/threads.ts'
+import { SCRIM_THREAD_WINDOW_MS } from '#lib/scrims/rules.ts'
 
 /** A side as Discord shows it: its name, and the linked Discord accounts of who speaks for it. */
 export type SideInfo = { name: string; discordIds: string[] }

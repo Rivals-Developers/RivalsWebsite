@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 export const COMMENT_MAX_LENGTH = 2000
 export const ENTITY_TYPES = ['match', 'player', 'season', 'article'] as const

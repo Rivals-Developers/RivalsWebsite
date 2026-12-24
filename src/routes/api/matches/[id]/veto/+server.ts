@@ -1,10 +1,10 @@
 import { error, json } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
 
-import { assertCanParticipate, requireProfile } from '$lib/server/auth/profile'
-import { logAdminAction } from '$lib/server/audit/admin-actions'
-import { vetoCommandSchema } from '$lib/matches/vetoCommand'
-import { changeVeto, loadVeto, loadVetoMatch, vetoActorFor } from '$lib/server/matches/veto'
+import { assertCanParticipate, requireProfile } from '#lib/server/auth/profile.ts'
+import { logAdminAction } from '#lib/server/audit/admin-actions.ts'
+import { vetoCommandSchema } from '#lib/matches/vetoCommand.ts'
+import { changeVeto, loadVeto, loadVetoMatch, vetoActorFor } from '#lib/server/matches/veto.ts'
 
 const command = vetoCommandSchema()
 

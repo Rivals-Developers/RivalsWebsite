@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { VetoActionRow } from '$lib/matches/veto'
+  import type { VetoActionRow } from '#lib/matches/veto.ts'
   import { SIDE_LABEL } from './vetoPresentation'
 
   let {

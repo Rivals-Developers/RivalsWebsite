@@ -1,8 +1,8 @@
 import { error } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { sanitizeFilename } from '$lib/server/upload'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { sanitizeFilename } from '#lib/server/upload.ts'
 import { ARTICLE_MEDIA_BUCKET, articleMediaUrl } from './index'
-import { ARTICLE_IMAGE_TYPES, MAX_ARTICLE_IMAGE_BYTES } from '$lib/content/article-media'
+import { ARTICLE_IMAGE_TYPES, MAX_ARTICLE_IMAGE_BYTES } from '#lib/content/article-media.ts'
 
 /** Object paths are never reused, so the bytes behind a URL never change. */
 const CACHE_CONTROL = '31536000'

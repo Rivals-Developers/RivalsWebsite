@@ -1,7 +1,7 @@
 import { error, type RequestHandler } from '@sveltejs/kit'
-import { dev } from '$app/environment'
-import { CACHE_HOURS, cardResponse } from '$lib/server/og/kit'
-import { buildTeamCard, loadTeamCard } from '$lib/server/og/team-card'
+import { dev } from '$app/env'
+import { CACHE_HOURS, cardResponse } from '#lib/server/og/kit.ts'
+import { buildTeamCard, loadTeamCard } from '#lib/server/og/team-card.ts'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

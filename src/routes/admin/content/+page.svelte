@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { toDatetimeLocal, fromDatetimeLocal } from '$lib/admin/match-ui'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import ContentBody from '$lib/components/content/ContentBody.svelte'
+  import { toDatetimeLocal, fromDatetimeLocal } from '#lib/admin/match-ui.ts'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import ContentBody from '#lib/components/content/ContentBody.svelte'
   import {
     ArrowLeft,
     BookOpen,
@@ -17,7 +17,7 @@
     RotateCcw,
     Save,
     Trash2,
-  } from 'lucide-svelte'
+  } from '@lucide/svelte'
   import { resolve } from '$app/paths'
   import { onMount } from 'svelte'
   import {
@@ -30,8 +30,8 @@
     type RulebookSection,
     type RulebookSubsection,
     type SiteContentKey,
-  } from '$lib/content/documents'
-  import { FORMAT_HELP } from '$lib/content/format'
+  } from '#lib/content/documents.ts'
+  import { FORMAT_HELP } from '#lib/content/format.ts'
   import type { PageProps } from './$types'
 
   let { data }: PageProps = $props()
@@ -247,8 +247,7 @@
     {rows}
     {placeholder}
     {value}
-    oninput={(e) => onInput(e.currentTarget.value)}
-  ></textarea>
+    oninput={(e) => onInput(e.currentTarget.value)}></textarea>
   {#if showPreview && value.trim()}
     <div class="ce-preview">
       <span class="ce-preview-label">Preview</span>

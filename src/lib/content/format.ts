@@ -23,7 +23,7 @@
  * https:// address becomes a link.
  */
 
-import { parseClipUrl } from '$lib/media/clip-embed'
+import { parseClipUrl } from '#lib/media/clip-embed.ts'
 
 export type InlineSegment =
   | { type: 'text'; text: string }
@@ -72,8 +72,7 @@ export type ContentBlock =
 
 /** A body row (every cell padded to the table's column count) or a full-width group label. */
 export type TableRow =
-  | { type: 'cells'; cells: InlineSegment[][] }
-  | { type: 'group'; inline: InlineSegment[] }
+  { type: 'cells'; cells: InlineSegment[][] } | { type: 'group'; inline: InlineSegment[] }
 
 export const FORMAT_HELP = [
   ['## Heading', 'large heading'],

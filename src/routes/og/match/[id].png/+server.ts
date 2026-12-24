@@ -1,11 +1,11 @@
 import { error, type RequestHandler } from '@sveltejs/kit'
-import { dev } from '$app/environment'
+import { dev } from '$app/env'
 import {
   loadMatchCard,
   renderMatchCard,
   renderMatchCardSvg,
   type MatchCardData,
-} from '$lib/server/og/match-card'
+} from '#lib/server/og/match-card.ts'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

@@ -1,10 +1,10 @@
 import { json, type RequestHandler } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { safeInt } from '$lib/server/parse'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { safeInt } from '#lib/server/parse.ts'
 import {
   normalizeRivalsGroupStatBatchFromDb,
   type StatImportBatchRow,
-} from '$lib/server/stats/rivals-batch'
+} from '#lib/server/stats/rivals-batch.ts'
 
 export const GET: RequestHandler = async ({ url }) => {
   const limit = Math.min(200, Math.max(1, safeInt(url.searchParams.get('limit'), 50)))

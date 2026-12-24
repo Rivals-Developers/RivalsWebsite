@@ -1,10 +1,10 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { authorLabel } from '$lib/server/comments'
-import { createNotification } from '$lib/server/notifications'
-import { normalizeBugPagePath } from '$lib/server/bug-reports'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { authorLabel } from '#lib/server/comments/index.ts'
+import { createNotification } from '#lib/server/notifications/index.ts'
+import { normalizeBugPagePath } from '#lib/server/bug-reports/index.ts'
 
 type ProfileRow = {
   id: string

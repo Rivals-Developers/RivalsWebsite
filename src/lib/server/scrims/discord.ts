@@ -4,7 +4,7 @@
 // database, so a move made on the site or in Discord shows up the same way.
 // Runs every minute from /api/discord/sync, and right after any scrim change (kickScrimSync).
 import { env } from '$env/dynamic/private'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import {
   addThreadMember,
   createPrivateThread,
@@ -16,11 +16,11 @@ import {
   sendMessage,
   updateThread,
   type DiscordConfig,
-} from '$lib/server/discord-events/api'
-import { siteOrigin } from '$lib/server/discord-events/sync'
-import { inBackground } from '$lib/server/discord/announce'
-import { scrimsEnabled } from '$lib/scrims/enabled'
-import { personalTeam, SCRIM_THREAD_WINDOW_MS } from '$lib/scrims/rules'
+} from '#lib/server/discord-events/api.ts'
+import { siteOrigin } from '#lib/server/discord-events/sync.ts'
+import { inBackground } from '#lib/server/discord/announce.ts'
+import { scrimsEnabled } from '#lib/scrims/enabled.ts'
+import { personalTeam, SCRIM_THREAD_WINDOW_MS } from '#lib/scrims/rules.ts'
 import { sideOf, type SideRow } from './sides'
 import {
   offerPrompt,

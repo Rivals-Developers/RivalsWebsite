@@ -5,7 +5,7 @@ const { loadVetoImportState, updateImportedVeto } = vi.hoisted(() => ({
   loadVetoImportState: vi.fn(),
   updateImportedVeto: vi.fn(),
 }))
-vi.mock('$lib/server/matches/veto', () => ({ loadVetoImportState, updateImportedVeto }))
+vi.mock('#lib/server/matches/veto.ts', () => ({ loadVetoImportState, updateImportedVeto }))
 
 const lines = ['Alpha bans Haven']
 const imported = { source: 'legacy', lines, metadata: { map_vetoes: lines }, revision: 3 }

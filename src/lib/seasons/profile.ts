@@ -17,12 +17,7 @@
 export type SeasonKind = 'rivals' | 'external'
 
 export type SeasonSectionKey =
-  | 'standings'
-  | 'matches'
-  | 'teams'
-  | 'bracket'
-  | 'mapPool'
-  | 'comments'
+  'standings' | 'matches' | 'teams' | 'bracket' | 'mapPool' | 'comments'
 
 export type SeasonExternalLink = { label: string; url: string }
 

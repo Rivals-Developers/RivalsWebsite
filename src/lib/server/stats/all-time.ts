@@ -1,7 +1,7 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchAllRows } from '$lib/server/supabase/fetch-all'
-import { aggregateFullSeasonRows } from '$lib/server/stats/aggregate-full-season'
-import { currentRiotIdsByPuuid } from '$lib/server/players/directory'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { aggregateFullSeasonRows } from '#lib/server/stats/aggregate-full-season.ts'
+import { currentRiotIdsByPuuid } from '#lib/server/players/directory.ts'
 
 /**
  * Keep "All Time (NA)" current as Rivals continues.

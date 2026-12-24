@@ -1,18 +1,18 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireProfile, assertCanParticipate } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { enforceRateLimit } from '$lib/server/rate-limit'
+import { requireProfile, assertCanParticipate } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { enforceRateLimit } from '#lib/server/rate-limit.ts'
 import {
   assertNotCommentBanned,
   loadCommentThread,
   normalizeBody,
   parseEntityType,
   type CommentEntityType,
-} from '$lib/server/comments'
-import { invalidateRecentComments } from '$lib/server/comments/recent'
-import { getViewerProfileId } from '$lib/server/auth/viewer'
-import { buildCommentLink, createNotification } from '$lib/server/notifications'
+} from '#lib/server/comments/index.ts'
+import { invalidateRecentComments } from '#lib/server/comments/recent.ts'
+import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
+import { buildCommentLink, createNotification } from '#lib/server/notifications/index.ts'
 
 /** Load the full profile including ban fields. */
 async function loadCommenter(user: App.Locals['user']) {

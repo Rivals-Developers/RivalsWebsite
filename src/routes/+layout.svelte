@@ -1,21 +1,18 @@
 <script lang="ts">
   import './layout.css'
   import { page } from '$app/state'
-  import favicon from '$lib/assets/rivals_logo.webp'
-  import Header from '$lib/components/Header.svelte'
-  import BugReportButton from '$lib/components/BugReportButton.svelte'
-  import SocialMeta from '$lib/components/SocialMeta.svelte'
-  import { user, isLoading } from '$lib/stores/auth'
-  import { externalEvents } from '$lib/stores/external-events.svelte'
-  import { compareTray } from '$lib/stores/search.svelte'
+  import favicon from '#lib/assets/rivals_logo.webp'
+  import Header from '#lib/components/Header.svelte'
+  import BugReportButton from '#lib/components/BugReportButton.svelte'
+  import SocialMeta from '#lib/components/SocialMeta.svelte'
+  import { user, isLoading } from '#lib/stores/auth.ts'
+  import { externalEvents } from '#lib/stores/external-events.svelte.ts'
+  import { compareTray } from '#lib/stores/search.svelte.ts'
   import { onMount } from 'svelte'
-  import { rememberTimeZone } from '$lib/time-zone'
-  import { dev } from '$app/environment'
-  import { injectAnalytics } from '@vercel/analytics/sveltekit'
-  import { injectSpeedInsights } from '@vercel/speed-insights/sveltekit'
+  import { rememberTimeZone } from '#lib/time-zone.ts'
+  import { trackVercelObservability } from '#lib/vercel-observability.svelte.ts'
 
-  injectAnalytics({ mode: dev ? 'development' : 'production' })
-  injectSpeedInsights()
+  trackVercelObservability()
 
   let { children, data } = $props()
 

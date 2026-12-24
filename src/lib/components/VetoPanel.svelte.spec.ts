@@ -8,14 +8,14 @@ import {
   type VetoCommand,
   type VetoSnapshot,
   type VetoState,
-} from '$lib/matches/veto'
+} from '#lib/matches/veto.ts'
 
-const { invalidateAll, realtime } = vi.hoisted(() => ({
-  invalidateAll: vi.fn(),
+const { refreshAll, realtime } = vi.hoisted(() => ({
+  refreshAll: vi.fn(),
   realtime: { refresh: async () => {} },
 }))
-vi.mock('$app/navigation', () => ({ invalidateAll }))
-vi.mock('$lib/supabase/client', () => ({
+vi.mock('$app/navigation', () => ({ refreshAll }))
+vi.mock('#lib/supabase/client.ts', () => ({
   supabase: {
     channel: () => {
       const channel = {
@@ -78,7 +78,7 @@ it('confirms the exact turn and lets admins undo the completed veto', async () =
   })
   vi.stubGlobal('fetch', fetch)
 
-  render(VetoPanel, {
+  await render(VetoPanel, {
     transport: { url: '/api/matches/match/veto', channel: 'veto:match' },
     initial: first,
     isAdmin: true,
@@ -116,7 +116,7 @@ it('confirms the exact turn and lets admins undo the completed veto', async () =
   const lineup = page.getByRole('list', { name: 'Locked map lineup' })
   await expect
     .element(lineup.getByRole('listitem'))
-    .toHaveTextContent('Map 1 · Decider Lotus Alpha starts on Defense')
+    .toMatchTextContent('Map 1 · Decider Lotus Alpha starts on Defense')
   await realtime.refresh()
   await expect.element(page.getByRole('heading', { name: 'Maps locked' })).toBeVisible()
   await expect.element(page.getByText('Veto order', { exact: true })).toBeVisible()
@@ -125,7 +125,7 @@ it('confirms the exact turn and lets admins undo the completed veto', async () =
   await expect.element(page.getByRole('button', { name: 'Defense', exact: true })).toBeVisible()
   await expect.element(lineup).not.toBeInTheDocument()
   expect(fetch).toHaveBeenCalledTimes(4)
-  expect(invalidateAll).toHaveBeenCalledTimes(2)
+  expect(refreshAll).toHaveBeenCalledTimes(2)
 })
 
 it('stays subscribed while the veto is unavailable and ignores an older snapshot', async () => {
@@ -136,7 +136,7 @@ it('stays subscribed while the veto is unavailable and ignores an older snapshot
     vi.fn(async () => Response.json(next))
   )
 
-  render(VetoPanel, {
+  await render(VetoPanel, {
     transport: { url: '/api/matches/match/veto', channel: 'veto:match' },
     initial: { revision: 1, veto: available },
     teams: [
@@ -163,7 +163,7 @@ it('stays subscribed while the veto is unavailable and ignores an older snapshot
 })
 
 it('refreshes viewer permissions when a stand-in change arrives with a ban', async () => {
-  invalidateAll.mockClear()
+  refreshAll.mockClear()
   const snap = openSnap(['Haven', 'Lotus', 'Bind'])
   const step = vetoStep(snap, { map: 'Haven', order: 0 }, { isAdmin: true, teamId: null })
   if ('error' in step) throw new Error(step.error)
@@ -175,7 +175,7 @@ it('refreshes viewer permissions when a stand-in change arrives with a ban', asy
     'fetch',
     vi.fn(async () => Response.json(next))
   )
-  render(VetoPanel, {
+  await render(VetoPanel, {
     transport: { url: '/api/matches/match/veto', channel: 'veto:match' },
     initial: { revision: 1, veto: snap },
     teams: [
@@ -186,7 +186,7 @@ it('refreshes viewer permissions when a stand-in change arrives with a ban', asy
 
   await expect.element(page.getByRole('heading', { name: 'Map veto' })).toBeVisible()
   await realtime.refresh()
-  expect(invalidateAll).toHaveBeenCalledOnce()
+  expect(refreshAll).toHaveBeenCalledOnce()
 })
 
 it('turns the selected map action into an in-place confirmation', async () => {
@@ -195,7 +195,7 @@ it('turns the selected map action into an in-place confirmation', async () => {
     Response.json({ message: 'Try again.' }, { status: 500 })
   )
   vi.stubGlobal('fetch', fetch)
-  render(VetoPanel, {
+  await render(VetoPanel, {
     variant: 'demo',
     transport: { url: '/api/matches/demo/veto' },
     initial: {
@@ -242,18 +242,18 @@ it('turns the selected map action into an in-place confirmation', async () => {
   await expect.element(ban).toHaveFocus()
   await userEvent.keyboard('{Enter}')
   await userEvent.keyboard('{Enter}')
-  await expect.element(page.getByRole('alert')).toHaveTextContent('Try again.')
+  await expect.element(page.getByRole('alert')).toMatchTextContent('Try again.')
   expect(fetch.mock.calls.filter(([, init]) => init)).toHaveLength(1)
 
   await userEvent.keyboard('{Escape}')
   fetch.mockClear()
   await ban.dblClick()
-  await expect.element(page.getByRole('alert')).toHaveTextContent('Try again.')
+  await expect.element(page.getByRole('alert')).toMatchTextContent('Try again.')
   expect(fetch.mock.calls.filter(([, init]) => init)).toHaveLength(1)
 })
 
 it('adopts a newer season pool and ignores a different pool at the same revision', async () => {
-  invalidateAll.mockClear()
+  refreshAll.mockClear()
   const empty: VetoSnapshot = {
     bestOf: 1,
     pool: [],
@@ -266,7 +266,7 @@ it('adopts a newer season pool and ignores a different pool at the same revision
     'fetch',
     vi.fn(async () => Response.json(next))
   )
-  render(VetoPanel, {
+  await render(VetoPanel, {
     transport: { url: '/api/matches/match/veto', channel: 'veto:match' },
     initial: next,
     teams: [
@@ -276,17 +276,17 @@ it('adopts a newer season pool and ignores a different pool at the same revision
   })
   await expect.element(page.getByText('The season has no map pool yet.')).toBeVisible()
   await realtime.refresh()
-  expect(invalidateAll).not.toHaveBeenCalled()
+  expect(refreshAll).not.toHaveBeenCalled()
   const available = { ...empty, pool: ['Lotus'], notice: null }
   next = { revision: 4, veto: available }
   await realtime.refresh()
   await expect.element(page.getByText('The season has no map pool yet.')).toBeVisible()
-  expect(invalidateAll).not.toHaveBeenCalled()
+  expect(refreshAll).not.toHaveBeenCalled()
   next = { revision: 5, veto: available }
   await realtime.refresh()
   await expect.element(page.getByText('The season has no map pool yet.')).not.toBeInTheDocument()
   await expect.element(page.getByText(/Ready check: the coin flip/)).toBeVisible()
-  expect(invalidateAll).toHaveBeenCalledOnce()
+  expect(refreshAll).toHaveBeenCalledOnce()
 })
 
 it('loads a newer revision after a rejected ready command', async () => {
@@ -305,7 +305,7 @@ it('loads a newer revision after a rejected ready command', async () => {
         : Response.json({ revision: 5, veto: { ...ready, pool: [], notice: 'Pool unavailable.' } })
     )
   )
-  render(VetoPanel, {
+  await render(VetoPanel, {
     transport: { url: '/api/matches/match/veto', channel: 'veto:match' },
     initial: { revision: 4, veto: ready },
     teamId: 'a',

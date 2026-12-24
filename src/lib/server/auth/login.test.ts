@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { GET } from '../../../routes/auth/login/+server'
 
-vi.mock('$lib/auth/pkce', () => ({
+vi.mock('#lib/auth/pkce.ts', () => ({
   generateCodeVerifier: () => 'verifier',
   generateCodeChallenge: () => 'challenge',
   generateState: () => 'state',

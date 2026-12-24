@@ -1,8 +1,8 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireWriter } from '$lib/server/auth/profile'
-import { enforceRateLimit } from '$lib/server/rate-limit'
-import { uploadArticleImage } from '$lib/server/articles/media'
+import { requireWriter } from '#lib/server/auth/profile.ts'
+import { enforceRateLimit } from '#lib/server/rate-limit.ts'
+import { uploadArticleImage } from '#lib/server/articles/media.ts'
 
 /** Upload one image for an article. Multipart: field `file`. Returns { path, url }. */
 export const POST: RequestHandler = async ({ locals, request }) => {

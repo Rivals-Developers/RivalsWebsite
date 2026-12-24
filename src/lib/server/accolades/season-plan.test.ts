@@ -6,7 +6,7 @@ import {
   seasonContextLabel,
   type ExistingAssignment,
   type SeasonAward,
-} from '$lib/server/accolades/season-plan'
+} from '#lib/server/accolades/season-plan.ts'
 
 const seasons = [
   { id: 's1', name: 'Season 1', code: 'rivals1' },

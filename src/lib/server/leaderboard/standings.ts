@@ -1,16 +1,21 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { safeNumber } from '$lib/server/parse'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import { publicDataCache } from '$lib/server/cache'
-import { getSeasonSeeds, type SeedMap } from '$lib/server/seasons/seeds'
-import { COMPUTED_SOURCE, pickStandingsBatch } from '$lib/server/leaderboard/batch'
-import { loadSeasonBracket, type SeasonBracket } from '$lib/server/seasons/bracket'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { safeNumber } from '#lib/server/parse.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { publicDataCache } from '#lib/server/cache.ts'
+import { getSeasonSeeds, type SeedMap } from '#lib/server/seasons/seeds.ts'
+import { COMPUTED_SOURCE, pickStandingsBatch } from '#lib/server/leaderboard/batch.ts'
+import { loadSeasonBracket, type SeasonBracket } from '#lib/server/seasons/bracket.ts'
 import {
   EMPTY_STANDINGS_CONFIG,
   sanitizeStandingsConfig,
   type StandingsConfig,
-} from '$lib/seasons/standingsZones'
-import { DEFAULT_GROUP_NAMES, groupOrder, seasonGroupNames, teamGroup } from '$lib/seasons/groups'
+} from '#lib/seasons/standingsZones.ts'
+import {
+  DEFAULT_GROUP_NAMES,
+  groupOrder,
+  seasonGroupNames,
+  teamGroup,
+} from '#lib/seasons/groups.ts'
 
 type EntryRow = {
   team_id: string

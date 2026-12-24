@@ -1,19 +1,19 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { fetchAllRowsResult } from '$lib/server/supabase/fetch-all'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
 import {
   extractMapRowPuuid,
   rebuildPlayerMatchStats,
   type ProfileRow,
   type RiotAccountRow,
-} from '$lib/server/imports/matching'
+} from '#lib/server/imports/matching.ts'
 import {
   loadApprovedRiotAccounts,
   loadIdentityIndex,
   normalizeNameKey,
   type IdentityIndex,
-} from '$lib/server/players/identity'
-import { syncSeasonAccoladesSafely } from '$lib/server/accolades/season-sync'
-import { regenerateBatchesHoldingMatches } from '$lib/server/stats/from-matches'
+} from '#lib/server/players/identity.ts'
+import { syncSeasonAccoladesSafely } from '#lib/server/accolades/season-sync.ts'
+import { regenerateBatchesHoldingMatches } from '#lib/server/stats/from-matches.ts'
 
 const UPDATE_CHUNK = 100
 

@@ -1,4 +1,4 @@
-import { LEAGUE_TIME_ZONE, SITE_NAME } from '$lib/meta'
+import { LEAGUE_TIME_ZONE, SITE_NAME } from '#lib/meta.ts'
 import type { DiscordEmbed, WebhookPayload } from './webhook'
 import { sortRoster, type RosterChange, type RosterEntry, type RosterRole } from './roster-diff'
 

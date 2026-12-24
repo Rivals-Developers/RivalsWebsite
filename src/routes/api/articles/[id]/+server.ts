@@ -1,9 +1,9 @@
 import { json, error } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
 
-import { requireWriter } from '$lib/server/auth/profile'
-import { ArticleConflictError, deleteArticle, saveArticle } from '$lib/server/articles'
-import { announceArticlePublished } from '$lib/server/discord/announce'
+import { requireWriter } from '#lib/server/auth/profile.ts'
+import { ArticleConflictError, deleteArticle, saveArticle } from '#lib/server/articles/index.ts'
+import { announceArticlePublished } from '#lib/server/discord/announce.ts'
 import { parseSaveBody } from '../save-body'
 
 /** Update an article. Body: { article, expectedUpdatedAt, status?, pinned?, authorProfileId? }. */

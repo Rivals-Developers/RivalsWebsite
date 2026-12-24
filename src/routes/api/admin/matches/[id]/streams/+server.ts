@@ -1,8 +1,8 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { syncMatchToDiscord } from '$lib/server/discord-events/sync'
-import { inBackground, postStreamDeleted, postStreamSaved } from '$lib/server/discord/announce'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { syncMatchToDiscord } from '#lib/server/discord-events/sync.ts'
+import { inBackground, postStreamDeleted, postStreamSaved } from '#lib/server/discord/announce.ts'
 
 function normalizeOptional(value: unknown): string | null {
   if (typeof value !== 'string') return null

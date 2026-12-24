@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseCentralDateTime } from '$lib/central-time'
+import { parseCentralDateTime } from '#lib/central-time.ts'
 import {
   addDaysIso,
   calendarDays,

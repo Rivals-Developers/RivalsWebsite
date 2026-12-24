@@ -1,7 +1,7 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { rebuildStatRecords } from '$lib/server/records/rebuild'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { rebuildStatRecords } from '#lib/server/records/rebuild.ts'
 
 /**
  * Records rebuild on every match import or edit; this is the manual fallback

@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { __resetRateLimits } from '$lib/server/rate-limit'
+import { __resetRateLimits } from '#lib/server/rate-limit.ts'
 import { GET, POST } from './+server'
 
 const m = vi.hoisted(() => ({
@@ -10,29 +10,29 @@ const m = vi.hoisted(() => ({
   list: vi.fn(),
   send: vi.fn(),
 }))
-vi.mock('$app/environment', () => ({
+vi.mock('$app/env', () => ({
   get dev() {
     return m.dev
   },
 }))
 vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_SCRIMS_ENABLED: 'true' } }))
-vi.mock('$lib/server/auth/profile', () => ({
+vi.mock('#lib/server/auth/profile.ts', () => ({
   requireProfile: async () => ({ id: 'person', display_name: 'Sam' }),
 }))
-vi.mock('$lib/server/scrims/sides', () => ({
+vi.mock('#lib/server/scrims/sides.ts', () => ({
   sideForProfile: async () => ({ column: 'team_id', id: m.team }),
 }))
-vi.mock('$lib/server/teams/membership', () => ({
+vi.mock('#lib/server/teams/membership.ts', () => ({
   getActiveMemberships: async () => [{ team_id: m.team, role: m.role }],
   isCaptainLike: (role: string | null | undefined) => role === 'captain' || role === 'manager',
 }))
-vi.mock('$lib/server/scrims/test-preview', () => ({ previewConfig: () => null }))
-vi.mock('$lib/server/discord-events/api', () => ({
+vi.mock('#lib/server/scrims/test-preview.ts', () => ({ previewConfig: () => null }))
+vi.mock('#lib/server/discord-events/api.ts', () => ({
   discordConfig: () => ({ guildId: 'guild' }),
   listMessages: m.list,
   sendMessage: m.send,
 }))
-vi.mock('$lib/supabase/admin', () => {
+vi.mock('#lib/supabase/admin.ts', () => {
   const q = {
     select: () => q,
     eq: () => q,

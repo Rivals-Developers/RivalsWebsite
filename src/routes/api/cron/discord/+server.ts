@@ -1,12 +1,12 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 import { env } from '$env/dynamic/private'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { leagueDate, leagueDayEnd, leagueWeekday } from '$lib/server/discord/embeds'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { leagueDate, leagueDayEnd, leagueWeekday } from '#lib/server/discord/embeds.ts'
 import {
   postMatchReminder,
   postPickemLockWarning,
   postWeeklyStandings,
-} from '$lib/server/discord/announce'
+} from '#lib/server/discord/announce.ts'
 
 /*
  * The daily Discord run (vercel.json: 10 AM Eastern). Vercel Cron sends

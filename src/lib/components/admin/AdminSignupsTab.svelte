@@ -1,11 +1,11 @@
 <script lang="ts">
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import AdminRiotAccountsPanel from '$lib/components/admin/AdminRiotAccountsPanel.svelte'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import AdminRiotAccountsPanel from '#lib/components/admin/AdminRiotAccountsPanel.svelte'
   import { resolve } from '$app/paths'
-  import { SIGNUP_RANK_OPTIONS, computePlayerScore, roundRating } from '$lib/signups/formula'
-  import { highCapReason } from '$lib/team-balance'
-  import { MIN_V26_COMP_GAMES, meetsGamesMinimum } from '$lib/signups/comp-games'
-  import type { PlayerSignup, SignupEditState, SignupPerformance } from '$lib/admin/types'
+  import { SIGNUP_RANK_OPTIONS, computePlayerScore, roundRating } from '#lib/signups/formula.ts'
+  import { highCapReason } from '#lib/team-balance.ts'
+  import { MIN_V26_COMP_GAMES, meetsGamesMinimum } from '#lib/signups/comp-games.ts'
+  import type { PlayerSignup, SignupEditState, SignupPerformance } from '#lib/admin/types.ts'
 
   type BulkImportReport = {
     processed: number
@@ -535,7 +535,7 @@
               <!-- Submitted info -->
               <div class="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
                 <a
-                  href={resolve(`/players/${signup.profile.id}`)}
+                  href={resolve(`players/${signup.profile.id}`)}
                   class="font-semibold"
                   style="color: var(--info);"
                 >

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
-  import { ArrowRight, Newspaper, Pin } from 'lucide-svelte'
-  import type { ArticleSummary } from '$lib/content/articles'
+  import { ArrowRight, Newspaper, Pin } from '@lucide/svelte'
+  import type { ArticleSummary } from '#lib/content/articles.ts'
   import { articleDate } from './format-date'
 
   /** `fill`: stretch to the parent's height and scroll the list inside it. */
@@ -18,7 +18,7 @@
   <ul class="latest-list">
     {#each articles as article (article.id)}
       <li>
-        <a href={resolve(`/articles/${article.slug}`)} class="latest-item">
+        <a href={resolve(`articles/${article.slug}`)} class="latest-item">
           {#if article.coverUrl}
             <img src={article.coverUrl} alt="" class="latest-thumb" loading="lazy" />
           {:else}

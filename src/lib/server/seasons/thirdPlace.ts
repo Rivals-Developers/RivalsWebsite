@@ -1,7 +1,7 @@
-import { bracketThirdPlaceTeamIds, buildPickemSlots } from '$lib/pickems'
-import { getPickemResults, getPublishedPickemContextBySeasonId } from '$lib/server/pickems'
-import { loadLegacyBracket } from '$lib/server/seasons/legacyBracket'
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { bracketThirdPlaceTeamIds, buildPickemSlots } from '#lib/pickems.ts'
+import { getPickemResults, getPublishedPickemContextBySeasonId } from '#lib/server/pickems.ts'
+import { loadLegacyBracket } from '#lib/server/seasons/legacyBracket.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 /**
  * The team(s) that finished 3rd in a season's playoffs, read off its bracket.

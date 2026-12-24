@@ -1,7 +1,7 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { getTeamLogoUrl } from '$lib/server/teams/logo'
-import { loadSeasonFinalPlacements } from '$lib/server/seasons/finalPlacements'
-import { finishLabel } from '$lib/format/finish'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { loadSeasonFinalPlacements } from '#lib/server/seasons/finalPlacements.ts'
+import { finishLabel } from '#lib/format/finish.ts'
 import { cardRoot, COLORS, h, headerRow, INNER_WIDTH, logoDataUri, picture, type Node } from './kit'
 
 /**

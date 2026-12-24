@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { resolve } from '$app/paths'
-  import CustomSelect from '$lib/components/CustomSelect.svelte'
-  import { readRememberedAdminSeason, rememberAdminSeason } from '$lib/admin/remembered-season'
-  import { Plus, Trash2 } from 'lucide-svelte'
+  import CustomSelect from '#lib/components/CustomSelect.svelte'
+  import { readRememberedAdminSeason, rememberAdminSeason } from '#lib/admin/remembered-season.ts'
+  import { Plus, Trash2 } from '@lucide/svelte'
   import {
     DE8_TOP_SEEDS,
     bracketOpponents,
@@ -11,8 +11,8 @@
     type PickemFeed,
     type PickemFormat,
     type PickemSeed,
-  } from '$lib/pickems'
-  import type { AdminSeason, SeasonMatchEntry, SeasonTeamEntry } from '$lib/admin/types'
+  } from '#lib/pickems.ts'
+  import type { AdminSeason, SeasonMatchEntry, SeasonTeamEntry } from '#lib/admin/types.ts'
 
   /** One editable prediction unit — mirrors a `pickem_matches` row. */
   type EditMatch = {

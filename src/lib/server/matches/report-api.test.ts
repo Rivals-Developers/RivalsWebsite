@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import type { VetoRun } from '$lib/matches/veto'
+import type { VetoRun } from '#lib/matches/veto.ts'
 import { POST } from '../../../routes/api/matches/[id]/report/+server'
 
 const { from, applySubmission, evaluateSubmission } = vi.hoisted(() => ({
@@ -7,17 +7,17 @@ const { from, applySubmission, evaluateSubmission } = vi.hoisted(() => ({
   applySubmission: vi.fn(),
   evaluateSubmission: vi.fn(),
 }))
-vi.mock('$lib/supabase/admin', () => ({ supabaseAdmin: { from } }))
-vi.mock('$lib/server/discord/announce', () => ({
+vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: { from } }))
+vi.mock('#lib/server/discord/announce.ts', () => ({
   inBackground: vi.fn(),
   postAdminAlert: vi.fn(),
   postMatchResult: vi.fn(),
 }))
-vi.mock('$lib/server/auth/profile', () => ({
+vi.mock('#lib/server/auth/profile.ts', () => ({
   requireProfile: vi.fn(async () => ({ id: 'captain', role: 'user' })),
   assertCanParticipate: vi.fn(),
 }))
-vi.mock('$lib/server/matches/reports', async (importOriginal) => ({
+vi.mock('#lib/server/matches/reports.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./reports')>()),
   loadReportableMatch: vi.fn(async () => ({
     id: 'match',

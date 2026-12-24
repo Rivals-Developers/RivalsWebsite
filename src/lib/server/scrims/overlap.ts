@@ -1,6 +1,6 @@
 // A side can't post a window over time it has already posted or booked: the board would show it
 // free during its own scrim, and opponents could book it twice.
-import { supabaseAdmin } from '$lib/supabase/admin'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import type { Side } from './sides'
 
 const HOUR = 3_600_000

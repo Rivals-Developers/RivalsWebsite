@@ -1,26 +1,26 @@
 import { error, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { enforceRateLimit } from '$lib/server/rate-limit'
-import { lookupSignupRank } from '$lib/server/riot/henrik'
-import { linkedPuuidsFor, loadAltAccounts } from '$lib/server/players/riot-accounts'
-import { addAltsForSignups } from '$lib/server/signups/alts'
-import { pickSignupAccount } from '$lib/server/signups/rank-account'
-import { withSignupRiotIds } from '$lib/server/signups/riot-ids'
-import { checkSignupGames, gamesAccountsFor } from '$lib/server/signups/comp-games'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { enforceRateLimit } from '#lib/server/rate-limit.ts'
+import { lookupSignupRank } from '#lib/server/riot/henrik.ts'
+import { linkedPuuidsFor, loadAltAccounts } from '#lib/server/players/riot-accounts.ts'
+import { addAltsForSignups } from '#lib/server/signups/alts.ts'
+import { pickSignupAccount } from '#lib/server/signups/rank-account.ts'
+import { withSignupRiotIds } from '#lib/server/signups/riot-ids.ts'
+import { checkSignupGames, gamesAccountsFor } from '#lib/server/signups/comp-games.ts'
 import {
   MAX_BULK_ROWS,
   runBulkImport,
   type BulkImportDeps,
   type BulkSignupRow,
   type SignupPatch,
-} from '$lib/server/signups/bulk-import'
-import { loadPerformanceForPlayers, loadScoringContext } from '$lib/server/signups/performance'
-import { rescoreSeasonSignups } from '$lib/server/signups/rescore'
-import type { PerformanceScale } from '$lib/signups/formula'
-import { inBackground } from '$lib/server/discord/announce'
-import { syncRatingsList } from '$lib/server/discord/ratings'
+} from '#lib/server/signups/bulk-import.ts'
+import { loadPerformanceForPlayers, loadScoringContext } from '#lib/server/signups/performance.ts'
+import { rescoreSeasonSignups } from '#lib/server/signups/rescore.ts'
+import type { PerformanceScale } from '#lib/signups/formula.ts'
+import { inBackground } from '#lib/server/discord/announce.ts'
+import { syncRatingsList } from '#lib/server/discord/ratings.ts'
 
 /**
  * Fill current and peak ranks for many signups.

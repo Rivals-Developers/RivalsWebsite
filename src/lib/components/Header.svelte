@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { scrimsEnabled } from '$lib/scrims/enabled'
-  import { page } from '$app/stores'
-  import { afterNavigate, invalidateAll } from '$app/navigation'
+  import { scrimsEnabled } from '#lib/scrims/enabled.ts'
+  import { page } from '$app/state'
+  import { afterNavigate, refreshAll } from '$app/navigation'
   import { resolve } from '$app/paths'
   import {
     Menu,
@@ -26,13 +26,13 @@
     Search,
     Newspaper,
     Swords,
-  } from 'lucide-svelte'
-  import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte'
-  import NotificationBell from '$lib/components/NotificationBell.svelte'
-  import SearchPalette, { prefetchSearchIndex } from '$lib/components/SearchPalette.svelte'
-  import { searchPalette } from '$lib/stores/search.svelte'
-  import { bugReport } from '$lib/stores/bug-report.svelte'
-  import rivalsLogo from '$lib/assets/rivals_logo.webp'
+  } from '@lucide/svelte'
+  import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
+  import NotificationBell from '#lib/components/NotificationBell.svelte'
+  import SearchPalette, { prefetchSearchIndex } from '#lib/components/SearchPalette.svelte'
+  import { searchPalette } from '#lib/stores/search.svelte.ts'
+  import { bugReport } from '#lib/stores/bug-report.svelte.ts'
+  import rivalsLogo from '#lib/assets/rivals_logo.webp'
 
   const DISCORD_URL = 'https://discord.gg/JpTYg2662C'
 
@@ -50,27 +50,27 @@
     prefetchSearchIndex().catch(() => {})
   }
 
-  const user = $derived($page.data.user)
-  const navProfileId = $derived($page.data.navProfileId ?? null)
+  const user = $derived(page.data.user)
+  const navProfileId = $derived(page.data.navProfileId ?? null)
   const isAdmin = $derived(user?.role === 'admin')
   const isWriter = $derived(isAdmin || user?.role === 'writer')
-  const hasActivePickem = $derived($page.data.hasActivePickem ?? false)
+  const hasActivePickem = $derived(page.data.hasActivePickem ?? false)
   // While an external event is the active season, hide the Rivals-only tabs
   // (Rulebook, FAQ, Signup) — that event hosts them elsewhere.
-  const isExternalSeason = $derived($page.data.activeSeasonKind === 'external')
+  const isExternalSeason = $derived(page.data.activeSeasonKind === 'external')
   // Signups for the next season can open while an external event is active, so
   // the Signup button follows the signup season instead.
-  const signupsOpen = $derived($page.data.signupsOpen ?? false)
+  const signupsOpen = $derived(page.data.signupsOpen ?? false)
   // The Calculator appears once the signup season's calculator opens
   // (scheduled or opened by hand on the admin Seasons tab).
-  const calculatorOpen = $derived($page.data.calculatorOpen ?? false)
+  const calculatorOpen = $derived(page.data.calculatorOpen ?? false)
   // Rulebook and FAQ stay out of the nav until an admin publishes them.
-  const rulebookPublished = $derived($page.data.rulebookPublished ?? false)
-  const faqPublished = $derived($page.data.faqPublished ?? false)
+  const rulebookPublished = $derived(page.data.rulebookPublished ?? false)
+  const faqPublished = $derived(page.data.faqPublished ?? false)
   // Articles appear once the first one is published.
-  const articlesPublished = $derived($page.data.articlesPublished ?? false)
-  const unreadNotifications = $derived($page.data.unreadNotifications ?? 0)
-  const adminQueue = $derived($page.data.adminQueue ?? [])
+  const articlesPublished = $derived(page.data.articlesPublished ?? false)
+  const unreadNotifications = $derived(page.data.unreadNotifications ?? 0)
+  const adminQueue = $derived(page.data.adminQueue ?? [])
 
   type NavHref =
     | '/'
@@ -157,11 +157,11 @@
   async function handleLogout() {
     closeMenus()
     await window.fetch('/auth/logout')
-    await invalidateAll()
+    await refreshAll()
   }
 
   function isPathActive(href: string) {
-    const path = $page.url.pathname
+    const path = page.url.pathname
     if (href === '/') return path === '/'
     // A linked account's /account redirects to its own player page.
     if (href === '/account' && navProfileId && path === `/players/${navProfileId}`) return true

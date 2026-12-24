@@ -1,5 +1,5 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { TtlCache } from '$lib/server/cache'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { TtlCache } from '#lib/server/cache.ts'
 import { authorLabel, ENTITY_TYPES, type CommentEntityType } from './index'
 
 export const EXCERPT_MAX_LENGTH = 160

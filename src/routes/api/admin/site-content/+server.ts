@@ -1,14 +1,18 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
-import { requireAdmin } from '$lib/server/auth/profile'
+import { requireAdmin } from '#lib/server/auth/profile.ts'
 import {
   SiteContentConflictError,
   loadSiteContent,
   saveSiteContent,
-} from '$lib/server/content/site-content'
-import { invalidateNavVisibility } from '$lib/server/nav-visibility'
-import { announceSiteContentChanges } from '$lib/server/discord/announce'
-import { isSiteContentKey, normalizeSiteContent, validateSiteContent } from '$lib/content/documents'
+} from '#lib/server/content/site-content.ts'
+import { invalidateNavVisibility } from '#lib/server/nav-visibility.ts'
+import { announceSiteContentChanges } from '#lib/server/discord/announce.ts'
+import {
+  isSiteContentKey,
+  normalizeSiteContent,
+  validateSiteContent,
+} from '#lib/content/documents.ts'
 
 export const GET: RequestHandler = async ({ locals, url }) => {
   await requireAdmin(locals.user)

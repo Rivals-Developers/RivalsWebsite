@@ -1,16 +1,16 @@
 <script lang="ts">
-  import { scrollFade } from '$lib/actions/scroll-fade'
+  import { scrollFade } from '#lib/actions/scroll-fade.ts'
   import type { PageProps } from './$types'
-  import PageContainer from '$lib/components/PageContainer.svelte'
-  import PageHeading from '$lib/components/PageHeading.svelte'
-  import { AlertTriangle, CalendarX, ChevronDown } from 'lucide-svelte'
-  import EmptyState from '$lib/components/EmptyState.svelte'
-  import MatchCard from '$lib/components/MatchCard.svelte'
-  import RecentActivity from '$lib/components/RecentActivity.svelte'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import PageHeading from '#lib/components/PageHeading.svelte'
+  import { AlertTriangle, CalendarX, ChevronDown } from '@lucide/svelte'
+  import EmptyState from '#lib/components/EmptyState.svelte'
+  import MatchCard from '#lib/components/MatchCard.svelte'
+  import RecentActivity from '#lib/components/RecentActivity.svelte'
   import { untrack } from 'svelte'
-  import ExternalEventsToggle from '$lib/components/ExternalEventsToggle.svelte'
-  import { externalEvents } from '$lib/stores/external-events.svelte'
-  import { formatMatchDay, formatMatchWeek } from '$lib/format/match-time'
+  import ExternalEventsToggle from '#lib/components/ExternalEventsToggle.svelte'
+  import { externalEvents } from '#lib/stores/external-events.svelte.ts'
+  import { formatMatchDay, formatMatchWeek } from '#lib/format/match-time.ts'
 
   let { data }: PageProps = $props()
   const allMatches = $derived(data.matches ?? [])

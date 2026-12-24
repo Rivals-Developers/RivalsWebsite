@@ -1,15 +1,16 @@
-import { redirect, type Handle, type HandleServerError } from '@sveltejs/kit'
-import { readSessionCookie, renewSessionCookieIfStale } from '$lib/server/auth/session'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { profileRoleCache } from '$lib/server/cache'
-import { installErrorAlerts } from '$lib/server/error-alerts'
-import { enforceLocalRateLimit } from '$lib/server/rate-limit'
+import { redirect } from '@sveltejs/kit'
+import type { Handle, HandleServerError } from '@sveltejs/kit/hooks'
+import { readSessionCookie, renewSessionCookieIfStale } from '#lib/server/auth/session.ts'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { profileRoleCache } from '#lib/server/cache.ts'
+import { installErrorAlerts } from '#lib/server/error-alerts.ts'
+import { enforceLocalRateLimit } from '#lib/server/rate-limit.ts'
 import {
   TIME_ZONE_COOKIE,
   installRequestTimeZone,
   requestTimeZone,
   withTimeZone,
-} from '$lib/server/time-zone'
+} from '#lib/server/time-zone.ts'
 
 // Dates render in each reader's time zone (src/lib/server/time-zone.ts).
 installRequestTimeZone()
@@ -17,10 +18,13 @@ installRequestTimeZone()
 installErrorAlerts()
 
 /**
- * Unexpected errors. Addresses that don't exist are not worth logging. Other bad requests
- * (mostly bots posting to pages without a form) are logged as warnings, which don't alert.
+ * Unexpected errors. Errors a route raised on purpose with `error()` (kind `app`) and addresses
+ * that don't exist are not worth logging. Other bad requests (mostly bots posting to pages
+ * without a form) are logged as warnings, which don't alert.
  */
-export const handleError: HandleServerError = ({ error, event, status }) => {
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+  if (kind === 'app') return
+  const status = kind === 'unknown' ? 500 : error.status
   if (status === 404) return
   const log = status < 500 ? console.warn : console.error
   log(`Unhandled error in ${event.request.method} ${event.route.id}:`, error)

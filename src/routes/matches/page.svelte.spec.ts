@@ -15,7 +15,7 @@ const emptyData = {
 
 describe('/matches/+page.svelte', () => {
   it('should render h1', async () => {
-    render(Page, { data: emptyData } as never)
+    await render(Page, { data: emptyData } as never)
 
     const heading = page.getByRole('heading', { level: 1 })
     await expect.element(heading).toBeInTheDocument()
@@ -26,7 +26,7 @@ describe('/matches/+page.svelte', () => {
     tomorrow.setHours(20, 0, 0, 0)
     const team = (id: string, name: string) => ({ id, name, tag: null, logo_url: null })
     const base = { best_of: 3, team_a_score: null, team_b_score: null, external: false }
-    render(Page, {
+    await render(Page, {
       data: {
         ...emptyData,
         matches: [
@@ -65,10 +65,10 @@ describe('/matches/+page.svelte', () => {
     const upcomingMeta = page.getByRole('link').filter({ hasText: 'Alpha' })
     await expect
       .element(upcomingMeta)
-      .not.toHaveTextContent(
+      .not.toMatchTextContent(
         tomorrow.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
       )
-    await expect.element(upcomingMeta).toHaveTextContent(/8:00/)
+    await expect.element(upcomingMeta).toMatchTextContent(/8:00/)
   })
 
   it('runs the All tab newest to oldest, with undated matches between upcoming and results', async () => {
@@ -85,7 +85,7 @@ describe('/matches/+page.svelte', () => {
       team_a: team(name),
       team_b: team(`${name} opponent`),
     })
-    render(Page, {
+    await render(Page, {
       data: {
         ...emptyData,
         matches: [

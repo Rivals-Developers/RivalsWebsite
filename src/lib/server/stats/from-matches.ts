@@ -1,15 +1,15 @@
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { rankValue } from '$lib/ranks/ranks'
-import { average, sum } from '$lib/server/math'
-import { fetchAllRows } from '$lib/server/supabase/fetch-all'
-import { rebuildStatRecords } from '$lib/server/records/rebuild'
-import { currentRiotIdsByPuuid } from '$lib/server/players/directory'
-import { normalizeSectionKey, resolveMatchStageKey, type SectionKey } from '$lib/stats/sections'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { rankValue } from '#lib/ranks/ranks.ts'
+import { average, sum } from '#lib/server/math.ts'
+import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { rebuildStatRecords } from '#lib/server/records/rebuild.ts'
+import { currentRiotIdsByPuuid } from '#lib/server/players/directory.ts'
+import { normalizeSectionKey, resolveMatchStageKey, type SectionKey } from '#lib/stats/sections.ts'
 import {
   isAllTimeBatch,
   rebuildAllTimeBatch,
   refreshAllTimeBatches,
-} from '$lib/server/stats/all-time'
+} from '#lib/server/stats/all-time.ts'
 
 /**
  * Build a `rivals_group_stats` batch from Riot-imported match data.

@@ -2,8 +2,8 @@
   import { untrack, type Snippet } from 'svelte'
 
   import { resolve } from '$app/paths'
-  import EmptyState from '$lib/components/EmptyState.svelte'
-  import pickemMedal from '$lib/assets/accolades/pickem_medal.svg'
+  import EmptyState from '#lib/components/EmptyState.svelte'
+  import pickemMedal from '#lib/assets/accolades/pickem_medal.svg'
   import {
     buildPickemSlots,
     normalizePickemPayload,
@@ -11,7 +11,7 @@
     type PickemPayload,
     type PickemTeam,
     type PickemSlot,
-  } from '$lib/pickems'
+  } from '#lib/pickems.ts'
   import type { PageData } from './$types'
 
   type Display = NonNullable<PageData['playoffs']>

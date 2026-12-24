@@ -1,7 +1,7 @@
-import { dev } from '$app/environment'
+import { dev } from '$app/env'
 import { error, json } from '@sveltejs/kit'
-import { getDemoVeto, updateDemoVeto } from '$lib/server/matches/demo-veto'
-import { vetoCommandSchema } from '$lib/matches/vetoCommand'
+import { getDemoVeto, updateDemoVeto } from '#lib/server/matches/demo-veto.ts'
+import { vetoCommandSchema } from '#lib/matches/vetoCommand.ts'
 import { z } from 'zod'
 import type { RequestHandler } from './$types'
 

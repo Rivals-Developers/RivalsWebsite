@@ -1,6 +1,6 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { supabaseAdmin } from '$lib/supabase/admin'
-import { safeInt } from '$lib/server/parse'
+import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { safeInt } from '#lib/server/parse.ts'
 import {
   extractNumericLabel,
   isLatestLabel,
@@ -8,11 +8,14 @@ import {
   runRivalsBatchQuery,
   type NormalizedRivalsGroupStatBatch,
   type StatImportBatchRow,
-} from '$lib/server/stats/rivals-batch'
-import { isWeekBatch } from '$lib/stats/sections'
-import { parseFullSeasonBatchId, resolveSeasonStatBatchIds } from '$lib/server/stats/season-batches'
-import { aggregateFullSeasonRows } from '$lib/server/stats/aggregate-full-season'
-import { fetchAllRows } from '$lib/server/supabase/fetch-all'
+} from '#lib/server/stats/rivals-batch.ts'
+import { isWeekBatch } from '#lib/stats/sections.ts'
+import {
+  parseFullSeasonBatchId,
+  resolveSeasonStatBatchIds,
+} from '#lib/server/stats/season-batches.ts'
+import { aggregateFullSeasonRows } from '#lib/server/stats/aggregate-full-season.ts'
+import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
 
 /** Columns read from `rivals_group_stats`, shared by direct and aggregated reads. */
 const STATS_ROW_SELECT =
