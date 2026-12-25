@@ -240,6 +240,10 @@ class Query implements PromiseLike<Result> {
     this.predicates.push((r) => r[col] != null && r[col] !== value)
     return this
   }
+  gt(col: string, value: unknown): this {
+    this.predicates.push((r) => r[col] != null && compare(r[col], value) > 0)
+    return this
+  }
   in(col: string, values: unknown[]): this {
     this.predicates.push((r) => values.includes(r[col]))
     return this

@@ -1,0 +1,216 @@
+/* Styles for the sub finder page and its two sections, kept under its root class. */
+.subs-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+
+  .hint,
+  .warn {
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+
+  .warn {
+    color: var(--gold-text);
+  }
+
+  .form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .days,
+  .row,
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+  }
+
+  .row {
+    align-items: flex-end;
+  }
+
+  .actions {
+    align-items: center;
+  }
+
+  .filters {
+    margin-bottom: 0.75rem;
+  }
+
+  legend,
+  .field {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--heading);
+  }
+
+  legend {
+    margin-bottom: 0.375rem;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-width: 8rem;
+  }
+
+  .grow {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+
+  .field input,
+  .field select {
+    width: 100%;
+    min-height: 2.5rem;
+    border-radius: 0.5rem;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background-color: rgba(0, 0, 0, 0.22);
+    color: var(--text);
+    font-size: 0.875rem;
+  }
+
+  .field option {
+    background: var(--background);
+  }
+
+  .day {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    min-height: 2.5rem;
+    padding: 0 0.75rem;
+    border-radius: 0.5rem;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(0, 0, 0, 0.22);
+    color: var(--text);
+    font-size: 0.8125rem;
+    cursor: pointer;
+  }
+
+  .day:has(input:checked) {
+    border-color: var(--accent-text);
+    background: var(--accent);
+  }
+
+  .day input {
+    border-radius: 0.25rem;
+    color: var(--hover);
+  }
+
+  .primary,
+  .quiet {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5rem;
+    padding: 0 1rem;
+    border-radius: 0.5rem;
+    border: 1px solid transparent;
+    color: var(--text);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .primary {
+    background: var(--accent);
+  }
+
+  .primary:hover:not(:disabled) {
+    background: var(--hover);
+  }
+
+  .quiet {
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  .quiet:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .primary:disabled,
+  .quiet:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .message {
+    font-size: 0.8125rem;
+    color: var(--good-text);
+  }
+
+  .message.bad {
+    color: var(--bad-text);
+  }
+
+  .sub {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.25fr) auto;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    padding: 0.875rem 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .who,
+  .facts,
+  .when {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+
+  .name {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--heading);
+  }
+
+  .name:hover {
+    text-decoration: underline;
+  }
+
+  .rank {
+    font-weight: 600;
+    color: var(--heading);
+  }
+
+  .dim {
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.64);
+  }
+
+  .note {
+    margin-top: 0.25rem;
+    font-family: var(--font-body);
+  }
+
+  .row-message {
+    grid-column: 1 / -1;
+  }
+
+  @media (max-width: 640px) {
+    .sub {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .who,
+    .sub form {
+      grid-column: 1 / -1;
+    }
+
+    .sub .primary {
+      width: 100%;
+      min-height: 2.75rem;
+    }
+  }
+}

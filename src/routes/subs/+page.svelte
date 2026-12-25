@@ -1,0 +1,53 @@
+<!-- Sub finder: players say when they can sub; captains filter them and have the bot ask one. -->
+<script lang="ts">
+  import { UserPlus } from '@lucide/svelte'
+  import { page } from '$app/state'
+  import PageContainer from '#lib/components/PageContainer.svelte'
+  import PageHeading from '#lib/components/PageHeading.svelte'
+  import EmptyState from '#lib/components/EmptyState.svelte'
+  import AvailabilityForm from './AvailabilityForm.svelte'
+  import SubList from './SubList.svelte'
+  import type { PageProps } from './$types'
+  import './subs.css'
+
+  let { data }: PageProps = $props()
+  const returnTo = $derived(encodeURIComponent(page.url.pathname + page.url.search))
+</script>
+
+<svelte:head><title>Sub finder</title></svelte:head>
+
+<PageContainer>
+  <div class="feed-page subs-page">
+    <PageHeading
+      title="Sub finder"
+      subtitle="Say when you can sub, or find a sub for your next match."
+      icon={UserPlus}
+    />
+    {#if data.viewer === 'player'}
+      {#if data.list}
+        <SubList
+          subs={data.list.subs}
+          ratingsReleased={data.list.ratingsReleased}
+          matches={data.matches}
+          isCaptain={data.isCaptain}
+          initialMatchId={page.url.searchParams.get('match')}
+        />
+      {/if}
+      <AvailabilityForm mine={data.mine} hasDiscord={data.hasDiscord} />
+      {#if !data.list}
+        <p class="hint">Only team captains and managers can see who is available.</p>
+      {/if}
+    {:else if data.viewer === 'restricted'}
+      <EmptyState title="Your account is restricted" text="You can’t use the sub finder." />
+    {:else}
+      <EmptyState
+        title="Log in to use the sub finder"
+        text="Players can say when they can sub. Captains can find one and ask them on Discord."
+      >
+        {#snippet actions()}
+          <a href="/auth/login?returnTo={returnTo}" class="primary" data-sveltekit-reload>Log in</a>
+        {/snippet}
+      </EmptyState>
+    {/if}
+  </div>
+</PageContainer>

@@ -40,6 +40,10 @@ An official scheduled or completed league series (`BO1`, `BO3`, `BO5`) between t
 **Stand-in / Sub**:
 A player who fills in for a team in a league match without being a regular starter on that team's roster; tracked via `match_player_subs` overrides and auto-detection.
 
+**Available sub**:
+A player who turned on their availability in the sub finder (`/subs`, `sub_availability`): the weekdays they can play, until a date they chose. Captains and managers can have the bot DM them about one upcoming match.
+_Avoid_: free agent, listing
+
 **Veto**:
 The VCT-style ban, pick, and side-selection sequence for a league match (`src/lib/matches/veto.ts`). Legacy matches without a site run fall back to imported/manual `metadata.map_vetoes` text.
 _Avoid_: map draft, pick/ban phase

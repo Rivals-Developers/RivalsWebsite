@@ -26,6 +26,7 @@
     Search,
     Newspaper,
     Swords,
+    UserPlus,
   } from '@lucide/svelte'
   import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
   import NotificationBell from '#lib/components/NotificationBell.svelte'
@@ -85,6 +86,7 @@
     | '/scrims'
     | '/signup'
     | '/stats'
+    | '/subs'
     | '/team-balance'
     | '/teams'
     | '/account'
@@ -101,6 +103,7 @@
   const navGroups = $derived.by<NavGroup[]>(() => {
     const compete: NavItem[] = [
       ...(scrimsEnabled() ? [{ href: '/scrims' as NavHref, label: 'Scrims', icon: Swords }] : []),
+      { href: '/subs', label: 'Subs', icon: UserPlus },
       ...(hasActivePickem
         ? [{ href: '/pickems' as NavHref, label: "Pick'ems", icon: Target }]
         : []),

@@ -58,6 +58,14 @@ export const POST: RequestHandler = async ({ locals, request }) => {
     throw error(500, 'Failed to remove free agent listing')
   }
 
+  const { error: subError } = await supabaseAdmin
+    .from('sub_availability')
+    .delete()
+    .eq('profile_id', userId)
+  // PGRST205: the table's migration hasn't run yet, so there is nothing to remove.
+  if (subError && subError.code !== 'PGRST205')
+    throw error(500, 'Failed to remove sub availability')
+
   await logAdminAction({
     adminProfileId: admin.id,
     actionType: 'user_purged_from_lists',
