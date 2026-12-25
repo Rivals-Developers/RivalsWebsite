@@ -76,13 +76,7 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
   return json({ success: true, batch: updated })
 }
 
-/**
- * Delete a batch and the stat rows behind it.
- *
- * `rivals_group_stats` has no FK to `stat_import_batches`, so the rows have to
- * go first and explicitly — dropping only the batch would leave orphaned rows
- * that no page can reach and no admin can find.
- */
+/** Delete a batch and the stat rows behind it, in one transaction. */
 export const DELETE: RequestHandler = async ({ locals, params }) => {
   const admin = await requireAdmin(locals.user)
   const id = params.id
@@ -97,17 +91,11 @@ export const DELETE: RequestHandler = async ({ locals, params }) => {
   if (readError) throw error(500, 'Failed to load batch')
   if (!batch) throw error(404, 'Batch not found')
 
-  const { error: rowsError } = await supabaseAdmin
-    .from('rivals_group_stats')
-    .delete()
-    .eq('import_batch_id', id)
-  if (rowsError) throw error(500, 'Failed to delete the batch stat rows')
-
-  const { error: deleteError } = await supabaseAdmin
-    .from('stat_import_batches')
-    .delete()
-    .eq('id', id)
+  const { data: deleted, error: deleteError } = await supabaseAdmin.rpc('delete_stat_batch', {
+    p_batch_id: id,
+  })
   if (deleteError) throw error(500, 'Failed to delete batch')
+  if (!deleted) throw error(404, 'Batch not found')
 
   await logAdminAction({
     adminProfileId: admin.id,

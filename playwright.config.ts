@@ -14,7 +14,8 @@ export default defineConfig({
   webServer: {
     command: `npm run sandbox -- --port ${PORT} --strictPort`,
     port: PORT,
-    timeout: 180_000,
+    // CI downloads the database images first.
+    timeout: process.env.CI ? 600_000 : 180_000,
     // Sandbox players don't exist at Riot, so never look them up.
     env: { HENRIKDEV_API_KEY: '' },
   },

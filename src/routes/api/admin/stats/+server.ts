@@ -108,12 +108,11 @@ export const POST = async ({ locals, request }: { locals: App.Locals; request: R
     }
   })
 
-  // Track unmatched rows in stat_import_errors (best-effort; table may not exist yet)
+  // Unmatched rows are also noted in stat_import_errors.
   const errorRows = insertRows
     .map((r, idx) => ({ row: r, idx }))
     .filter((x) => !x.row.profile_id)
     .map((x) => ({
-      batch_id: batchId,
       row_number: x.idx + 2,
       field_name: 'player_name',
       error_code: 'unmatched_player',
@@ -141,25 +140,12 @@ export const POST = async ({ locals, request }: { locals: App.Locals; request: R
     },
   }
 
-  const { error: batchInsertError } = await supabaseAdmin
-    .from('stat_import_batches')
-    .insert(batchPayload)
-
-  // If stat_import_batches isn't deployed yet, don't block import.
-  if (batchInsertError) {
-    console.warn('Failed to write stat_import_batches row:', batchInsertError)
-  }
-
-  if (errorRows.length > 0) {
-    const { error: errInsertError } = await supabaseAdmin
-      .from('stat_import_errors')
-      .insert(errorRows)
-    if (errInsertError) {
-      console.warn('Failed to write stat_import_errors rows:', errInsertError)
-    }
-  }
-
-  const { error: insertError } = await supabaseAdmin.from('rivals_group_stats').insert(insertRows)
+  // One transaction: a failure leaves no batch behind.
+  const { error: insertError } = await supabaseAdmin.rpc('import_stat_batch', {
+    p_batch: batchPayload,
+    p_rows: insertRows,
+    p_errors: errorRows,
+  })
 
   if (insertError) {
     console.error('Error inserting stats:', insertError)

@@ -3,6 +3,7 @@ import type { Handle, HandleServerError } from '@sveltejs/kit/hooks'
 import { readSessionCookie, renewSessionCookieIfStale } from '#lib/server/auth/session.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { clearPageCaches, profileRoleCache } from '#lib/server/cache.ts'
+import { watchSync } from '#lib/server/discord-events/heartbeat.ts'
 import { installErrorAlerts } from '#lib/server/error-alerts.ts'
 import { enforceLocalRateLimit } from '#lib/server/rate-limit.ts'
 import {
@@ -60,6 +61,7 @@ function rateLimitKey(event: Parameters<Handle>[0]['event'], suffix: string): st
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
+  watchSync(event.url.pathname)
   const session = await readSessionCookie(event.cookies)
 
   event.locals.session = session
