@@ -16,7 +16,11 @@ Restore into a new, empty database first and check it. Never restore straight ov
 
 1. Download `db-backup` from the run's page in **Actions** and unzip it.
 2. Decrypt it: `gpg --output rivals.dump --decrypt rivals-YYYY-MM-DD.dump.gpg`
-3. Load it: `pg_restore --dbname "$NEW_DATABASE_URL" --clean --if-exists --no-owner rivals.dump`
-4. Delete `rivals.dump`: it holds everyone's data, unencrypted.
+3. Turn on the extension the search indexes need. Without it the data loads but 4 indexes don't: `psql "$NEW_DATABASE_URL" -c 'create extension if not exists pg_trgm with schema extensions'`
+4. Load it: `pg_restore --dbname "$NEW_DATABASE_URL" --clean --if-exists --no-owner rivals.dump`
+5. Read the errors. `pg_restore` exits with code 1 even when the restore is good. On an empty database, expect `relation ... does not exist` for each `DROP POLICY` and `DROP TRIGGER`, and `permission denied to change default privileges` three times. Compare those default privileges with production by hand. Anything else is a real problem.
+6. Delete `rivals.dump`: it holds everyone's data, unencrypted.
+
+Last tested on December 25, 2026, in a local Supabase Postgres 17 database: all 54 tables loaded, and the structure matched the sandbox.
 
 `npm run db:backup` still saves a quick JSON copy on your own machine.
