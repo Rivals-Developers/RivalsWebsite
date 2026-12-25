@@ -34,6 +34,7 @@ const OURS = `::text like 'e2e00000-%'`
 const REMOVE = `
   delete from rate_limit_buckets where key like '%:e2e00000-%';
   delete from stat_import_batches where display_name = '${IMPORT_NAME}';
+  delete from discord_posts where subject_id like '%:e2e00000-%';
   delete from leaderboard_entries where team_id${OURS};
   delete from riot_accounts where profile_id${OURS};
   delete from matches where team_a_id${OURS} or team_b_id${OURS};
@@ -53,8 +54,9 @@ const add = ({ id, name, tag, players }: typeof north) => `
     .join('')}
 `
 const addPlayer = (p: { id: string; name: string }) =>
-  `insert into profiles (id, auth0_sub, display_name, role)
-    values ('${p.id}', 'sandbox|${p.id}', '${p.name}', 'user');`
+  // A linked Discord account, so the bot (a dry run here) can message them.
+  `insert into profiles (id, auth0_sub, display_name, role, discord_id)
+    values ('${p.id}', 'sandbox|${p.id}', '${p.name}', 'user', '9${p.id.slice(-12)}');`
 
 export default function setup() {
   // First, in case an earlier run was stopped halfway.

@@ -5,7 +5,13 @@ import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
 import { leagueTeamsOf } from '#lib/server/scrims/sides.ts'
 import { effectiveValue } from '#lib/server/signups/index.ts'
 import { isCalculatorOpen, type SignupSeason } from '#lib/server/signups/season.ts'
-import { bySkill, type Availability, type AvailableSub } from '#lib/subs.ts'
+import {
+  bySkill,
+  SUB_REQUEST_KIND,
+  subRequestSubject,
+  type Availability,
+  type AvailableSub,
+} from '#lib/subs.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 type Row = { profile_id: string; days: number[]; note: string | null; available_until: string }
@@ -102,6 +108,23 @@ async function loadTeamNames(ids: string[]): Promise<Map<string, string>> {
     .in('id', [...new Set(ids)])
   if (e) throw error(500, 'Failed to load teams.')
   return new Map((data ?? []).map((team) => [team.id, team.name]))
+}
+
+/** Players the team has already had the bot DM about these matches, as `matchId:profileId`. */
+export async function loadAsked(teamId: string, matchIds: string[]): Promise<string[]> {
+  if (!matchIds.length) return []
+  const { data, error: e } = await supabaseAdmin
+    .from('discord_posts')
+    .select('subject_id')
+    .eq('kind', SUB_REQUEST_KIND)
+    // A row without a message is a send still in progress, or one that failed.
+    .not('message_id', 'is', null)
+    .or(matchIds.map((id) => `subject_id.ilike."${subRequestSubject(id, teamId, '%')}"`).join(','))
+  if (e) throw error(500, 'Failed to load who you have asked.')
+  return (data ?? []).map((row) => {
+    const [matchId, , profileId] = (row.subject_id as string).split(':')
+    return `${matchId}:${profileId}`
+  })
 }
 
 export type SubMatch = { id: string; scheduledAt: string; opponentId: string; opponent: string }

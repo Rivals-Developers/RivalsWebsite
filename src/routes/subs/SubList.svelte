@@ -14,12 +14,15 @@
     subs,
     ratingsReleased,
     matches,
+    alreadyAsked,
     isCaptain,
     initialMatchId = null,
   }: {
     subs: AvailableSub[]
     ratingsReleased: boolean
     matches: Match[]
+    /** `matchId:profileId` of everyone the team asked before this page loaded. */
+    alreadyAsked: string[]
     isCaptain: boolean
     initialMatchId?: string | null
   } = $props()
@@ -46,8 +49,9 @@
   )
 
   let asking = $state<string | null>(null)
-  const asked = new SvelteSet<string>()
+  const askedNow = new SvelteSet<string>()
   let failure = $state<{ key: string; text: string } | null>(null)
+  const wasAsked = (key: string) => askedNow.has(key) || alreadyAsked.includes(key)
   const keyOf = (sub: AvailableSub) => `${matchId}:${sub.profileId}`
 
   function ask(sub: AvailableSub): SubmitFunction {
@@ -57,7 +61,7 @@
       failure = null
       return async ({ result }) => {
         asking = null
-        if (result.type === 'success') asked.add(key)
+        if (result.type === 'success') askedNow.add(key)
         else
           failure = {
             key,
@@ -158,18 +162,20 @@
                   type="submit"
                   class="primary"
                   aria-label="Ask {sub.name} to sub"
-                  disabled={!sub.canMessage || asking !== null || asked.has(key)}
+                  disabled={!sub.canMessage || asking !== null || wasAsked(key)}
                 >
-                  {asked.has(key) ? 'Asked' : asking === key ? 'Asking…' : 'Ask to sub'}
+                  {wasAsked(key) ? 'Asked' : asking === key ? 'Asking…' : 'Ask to sub'}
                 </button>
               </form>
             {/if}
             {#if failure?.key === key}
               <p class="message bad row-message" role="alert">{failure.text}</p>
-            {:else if asked.has(key)}
+            {:else if askedNow.has(key)}
               <p class="message row-message" role="status">
                 The bot sent {sub.name} your Discord name. They’ll message you if they can play.
               </p>
+            {:else if wasAsked(key)}
+              <p class="dim row-message">Your team already asked {sub.name} about this match.</p>
             {:else if match && !sub.canMessage}
               <p class="dim row-message">No Discord linked, so the bot can’t message them.</p>
             {/if}

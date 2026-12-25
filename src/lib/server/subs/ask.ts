@@ -11,7 +11,7 @@ import { isRestrictedRole } from '#lib/server/auth/profile.ts'
 import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
 import { leagueTeamsOf, type Side } from '#lib/server/scrims/sides.ts'
 import { loadAvailability, loadUpcomingMatches } from '#lib/server/subs/listings.ts'
-import { matchWeekday } from '#lib/subs.ts'
+import { matchWeekday, SUB_REQUEST_KIND, subRequestSubject } from '#lib/subs.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 type AskResult = { ok: true } | { ok: false; status: number; error: string }
@@ -70,8 +70,8 @@ export async function askToSub(
   let closed = false
   const sent = await sendOnce(
     {
-      kind: 'sub_request_dm',
-      subjectId: `${match.id}:${side.id}:${target.profileId}`,
+      kind: SUB_REQUEST_KIND,
+      subjectId: subRequestSubject(match.id, side.id, target.profileId),
       channel: 'dm',
     },
     async () => {
