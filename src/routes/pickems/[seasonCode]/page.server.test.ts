@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createClient } from '@supabase/supabase-js'
+
+const http = vi.hoisted(() => ({
+  requests: [] as URL[],
+  tables: {} as Record<string, Array<Record<string, unknown>>>,
+}))
+
+// The real query builder over a stubbed fetch, so reads can be counted.
+vi.mock('#lib/supabase/admin.ts', () => ({
+  supabaseAdmin: createClient('http://db.test', 'key', {
+    global: {
+      fetch: async (input, init) => {
+        const url = new URL(String(input))
+        http.requests.push(url)
+        let rows = http.tables[url.pathname.split('/').at(-1)!] ?? []
+        for (const column of ['profile_id', 'auth0_sub']) {
+          const wanted = url.searchParams.get(column)
+          if (wanted) rows = rows.filter((row) => `eq.${row[column]}` === wanted)
+        }
+        // `.single()` asks for the row itself instead of a list.
+        const single = new Headers(init?.headers).get('accept')?.includes('pgrst.object')
+        return Response.json(single ? rows[0] : rows)
+      },
+    },
+  }),
+}))
+vi.mock('#lib/server/leaderboard/ranks.ts', () => ({ getSeasonStandingsRanks: async () => ({}) }))
+
+const event = (id: string, format: string, status: string) => ({
+  id,
+  season_id: 's1',
+  format,
+  title: id,
+  status,
+  lock_at: null,
+  config: {},
+  pickem_matches: [
+    {
+      slot_key: 'w1',
+      group_key: 'Week 1',
+      sort_order: 0,
+      label: 'Match',
+      points: 2,
+      team_a_id: 'a',
+      team_b_id: 'b',
+      linked_match_id: null,
+      actual_winner_id: null,
+    },
+  ],
+})
+const reads = (table: string) => http.requests.filter((url) => url.pathname.endsWith(`/${table}`))
+
+describe('/pickems/[seasonCode] load', () => {
+  type Page = Exclude<Awaited<ReturnType<typeof import('./+page.server').load>>, void>
+  let open: (sub?: string, role?: string) => Promise<Page>
+
+  beforeEach(async () => {
+    http.requests = []
+    http.tables = {
+      seasons: [{ id: 's1', code: 's5', name: 'Season 5' }],
+      pickem_events: [event('playoffs', 'bracket', 'draft'), event('weekly', 'matchups', 'open')],
+      teams: [
+        { id: 'a', name: 'Alpha', tag: 'A' },
+        { id: 'b', name: 'Bravo', tag: 'B' },
+      ],
+      matches: [
+        { id: 'm1', status: 'completed', team_a_id: 'a', team_b_id: 'b', winner_team_id: 'a' },
+      ],
+      profiles: [
+        { id: 'p1', auth0_sub: 'me', role: 'user' },
+        { id: 'p2', auth0_sub: 'boss', role: 'admin' },
+      ],
+      pickem_submissions: [
+        {
+          id: 'mine',
+          profile_id: 'p1',
+          created_at: '2026-12-01T00:00:00Z',
+          payload: { picks: { w1: 'a' } },
+          profiles: { id: 'p1', display_name: 'Ace' },
+        },
+      ],
+    }
+    // A fresh page cache for each test.
+    vi.resetModules()
+    const { load } = await import('./+page.server')
+    open = (sub, role = 'user') =>
+      load({
+        params: { seasonCode: 's5' },
+        locals: { user: sub ? { sub, role } : null },
+      } as unknown as Parameters<typeof load>[0]) as Promise<Page>
+  })
+
+  it("reads both pick'ems at once and scores the entries", async () => {
+    const page = await open()
+    expect(reads('pickem_events')).toHaveLength(1)
+    expect(reads('pickem_events')[0].searchParams.get('seasons.code')).toBe('eq.s5')
+    expect(page.weekly?.submissions).toMatchObject([{ id: 'mine', score: 2 }])
+    expect(page.weekly?.actualWinners).toEqual({ w1: 'a' })
+  })
+
+  it('shares the page between guests, and never a draft or personal picks', async () => {
+    const admin = await open('boss', 'admin')
+    expect(admin.playoffs?.preview).toBe(true)
+    const own = await open('me')
+    expect(own).toMatchObject({ me: { id: 'p1' }, playoffs: null })
+    expect(own.weekly).toMatchObject({ mySubmission: { id: 'mine' }, viewer: { canEdit: true } })
+
+    const guest = await open()
+    expect(guest).toMatchObject({ me: null, playoffs: null })
+    expect(guest.weekly).toMatchObject({ mySubmission: null, viewer: { canEdit: false } })
+    const before = http.requests.length
+    await open()
+    expect(http.requests).toHaveLength(before)
+  })
+
+  it('shows a member their entry right after saving, and looks them up once', async () => {
+    http.tables.pickem_submissions[0].payload = { picks: { w1: 'b' } }
+    await open('me')
+    expect(reads('profiles')).toHaveLength(1)
+    http.tables.pickem_submissions[0].payload = { picks: { w1: 'a' } }
+    expect((await open('me')).weekly?.mySubmission?.payload.picks).toEqual({ w1: 'a' })
+  })
+
+  it('answers 404 when the season has only a draft, or does not exist', async () => {
+    http.tables.pickem_events = [event('playoffs', 'bracket', 'draft')]
+    await expect(open()).rejects.toMatchObject({ status: 404 })
+    http.tables.seasons = []
+    await expect(open()).rejects.toMatchObject({ status: 404 })
+  })
+})

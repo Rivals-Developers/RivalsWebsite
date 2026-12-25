@@ -1,8 +1,9 @@
 import { error } from '@sveltejs/kit'
 
-import { requireAdmin, requireProfile } from '#lib/server/auth/profile.ts'
+import { cacheForGuests } from '#lib/server/cache.ts'
+import { requireProfile } from '#lib/server/auth/profile.ts'
 import {
-  getPickemContextBySeasonCode,
+  getPickemContextsBySeasonCode,
   getPickemResults,
   getPickemSubmissionForProfile,
   getPickemTeamsByIds,
@@ -28,12 +29,23 @@ async function loadDisplay(context: PickemContext, profile: Profile) {
   if (!event) return null
   const preview = event.status === 'draft'
 
-  const mySubmission = profile ? await getPickemSubmissionForProfile(event.id, profile.id) : null
   // Results come from the real matches behind each slot — linked by an admin or
   // detected from the two teams that met. (The real bracket itself is drawn on
   // the leaderboard page.)
-  const { actualWinners, linkedResults } = await getPickemResults(event, matches)
-  const submissions = await listPickemPublicSubmissions(event.id, matches, actualWinners)
+  const results = getPickemResults(event, matches)
+  const [{ actualWinners, linkedResults }, submissions, mySubmission, standingsRanks] =
+    await Promise.all([
+      results,
+      listPickemPublicSubmissions(
+        event.id,
+        matches,
+        results.then((r) => r.actualWinners)
+      ),
+      profile ? getPickemSubmissionForProfile(event.id, profile.id) : null,
+      event.format === 'bracket'
+        ? getSeasonStandingsRanks(context.season.id).catch(() => ({}))
+        : {},
+    ])
   const leaderboard = rankPickemLeaderboardEntries(submissions)
   const locked = isPickemLocked(event)
   const complete = isPickemComplete(matches, actualWinners)
@@ -74,11 +86,7 @@ async function loadDisplay(context: PickemContext, profile: Profile) {
   // Picked opponents have no stored seed; rank them 5–8 by regular season.
   const seeds =
     event.format === 'bracket'
-      ? bracketSeedsWithOpponents(
-          event,
-          matches,
-          await getSeasonStandingsRanks(context.season.id).catch(() => ({}))
-        )
+      ? bracketSeedsWithOpponents(event, matches, standingsRanks)
       : (Object.fromEntries(event.seeds.map((s) => [s.teamId, s.seed])) as Record<string, number>)
 
   return {
@@ -101,23 +109,26 @@ async function loadDisplay(context: PickemContext, profile: Profile) {
   }
 }
 
-export const load: PageServerLoad = async ({ locals, params }) => {
-  // A season can run a playoff bracket and weekly matchups side by side.
-  const [bracketCtx, matchupsCtx] = await Promise.all([
-    getPickemContextBySeasonCode(params.seasonCode, 'bracket'),
-    getPickemContextBySeasonCode(params.seasonCode, 'matchups'),
+// Only signed-out visitors share a copy: a member must see their own picks right after saving.
+export const load: PageServerLoad = ({ locals, params }) =>
+  cacheForGuests(locals.user, `pickem:${params.seasonCode}`, () =>
+    loadPage(params.seasonCode, locals.user)
+  )
+
+async function loadPage(seasonCode: string, user: App.Locals['user']) {
+  const [{ bracket: bracketCtx, matchups: matchupsCtx }, profile] = await Promise.all([
+    // A season can run a playoff bracket and weekly matchups side by side.
+    getPickemContextsBySeasonCode(seasonCode),
+    user ? requireProfile(user).catch(() => null) : null,
   ])
 
   // A draft is hidden from the public; admins can open it as a read-only preview.
-  const isAdmin = await requireAdmin(locals.user)
-    .then(() => true)
-    .catch(() => false)
+  const isAdmin = profile?.role === 'admin'
   const visible = (ctx: PickemContext) =>
     ctx.event && (ctx.event.status !== 'draft' || isAdmin) ? ctx : null
   const contexts = { bracket: visible(bracketCtx), matchups: visible(matchupsCtx) }
   if (!contexts.bracket && !contexts.matchups) throw error(404, 'Pickem not available')
 
-  const profile: Profile = locals.user ? await requireProfile(locals.user).catch(() => null) : null
   const [playoffs, weekly] = await Promise.all([
     contexts.bracket ? loadDisplay(contexts.bracket, profile) : null,
     contexts.matchups ? loadDisplay(contexts.matchups, profile) : null,

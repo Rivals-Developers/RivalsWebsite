@@ -47,15 +47,7 @@
   }
 </script>
 
-<!-- Cards come in long lists, so moving the mouse across one must not load every
-     match page: hover fetches only the code, a press the data. -->
-<a
-  href={resolve(`matches/${match.id}`)}
-  class="match-card"
-  class:match-card-live={isLive}
-  data-sveltekit-preload-data="tap"
-  data-sveltekit-preload-code="hover"
->
+<a href={resolve(`matches/${match.id}`)} class="match-card" class:match-card-live={isLive}>
   {#if match.designation}
     <div class="designation">{match.designation}</div>
   {/if}

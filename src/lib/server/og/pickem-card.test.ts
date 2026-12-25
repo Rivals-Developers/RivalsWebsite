@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: {} }))
 
-import { buildPickemFinalCard, topOfBoard, type PickemFinalEntry } from './pickem-card'
+import { topOfBoard, type PickemFinalEntry } from '#lib/server/pickem-final.ts'
+import { buildPickemFinalCard } from './pickem-card'
 
 const entry = (rank: number, name = `p${rank}`): PickemFinalEntry => ({
   rank,

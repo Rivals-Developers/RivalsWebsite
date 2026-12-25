@@ -12,6 +12,7 @@ import {
   type DiscordConfig,
   type DiscordThread,
 } from '#lib/server/discord-events/api.ts'
+import { eachLimit } from '#lib/server/each-limit.ts'
 import { loadActiveSeasonTeams, siteOrigin } from '#lib/server/discord-events/sync.ts'
 import { matchUrl, parseMatchTitle } from '#lib/server/discord-events/plan.ts'
 import {
@@ -56,13 +57,17 @@ import { resolveVetoPool } from '#lib/seasons/mapPool.ts'
 
 const POSTS = 'discord_posts'
 const CURSORS = 'discord_thread_vetoes'
+/** Linked threads read at the same time. */
+const THREADS_AT_ONCE = 4
 
 /** The forum channel teams schedule in, or null when thread sync is off. */
 export function schedulingForumId(): string | null {
   return env.DISCORD_SCHEDULING_FORUM_ID?.trim() || null
 }
 
-type TeamRel = PingTeam | PingTeam[] | null
+type ThreadTeam = PingTeam & { tag: string | null }
+type TeamRel = ThreadTeam | ThreadTeam[] | null
+type SeasonRel = { metadata: Record<string, unknown> | null }
 
 type MatchRow = {
   id: string
@@ -75,18 +80,23 @@ type MatchRow = {
   team_b_score: number | null
   team_a: TeamRel
   team_b: TeamRel
+  season?: SeasonRel | SeasonRel[] | null
 }
 
 const MATCH_COLUMNS = `id, status, scheduled_at, best_of, ended_at, updated_at,
   team_a_score, team_b_score,
-  team_a:teams!matches_team_a_id_fkey (id, name, discord_role_id),
-  team_b:teams!matches_team_b_id_fkey (id, name, discord_role_id)`
+  team_a:teams!matches_team_a_id_fkey (id, name, tag, discord_role_id),
+  team_b:teams!matches_team_b_id_fkey (id, name, tag, discord_role_id)`
 
 type LoadedMatch = NewThreadMatch & {
   ended_at: string | null
   updated_at: string | null
   team_a_score: number | null
   team_b_score: number | null
+  team_a: ThreadTeam | null
+  team_b: ThreadTeam | null
+  /** The season's veto maps: rotated-out ones stay on the season but aren't vetoed. */
+  vetoPool: string[]
 }
 
 function toMatch(row: MatchRow): LoadedMatch {
@@ -101,6 +111,7 @@ function toMatch(row: MatchRow): LoadedMatch {
     team_b_score: row.team_b_score,
     team_a: one(row.team_a),
     team_b: one(row.team_b),
+    vetoPool: resolveVetoPool(one(row.season)?.metadata),
   }
 }
 
@@ -127,7 +138,10 @@ export async function loadOpenMatches(): Promise<LoadedMatch[]> {
 /** These matches as they are now, whatever their status; deleted ones are missing. */
 async function loadMatchesById(ids: string[]): Promise<Map<string, LoadedMatch>> {
   if (ids.length === 0) return new Map()
-  const { data, error } = await supabaseAdmin.from('matches').select(MATCH_COLUMNS).in('id', ids)
+  const { data, error } = await supabaseAdmin
+    .from('matches')
+    .select(`${MATCH_COLUMNS}, season:seasons!matches_season_id_fkey (metadata)`)
+    .in('id', ids)
   if (error) throw new Error(`Failed to load matches: ${error.message}`)
   return new Map(((data ?? []) as unknown as MatchRow[]).map((row) => [row.id, toMatch(row)]))
 }
@@ -219,40 +233,10 @@ export async function saveCursor(row: Partial<CursorRow> & { thread_id: string }
   if (error) throw new Error(`Failed to save thread state: ${error.message}`)
 }
 
-type NamedTeam = { name: string; tag: string | null }
-
 /** The match's teams and its season's map pool, for reading a hand-typed veto. */
-export async function loadShorthandContext(matchId: string): Promise<ShorthandContext | null> {
-  const { data } = await supabaseAdmin
-    .from('matches')
-    .select(
-      `season_id,
-       team_a:teams!matches_team_a_id_fkey (name, tag),
-       team_b:teams!matches_team_b_id_fkey (name, tag)`
-    )
-    .eq('id', matchId)
-    .maybeSingle()
-  if (!data) return null
-  const row = data as unknown as {
-    season_id: string | null
-    team_a: NamedTeam | NamedTeam[] | null
-    team_b: NamedTeam | NamedTeam[] | null
-  }
-  const teams = [one(row.team_a), one(row.team_b)].filter((t): t is NamedTeam => t != null)
-  if (teams.length !== 2) return null
-
-  let mapPool: string[] | null = null
-  if (row.season_id) {
-    const { data: season } = await supabaseAdmin
-      .from('seasons')
-      .select('metadata')
-      .eq('id', row.season_id)
-      .maybeSingle()
-    // The veto pool: rotated-out maps stay on the season but aren't vetoed.
-    const names = resolveVetoPool(season?.metadata as Record<string, unknown> | null)
-    mapPool = names.length > 0 ? names : null
-  }
-  return { teams, mapPool }
+function shorthandContext({ team_a, team_b, vetoPool }: LoadedMatch): ShorthandContext | undefined {
+  if (!team_a || !team_b) return undefined
+  return { teams: [team_a, team_b], mapPool: vetoPool.length > 0 ? vetoPool : null }
 }
 
 export async function runThreadSync(
@@ -355,27 +339,28 @@ export async function runThreadSync(
     ])
     const cursors = new Map(((cursorRows ?? []) as CursorRow[]).map((c) => [c.thread_id, c]))
 
-    for (const thread of linked) {
+    // Each thread has its own rate limit at Discord, so a few can be read at once.
+    await eachLimit(linked, THREADS_AT_ONCE, async (thread) => {
       const matchId = matchByThread.get(thread.id)!
       const match = linkedMatches.get(matchId) ?? null
       try {
         if (!match) {
           // Deleted without going through the site's delete, which hands the thread on first.
           await orphanThread(config, thread.id)
-          continue
+          return
         }
         const reason = threadCloseReason(match)
         if (reason) {
           await closeThread(config, thread.id, reason, matchUrl(origin, matchId), resultLine(match))
           report.closed++
-          continue
+          return
         }
         const cursor = await syncPairing(config, thread, match, cursors.get(thread.id), origin)
         await syncThreadVeto(
           config,
           thread.id,
           thread.last_message_id ?? null,
-          matchId,
+          match,
           cursor,
           origin,
           report
@@ -383,7 +368,7 @@ export async function runThreadSync(
       } catch (err) {
         report.errors.push(`thread ${thread.id}: ${(err as Error).message}`)
       }
-    }
+    })
   }
 
   // 3. Deleted matches' threads that no new match was created or linked in, in time.
@@ -552,24 +537,25 @@ async function syncThreadVeto(
   config: DiscordConfig,
   threadId: string,
   lastMessageId: string | null,
-  matchId: string,
+  match: LoadedMatch,
   stored: CursorRow | undefined,
   origin: string,
   report: ThreadSyncReport
 ) {
+  const matchId = match.id
   // State kept for another match (the thread was re-linked) doesn't apply.
   const cursor = stored?.match_id === matchId ? stored : undefined
-  const current = await loadVetoImportState(matchId)
+  // Saving compares against `current`, so a veto changed meanwhile is never overwritten.
+  const [current, messages] = await Promise.all([
+    loadVetoImportState(matchId),
+    listMessages(config, threadId),
+  ])
   if (current == null) return // The match is gone.
 
-  const [messages, shorthand] = await Promise.all([
-    listMessages(config, threadId),
-    loadShorthandContext(matchId),
-  ])
   // A veto from before an opponent change (or the thread's opening) doesn't count.
   const veto = latestVeto(
     messagesSince(messages, cursor?.since_message_id ?? null),
-    shorthand ?? undefined
+    shorthandContext(match)
   )
   const next = veto?.lines ?? []
   const lastImported = cursor?.imported_lines ?? null

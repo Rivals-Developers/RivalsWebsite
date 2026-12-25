@@ -99,7 +99,7 @@
   // Match-derived stats (breakdowns, Main / Sub split) follow the same
   // external-events toggle as the match history they summarise.
   const roleStats = $derived(
-    ((hideExternal ? data.roleStatsNoExternal : data.roleStats) ?? {}) as Record<string, any>
+    ((hideExternal && data.roleStatsNoExternal) || data.roleStats || {}) as Record<string, any>
   )
   const mapStats = $derived(
     (roleStats.mapStats ?? []) as Array<{
@@ -1005,12 +1005,7 @@
               {@const opp = entry.opponent}
               {@const score = entry.score}
               {@const won = score.us > score.them}
-              <a
-                href={resolve(`matches/${match.id}`)}
-                class="match-grid match-row"
-                data-sveltekit-preload-data="tap"
-                data-sveltekit-preload-code="hover"
-              >
+              <a href={resolve(`matches/${match.id}`)} class="match-grid match-row">
                 <span class="row-badge" class:row-win={won} class:row-loss={!won}>
                   {won ? 'W' : 'L'}
                 </span>

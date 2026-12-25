@@ -119,6 +119,31 @@ describe('/players/[id] load', () => {
     expect((await load(input())).viewer.canEditRiotIdBase).toBe(false)
   })
 
+  it('checks for unlinked stats only for someone who can link them', async () => {
+    const checks = () =>
+      http.requests.filter(
+        (url) =>
+          url.pathname.endsWith('/rivals_group_stats') &&
+          url.searchParams.get('profile_id') === 'is.null'
+      )
+    await load(input())
+    await load(input({ sub: 'other', role: 'user' }))
+    expect(checks()).toHaveLength(0)
+    await load(input({ sub: 'me', role: 'user' }))
+    expect(checks().length).toBeGreaterThan(0)
+  })
+
+  it('sends a second set of breakdowns only when there are external events to leave out', async () => {
+    http.tables.seasons = [{ id: 'ext', code: 'x', name: 'Shitter League', kind: 'external' }]
+    expect((await load(input({ sub: 'me' }))).roleStatsNoExternal).toBeNull()
+
+    http.tables.matches = [{ ...match, season_id: 'ext' }]
+    const page = await load(input({ sub: 'me' }))
+    expect(page.roleStats.mapStats).toHaveLength(2)
+    expect(page.roleStatsNoExternal?.mapStats).toEqual([])
+    expect(page.roleStatsNoExternal?.rosterSplit).toEqual({ subGames: 0, mainGames: 0 })
+  })
+
   it('answers 404 for a player who does not exist', async () => {
     http.tables.profiles = []
     await expect(load(input())).rejects.toMatchObject({ status: 404 })

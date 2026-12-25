@@ -281,8 +281,9 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
     { data: unmatchedRows },
     { data: reassignedRows },
   ] = await Promise.all([
+    // Only the "Link your stats" prompt reads these, and only the owner or an admin sees it.
     Promise.all(
-      possibleUnmatchedNames.map((playerName) =>
+      (canEditRiotIdBase ? possibleUnmatchedNames : []).map((playerName) =>
         supabaseAdmin
           .from('rivals_group_stats')
           .select('id', { count: 'exact', head: true })
@@ -614,7 +615,16 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
     }
   }
   const roleStats = buildRoleStats(scopedMapStats, true)
-  const roleStatsNoExternal = buildRoleStats(scopedMapStats, false)
+  // Null when leaving external events out changes nothing: the page then uses `roleStats`.
+  const playedExternal = [...groupedParticipation.values()].some(([row]) => {
+    const matchRel = Array.isArray(row.matches) ? row.matches[0] : row.matches
+    return Boolean(
+      matchRel?.season_id &&
+      externalSeasonIds.has(matchRel.season_id) &&
+      isMatchInScope(matchRel.id, matchRel.season_id)
+    )
+  })
+  const roleStatsNoExternal = playedExternal ? buildRoleStats(scopedMapStats, false) : null
   const { mapStats } = roleStats
   // List-view thumbnails for the Breakdown's map rows, keyed by lowercased map
   // name. The lookup is cached server-wide, so only the first page pays for it.
@@ -708,7 +718,6 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
     },
     comments: playerComments,
     stats: {
-      rows: normalizedStats,
       selected,
       selectedBatchId: selected?.import_batch_id ?? null,
       batches: pickerBatches,
@@ -717,7 +726,7 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
     matchHistory,
     mapArt,
     // Match-derived stats with external events included, and without them for
-    // when the client hides those events.
+    // when the client hides those events (null when there are none to hide).
     roleStats,
     roleStatsNoExternal,
     // Main vs Sub compares one season's (or one generated batch's) matches. A

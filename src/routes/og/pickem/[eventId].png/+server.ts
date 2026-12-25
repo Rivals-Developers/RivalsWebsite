@@ -1,7 +1,8 @@
 import { error, type RequestHandler } from '@sveltejs/kit'
 import { dev } from '$app/env'
 import { CACHE_FINAL, CACHE_HOURS, cardResponse } from '#lib/server/og/kit.ts'
-import { buildPickemFinalCard, loadPickemFinal } from '#lib/server/og/pickem-card.ts'
+import { buildPickemFinalCard } from '#lib/server/og/pickem-card.ts'
+import { loadPickemFinal } from '#lib/server/pickem-final.ts'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

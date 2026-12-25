@@ -687,7 +687,7 @@
                 {/each}
               </tr>
             </thead>
-            <tbody data-sveltekit-preload-data="tap" data-sveltekit-preload-code="hover">
+            <tbody>
               {#each sortedRows as row, index (statsRowKey(row, index))}
                 <tr
                   id={row.profile_id ? `profile-${row.profile_id}` : undefined}

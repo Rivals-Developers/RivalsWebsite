@@ -631,12 +631,7 @@
 {#snippet matchList()}
   <div class="match-list">
     {#each matches as match (match.id)}
-      <a
-        href={resolve(`matches/${match.id}`)}
-        class="match-row"
-        data-sveltekit-preload-data="tap"
-        data-sveltekit-preload-code="hover"
-      >
+      <a href={resolve(`matches/${match.id}`)} class="match-row">
         <!-- Always rendered, even when empty, so the grid columns line up
              across rows whether or not a match has a designation. -->
         <span class="match-designation">
