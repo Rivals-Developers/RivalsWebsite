@@ -2,7 +2,7 @@ import { redirect } from '@sveltejs/kit'
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks'
 import { readSessionCookie, renewSessionCookieIfStale } from '#lib/server/auth/session.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { profileRoleCache } from '#lib/server/cache.ts'
+import { clearPageCaches, profileRoleCache } from '#lib/server/cache.ts'
 import { installErrorAlerts } from '#lib/server/error-alerts.ts'
 import { enforceLocalRateLimit } from '#lib/server/rate-limit.ts'
 import {
@@ -136,5 +136,13 @@ export const handle: Handle = async ({ event, resolve }) => {
   // so a stored signed-out page would also reach signed-in visitors. Cache the
   // data instead: `cacheForGuests` in src/lib/server/cache.ts.
   const timeZone = requestTimeZone(event.cookies.get(TIME_ZONE_COOKIE))
-  return withTimeZone(timeZone, () => resolve(event))
+  const response = await withTimeZone(timeZone, () => resolve(event))
+  // Even a refused or failed admin write may have saved part of its work.
+  if (
+    event.locals.user?.role === 'admin' &&
+    WRITE_METHODS.has(event.request.method) &&
+    /^\/(api\/)?admin\//.test(pathname)
+  )
+    clearPageCaches()
+  return response
 }

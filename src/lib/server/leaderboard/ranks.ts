@@ -19,7 +19,7 @@ const rankCache = new TtlCache<RankMap>({ ttlMs: 5 * 60_000, maxEntries: 50 })
 /** Which import each season's standings should be read from. */
 const batchIndexCache = new TtlCache<Map<string, string[]>>({ ttlMs: 5 * 60_000, maxEntries: 1 })
 
-type EntryRow = { team_id: string; rank: number | null; import_batch_id: string | null }
+type EntryRow = { team_id: string; rank: number | null }
 type BatchRow = { id: string; season_id: string | null; metadata: Record<string, unknown> | null }
 
 function toRankMap(rows: EntryRow[] | null | undefined): RankMap {
@@ -91,23 +91,20 @@ async function fetchSeasonRanks(seasonId: string): Promise<RankMap> {
   const candidates = (await getBatchIndex()).get(seasonId) ?? []
   if (candidates.length === 0) return {}
 
-  const { data } = await supabaseAdmin
-    .from('leaderboard_entries')
-    .select('team_id, rank, import_batch_id')
-    .in('import_batch_id', candidates)
-
-  const byBatch = new Map<string, EntryRow[]>()
-  for (const row of (data ?? []) as EntryRow[]) {
-    if (!row.import_batch_id) continue
-    const list = byBatch.get(row.import_batch_id)
-    if (list) list.push(row)
-    else byBatch.set(row.import_batch_id, [row])
-  }
-
-  // `candidates` is in preference order: calculated, then newest import.
+  // One batch at a time, in preference order: calculated, then newest import.
+  // The first nearly always has the rows. Reading every batch together would
+  // pull each past import too, and lose some of them to the 1000-row cap.
   for (const batchId of candidates) {
-    const rows = byBatch.get(batchId)
-    if (rows && rows.length > 0) return toRankMap(rows)
+    const { data, error } = await supabaseAdmin
+      .from('leaderboard_entries')
+      .select('team_id, rank')
+      .eq('import_batch_id', batchId)
+    if (error) {
+      // An older batch's ranks would be wrong, which is worse than none.
+      console.error('Failed to load standings ranks:', error)
+      return {}
+    }
+    if (data && data.length > 0) return toRankMap(data as EntryRow[])
   }
   return {}
 }

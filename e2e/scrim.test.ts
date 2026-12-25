@@ -22,12 +22,15 @@ test('one captain posts a time, another offers, and both see the booked scrim', 
   await card.getByRole('button', { name: /^Review offer/ }).click()
   await card.getByRole('button', { name: 'Send offer' }).click()
   await expect(card.getByText(/^Offered .* waiting$/)).toBeVisible()
+  // Changes show at once; these messages only come after the server saved them.
+  await expect(guest.getByText(`Offer sent to ${north.name}`).first()).toBeVisible()
 
   await open(host, '/scrims')
   await host.getByRole('tab', { name: /^My scrims/ }).click()
   await host.getByRole('button', { name: `Book scrim with ${south.name}` }).click()
   await host.getByRole('dialog').getByRole('button', { name: 'Book scrim' }).click()
   await expect(host.getByLabel('Next scrim')).toContainText(south.name)
+  await expect(host.getByText(`Booked with ${south.name}`).first()).toBeVisible()
 
   await open(guest, '/scrims')
   await guest.getByRole('tab', { name: /^My scrims/ }).click()

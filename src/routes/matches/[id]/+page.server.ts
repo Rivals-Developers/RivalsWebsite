@@ -1,6 +1,7 @@
 import { error, isHttpError } from '@sveltejs/kit'
 import { joinDescription, leagueTime, type PageMeta } from '#lib/meta.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { cacheForGuests } from '#lib/server/cache.ts'
 import { average, sum, weightedAverage } from '#lib/server/math.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { resolveMatchStageKey } from '#lib/stats/sections.ts'
@@ -37,13 +38,22 @@ function normalizePlayerKey(
   }`
 }
 
-export const load = async ({ params, locals }: { params: { id: string }; locals: App.Locals }) => {
-  const matchId = params.id
-  if (!matchId) throw error(400, 'Missing match id')
-  const isAdmin = locals.user?.role === 'admin'
-  const viewerProfileId = await getViewerProfileId(locals.user)
+type LoadInput = { params: { id: string }; locals: App.Locals }
 
-  const { data: match, error: matchError } = await supabaseAdmin
+export const load = ({ params, locals }: LoadInput) => {
+  if (!params.id) throw error(400, 'Missing match id')
+  return cacheForGuests(
+    locals.user,
+    `match:${params.id}`,
+    () => loadMatch(params.id, locals),
+    // Until a match is over its veto and score can change at any moment.
+    (page) => page.match.status === 'completed'
+  )
+}
+
+async function loadMatch(matchId: string, locals: App.Locals) {
+  const isAdmin = locals.user?.role === 'admin'
+  const matchRequest = supabaseAdmin
     .from('matches')
     .select(
       `
@@ -68,31 +78,77 @@ export const load = async ({ params, locals }: { params: { id: string }; locals:
     )
     .eq('id', matchId)
     .maybeSingle()
+  const [{ data: match, error: matchError }, viewerProfileId] = await Promise.all([
+    matchRequest,
+    getViewerProfileId(locals.user),
+  ])
 
   if (matchError) throw error(500, 'Failed to load match')
   if (match?.approval_status !== 'approved') throw error(404, 'Match not found')
 
-  const { data: streams } = await supabaseAdmin
-    .from('match_streams')
-    .select('id, match_id, platform, stream_url, is_primary, status, created_at, metadata')
-    .eq('match_id', matchId)
-    .order('is_primary', { ascending: false })
+  // The veto, and for captains (or stand-ins) and admins their team and the stand-in rosters.
+  const vetoRequest = loadVetoMatch(matchId)
+    .then(async (vetoMatch) => {
+      const viewer = async () => {
+        const actor = viewerProfileId ? await vetoActorFor(viewerProfileId, vetoMatch) : null
+        const rosters = isAdmin || actor?.captainTeamId ? await loadVetoRosters(vetoMatch) : {}
+        return { ...actor, rosters }
+      }
+      const actor = await viewer().catch((err) => {
+        console.error('Failed to load veto viewer:', err)
+        return { teamId: null, captainTeamId: null, rosters: {} }
+      })
+      return {
+        ...loadVeto(vetoMatch),
+        viewer: actor,
+        hasRun: vetoMatch.veto_run !== null,
+      }
+    })
+    .catch((err) => {
+      if (!isHttpError(err, 503)) console.error('Failed to load the veto:', err)
+      return null
+    })
+  const upcoming = match.status !== 'completed' && match.status !== 'cancelled'
+  // None of this needs the scorecard, so it loads alongside it.
+  const commentsRequest = loadCommentThread('match', matchId, {
+    includeReportCounts: isAdmin,
+    viewerProfileId,
+  })
+  const seedsRequest = getSeasonStandingsRanks(match.season_id)
+  const reportRequest = getMatchReportState(viewerProfileId, match).catch((err) => {
+    console.error('Failed to load match report state:', err)
+    return null
+  })
+  const previewRequest = upcoming
+    ? loadMatchPreview(match).catch((err) => {
+        console.error('Failed to load the match preview:', err)
+        return null
+      })
+    : null
+  // If the scorecard fails first, a later failure here has nobody waiting for it.
+  Promise.all([commentsRequest, seedsRequest]).catch(() => {})
 
   const [
+    { data: streams },
     { data: maps, error: mapsError },
     { data: mapStats, error: mapStatsError },
     rosterSets,
     subOverrides,
   ] = await Promise.all([
     supabaseAdmin
+      .from('match_streams')
+      .select('id, match_id, platform, stream_url, is_primary, status, created_at, metadata')
+      .eq('match_id', matchId)
+      .order('is_primary', { ascending: false }),
+    supabaseAdmin
       .from('match_maps')
-      .select('*')
+      .select('id, map_order, map_name, team_a_rounds, team_b_rounds, is_voided, metadata')
       .eq('match_id', matchId)
       .order('map_order', { ascending: true }),
     supabaseAdmin
       .from('player_match_map_stats')
       .select(
-        'match_map_id, profile_id, team_id, player_name, agents, acs, kills, deaths, assists, kd, adr, kast_pct, hs_pct, econ_rating, rounds, fk, fd, plants, defuses, mk_2k, mk_3k, mk_4k, mk_5k, mk_6k, mk_7k, clutches_won, clutches_attempted, metadata'
+        'match_map_id, profile_id, team_id, player_name, agents, acs, kills, deaths, assists, kd, adr, kast_pct, hs_pct, econ_rating, rounds, fk, fd, plants, defuses, mk_2k, mk_3k, mk_4k, mk_5k, mk_6k, mk_7k, clutches_won, clutches_attempted, puuid:metadata->>puuid, duels:metadata->duels, clutch_breakdown:metadata->clutch_breakdown, profile:profiles!player_match_map_stats_profile_id_fkey(display_name)'
       )
       .eq('match_id', matchId),
     loadRosterSets(
@@ -106,31 +162,16 @@ export const load = async ({ params, locals }: { params: { id: string }; locals:
   if (mapsError) throw error(500, 'Failed to load match maps')
   if (mapStatsError) throw error(500, 'Failed to load match map stats')
 
-  const profileIds = Array.from(
-    new Set((mapStats ?? []).map((row) => row.profile_id).filter((id): id is string => Boolean(id)))
-  )
-  const profileById = new Map<string, { id: string; display_name: string | null }>()
-
-  if (profileIds.length > 0) {
-    const { data: profiles, error: profilesError } = await supabaseAdmin
-      .from('profiles')
-      .select('id, display_name')
-      .in('id', profileIds)
-
-    if (profilesError) throw error(500, 'Failed to load match player profiles')
-    for (const profile of profiles ?? []) {
-      profileById.set(profile.id, profile)
-    }
-  }
-
   const normalizedMaps = (maps ?? []).map((map) => {
     const rows = (mapStats ?? [])
       .filter((row) => row.match_map_id === map.id)
       .map((row) => {
-        const profile = row.profile_id ? profileById.get(row.profile_id) : null
+        const profile = (Array.isArray(row.profile) ? row.profile[0] : row.profile) as {
+          display_name: string | null
+        } | null
         const fallbackRounds = Number(map.team_a_rounds ?? 0) + Number(map.team_b_rounds ?? 0)
         const rowRounds = Number(row.rounds ?? 0)
-        const puuid = (row.metadata as Record<string, unknown> | null)?.puuid as string | null
+        const puuid = row.puuid as string | null
         return {
           profile_id: row.profile_id,
           team_id: row.team_id,
@@ -170,12 +211,8 @@ export const load = async ({ params, locals }: { params: { id: string }; locals:
           clutches_attempted: row.clutches_attempted ?? null,
           // Riot puuid keys the head-to-head grid; the breakdown sizes clutches.
           puuid,
-          duels: ((row.metadata as Record<string, unknown> | null)?.duels ?? null) as Record<
-            string,
-            number
-          > | null,
-          clutch_breakdown: ((row.metadata as Record<string, unknown> | null)?.clutch_breakdown ??
-            null) as ClutchBreakdown | null,
+          duels: (row.duels ?? null) as Record<string, number> | null,
+          clutch_breakdown: (row.clutch_breakdown ?? null) as ClutchBreakdown | null,
         }
       })
 
@@ -189,7 +226,7 @@ export const load = async ({ params, locals }: { params: { id: string }; locals:
       map_name: map.map_name ?? null,
       team_a_rounds: map.team_a_rounds ?? 0,
       team_b_rounds: map.team_b_rounds ?? 0,
-      is_voided: (map as any).is_voided ?? false,
+      is_voided: map.is_voided ?? false,
       stats: rows,
       forfeit: mapForfeit ?? null,
     }
@@ -372,39 +409,12 @@ export const load = async ({ params, locals }: { params: { id: string }; locals:
 
   const hasRealStats = totalStats.length > 0
 
-  const seasonId = match.season_id
   const legacyFallback = importedVetoLines(matchMeta)
-  // The veto, and for captains (or stand-ins) and admins their team and the stand-in rosters.
-  const vetoRequest = loadVetoMatch(matchId)
-    .then(async (vetoMatch) => {
-      const viewer = async () => {
-        const actor = viewerProfileId ? await vetoActorFor(viewerProfileId, vetoMatch) : null
-        const rosters = isAdmin || actor?.captainTeamId ? await loadVetoRosters(vetoMatch) : {}
-        return { ...actor, rosters }
-      }
-      const actor = await viewer().catch((err) => {
-        console.error('Failed to load veto viewer:', err)
-        return { teamId: null, captainTeamId: null, rosters: {} }
-      })
-      return {
-        ...loadVeto(vetoMatch),
-        viewer: actor,
-        hasRun: vetoMatch.veto_run !== null,
-      }
-    })
-    .catch((err) => {
-      if (!isHttpError(err, 503)) console.error('Failed to load the veto:', err)
-      return null
-    })
-  const upcoming = match.status !== 'completed' && match.status !== 'cancelled'
   const [comments, seeds, vetoRead, report, mapLookup, preview] = await Promise.all([
-    loadCommentThread('match', matchId, { includeReportCounts: isAdmin, viewerProfileId }),
-    getSeasonStandingsRanks(seasonId),
+    commentsRequest,
+    seedsRequest,
     vetoRequest,
-    getMatchReportState(viewerProfileId, match).catch((err) => {
-      console.error('Failed to load match report state:', err)
-      return null
-    }),
+    reportRequest,
     vetoRequest.then((state) =>
       state?.veto ||
       state?.completed ||
@@ -413,12 +423,7 @@ export const load = async ({ params, locals }: { params: { id: string }; locals:
         ? getValorantMapLookup()
         : new Map()
     ),
-    upcoming && !hasRealStats
-      ? loadMatchPreview(match).catch((err) => {
-          console.error('Failed to load the match preview:', err)
-          return null
-        })
-      : null,
+    hasRealStats ? null : previewRequest,
   ])
 
   const vetoState = vetoRead && { revision: vetoRead.revision, veto: vetoRead.veto }
@@ -478,6 +483,9 @@ export const load = async ({ params, locals }: { params: { id: string }; locals:
     largeImage: true,
   }
 
+  // The page needs only the parts of `metadata` picked out below.
+  const { metadata: _metadata, ...matchFields } = match
+
   return {
     meta,
     viewer: { isAdmin, profileId: viewerProfileId },
@@ -496,7 +504,7 @@ export const load = async ({ params, locals }: { params: { id: string }; locals:
     vetoArt,
     preview,
     match: {
-      ...match,
+      ...matchFields,
       team_a: match.team_a
         ? {
             ...(Array.isArray(match.team_a) ? match.team_a[0] : match.team_a),

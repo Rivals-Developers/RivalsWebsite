@@ -145,7 +145,14 @@ async function compute(seasonId: string): Promise<SeasonFinalPlacements> {
   const row = season as SeasonRow
 
   const placements: Record<string, FinalPlacement> = {}
-  const bracket = await loadBracket(row)
+  const [bracket, ranks] = await Promise.all([
+    loadBracket(row),
+    // Everyone the bracket did not place ranks below it, in standings order —
+    // the pinned final table when the season has one.
+    row.final_leaderboard_batch_id
+      ? loadBatchRanks(row.final_leaderboard_batch_id, seasonId)
+      : getSeasonStandingsRanks(seasonId),
+  ])
   const bracketTeams = new Set<string>()
   // A season whose bracket the site cannot draw has its places hard-coded.
   const fixed = bracket ? undefined : FIXED_PLAYOFF_PLACEMENTS[row.code ?? '']
@@ -178,11 +185,6 @@ async function compute(seasonId: string): Promise<SeasonFinalPlacements> {
     bracketTeams.add(teamId)
   }
 
-  // Everyone the bracket did not place ranks below it, in standings order —
-  // the pinned final table when the season has one.
-  const ranks = row.final_leaderboard_batch_id
-    ? await loadBatchRanks(row.final_leaderboard_batch_id, seasonId)
-    : await getSeasonStandingsRanks(seasonId)
   const bracketSize = Math.max(bracket?.seeded ?? fixed?.size ?? 0, bracketTeams.size)
   const rest = teamIds
     .filter((id) => !placements[id] && !bracketTeams.has(id) && ranks[id] !== undefined)

@@ -143,29 +143,30 @@ function involvedTeamIds(event: PickemEvent, matches: PickemMatch[]): string[] {
  * bracket wins — the bracket-only readers (seeds, the events page bracket,
  * placements) call without one.
  */
-async function loadContext(season: SeasonRow, format?: PickemFormat): Promise<PickemContext> {
-  const { data: eventRows, error: eventError } = await supabaseAdmin
-    .from('pickem_events')
-    .select(EVENT_COLUMNS)
-    .eq('season_id', season.id)
+async function loadContext(
+  seasonId: string,
+  seasonRequest: SeasonRow | Promise<SeasonRow>,
+  format?: PickemFormat
+): Promise<PickemContext> {
+  const [season, { data: eventRows, error: eventError }] = await Promise.all([
+    seasonRequest,
+    supabaseAdmin
+      .from('pickem_events')
+      .select(`${EVENT_COLUMNS}, pickem_matches (${MATCH_COLUMNS})`)
+      .eq('season_id', seasonId)
+      .order('sort_order', { referencedTable: 'pickem_matches', ascending: true }),
+  ])
 
   if (eventError) throw error(500, 'Failed to load pick’em')
-  const rows = (eventRows ?? []) as EventRow[]
+  const rows = (eventRows ?? []) as Array<EventRow & { pickem_matches: MatchRow[] }>
   const eventRow = format
     ? rows.find((row) => normalizePickemFormat(row.format) === format)
     : (rows.find((row) => normalizePickemFormat(row.format) === 'bracket') ?? rows[0])
   if (!eventRow) return { season, event: null, matches: [], teams: [] }
 
-  const event = toEvent(eventRow as EventRow)
+  const event = toEvent(eventRow)
 
-  const { data: matchRows, error: matchError } = await supabaseAdmin
-    .from('pickem_matches')
-    .select(MATCH_COLUMNS)
-    .eq('event_id', event.id)
-    .order('sort_order', { ascending: true })
-
-  if (matchError) throw error(500, 'Failed to load pick’em matches')
-  const matches = (matchRows ?? []).map((row) => toMatch(row as MatchRow))
+  const matches = eventRow.pickem_matches.map(toMatch)
 
   const teamIds = involvedTeamIds(event, matches)
   let teams: PickemTeam[] = []
@@ -197,14 +198,15 @@ export async function getPickemContextBySeasonCode(
   seasonCode: string,
   format?: PickemFormat
 ): Promise<PickemContext> {
-  return loadContext(await getSeasonBy('code', seasonCode), format)
+  const season = await getSeasonBy('code', seasonCode)
+  return loadContext(season.id, season, format)
 }
 
 export async function getPickemContextBySeasonId(
   seasonId: string,
   format?: PickemFormat
 ): Promise<PickemContext> {
-  return loadContext(await getSeasonBy('id', seasonId), format)
+  return loadContext(seasonId, getSeasonBy('id', seasonId), format)
 }
 
 /**
@@ -367,7 +369,7 @@ export async function savePickemForSeason(
     if (insertError) throw error(500, 'Failed to save pick’em matches')
   }
 
-  return loadContext(season, format)
+  return loadContext(seasonId, season, format)
 }
 
 // ---------------------------------------------------------------------------
@@ -487,11 +489,11 @@ type RealMatchRow = {
   scheduled_at: string | null
   created_at: string
   stage: string | null
-  metadata: Record<string, unknown> | null
+  designation: string | null
 }
 
 const REAL_MATCH_COLUMNS =
-  'id, status, team_a_id, team_b_id, winner_team_id, scheduled_at, created_at, stage, metadata'
+  'id, status, team_a_id, team_b_id, winner_team_id, scheduled_at, created_at, stage, designation:metadata->>designation'
 
 function toRealMatch(row: RealMatchRow): PickemRealMatch {
   return {
@@ -513,7 +515,7 @@ function toRealMatch(row: RealMatchRow): PickemRealMatch {
 function isCandidate(event: PickemEvent, row: RealMatchRow): boolean {
   if (row.status === 'cancelled') return false
   if (event.format === 'bracket') {
-    return resolveMatchStageKey(row.stage, row.metadata?.designation) === 'playoffs'
+    return resolveMatchStageKey(row.stage, row.designation) === 'playoffs'
   }
   return !event.lockAt || (row.scheduled_at != null && row.scheduled_at >= event.lockAt)
 }

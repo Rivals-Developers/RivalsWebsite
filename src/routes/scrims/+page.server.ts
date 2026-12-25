@@ -26,6 +26,7 @@ import { actorFor, makeMove, type Move } from '#lib/server/scrims/moves.ts'
 import { inBackground } from '#lib/server/discord/announce.ts'
 import { previewConfig, sendTestPreview } from '#lib/server/scrims/test-preview.ts'
 import { kickScrimSync, refreshRequestAnnouncement } from '#lib/server/scrims/discord.ts'
+import { publicDataCache } from '#lib/server/cache.ts'
 import { loadStandings } from '#lib/server/leaderboard/standings.ts'
 import { getValorantMapList } from '#lib/server/valorant/maps.ts'
 import { findOwnOverlap, overlapMessage } from '#lib/server/scrims/overlap.ts'
@@ -40,7 +41,12 @@ import type { BoardData } from './board.svelte'
 
 export const load = async ({ locals }) => {
   if (!scrimsEnabled()) throw error(404)
-  const { rows } = await loadStandings().catch(() => ({ rows: [] }))
+  // Shared for a minute: the board reloads often, and only needs names and records.
+  const { rows } = await (
+    publicDataCache.wrap('scrims:standings', () => loadStandings()) as ReturnType<
+      typeof loadStandings
+    >
+  ).catch(() => ({ rows: [] }))
   const teams = new Map<string, Team>(
     rows.map((r) => [
       r.id,
@@ -91,36 +97,32 @@ async function namer(teams: Map<string, Team>, rows: SideRow[]) {
 /** Open requests, plus my bookings, with only the offers my side may see. */
 async function loadBoard(side: Side, me: Team, teams: Map<string, Team>): Promise<BoardData> {
   const now = new Date()
+  // One query, so a booking saved meanwhile can't show as an open request with an accepted offer.
   const { data: requestRows, error: e } = await supabaseAdmin
     .from('scrim_requests')
-    .select(REQUEST_COLUMNS)
+    .select(
+      `${REQUEST_COLUMNS}, offers:scrim_offers!scrim_offers_request_id_fkey (${OFFER_COLUMNS})`
+    )
     .or(
       `and(status.eq.open,window_end.gt.${now.toISOString()}),and(status.eq.booked,scheduled_at.gt.${new Date(+now - SCRIM_THREAD_WINDOW_MS).toISOString()})`
     )
+    .in('offers.status', ['pending', 'accepted', 'declined', 'cancelled'])
+    .order('created_at', { referencedTable: 'offers' })
   if (e) throw error(500, 'Failed to load scrim requests.')
-  const ids = (requestRows ?? []).map((r) => r.id)
-  const { data: offerRows, error: oe } = ids.length
-    ? await supabaseAdmin
-        .from('scrim_offers')
-        .select(OFFER_COLUMNS)
-        .in('request_id', ids)
-        .in('status', ['pending', 'accepted', 'declined', 'cancelled'])
-        .order('created_at')
-    : { data: [], error: null }
-  if (oe) throw error(500, 'Failed to load scrim offers.')
 
-  const name = await namer(teams, [...(requestRows ?? []), ...(offerRows ?? [])])
+  const name = await namer(
+    teams,
+    requestRows.flatMap((r) => [r, ...r.offers])
+  )
   // A captain's rows from before they captained (their own pickup side) are still theirs.
   const isMine = (id: string) => id === side.id || id === side.profileId
   const team = (id: string) => (isMine(id) ? me : name(id))
   const sent: BoardData['sent'] = []
   const requests: ScrimRequest[] = []
-  for (const row of requestRows ?? []) {
+  for (const { offers, ...row } of requestRows) {
     const mineRequest = isMine(sideOf(row))
     // Only my own request shows every offer; on others' requests I see only mine.
-    const visible = (offerRows ?? []).filter(
-      (o) => o.request_id === row.id && (mineRequest || isMine(sideOf(o)))
-    )
+    const visible = offers.filter((o) => mineRequest || isMine(sideOf(o)))
     const request = toScrimRequest(row, visible, team, now)
     if (!request) continue
     requests.push(request)

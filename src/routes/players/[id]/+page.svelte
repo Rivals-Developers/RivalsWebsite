@@ -1005,7 +1005,12 @@
               {@const opp = entry.opponent}
               {@const score = entry.score}
               {@const won = score.us > score.them}
-              <a href={resolve(`matches/${match.id}`)} class="match-grid match-row">
+              <a
+                href={resolve(`matches/${match.id}`)}
+                class="match-grid match-row"
+                data-sveltekit-preload-data="tap"
+                data-sveltekit-preload-code="hover"
+              >
                 <span class="row-badge" class:row-win={won} class:row-loss={!won}>
                   {won ? 'W' : 'L'}
                 </span>

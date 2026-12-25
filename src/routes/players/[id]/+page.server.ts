@@ -2,6 +2,7 @@ import { membershipRoles } from '#lib/teams/roles.ts'
 import { error, redirect } from '@sveltejs/kit'
 import { cardVersion, joinDescription, statText, type PageMeta } from '#lib/meta.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { cacheForGuests } from '#lib/server/cache.ts'
 import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
 import { claimRelinkAfterProfileUpdate } from '#lib/server/players/claim-relink.ts'
 import { normalizeRiotBase, isValidRiotBase } from '#lib/server/riot-id.ts'
@@ -45,6 +46,8 @@ import {
   selectProfileStats,
   type ProfileSeasonRow,
 } from '#lib/server/players/profile-stat-selection.ts'
+import { attachMatches, type WithMatch } from '#lib/server/players/match-rows.ts'
+import { loadTeamsById } from '#lib/server/teams/lookup.ts'
 import { type TeamRel, loadTeamHistory } from '#lib/server/players/team-history.ts'
 import {
   type StatRow,
@@ -68,73 +71,78 @@ function quoteOrValue(value: string): string {
   return `"${value.replaceAll('"', '""')}"`
 }
 
-export const load = async ({
-  params,
-  url,
-  locals,
-}: {
-  params: { id: string }
-  url: URL
-  locals: App.Locals
-}) => {
-  const profileId = params.id
-  if (!UUID_RE.test(profileId)) throw error(404, 'Player not found')
+/** One row per map a player's stats were recorded on; `attachMatches` adds the match and map. */
+const MAP_STATS_SELECT =
+  'id, created_at, match_id, match_map_id, player_name, puuid, metadata_puuid:metadata->>puuid, team_id, agents, acs, kills, deaths, assists, kd, adr, kast_pct, hs_pct, rounds, fk, fd, plants, defuses'
 
-  const selectedBatchId = url.searchParams.get('batchId')
-
-  const { data: profileRel, error: profileError } = await supabaseAdmin
-    .from('profiles')
-    .select(
-      'id, auth0_sub, role, display_name, created_at, discord_username, discord_id, avatar_url'
-    )
-    .eq('id', profileId)
-    .maybeSingle()
-
-  if (profileError) {
-    const msg = String((profileError as { message?: string }).message ?? '')
-    throw error(500, msg || 'Failed to load player')
+type RawMapStatsRow = Omit<ParticipatedRow, 'id' | 'metadata' | 'matches'> &
+  Omit<PerMapStatRow, 'match_maps'> & {
+    id: string
+    created_at: string
+    match_map_id: string | null
+    metadata_puuid: string | null
   }
+type MapStatsRow = WithMatch<RawMapStatsRow>
 
-  if (!profileRel) throw error(404, 'Player not found')
+type LoadInput = { params: { id: string }; url: URL; locals: App.Locals }
 
-  // The player's Riot identity: primary account, every name they are known by
-  // (for matching stat rows that predate their claim), and any stats alias.
-  const [directory, riotNames, statsAlias] = await Promise.all([
-    loadPlayerDirectory([profileId]),
-    riotNamesByProfile([profileId]),
-    statsNameAlias(profileId),
+export const load = ({ params, url, locals }: LoadInput) => {
+  if (!UUID_RE.test(params.id)) throw error(404, 'Player not found')
+  const batchId = url.searchParams.get('batchId')
+  return cacheForGuests(locals.user, `player:${params.id}:${batchId ?? ''}`, () =>
+    loadPlayer(params.id, batchId, locals)
+  )
+}
+
+async function loadPlayer(profileId: string, selectedBatchId: string | null, locals: App.Locals) {
+  const viewerRequest = getViewerProfileId(locals.user)
+
+  // Slower reads that nothing below waits on; they are collected at the end.
+  const lateReads = Promise.all([
+    loadTeamHistory(profileId),
+    // The upcoming season's rating; it never throws.
+    loadProfileSeasonRating(profileId),
+    // The thread needs the viewer's profile id to mark the comments they voted on.
+    viewerRequest.then((viewerProfileId) =>
+      loadCommentThread('player', profileId, {
+        includeReportCounts: locals.user?.role === 'admin',
+        viewerProfileId,
+      })
+    ),
   ])
-  const directoryEntry = directory.get(profileId) ?? null
-  const knownNames = [profileRel.display_name, ...(riotNames.get(profileId) ?? [])]
+  // If the page fails first (no such player), a later failure has nobody waiting for it.
+  lateReads.catch(() => {})
 
-  // Viewer permissions for inline Riot ID setup.
-  let canEditRiotIdBase = false
-  if (locals.user) {
-    if (profileRel.auth0_sub && profileRel.auth0_sub === locals.user.sub) {
-      canEditRiotIdBase = true
-    } else {
-      const { data: viewer } = await supabaseAdmin
-        .from('profiles')
-        .select('role')
-        .eq('auth0_sub', locals.user.sub)
-        .maybeSingle()
-      canEditRiotIdBase = viewer?.role === 'admin'
-    }
-  }
-
-  // The upcoming season's rating loads alongside everything else; it never throws.
-  const seasonRatingPromise = loadProfileSeasonRating(profileId)
-
-  // Current roster spot, every past roster spot, and the aggregate stat rows
-  // all key off the profile alone, so they go out together.
+  // Everything that keys off the profile alone goes out together.
   const [
+    { data: profileRel, error: profileError },
+    // The player's Riot identity: primary account, every name they are known by
+    // (for matching stat rows that predate their claim), and any stats alias.
+    directory,
+    riotNames,
+    statsAlias,
+    riotAccounts,
     { data: membershipRows },
     { data: activeSeason },
-    teamHistory,
     { data: latestSignup },
     { data: statsRows },
     { data: allSeasonsRaw },
+    { data: accoladeAssignments },
+    { data: claimedRows },
+    reassignedToProfile,
+    viewerProfileId,
   ] = await Promise.all([
+    supabaseAdmin
+      .from('profiles')
+      .select(
+        'id, auth0_sub, role, display_name, created_at, discord_username, discord_id, avatar_url'
+      )
+      .eq('id', profileId)
+      .maybeSingle(),
+    loadPlayerDirectory([profileId]),
+    riotNamesByProfile([profileId]),
+    statsNameAlias(profileId),
+    listProfileRiotAccounts(profileId),
     // Rosters are exclusive per season, so a player who has been backfilled into
     // past seasons carries several active memberships at once. The header wants
     // the current-season one; the rest belong to the history table below.
@@ -153,7 +161,6 @@ export const load = async ({
       .eq('is_active', true)
       .is('left_at', null),
     supabaseAdmin.from('seasons').select('id').eq('is_active', true).maybeSingle(),
-    loadTeamHistory(profileId),
     // The Discord handle the player typed most recently, whatever the
     // signup's status; the profile's copies cover players with no signup.
     supabaseAdmin
@@ -178,7 +185,37 @@ export const load = async ({
       .select(PROFILE_SEASON_COLUMNS)
       .order('starts_on', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false }),
+    supabaseAdmin
+      .from('accolade_assignments')
+      .select('accolade_id, context, season_id, accolades (id, name, logo_path, icon_key)')
+      .eq('profile_id', profileId),
+    // Every map, not a capped page: these feed career per-map averages.
+    fetchAllRowsResult(() =>
+      supabaseAdmin
+        .from('player_match_map_stats')
+        .select(MAP_STATS_SELECT)
+        .eq('profile_id', profileId)
+        .order('id')
+    ),
+    loadReassignmentsToProfile(profileId).catch(() => [] as MatchStatReassignment[]),
+    viewerRequest,
   ])
+
+  if (profileError) {
+    const msg = String((profileError as { message?: string }).message ?? '')
+    throw error(500, msg || 'Failed to load player')
+  }
+
+  if (!profileRel) throw error(404, 'Player not found')
+
+  const directoryEntry = directory.get(profileId) ?? null
+  const knownNames = [profileRel.display_name, ...(riotNames.get(profileId) ?? [])]
+
+  // Viewer permissions for inline Riot ID setup; the actions check them again.
+  const isAdmin = locals.user?.role === 'admin'
+  const canEditRiotIdBase = Boolean(
+    locals.user && (isAdmin || profileRel.auth0_sub === locals.user.sub)
+  )
 
   const allSeasons = (allSeasonsRaw ?? []) as ProfileSeasonRow[]
 
@@ -223,55 +260,6 @@ export const load = async ({
     )
   )
 
-  const unmatchedChecks = await Promise.all(
-    possibleUnmatchedNames.map((playerName) =>
-      supabaseAdmin
-        .from('rivals_group_stats')
-        .select('id', { count: 'exact', head: true })
-        .is('profile_id', null)
-        .ilike('player_name', playerName)
-    )
-  )
-
-  const hasUnmatchedStatsCandidate = unmatchedChecks.some((result) => Number(result.count ?? 0) > 0)
-
-  const { normalizedStats, selected, pickerBatches, batchEvents, rawBatchById } =
-    await selectProfileStats((statsRows ?? []) as StatRow[], allSeasons, selectedBatchId)
-
-  const matchMapStatsSelect = `
-      id,
-      match_id,
-      profile_id,
-      player_name,
-      puuid,
-      team_id,
-      metadata,
-      agents,
-      acs,
-      kills,
-      deaths,
-      assists,
-      kd,
-      adr,
-      kast_pct,
-      hs_pct,
-      matches (
-        id,
-        season_id,
-        status,
-        approval_status,
-        scheduled_at,
-        ended_at,
-        team_a_id,
-        team_b_id,
-        team_a_score,
-        team_b_score,
-        winner_team_id,
-        team_a:teams!matches_team_a_id_fkey (id, name, tag, logo_path),
-        team_b:teams!matches_team_b_id_fkey (id, name, tag, logo_path)
-      )
-    `
-
   const importNameFilters = Array.from(
     new Set(
       knownNames
@@ -284,57 +272,30 @@ export const load = async ({
     )
   )
 
-  const perMapSelect =
-    'id, match_id, team_id, puuid, player_name, agents, acs, kills, deaths, assists, kd, adr, kast_pct, hs_pct, rounds, fk, fd, plants, defuses, match_maps(map_name, is_voided, team_a_rounds, team_b_rounds, matches(team_a_id, team_b_id, season_id))'
+  // Reassigned matches are read whole, so a moved row shows whoever owns it now.
+  const reassignedMatchIds = Array.from(new Set(reassignedToProfile.map((r) => r.match_id)))
 
   const [
-    { data: accoladeAssignments },
-    { data: claimedParticipation },
-    { data: unmatchedParticipation },
-    { data: perMapClaimedStats },
-    { data: perMapUnmatchedStats },
-    reassignedToProfile,
+    unmatchedChecks,
+    { normalizedStats, selected, pickerBatches, batchEvents, rawBatchById },
+    { data: unmatchedRows },
+    { data: reassignedRows },
   ] = await Promise.all([
-    supabaseAdmin
-      .from('accolade_assignments')
-      .select('accolade_id, context, season_id, accolades (id, name, logo_path, icon_key)')
-      .eq('profile_id', profileId),
-    supabaseAdmin
-      .from('player_match_map_stats')
-      .select(matchMapStatsSelect)
-      .eq('profile_id', profileId)
-      .order('created_at', { ascending: false })
-      .limit(500),
-    importNameFilters.length > 0
-      ? supabaseAdmin
-          .from('player_match_map_stats')
-          .select(matchMapStatsSelect)
+    Promise.all(
+      possibleUnmatchedNames.map((playerName) =>
+        supabaseAdmin
+          .from('rivals_group_stats')
+          .select('id', { count: 'exact', head: true })
           .is('profile_id', null)
-          .or(
-            importNameFilters
-              .map((name) =>
-                name.endsWith('#%')
-                  ? `player_name.ilike.${quoteOrValue(name)}`
-                  : `player_name.eq.${quoteOrValue(name)}`
-              )
-              .join(',')
-          )
-          .order('created_at', { ascending: false })
-          .limit(500)
-      : Promise.resolve({ data: [] }),
-    // Every map, not a capped page: these feed career per-map averages.
-    fetchAllRowsResult(() =>
-      supabaseAdmin
-        .from('player_match_map_stats')
-        .select(perMapSelect)
-        .eq('profile_id', profileId)
-        .order('id')
+          .ilike('player_name', playerName)
+      )
     ),
+    selectProfileStats((statsRows ?? []) as StatRow[], allSeasons, selectedBatchId),
     importNameFilters.length > 0
       ? fetchAllRowsResult(() =>
           supabaseAdmin
             .from('player_match_map_stats')
-            .select(perMapSelect)
+            .select(MAP_STATS_SELECT)
             .is('profile_id', null)
             .or(
               importNameFilters
@@ -347,58 +308,48 @@ export const load = async ({
             )
             .order('id')
         )
-      : Promise.resolve({ data: [] }),
-    loadReassignmentsToProfile(profileId).catch(() => [] as MatchStatReassignment[]),
+      : { data: [] },
+    reassignedMatchIds.length > 0
+      ? supabaseAdmin
+          .from('player_match_map_stats')
+          .select(MAP_STATS_SELECT)
+          .in('match_id', reassignedMatchIds)
+      : { data: [] },
   ])
 
+  const hasUnmatchedStatsCandidate = unmatchedChecks.some((result) => Number(result.count ?? 0) > 0)
+
   // Admin stat reassignments (an alt account's match moved onto a player) are
-  // the authority on who owns those rows. Fetch the moved matches' rows
+  // the authority on who owns those rows. The moved matches' rows are read
   // directly so the match shows in this history even if a later write left the
-  // rows on another owner, and drop rows that were moved off this profile (a
-  // name match would otherwise pull them back in).
-  const reassignedMatchIds = Array.from(new Set(reassignedToProfile.map((r) => r.match_id)))
-  const seenMatchIds = [
-    ...reassignedMatchIds,
-    ...[
-      ...(claimedParticipation ?? []),
-      ...(unmatchedParticipation ?? []),
-      ...(perMapClaimedStats ?? []),
-      ...(perMapUnmatchedStats ?? []),
-    ].map((row) => String((row as { match_id?: string | null }).match_id ?? '')),
-  ]
-  const [
-    { data: reassignedParticipationAll },
-    { data: reassignedPerMapAll },
-    reassignmentsByMatch,
-  ] = await Promise.all([
-    reassignedMatchIds.length > 0
-      ? supabaseAdmin
-          .from('player_match_map_stats')
-          .select(matchMapStatsSelect)
-          .in('match_id', reassignedMatchIds)
-      : Promise.resolve({ data: [] }),
-    reassignedMatchIds.length > 0
-      ? supabaseAdmin
-          .from('player_match_map_stats')
-          .select(perMapSelect)
-          .in('match_id', reassignedMatchIds)
-      : Promise.resolve({ data: [] }),
-    loadReassignmentsForMatches(seenMatchIds).catch(
-      () => new Map<string, MatchStatReassignment[]>()
-    ),
+  // rows on another owner, and rows that were moved off this profile are dropped
+  // (a name match would otherwise pull them back in).
+  const candidateRows = (rows: unknown) => (rows ?? []) as RawMapStatsRow[]
+  const ownCandidates = [...candidateRows(claimedRows), ...candidateRows(unmatchedRows)]
+  const [matchedRows, reassignmentsByMatch, bestRank] = await Promise.all([
+    attachMatches([...ownCandidates, ...candidateRows(reassignedRows)]),
+    loadReassignmentsForMatches([
+      ...reassignedMatchIds,
+      ...ownCandidates.map((row) => String(row.match_id ?? '')),
+    ]).catch(() => new Map<string, MatchStatReassignment[]>()),
+    // The peak rank the site pulled for their signup, else the best stat-row or
+    // tournament rank.
+    loadPeakRank(profileId, normalizedStats, riotAccounts),
   ])
-  const reassignedOwner = (row: {
-    match_id?: string | null
-    puuid?: string | null
-    player_name?: string | null
-    metadata?: Record<string, unknown> | null
-  }) => reassignedProfileFor(reassignmentsByMatch.get(String(row.match_id ?? '')), row)
-  const ownsRow = (row: Parameters<typeof reassignedOwner>[0]) => {
+  const reassignedOwner = (row: MapStatsRow) =>
+    reassignedProfileFor(reassignmentsByMatch.get(String(row.match_id ?? '')), {
+      puuid: row.puuid ?? row.metadata_puuid,
+      player_name: row.player_name,
+    })
+
+  const playerMapRows = new Map<string, MapStatsRow>()
+  for (const row of matchedRows.slice(0, ownCandidates.length)) {
     const owner = reassignedOwner(row)
-    return owner === undefined || owner === profileId
+    if (owner === undefined || owner === profileId) playerMapRows.set(row.id, row)
   }
-  const movedHere = (row: Parameters<typeof reassignedOwner>[0]) =>
-    reassignedOwner(row) === profileId
+  for (const row of matchedRows.slice(ownCandidates.length)) {
+    if (reassignedOwner(row) === profileId) playerMapRows.set(row.id, row)
+  }
 
   const playerAccolades = (accoladeAssignments ?? []).map((a: any) => {
     const acc = Array.isArray(a.accolades) ? a.accolades[0] : a.accolades
@@ -415,17 +366,11 @@ export const load = async ({
     }
   })
 
-  const seenParticipationIds = new Set<string>()
-  const groupedParticipation = new Map<string, ParticipatedRow[]>()
-  for (const row of [
-    ...((claimedParticipation ?? []) as ParticipatedRow[]),
-    ...((unmatchedParticipation ?? []) as ParticipatedRow[]),
-    ...((reassignedParticipationAll ?? []) as ParticipatedRow[]).filter(movedHere),
-  ]) {
-    const id = String(row.id ?? '')
-    if (!id || seenParticipationIds.has(id) || !ownsRow(row)) continue
-    seenParticipationIds.add(id)
-
+  // Newest rows first, so a match's first row is its latest import.
+  const groupedParticipation = new Map<string, MapStatsRow[]>()
+  for (const row of [...playerMapRows.values()].sort(
+    (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)
+  )) {
     const matchRel = Array.isArray(row.matches) ? row.matches[0] : row.matches
     if (!matchRel?.id) continue
     const current = groupedParticipation.get(matchRel.id) ?? []
@@ -452,8 +397,10 @@ export const load = async ({
   }
 
   const seasonKeys = Array.from(seasonToTeams.keys())
-  const [subOverridesByMatch, ...timelines] = await Promise.all([
+  const playedMatches = [...playerMapRows.values()].map((row) => row.matches)
+  const [subOverridesByMatch, matchTeams, ...timelines] = await Promise.all([
     loadSubOverridesForMatches(historyMatchIds),
+    loadTeamsById(playedMatches.flatMap((m) => [m?.team_a_id, m?.team_b_id])),
     ...seasonKeys.map((seasonKey) =>
       loadRosterTimeline(seasonKey || null, Array.from(seasonToTeams.get(seasonKey) ?? []))
     ),
@@ -470,7 +417,6 @@ export const load = async ({
     const r = rows[0]
     const matchRel = Array.isArray(r.matches) ? r.matches[0] : r.matches
     if (!matchRel?.id) continue
-    const puuid = (r.metadata as Record<string, unknown> | null)?.puuid as string | null
     const isSub = r.team_id
       ? resolveIsSub({
           overrides: subOverridesByMatch.get(matchRel.id) ?? [],
@@ -480,7 +426,7 @@ export const load = async ({
             .get(r.team_id),
           profileId,
           playerName: r.player_name,
-          puuid,
+          puuid: r.metadata_puuid,
         })
       : false
     subByMatchId.set(matchRel.id, isSub)
@@ -551,18 +497,13 @@ export const load = async ({
       const playedTeamId = rows.map((entry) => entry.team_id).find(isSide) ?? null
       const perspectiveTeamId =
         playedTeamId ?? (activeTeam && isSide(activeTeam.id) ? activeTeam.id : null)
-      const rawOpponent =
+      const opponentId =
         matchRel?.team_a_id === perspectiveTeamId
-          ? matchRel?.team_b
+          ? matchRel?.team_b_id
           : matchRel?.team_b_id === perspectiveTeamId
-            ? matchRel?.team_a
+            ? matchRel?.team_a_id
             : null
-      const opponentRel = Array.isArray(rawOpponent)
-        ? (rawOpponent[0] ?? null)
-        : (rawOpponent ?? null)
-      const opponent = opponentRel
-        ? { ...opponentRel, logo_url: getTeamLogoUrl(opponentRel) }
-        : null
+      const opponent = matchTeams.get(opponentId ?? '') ?? null
       const score =
         matchRel?.team_a_id === perspectiveTeamId
           ? { us: Number(matchRel?.team_a_score ?? 0), them: Number(matchRel?.team_b_score ?? 0) }
@@ -607,21 +548,7 @@ export const load = async ({
     })
     .slice(0, 50)
 
-  const seenPerMapIds = new Set<string>()
-  const perMapRawStats: (PerMapStatRow & { id: string })[] = []
-  for (const r of [
-    ...((perMapClaimedStats ?? []) as unknown as (PerMapStatRow & { id: string })[]),
-    ...((perMapUnmatchedStats ?? []) as unknown as (PerMapStatRow & { id: string })[]),
-    ...((reassignedPerMapAll ?? []) as unknown as (PerMapStatRow & { id: string })[]).filter(
-      movedHere
-    ),
-  ]) {
-    if (seenPerMapIds.has(r.id) || !ownsRow(r)) continue
-    seenPerMapIds.add(r.id)
-    perMapRawStats.push(r)
-  }
-
-  const validMapStats = (perMapRawStats as PerMapStatRow[]).filter((r) => {
+  const validMapStats = [...playerMapRows.values()].filter((r: PerMapStatRow) => {
     const mm = Array.isArray(r.match_maps) ? r.match_maps[0] : r.match_maps
     return mm && !mm.is_voided && mm.map_name
   })
@@ -700,19 +627,7 @@ export const load = async ({
     }
   }
 
-  // Sequential rather than parallel: the thread needs the viewer's profile id
-  // to mark which comments they have already voted on.
-  const viewerProfileId = await getViewerProfileId(locals.user)
-  const playerComments = await loadCommentThread('player', profileId, {
-    includeReportCounts: locals.user?.role === 'admin',
-    viewerProfileId,
-  })
-
-  const riotAccounts = await listProfileRiotAccounts(profileId)
-
-  // The peak rank the site pulled for their signup, else the best stat-row or
-  // tournament rank.
-  const bestRank = await loadPeakRank(profileId, normalizedStats, riotAccounts)
+  const [teamHistory, seasonRating, playerComments] = await lateReads
 
   // Link preview: who they play for and their headline numbers.
   const metaName = profileRel.display_name ?? directoryEntry?.riot_name ?? 'Player'
@@ -755,7 +670,7 @@ export const load = async ({
 
   return {
     meta,
-    seasonRating: await seasonRatingPromise,
+    seasonRating,
     player: {
       profile_id: profileId,
       // The chosen display name is authoritative; Riot name is only a
@@ -789,7 +704,7 @@ export const load = async ({
     viewer: {
       canEditRiotIdBase,
       profileId: viewerProfileId,
-      isAdmin: locals.user?.role === 'admin',
+      isAdmin,
     },
     comments: playerComments,
     stats: {

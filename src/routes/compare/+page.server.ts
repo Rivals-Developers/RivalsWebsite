@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types'
-import { cacheForGuests } from '#lib/server/cache.ts'
+import { cacheForNonAdmins } from '#lib/server/cache.ts'
 import { parseCompareIds, parseCompareKind } from '#lib/compare.ts'
 import { loadComparison } from '#lib/server/compare/load.ts'
 import { getValorantMapList } from '#lib/server/valorant/maps.ts'
@@ -9,7 +9,7 @@ export type { CompareEntity, StatsRow } from '#lib/server/compare/load.ts'
 
 export const load: PageServerLoad = ({ url, fetch, locals }) => {
   const query = ['type', 'ids', 'batchId'].map((name) => url.searchParams.get(name))
-  return cacheForGuests(locals.user, `compare:${JSON.stringify(query)}`, () =>
+  return cacheForNonAdmins(locals.user, `compare:${JSON.stringify(query)}`, () =>
     loadCompare(url, fetch)
   )
 }

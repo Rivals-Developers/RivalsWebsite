@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { loadMatchGraph } from '#lib/server/compare/graph.ts'
+import { loadTeamGraph } from '#lib/server/compare/graph.ts'
 import {
   aggregateRows,
   compareTeams,
@@ -7,6 +7,7 @@ import {
   type Record2,
 } from '#lib/server/compare/compute.ts'
 import { getValorantMapLookup, mapThumbFor } from '#lib/server/valorant/maps.ts'
+import { loadTeamsById } from '#lib/server/teams/lookup.ts'
 import { teamVetoStats, type VetoStatsMatch } from '#lib/matches/vetoStats.ts'
 import { resolveMapPool, resolveRetiredMaps } from '#lib/seasons/mapPool.ts'
 
@@ -216,8 +217,8 @@ export async function loadMatchPreview(match: {
   if (!teamAId || !teamBId) return null
 
   const teamIds = `(${teamAId},${teamBId})`
-  const [graph, rosterRes, seasonRes, agentsRes, vetoRes, mapLookup] = await Promise.all([
-    loadMatchGraph(),
+  const [graph, rosterRes, seasonRes, vetoRes, mapLookup, seasonTeams] = await Promise.all([
+    loadTeamGraph([teamAId, teamBId]),
     supabaseAdmin
       .from('team_memberships')
       .select('team_id, profile_id, player_name, profiles (display_name)')
@@ -229,11 +230,6 @@ export async function loadMatchPreview(match: {
       ? supabaseAdmin.from('seasons').select('metadata').eq('id', match.season_id).maybeSingle()
       : { data: null, error: null },
     supabaseAdmin
-      .from('player_match_map_stats')
-      .select('profile_id, agents')
-      .in('team_id', [teamAId, teamBId])
-      .order('id'),
-    supabaseAdmin
       .from('matches')
       .select('id, team_a_id, team_b_id, veto_run')
       .eq('approval_status', 'approved')
@@ -241,13 +237,16 @@ export async function loadMatchPreview(match: {
       .not('veto_run', 'is', null)
       .or(`team_a_id.in.${teamIds},team_b_id.in.${teamIds}`),
     getValorantMapLookup(),
+    match.season_id
+      ? supabaseAdmin.from('teams').select('id, name').eq('season_id', match.season_id)
+      : { data: null, error: null },
   ])
   if (rosterRes.error) throw new Error(`Failed to load rosters: ${rosterRes.error.message}`)
   if (seasonRes.error) throw new Error(`Failed to load the map pool: ${seasonRes.error.message}`)
 
-  if (agentsRes.error) throw new Error(`Failed to load agents: ${agentsRes.error.message}`)
   if (vetoRes.error) throw new Error(`Failed to load vetoes: ${vetoRes.error.message}`)
-  const agents = topAgents(agentsRes.data ?? [])
+  if (seasonTeams.error) throw new Error(`Failed to load teams: ${seasonTeams.error.message}`)
+  const agents = topAgents(graph.agents)
 
   const opponentIds = new Set<string>([teamAId, teamBId])
   for (const m of graph.matches) {
@@ -255,11 +254,10 @@ export async function loadMatchPreview(match: {
     if (sides.includes(teamAId) || sides.includes(teamBId))
       for (const id of sides) opponentIds.add(id)
   }
-  const { data: teams, error: teamsError } = await supabaseAdmin
-    .from('teams')
-    .select('id, name')
-    .in('id', [...opponentIds])
-  if (teamsError) throw new Error(`Failed to load team names: ${teamsError.message}`)
+  const teamNames = new Map((seasonTeams.data ?? []).map((t) => [t.id as string, t.name as string]))
+  // Opponents are this season's teams; look up any that are not.
+  const others = await loadTeamsById([...opponentIds].filter((id) => !teamNames.has(id)))
+  for (const team of others.values()) teamNames.set(team.id, team.name)
 
   const metadata = (seasonRes.data?.metadata ?? null) as Record<string, unknown> | null
   const retired = new Set(resolveRetiredMaps(metadata).map((m) => m.toLowerCase()))
@@ -281,7 +279,7 @@ export async function loadMatchPreview(match: {
     teamBId,
     mapPool: resolveMapPool(metadata).filter((m) => !retired.has(m.toLowerCase())),
     roster: [...roster.values()],
-    teamNames: new Map((teams ?? []).map((t) => [t.id as string, t.name as string])),
+    teamNames,
     vetoRuns: vetoRes.data ?? [],
     mapArt: (map) => mapThumbFor(mapLookup, map),
   })

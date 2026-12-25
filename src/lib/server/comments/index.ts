@@ -124,30 +124,32 @@ export async function loadCommentThread(
   const comments = (rows ?? []) as CommentRow[]
   if (comments.length === 0) return []
 
+  const commentIds = comments.map((c) => c.id)
   const profileIds = Array.from(new Set(comments.map((c) => c.profile_id)))
-  const { data: profileRows } = await supabaseAdmin
-    .from('profiles')
-    .select('id, display_name, role')
-    .in('id', profileIds)
+  const [{ data: profileRows }, { data: reportRows }, { data: voteRows, error: votesError }] =
+    await Promise.all([
+      supabaseAdmin.from('profiles').select('id, display_name, role').in('id', profileIds),
+      // Admins see how many open reports each comment has.
+      options.includeReportCounts
+        ? supabaseAdmin
+            .from('comment_reports')
+            .select('comment_id')
+            .eq('status', 'pending')
+            .in('comment_id', commentIds)
+        : { data: null },
+      supabaseAdmin
+        .from('comment_votes')
+        .select('comment_id, profile_id, value')
+        .in('comment_id', commentIds),
+    ])
 
   const profileById = new Map<string, ProfileRow>()
   for (const p of (profileRows ?? []) as ProfileRow[]) profileById.set(p.id, p)
 
-  // Admins see how many open reports each comment has.
   const reportCounts = new Map<string, number>()
-  if (options.includeReportCounts) {
-    const { data: reportRows } = await supabaseAdmin
-      .from('comment_reports')
-      .select('comment_id')
-      .eq('status', 'pending')
-      .in(
-        'comment_id',
-        comments.map((c) => c.id)
-      )
-    for (const row of reportRows ?? []) {
-      const key = String((row as { comment_id: string }).comment_id)
-      reportCounts.set(key, (reportCounts.get(key) ?? 0) + 1)
-    }
+  for (const row of reportRows ?? []) {
+    const key = String((row as { comment_id: string }).comment_id)
+    reportCounts.set(key, (reportCounts.get(key) ?? 0) + 1)
   }
 
   /**
@@ -155,14 +157,8 @@ export async function loadCommentThread(
    * a stored counter and the vote rows can drift apart, and a thread is a few
    * dozen rows at most.
    */
-  const commentIds = comments.map((c) => c.id)
   const scores = new Map<string, number>()
   const viewerVotes = new Map<string, CommentVote>()
-
-  const { data: voteRows, error: votesError } = await supabaseAdmin
-    .from('comment_votes')
-    .select('comment_id, profile_id, value')
-    .in('comment_id', commentIds)
 
   // Votes are additive to a thread — if the table is missing or unreadable the
   // comments themselves should still render.

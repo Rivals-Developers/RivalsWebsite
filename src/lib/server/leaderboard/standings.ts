@@ -3,7 +3,11 @@ import { safeNumber } from '#lib/server/parse.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { publicDataCache } from '#lib/server/cache.ts'
 import { getSeasonSeeds, type SeedMap } from '#lib/server/seasons/seeds.ts'
-import { COMPUTED_SOURCE, pickStandingsBatch } from '#lib/server/leaderboard/batch.ts'
+import { COMPUTED_SOURCE } from '#lib/server/leaderboard/batch.ts'
+import {
+  loadSeasonStandingsBatch,
+  type StandingsBatchRow,
+} from '#lib/server/leaderboard/season-batch.ts'
 import { loadSeasonBracket, type SeasonBracket } from '#lib/server/seasons/bracket.ts'
 import {
   EMPTY_STANDINGS_CONFIG,
@@ -110,56 +114,13 @@ function roundRecord(entry: EntryRow) {
   }
 }
 
-type BatchRow = {
-  id: string
-  display_name: string | null
-  source_filename: string | null
-  metadata: Record<string, unknown> | null
-}
-
-/**
- * The running season's current standings batch: the table calculated from its
- * matches, falling back to the newest applied import (see `pickStandingsBatch`).
- *
- * Which season a batch belongs to is decided by the season of the teams in it,
- * not by `stat_import_batches.season_id` — that column is NULL on the Google
- * Sheets imports, which are the most recent standings there are. Recency alone
- * is worse: between seasons it kept the previous season's final table on the
- * page as if it were the current standings. Past seasons keep their tables on
- * their own event pages.
- */
-async function loadBatchById(batchId: string): Promise<BatchRow | null> {
+async function loadBatchById(batchId: string): Promise<StandingsBatchRow | null> {
   const { data } = await supabaseAdmin
     .from('stat_import_batches')
-    .select('id, display_name, source_filename, created_at, metadata')
+    .select('id, display_name, source_filename, metadata')
     .eq('id', batchId)
     .maybeSingle()
-  return (data as BatchRow | null) ?? null
-}
-
-async function loadCurrentBatch(activeSeasonId: string | null): Promise<BatchRow | null> {
-  if (!activeSeasonId) return null
-
-  const { data: seasonEntries } = await supabaseAdmin
-    .from('leaderboard_entries')
-    .select('import_batch_id, teams:teams!leaderboard_entries_team_id_fkey!inner (season_id)')
-    .eq('teams.season_id', activeSeasonId)
-    .not('import_batch_id', 'is', null)
-
-  const candidateIds = Array.from(
-    new Set((seasonEntries ?? []).map((entry) => entry.import_batch_id as string))
-  )
-  if (candidateIds.length === 0) return null
-
-  const { data: batches } = await supabaseAdmin
-    .from('stat_import_batches')
-    .select('id, display_name, source_filename, created_at, metadata')
-    .in('id', candidateIds)
-    .filter('metadata->>import_type', 'eq', 'leaderboard_entries')
-    .eq('status', 'applied')
-    .order('created_at', { ascending: false })
-
-  return pickStandingsBatch((batches ?? []) as BatchRow[])
+  return (data as StandingsBatchRow | null) ?? null
 }
 
 /** Team id -> rank, as announced in the last weekly standings post. */
@@ -429,7 +390,7 @@ export async function loadStandings(
   // The batch, the team directory and the bracket seeds are independent of one
   // another; only the entries query needs to wait on them.
   const [batch, { data: teams }, seeds, bracket] = await Promise.all([
-    options.batchId ? loadBatchById(options.batchId) : loadCurrentBatch(activeSeasonId),
+    options.batchId ? loadBatchById(options.batchId) : loadSeasonStandingsBatch(activeSeasonId),
     supabaseAdmin
       .from('teams')
       .select('id, name, tag, logo_path, status, metadata')

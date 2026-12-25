@@ -1,12 +1,15 @@
 import type { RequestEvent } from '@sveltejs/kit'
 import { describe, expect, it, vi } from 'vitest'
 
+const session = vi.hoisted(() => ({ current: null as { sub: string } | null }))
+
 vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: {} }))
 vi.mock('#lib/server/auth/session.ts', () => ({
-  readSessionCookie: async () => null,
+  readSessionCookie: async () => session.current,
   renewSessionCookieIfStale: async () => {},
 }))
 
+import { cacheForGuests, profileRoleCache } from '#lib/server/cache.ts'
 import { handle, handleError } from './hooks.server'
 
 /** What a signed-out GET renders: the headers, and an hour in the request's time zone. */
@@ -59,6 +62,40 @@ describe('page caching', () => {
 
   it("renders signed-out pages in the reader's own time zone", async () => {
     expect(await (await guestGet('/events')).text()).toBe('15')
+  })
+})
+
+describe('shared pages after a change', () => {
+  /** Whether a guest page cached before this request is still served after it. */
+  async function survives(role: string, method: string, pathname: string) {
+    const sub = `cache-test|${role}`
+    profileRoleCache.set(sub, { role })
+    const key = `${role} ${method} ${pathname}`
+    await cacheForGuests(null, key, async () => 'before')
+    session.current = { sub }
+    const url = new URL(pathname, 'https://rivals.test')
+    await handle({
+      event: {
+        url,
+        request: new Request(url, { method }),
+        cookies: { get: () => undefined },
+        getClientAddress: () => '127.0.0.1',
+        locals: {},
+      } as unknown as RequestEvent,
+      resolve: async () => new Response(),
+    })
+    session.current = null
+    return (await cacheForGuests(null, key, async () => 'after')) === 'before'
+  }
+
+  it.each([
+    ['admin', 'DELETE', '/api/admin/matches/m1', false],
+    ['admin', 'POST', '/admin/teams', false],
+    ['admin', 'GET', '/api/admin/matches', true],
+    ['user', 'DELETE', '/api/admin/matches/m1', true],
+    ['user', 'POST', '/api/comments', true],
+  ])('%s %s %s keeps them: %s', async (role, method, pathname, kept) => {
+    expect(await survives(role, method, pathname)).toBe(kept)
   })
 })
 

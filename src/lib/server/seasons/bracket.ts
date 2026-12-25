@@ -66,7 +66,7 @@ type SeriesRow = {
   team_b_score: number | null
   scheduled_at: string | null
   ended_at: string | null
-  metadata: unknown
+  forfeit: unknown
 }
 
 /**
@@ -83,7 +83,7 @@ export async function loadBracketSeries(
   const { data, error } = await supabaseAdmin
     .from('matches')
     .select(
-      'id, team_a_id, team_b_id, team_a_score, team_b_score, scheduled_at, ended_at, metadata'
+      'id, team_a_id, team_b_id, team_a_score, team_b_score, scheduled_at, ended_at, forfeit:metadata->forfeit'
     )
     .in('id', ids)
   // Scores are a nicety on top of the bracket; never fail the page over them.
@@ -102,16 +102,12 @@ export async function loadBracketSeries(
           : teamId === row.team_b_id
             ? row.team_b_score
             : null
-    const meta =
-      row.metadata && typeof row.metadata === 'object'
-        ? (row.metadata as Record<string, unknown>)
-        : {}
     out[slot.id] = {
       a: scoreFor(slot.teamAId),
       b: scoreFor(slot.teamBId),
       // The scheduled date, as the match page shows it; ended_at can be a later bookkeeping time.
       at: row.scheduled_at ?? row.ended_at,
-      forfeit: Boolean(meta.forfeit),
+      forfeit: Boolean(row.forfeit),
     }
   }
   return out

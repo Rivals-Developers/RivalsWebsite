@@ -14,7 +14,7 @@
   import { externalEvents } from '#lib/stores/external-events.svelte.ts'
   import ColumnsMenu from '#lib/components/stats/ColumnsMenu.svelte'
   import { parseRank, rankLabel, rankValue, rankBaseValue, rankImageKey } from '#lib/ranks/ranks.ts'
-  import AcsKastScatter, { type ScatterPoint } from '#lib/components/stats/AcsKastScatter.svelte'
+  import type { ScatterPoint } from '#lib/components/stats/AcsKastScatter.svelte'
 
   let { data }: PageProps = $props()
 
@@ -687,7 +687,7 @@
                 {/each}
               </tr>
             </thead>
-            <tbody>
+            <tbody data-sveltekit-preload-data="tap" data-sveltekit-preload-code="hover">
               {#each sortedRows as row, index (statsRowKey(row, index))}
                 <tr
                   id={row.profile_id ? `profile-${row.profile_id}` : undefined}
@@ -808,7 +808,16 @@
                   text="No players with ACS and KAST match these filters."
                 />
               {:else}
-                <AcsKastScatter points={scatterPoints} highlightKey={foundPointKey} />
+                <!-- Brings in d3, so it loads only once the chart is opened. -->
+                {#await import('#lib/components/stats/AcsKastScatter.svelte') then { default: AcsKastScatter }}
+                  <AcsKastScatter points={scatterPoints} highlightKey={foundPointKey} />
+                {:catch}
+                  <EmptyState
+                    size="sm"
+                    title="Couldn't load the chart"
+                    text="Refresh the page to try again."
+                  />
+                {/await}
               {/if}
             </div>
           {/if}
