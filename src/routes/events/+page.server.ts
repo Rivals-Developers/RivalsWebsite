@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { cacheForGuests } from '#lib/server/cache.ts'
+import { cacheForNonAdmins } from '#lib/server/cache.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { getSeasonLogoUrl } from '#lib/server/seasons/logo.ts'
 import { normalizePickemSeeds } from '#lib/pickems.ts'
@@ -15,7 +15,7 @@ function firstRel<T>(value: T | T[] | null | undefined): T | null {
 }
 
 export const load = ({ locals }: { locals: App.Locals }) =>
-  cacheForGuests(
+  cacheForNonAdmins(
     locals.user,
     'events',
     () => loadEvents(locals),
@@ -48,9 +48,20 @@ async function loadEvents(locals: App.Locals) {
       winner:teams!seasons_winner_team_id_fkey (id, name, tag, logo_path),
       runner_up:teams!seasons_runner_up_team_id_fkey (id, name, tag, logo_path),
       third_place:teams!seasons_third_place_team_id_fkey (id, name, tag, logo_path),
-      mvp:profiles!seasons_mvp_profile_id_fkey (id, display_name)
+      mvp:profiles!seasons_mvp_profile_id_fkey (id, display_name),
+      matches!matches_season_id_fkey (status),
+      teams!teams_season_id_fkey (approval_status),
+      pickem_events!pickem_events_season_id_fkey (
+        format, config, pickem_matches (team_a_id, team_b_id)
+      )
     `
     )
+    // What each card counts: its matches and teams, and its bracket's teams.
+    .eq('matches.approval_status', 'approved')
+    .neq('matches.status', 'cancelled')
+    .eq('teams.approval_status', 'approved')
+    .eq('pickem_events.format', 'bracket')
+    .neq('pickem_events.status', 'draft')
     .order('is_active', { ascending: false })
     .order('starts_on', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false })
@@ -60,79 +71,26 @@ async function loadEvents(locals: App.Locals) {
     return { seasons: [], viewer: { isAdmin } }
   }
 
-  const seasonIds = (seasons ?? []).map((s) => s.id)
-
-  // Per-season counts so each card can show scale without a detail fetch.
-  const [{ data: matchRows }, { data: teamRows }] = await Promise.all([
-    seasonIds.length > 0
-      ? supabaseAdmin
-          .from('matches')
-          .select('id, season_id, status')
-          .in('season_id', seasonIds)
-          .eq('approval_status', 'approved')
-          .neq('status', 'cancelled')
-      : Promise.resolve({ data: [] as Array<{ season_id: string; status: string }> }),
-    seasonIds.length > 0
-      ? supabaseAdmin
-          .from('teams')
-          .select('id, season_id')
-          .in('season_id', seasonIds)
-          .eq('approval_status', 'approved')
-      : Promise.resolve({ data: [] as Array<{ season_id: string }> }),
-  ])
-
-  const matchCounts = new Map<string, { total: number; completed: number }>()
-  for (const row of matchRows ?? []) {
-    const key = String((row as { season_id: string }).season_id)
-    const current = matchCounts.get(key) ?? { total: 0, completed: 0 }
-    current.total += 1
-    if ((row as { status: string }).status === 'completed') current.completed += 1
-    matchCounts.set(key, current)
-  }
-
-  const teamCounts = new Map<string, number>()
-  for (const row of teamRows ?? []) {
-    const key = String((row as { season_id: string }).season_id)
-    teamCounts.set(key, (teamCounts.get(key) ?? 0) + 1)
-  }
-
-  // Bracket presence + playoff team count come from each season's pick'em event.
-  const { data: pickemRows } =
-    seasonIds.length > 0
-      ? await supabaseAdmin
-          .from('pickem_events')
-          .select('season_id, format, config, pickem_matches (team_a_id, team_b_id)')
-          .in('season_id', seasonIds)
-          .eq('format', 'bracket')
-          .neq('status', 'draft')
-      : {
-          data: [] as Array<{
-            season_id: string
-            format: string
-            config: unknown
-            pickem_matches: unknown
-          }>,
-        }
-
   const pickemBySeason = new Map<string, { format: string; seedCount: number; teamCount: number }>()
-  for (const row of pickemRows ?? []) {
-    const config =
-      row.config && typeof row.config === 'object' ? (row.config as Record<string, unknown>) : {}
-    const seedIds = normalizePickemSeeds(config.seeds).map((s) => s.teamId)
-    // Only the top seeds are seeded; the teams they picked sit on the QF rows.
-    const matchRows = (row.pickem_matches ?? []) as Array<{
-      team_a_id: string | null
-      team_b_id: string | null
-    }>
-    const teamCount = new Set(
-      [...seedIds, ...matchRows.flatMap((m) => [m.team_a_id, m.team_b_id])].filter(Boolean)
-    ).size
-    pickemBySeason.set(String(row.season_id), {
-      format: row.format,
-      seedCount: seedIds.length,
-      teamCount,
-    })
-  }
+  for (const { id: seasonId, pickem_events } of seasons ?? [])
+    for (const row of pickem_events) {
+      const config =
+        row.config && typeof row.config === 'object' ? (row.config as Record<string, unknown>) : {}
+      const seedIds = normalizePickemSeeds(config.seeds).map((s) => s.teamId)
+      // Only the top seeds are seeded; the teams they picked sit on the QF rows.
+      const matchRows = (row.pickem_matches ?? []) as Array<{
+        team_a_id: string | null
+        team_b_id: string | null
+      }>
+      const teamCount = new Set(
+        [...seedIds, ...matchRows.flatMap((m) => [m.team_a_id, m.team_b_id])].filter(Boolean)
+      ).size
+      pickemBySeason.set(seasonId, {
+        format: row.format,
+        seedCount: seedIds.length,
+        teamCount,
+      })
+    }
 
   const today = new Date().toISOString().slice(0, 10)
   const normalized = (seasons ?? []).map((season) => {
@@ -141,7 +99,7 @@ async function loadEvents(locals: App.Locals) {
     const thirdPlace = firstRel(season.third_place as TeamRel | TeamRel[] | null)
     const mvp = firstRel(season.mvp as unknown as ProfileRel | ProfileRel[] | null)
     const pickem = pickemBySeason.get(season.id) ?? null
-    const counts = matchCounts.get(season.id) ?? { total: 0, completed: 0 }
+    const matchCount = season.matches.length
     // Archived seasons keep their bracket in `seasons.metadata`, not the pick'em
     // tables — the detail page already falls back to it, so the list must too or
     // those seasons show no playoff label despite rendering a full bracket.
@@ -152,7 +110,7 @@ async function loadEvents(locals: App.Locals) {
     const upcoming =
       !season.is_active &&
       !winner &&
-      (!season.starts_on || season.starts_on > today || counts.total === 0)
+      (!season.starts_on || season.starts_on > today || matchCount === 0)
 
     return {
       id: season.id,
@@ -193,9 +151,9 @@ async function loadEvents(locals: App.Locals) {
           }
         : null,
       mvp: resolveSeasonMvp(mvp, season.metadata),
-      match_count: counts.total,
-      completed_count: counts.completed,
-      team_count: teamCounts.get(season.id) ?? 0,
+      match_count: matchCount,
+      completed_count: season.matches.filter((m) => m.status === 'completed').length,
+      team_count: season.teams.length,
       has_bracket: (pickem?.format === 'bracket' && pickem.seedCount > 0) || legacySeedCount > 0,
       // Teams in the bracket — how many made playoffs.
       playoff_team_count: playoffTeamCount,

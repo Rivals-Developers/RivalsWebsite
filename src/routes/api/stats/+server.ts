@@ -151,6 +151,20 @@ export const GET: RequestHandler = async ({ url }) => {
     season_id?: string | null
     metadata?: StatImportBatchRow['metadata'] & { source_season_id?: string | null }
   }
+  let query = supabaseAdmin
+    .from('rivals_group_stats')
+    .select(STATS_ROW_SELECT)
+    .eq('import_batch_id', effectiveBatchId)
+
+  if (onlyMatched) {
+    query = query.not('profile_id', 'is', null)
+  }
+
+  // Sort by a few safe columns.
+  query = query.order(sortColumn(sort), { ascending: false, nullsFirst: false }).limit(limit)
+
+  // A query only goes out once awaited, so `then` starts this one beside the batch's.
+  const rowsRequest = query.then((result) => result)
   const { data: batchRow, error: batchError } = await runRivalsBatchQuery<BatchRow>((select) =>
     supabaseAdmin
       .from('stat_import_batches')
@@ -188,22 +202,7 @@ export const GET: RequestHandler = async ({ url }) => {
     if (season?.kind === 'external') seasonKind = 'external'
   }
 
-  let query = supabaseAdmin
-    .from('rivals_group_stats')
-    .select(STATS_ROW_SELECT)
-    .eq('import_batch_id', effectiveBatchId)
-
-  if (onlyMatched) {
-    query = query.not('profile_id', 'is', null)
-  }
-
-  // Sort by a few safe columns.
-  if (sort === 'kd') query = query.order('kd', { ascending: false, nullsFirst: false })
-  else if (sort === 'kast') query = query.order('kast_pct', { ascending: false, nullsFirst: false })
-  else if (sort === 'adr') query = query.order('adr', { ascending: false, nullsFirst: false })
-  else query = query.order('acs', { ascending: false, nullsFirst: false })
-
-  const { data: rows, error: rowsError } = await query.limit(limit)
+  const { data: rows, error: rowsError } = await rowsRequest
   if (rowsError) throw error(500, 'Failed to load stats')
 
   return json({

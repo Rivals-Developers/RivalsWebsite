@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { cacheForGuests } from '#lib/server/cache.ts'
+import { cacheForNonAdmins } from '#lib/server/cache.ts'
 import { safeInt } from '#lib/server/parse.ts'
 import { loadIdentityDisplayNames } from '#lib/server/players/riot-identities.ts'
 import { loadPickerBatches } from '#lib/server/stats/picker-batches.ts'
@@ -119,6 +119,37 @@ async function loadStats(fetch: typeof globalThis.fetch, batchId: string | null)
   return { ...body, rows }
 }
 
+/** Who the signed-in visitor is in the table, for the Find me button. */
+async function loadViewer(user: App.Locals['user']) {
+  if (!user) return null
+  const { data: profile } = await supabaseAdmin
+    .from('profiles')
+    .select('id, display_name')
+    .eq('auth0_sub', user.sub)
+    .maybeSingle()
+  if (!profile?.id) return null
+
+  // Stat rows imported before the player linked their account carry only
+  // the Riot name, so Find me matches those as well as the profile id.
+  const { data: directory } = await supabaseAdmin
+    .from('player_directory')
+    .select('riot_ids')
+    .eq('profile_id', profile.id)
+    .maybeSingle()
+  const riotNames = new Set<string>()
+  for (const id of (directory?.riot_ids as string[] | null) ?? []) {
+    const full = String(id).trim().toLowerCase()
+    if (!full) continue
+    riotNames.add(full)
+    riotNames.add(full.split('#')[0])
+  }
+  return {
+    profileId: profile.id as string,
+    displayName: (profile.display_name ?? null) as string | null,
+    riotNames: [...riotNames],
+  }
+}
+
 export const load: PageServerLoad = async ({ fetch, url, locals, cookies }) => {
   const urlBatchId = url.searchParams.get('batchId')
   const rememberedBatchId = urlBatchId ? null : (cookies.get(LAST_BATCH_COOKIE) ?? null)
@@ -137,7 +168,7 @@ export const load: PageServerLoad = async ({ fetch, url, locals, cookies }) => {
     url.searchParams.get('chart') === '1' || url.searchParams.get('view') === 'graphs'
 
   const fetchStats = (batchId: string | null) =>
-    cacheForGuests(
+    cacheForNonAdmins(
       locals.user,
       `stats:${batchId ?? ''}`,
       () => loadStats(fetch, batchId),
@@ -145,7 +176,12 @@ export const load: PageServerLoad = async ({ fetch, url, locals, cookies }) => {
       (stats) => Boolean(stats.batch)
     )
 
-  let body = await fetchStats(urlBatchId ?? rememberedBatchId)
+  const [firstBody, viewer, { batches: pickerBatches, events }] = await Promise.all([
+    fetchStats(urlBatchId ?? rememberedBatchId),
+    loadViewer(locals.user),
+    cacheForNonAdmins(locals.user, 'stats:picker', loadPickerBatches),
+  ])
+  let body = firstBody
   // A remembered or linked batch may since have been deleted (or be a hidden
   // week batch); the API answers those with no batch, so fall back to the default.
   if ((urlBatchId || rememberedBatchId) && !body.batch) {
@@ -161,43 +197,6 @@ export const load: PageServerLoad = async ({ fetch, url, locals, cookies }) => {
       maxAge: LAST_BATCH_MAX_AGE,
     })
   }
-
-  let viewer: { profileId: string; displayName: string | null; riotNames: string[] } | null = null
-  if (locals.user) {
-    const { data: profile } = await supabaseAdmin
-      .from('profiles')
-      .select('id, display_name')
-      .eq('auth0_sub', locals.user.sub)
-      .maybeSingle()
-
-    if (profile?.id) {
-      // Stat rows imported before the player linked their account carry only
-      // the Riot name, so Find me matches those as well as the profile id.
-      const { data: directory } = await supabaseAdmin
-        .from('player_directory')
-        .select('riot_ids')
-        .eq('profile_id', profile.id)
-        .maybeSingle()
-      const riotNames = new Set<string>()
-      for (const id of (directory?.riot_ids as string[] | null) ?? []) {
-        const full = String(id).trim().toLowerCase()
-        if (!full) continue
-        riotNames.add(full)
-        riotNames.add(full.split('#')[0])
-      }
-      viewer = {
-        profileId: profile.id,
-        displayName: profile.display_name ?? null,
-        riotNames: [...riotNames],
-      }
-    }
-  }
-
-  const { batches: pickerBatches, events } = await cacheForGuests(
-    locals.user,
-    'stats:picker',
-    loadPickerBatches
-  )
 
   return {
     batchId: body.batchId ?? null,

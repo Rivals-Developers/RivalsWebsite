@@ -22,6 +22,8 @@ const DEFAULT_MAX_ENTRIES = 500
  */
 export class TtlCache<T> {
   #entries = new Map<string, Entry<T>>()
+  /** Loads under way, so concurrent misses share one. */
+  #loading = new Map<string, Promise<T>>()
   #ttlMs: number
   #maxEntries: number
 
@@ -57,12 +59,15 @@ export class TtlCache<T> {
     }
   }
 
+  /** Also abandons a load under way: it may have read the data before the change. */
   delete(key: string): void {
     this.#entries.delete(key)
+    this.#loading.delete(key)
   }
 
   clear(): void {
     this.#entries.clear()
+    this.#loading.clear()
   }
 
   get size(): number {
@@ -72,16 +77,30 @@ export class TtlCache<T> {
   /**
    * Read through the cache, computing and storing the value on a miss.
    *
-   * Concurrent misses for the same key each run the loader; that is
-   * acceptable here because the loaders are idempotent reads.
+   * Concurrent misses for the same key share one load, so a burst of visitors
+   * costs one read. A failed load is not stored, nor is a value `keep` rejects.
    */
-  async wrap(key: string, load: () => Promise<T>): Promise<T> {
+  async wrap(
+    key: string,
+    load: () => Promise<T>,
+    keep: (value: T) => boolean = () => true
+  ): Promise<T> {
     const hit = this.get(key)
     if (hit !== undefined) return hit
 
-    const value = await load()
-    this.set(key, value)
-    return value
+    const underway = this.#loading.get(key)
+    if (underway) return underway
+
+    const loading = load()
+    this.#loading.set(key, loading)
+    try {
+      const value = await loading
+      // Invalidated while loading: hand it to its caller, but don't store it.
+      if (this.#loading.get(key) === loading && keep(value)) this.set(key, value)
+      return value
+    } finally {
+      if (this.#loading.get(key) === loading) this.#loading.delete(key)
+    }
   }
 }
 
@@ -100,10 +119,10 @@ export const publicDataCache = new TtlCache<unknown>({
   maxEntries: 200,
 })
 
-/** Page data for signed-out visitors. Kept apart so odd URLs can't evict `publicDataCache`. */
+/** Whole pages by URL. Kept apart so odd URLs can't evict `publicDataCache`. */
 const guestPageCache = new TtlCache<unknown>({
   ttlMs: 60_000,
-  maxEntries: 100,
+  maxEntries: 200,
 })
 
 /**
@@ -122,13 +141,40 @@ export async function cacheForGuests<T>(
   keep: (value: T) => boolean = () => true
 ): Promise<T> {
   if (user) return load()
+  return guestPageCache.wrap(
+    `guest:${key}`,
+    load,
+    keep as (value: unknown) => boolean
+  ) as Promise<T>
+}
 
-  const hit = guestPageCache.get(key) as T | undefined
-  if (hit !== undefined) return hit
+/**
+ * Like `cacheForGuests`, but signed-in visitors share the copy too. Only for
+ * data that is the same for everyone and that only admins edit; admins always
+ * load their own, so they see their edits at once.
+ */
+export async function cacheForNonAdmins<T>(
+  user: App.Locals['user'],
+  key: string,
+  load: () => Promise<T>,
+  keep: (value: T) => boolean = () => true
+): Promise<T> {
+  if (user?.role === 'admin') return load()
+  return guestPageCache.wrap(
+    `shared:${key}`,
+    load,
+    keep as (value: unknown) => boolean
+  ) as Promise<T>
+}
 
-  const value = await load()
-  if (keep(value)) guestPageCache.set(key, value)
-  return value
+/**
+ * Drop every shared page after an admin changes something, so a deleted match or
+ * a corrected score doesn't linger. Other server instances keep theirs for up to
+ * a minute.
+ */
+export function clearPageCaches() {
+  guestPageCache.clear()
+  publicDataCache.clear()
 }
 
 /** Drop a cached profile role — call after any role or ban change. */

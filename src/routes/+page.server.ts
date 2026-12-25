@@ -66,12 +66,14 @@ function normalizeMatch(match: RawMatch) {
 export const load = () =>
   // Kept in memory for a minute rather than on the CDN: Vercel's cache ignores
   // cookies, so a cached page would show signed-in visitors a signed-out header.
-  (publicDataCache.get(HOME_CACHE_KEY) as Awaited<ReturnType<typeof loadHome>> | undefined) ??
-  loadHome().then((home) => {
+  publicDataCache.wrap(
+    HOME_CACHE_KEY,
+    loadHome,
     // An outage must not stick around after the database is back.
-    if (!home.unreachable) publicDataCache.set(HOME_CACHE_KEY, home)
-    return home
-  })
+    (home) => !(home as Home).unreachable
+  ) as Promise<Home>
+
+type Home = Awaited<ReturnType<typeof loadHome>>
 
 async function loadHome() {
   const [

@@ -47,7 +47,15 @@
   }
 </script>
 
-<a href={resolve(`matches/${match.id}`)} class="match-card" class:match-card-live={isLive}>
+<!-- Cards come in long lists, so moving the mouse across one must not load every
+     match page: hover fetches only the code, a press the data. -->
+<a
+  href={resolve(`matches/${match.id}`)}
+  class="match-card"
+  class:match-card-live={isLive}
+  data-sveltekit-preload-data="tap"
+  data-sveltekit-preload-code="hover"
+>
   {#if match.designation}
     <div class="designation">{match.designation}</div>
   {/if}
@@ -55,7 +63,13 @@
     <div class="match-team">
       <TeamSeed seed={seedOf(teamA)} label="Leaderboard rank" />
       {#if teamA?.logo_url}
-        <img src={teamA.logo_url} alt="{teamA.name ?? 'Team'} logo" class="team-logo" />
+        <img
+          src={teamA.logo_url}
+          alt="{teamA.name ?? 'Team'} logo"
+          class="team-logo"
+          loading="lazy"
+          decoding="async"
+        />
       {:else}
         <div class="team-logo-placeholder"></div>
       {/if}
@@ -83,7 +97,13 @@
         <span class="name-short">{teamB?.tag || teamB?.name || 'Team'}</span>
       </strong>
       {#if teamB?.logo_url}
-        <img src={teamB.logo_url} alt="{teamB.name ?? 'Team'} logo" class="team-logo" />
+        <img
+          src={teamB.logo_url}
+          alt="{teamB.name ?? 'Team'} logo"
+          class="team-logo"
+          loading="lazy"
+          decoding="async"
+        />
       {:else}
         <div class="team-logo-placeholder"></div>
       {/if}

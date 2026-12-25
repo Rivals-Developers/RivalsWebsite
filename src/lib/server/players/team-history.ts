@@ -187,26 +187,25 @@ export async function loadTeamHistory(profileId: string): Promise<TeamHistoryRow
 
   // 3rd place comes from the season's admin-set result or, failing that, its
   // bracket — only for finished seasons where this player's team did not already place 1st/2nd.
-  const thirdBySeason = new Map(
-    await Promise.all(
-      [...bracketSeasonIds].map(
-        async (seasonId) => [seasonId, await loadSeasonThirdPlaceTeamIds(seasonId)] as const
-      )
+  const thirdRequest = Promise.all(
+    [...bracketSeasonIds].map(
+      async (seasonId) => [seasonId, await loadSeasonThirdPlaceTeamIds(seasonId)] as const
     )
   )
+  // Full finishing position for every finished season.
+  const finalsRequest = Promise.all(
+    [...new Set(finishedSeasonByTeam.values())].map(
+      async (seasonId) => [seasonId, await loadSeasonFinalPlacements(seasonId)] as const
+    )
+  )
+  const [thirdRows, finalRows] = await Promise.all([thirdRequest, finalsRequest])
+  const thirdBySeason = new Map(thirdRows)
+  const finals = new Map(finalRows)
   for (const [teamId, seasonId] of seasonByTeam) {
     const entry = byTeam.get(teamId)
     if (entry && thirdBySeason.get(seasonId)?.includes(teamId)) entry.placement = 'third'
   }
 
-  // Full finishing position for every finished season.
-  const finals = new Map(
-    await Promise.all(
-      [...new Set(finishedSeasonByTeam.values())].map(
-        async (seasonId) => [seasonId, await loadSeasonFinalPlacements(seasonId)] as const
-      )
-    )
-  )
   for (const [teamId, seasonId] of finishedSeasonByTeam) {
     const entry = byTeam.get(teamId)
     const final = finals.get(seasonId)

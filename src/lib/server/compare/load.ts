@@ -1,6 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { loadSearchIndex } from '#lib/server/search/index.ts'
-import { loadMatchGraph } from '#lib/server/compare/graph.ts'
+import { loadMatchGraph, loadTeamGraph } from '#lib/server/compare/graph.ts'
 import {
   comparePlayers,
   compareTeams,
@@ -167,7 +167,7 @@ export async function loadComparison({
       teams.length >= 2
         ? compareTeams(
             entities.map((e) => e.id),
-            await loadMatchGraph()
+            await loadTeamGraph(entities.map((e) => e.id))
           )
         : null
 
