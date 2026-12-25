@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { sandboxEnv } from './sandbox.mjs'
+import { parseArgs, sandboxEnv } from './sandbox.mjs'
 
 const status = {
   API_URL: 'http://127.0.0.1:54321',
@@ -43,4 +43,22 @@ test('refuses a Supabase that is not on this machine', () => {
     () => sandboxEnv({ ...status, API_URL: 'https://abc.supabase.co' }, []),
     /not on this machine/
   )
+})
+
+test('leaves Studio out unless asked, and passes other flags to Vite', () => {
+  const plain = parseArgs(['--port', '5174'])
+  assert.equal(plain.reset, false)
+  assert.ok(plain.exclude.includes('studio'))
+  assert.deepEqual(plain.viteArgs, ['--port', '5174'])
+
+  const studio = parseArgs(['--reset', '--studio', '--port', '5174'])
+  assert.equal(studio.reset, true)
+  assert.ok(!studio.exclude.includes('studio'))
+  assert.ok(!studio.exclude.includes('postgres-meta')) // Studio reads the schema through it.
+  assert.deepEqual(studio.viteArgs, ['--port', '5174'])
+})
+
+test('never leaves out a service the site uses', () => {
+  for (const service of ['gotrue', 'kong', 'postgrest', 'realtime', 'storage-api'])
+    assert.ok(!parseArgs([]).exclude.includes(service))
 })

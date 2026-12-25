@@ -25,6 +25,19 @@ const PASS_THROUGH = new Set([
   'HENRIKDEV_RATE_LIMIT',
 ])
 
+// Supabase services the site never calls. Leaving them out saves about 4 GB of images.
+const UNUSED = ['edge-runtime', 'logflare', 'mailpit', 'vector']
+const STUDIO = ['studio', 'postgres-meta']
+
+/** `--reset` and `--studio` are ours; everything else goes to Vite. */
+export function parseArgs(argv) {
+  return {
+    reset: argv.includes('--reset'),
+    exclude: argv.includes('--studio') ? UNUSED : [...UNUSED, ...STUDIO],
+    viteArgs: argv.filter((arg) => arg !== '--reset' && arg !== '--studio'),
+  }
+}
+
 /** Overrides for the dev server. Vite lets the process env, even an empty value, beat .env files. */
 export function sandboxEnv(status, fileKeys, processKeys = []) {
   for (const key of ['API_URL', 'DB_URL', 'ANON_KEY', 'SERVICE_ROLE_KEY'])
@@ -64,8 +77,7 @@ const supabase = (args, options) =>
   run('npx', ['--yes', SUPABASE_CLI, ...args], { shell: process.platform === 'win32', ...options })
 
 function main() {
-  const [first, ...rest] = process.argv.slice(2)
-  const reset = first === '--reset'
+  const { reset, exclude, viteArgs } = parseArgs(process.argv.slice(2))
 
   for (const [tool, args] of [
     ['docker', ['info']],
@@ -74,7 +86,7 @@ function main() {
     if (spawnSync(tool, args, { stdio: 'ignore' }).status !== 0)
       throw new Error(`The sandbox needs ${tool}. Install it, or start it if it is stopped.`)
 
-  supabase(['start'], { stdio: ['ignore', 'ignore', 'inherit'] })
+  supabase(['start', '--exclude', exclude.join(',')], { stdio: ['ignore', 'ignore', 'inherit'] })
   // --no-seed: supabase/sandbox/seed.sql needs the schema, which is loaded below.
   if (reset) supabase(['db', 'reset', '--local', '--no-seed'])
 
@@ -145,13 +157,15 @@ function main() {
       `\nThe database has migrations that this branch lacks or has since edited:\n  ${stale.join('\n  ')}\n` +
         'Run npm run sandbox:reset to match this branch.'
     )
-  console.log(`\nSign in as anyone: /auth/dev   Database: ${status.STUDIO_URL}\n`)
-
-  const vite = spawn(
-    process.execPath,
-    ['node_modules/vite/bin/vite.js', 'dev', ...(reset ? rest : process.argv.slice(2))],
-    { cwd: ROOT, env, stdio: 'inherit' }
+  console.log(
+    `\nSign in as anyone: /auth/dev   Database: ${status.STUDIO_URL || `${status.DB_URL} (for Studio, stop Supabase, then run: npm run sandbox -- --studio)`}\n`
   )
+
+  const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'dev', ...viteArgs], {
+    cwd: ROOT,
+    env,
+    stdio: 'inherit',
+  })
   // Ctrl+C reaches Vite too; wait for it instead of leaving it behind.
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => vite.kill(signal))
   vite.on('exit', (code) => process.exit(code ?? 0))

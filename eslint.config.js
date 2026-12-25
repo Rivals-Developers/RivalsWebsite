@@ -46,7 +46,9 @@ export default defineConfig(
 
     languageOptions: {
       parserOptions: {
-        projectService: true,
+        // Type information makes linting Svelte files about 7x slower and use 4x the memory.
+        // Only CI pays for it, so svelte/no-unused-props only reports there (or with CI=1).
+        projectService: Boolean(process.env.CI),
         extraFileExtensions: ['.svelte'],
         parser: ts.parser,
       },
