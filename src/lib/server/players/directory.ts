@@ -1,6 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { accountNames, loadApprovedRiotAccounts } from '#lib/server/players/identity.ts'
-import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 
 /**
  * One row per player, from the `player_directory` view: the profile (display
@@ -42,18 +42,24 @@ export async function loadPlayerDirectory(
   const rows: PlayerDirectoryEntry[] = []
   if (profileIds) {
     const ids = [...new Set(profileIds.filter(Boolean))]
-    for (let i = 0; i < ids.length; i += 100) {
-      const { data, error } = await supabaseAdmin
-        .from('player_directory')
-        .select(DIRECTORY_COLUMNS)
-        .in('profile_id', ids.slice(i, i + 100))
-      if (error) throw new Error('Failed to load player directory')
-      rows.push(...((data ?? []) as unknown as PlayerDirectoryEntry[]))
-    }
+    const chunks: string[][] = []
+    for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100))
+    const pages = await Promise.all(
+      chunks.map(async (chunk) => {
+        const { data, error } = await supabaseAdmin
+          .from('player_directory')
+          .select(DIRECTORY_COLUMNS)
+          .in('profile_id', chunk)
+        if (error) throw new Error('Failed to load player directory')
+        return (data ?? []) as unknown as PlayerDirectoryEntry[]
+      })
+    )
+    for (const page of pages) rows.push(...page)
   } else {
     rows.push(
-      ...(await fetchAllRows<PlayerDirectoryEntry>(() =>
-        supabaseAdmin.from('player_directory').select(DIRECTORY_COLUMNS).order('profile_id')
+      ...(await fetchAllRowsByKey<PlayerDirectoryEntry, 'profile_id'>(
+        () => supabaseAdmin.from('player_directory').select(DIRECTORY_COLUMNS),
+        'profile_id'
       ))
     )
   }
@@ -122,13 +128,20 @@ async function resolveProfileId(key: PlayerLookup): Promise<string | null> {
 export async function currentRiotIdsByPuuid(puuids: string[]): Promise<Map<string, string>> {
   const names = new Map<string, string>()
   const ids = [...new Set(puuids.filter(Boolean))]
-  for (let i = 0; i < ids.length; i += 100) {
-    const { data, error } = await supabaseAdmin
-      .from('riot_accounts')
-      .select('puuid, riot_name, riot_tag')
-      .in('puuid', ids.slice(i, i + 100))
-    if (error) throw new Error('Failed to load Riot account names')
-    for (const row of data ?? []) {
+  const chunks: string[][] = []
+  for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100))
+  const pages = await Promise.all(
+    chunks.map(async (chunk) => {
+      const { data, error } = await supabaseAdmin
+        .from('riot_accounts')
+        .select('puuid, riot_name, riot_tag')
+        .in('puuid', chunk)
+      if (error) throw new Error('Failed to load Riot account names')
+      return data ?? []
+    })
+  )
+  for (const data of pages) {
+    for (const row of data) {
       const name = String(row.riot_name ?? '').trim()
       if (!name || !row.puuid) continue
       names.set(row.puuid, row.riot_tag ? `${name}#${row.riot_tag}` : name)

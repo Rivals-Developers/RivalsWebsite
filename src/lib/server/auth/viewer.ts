@@ -1,7 +1,7 @@
 import { TtlCache } from '#lib/server/cache.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
-type AuthUser = { sub: string; role?: string } | null | undefined
+type AuthUser = { sub: string; role?: string; profileId?: string | null } | null | undefined
 
 /**
  * A login keeps its profile id for good, and the layout and most pages each ask
@@ -17,6 +17,7 @@ const viewerIdCache = new TtlCache<string | null>({ ttlMs: 60_000, maxEntries: 2
  */
 export async function getViewerProfileId(user: AuthUser): Promise<string | null> {
   if (!user?.sub) return null
+  if (user.profileId) return user.profileId
 
   const { sub } = user
   return viewerIdCache.wrap(

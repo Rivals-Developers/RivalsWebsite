@@ -33,18 +33,25 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   }
 
   // Exchange code for tokens
-  const tokenResponse = await fetch(`https://${publicEnv.PUBLIC_AUTH0_DOMAIN}/oauth/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      grant_type: 'authorization_code',
-      client_id: publicEnv.PUBLIC_AUTH0_CLIENT_ID,
-      client_secret: env.AUTH0_CLIENT_SECRET,
-      code,
-      redirect_uri: `${url.origin}/auth/callback`,
-      code_verifier: verifier,
-    }),
-  })
+  let tokenResponse: Response
+  try {
+    tokenResponse = await fetch(`https://${publicEnv.PUBLIC_AUTH0_DOMAIN}/oauth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        grant_type: 'authorization_code',
+        client_id: publicEnv.PUBLIC_AUTH0_CLIENT_ID,
+        client_secret: env.AUTH0_CLIENT_SECRET,
+        code,
+        redirect_uri: `${url.origin}/auth/callback`,
+        code_verifier: verifier,
+      }),
+      signal: AbortSignal.timeout(8_000),
+    })
+  } catch (err) {
+    console.error('Token exchange failed:', err)
+    redirect(303, '/?error=token_exchange_failed')
+  }
 
   if (!tokenResponse.ok) {
     console.error('Token exchange failed:', await tokenResponse.text())
@@ -54,9 +61,16 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   const tokens = await tokenResponse.json()
 
   // Get user info from Auth0
-  const userInfoResponse = await fetch(`https://${publicEnv.PUBLIC_AUTH0_DOMAIN}/userinfo`, {
-    headers: { Authorization: `Bearer ${tokens.access_token}` },
-  })
+  let userInfoResponse: Response
+  try {
+    userInfoResponse = await fetch(`https://${publicEnv.PUBLIC_AUTH0_DOMAIN}/userinfo`, {
+      headers: { Authorization: `Bearer ${tokens.access_token}` },
+      signal: AbortSignal.timeout(8_000),
+    })
+  } catch (err) {
+    console.error('User info failed:', err)
+    redirect(303, '/?error=userinfo_failed')
+  }
 
   if (!userInfoResponse.ok) {
     console.error('User info failed:', await userInfoResponse.text())
@@ -84,16 +98,13 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
     ? { discord_id: discordId ?? null, discord_username: discordUsername ?? null }
     : {}
 
-  // Set session cookie
+  // Set session cookie — Auth0 tokens are only used during login above, so
+  // keep them out of the cookie to stay well below the 4 KB browser limit.
   await setSessionCookie(cookies, {
     sub: userInfo.sub,
     name: userInfo.name || userInfo.nickname,
     picture: userInfo.picture,
     discord_username: discordUsername,
-    access_token: tokens.access_token,
-    id_token: tokens.id_token,
-    refresh_token: tokens.refresh_token,
-    // Our session outlives the Auth0 tokens; they are only used during login.
     exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
   })
 

@@ -74,7 +74,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     const profile = await profileRoleCache.wrap(session.sub, async () => {
       const { data } = await supabaseAdmin
         .from('profiles')
-        .select('role, discord_username')
+        .select('id, role, discord_username')
         .eq('auth0_sub', session.sub)
         .single()
       if (!data) return null
@@ -91,7 +91,7 @@ export const handle: Handle = async ({ event, resolve }) => {
         if (backfillError) console.warn('Failed to backfill Discord username:', backfillError)
       }
 
-      return { role: data.role }
+      return { id: data.id as string, role: data.role }
     })
 
     event.locals.user = {
@@ -100,6 +100,7 @@ export const handle: Handle = async ({ event, resolve }) => {
       picture: session.picture,
       discord_username: session.discord_username,
       role: profile?.role || 'user',
+      profileId: profile?.id ?? null,
     }
   } else {
     event.locals.user = null

@@ -108,9 +108,15 @@ export class TtlCache<T> {
  * Profile role lookup, hit on every authenticated request in hooks.server.ts.
  * Short TTL so a role change takes effect promptly without hammering the DB.
  */
-export const profileRoleCache = new TtlCache<{ role: string } | null>({
+export const profileRoleCache = new TtlCache<{ id?: string; role: string } | null>({
   ttlMs: 30_000,
   maxEntries: 2000,
+})
+
+/** Admin pending review queue counts — shared across header navs and bell polls. */
+export const adminCountsCache = new TtlCache<unknown>({
+  ttlMs: 30_000,
+  maxEntries: 4,
 })
 
 /** Public read-heavy page data: leaderboard, stats, events. */
@@ -175,6 +181,7 @@ export async function cacheForNonAdmins<T>(
 export function clearPageCaches() {
   guestPageCache.clear()
   publicDataCache.clear()
+  adminCountsCache.clear()
 }
 
 /** Drop a cached profile role — call after any role or ban change. */

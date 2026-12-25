@@ -5,7 +5,7 @@ import { loadSearchIndex } from '#lib/server/search/index.ts'
 import { isComputedBatch, pickStandingsBatch } from '#lib/server/leaderboard/batch.ts'
 import { loadTeamRankHistory } from '#lib/server/leaderboard/history.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { cacheForGuests } from '#lib/server/cache.ts'
+import { cacheForNonAdmins } from '#lib/server/cache.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { getSeasonSeeds } from '#lib/server/seasons/seeds.ts'
 import { isShortStint } from '#lib/server/matches/subs.ts'
@@ -39,7 +39,7 @@ type MembershipRow = {
 type LoadInput = { params: { id: string }; locals: App.Locals }
 
 export const load = (input: LoadInput) =>
-  cacheForGuests(input.locals.user, `team:${input.params.id}`, () => loadTeam(input))
+  cacheForNonAdmins(input.locals.user, `team:${input.params.id}`, () => loadTeam(input))
 
 async function loadTeam({ params, locals }: LoadInput) {
   const teamId = params.id

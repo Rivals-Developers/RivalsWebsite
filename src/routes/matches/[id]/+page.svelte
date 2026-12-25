@@ -10,7 +10,6 @@
   import MatchSubPanel from '#lib/components/MatchSubPanel.svelte'
   import MatchReportPanel from '#lib/components/MatchReportPanel.svelte'
   import TeamSeed from '#lib/components/TeamSeed.svelte'
-  import VetoPanel from '#lib/components/VetoPanel.svelte'
   import { ChevronRight, RadioTower, Video, AlertTriangle, UserPlus } from '@lucide/svelte'
   import { resolve } from '$app/paths'
   import { displayPlayerName } from '#lib/stats/ui.ts'
@@ -674,25 +673,36 @@
           </div>
         {/if}
       </header>
-      {#key match.id}
-        <VetoPanel
-          transport={{ url: `/api/matches/${match.id}/veto`, channel: `veto:${match.id}` }}
-          teams={[match.team_a, match.team_b]
-            .filter((team) => team != null)
-            .map((team) => ({
-              id: String(team.id),
-              name: teamName(team),
-              logo: teamLogo(team),
-              tag: team.tag ?? null,
-            }))}
-          initial={data.vetoState}
-          teamId={data.vetoTeamId}
-          captainTeamId={data.vetoCaptainTeamId}
-          rosters={data.vetoRosters}
-          {isAdmin}
-          art={data.vetoArt}
-        />
-      {/key}
+      <!-- Live veto pulls in Supabase Realtime; only load it while a veto can run. -->
+      {#if data.vetoState?.veto}
+        {#key match.id}
+          {#await import('#lib/components/VetoPanel.svelte')}
+            <section id="veto" class="sheet-section" aria-busy="true">
+              <div class="sheet-head">
+                <h2 class="sheet-title">Map veto</h2>
+              </div>
+            </section>
+          {:then { default: VetoPanel }}
+            <VetoPanel
+              transport={{ url: `/api/matches/${match.id}/veto`, channel: `veto:${match.id}` }}
+              teams={[match.team_a, match.team_b]
+                .filter((team) => team != null)
+                .map((team) => ({
+                  id: String(team.id),
+                  name: teamName(team),
+                  logo: teamLogo(team),
+                  tag: team.tag ?? null,
+                }))}
+              initial={data.vetoState}
+              teamId={data.vetoTeamId}
+              captainTeamId={data.vetoCaptainTeamId}
+              rosters={data.vetoRosters}
+              {isAdmin}
+              art={data.vetoArt}
+            />
+          {/await}
+        {/key}
+      {/if}
       <!-- Captains of either team paste the veto and tracker links here once
            the match has been played. -->
       {#if data.report && match.team_a && match.team_b}

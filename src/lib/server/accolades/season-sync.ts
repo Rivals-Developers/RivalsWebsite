@@ -336,18 +336,21 @@ export async function syncSeasonAccolades(
 
     if (notify) {
       const names = new Map(((accolades ?? []) as AccoladeRow[]).map((a) => [a.id, a.name]))
-      for (const a of plan.insert) {
-        const name = names.get(a.accoladeId)
-        await createNotification({
-          recipientProfileId: a.profileId,
-          type: 'accolade_awarded',
-          title: name ? `You earned an accolade: ${name}` : 'You earned an accolade',
-          body: a.context,
-          link: `/players/${a.profileId}`,
-          entityType: 'accolade',
-          entityId: a.accoladeId,
+      // Each links to its own player, so they can't share one `notifyMany`.
+      await Promise.all(
+        plan.insert.map((a) => {
+          const name = names.get(a.accoladeId)
+          return createNotification({
+            recipientProfileId: a.profileId,
+            type: 'accolade_awarded',
+            title: name ? `You earned an accolade: ${name}` : 'You earned an accolade',
+            body: a.context,
+            link: `/players/${a.profileId}`,
+            entityType: 'accolade',
+            entityId: a.accoladeId,
+          })
         })
-      }
+      )
     }
   }
 

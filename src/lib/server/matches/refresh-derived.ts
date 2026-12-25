@@ -1,24 +1,24 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { refreshStandingsForSeason } from '#lib/server/leaderboard/computed.ts'
-import { refreshLiveBatchesForMatch } from '#lib/server/stats/from-matches.ts'
 import { invalidateSeasonSeeds } from '#lib/server/seasons/seeds.ts'
-import { syncSeasonAccoladesSafely } from '#lib/server/accolades/season-sync.ts'
+import { queueMatchRebuild } from '#lib/server/matches/rebuild-queue.ts'
 import { applyMatchStatReassignments } from '#lib/server/matches/reassignments.ts'
 import { rebuildPlayerMatchStats } from '#lib/server/imports/matching.ts'
 
-export type RefreshedBatch = { batchId: string; displayName: string | null; playerCount: number }
-
 /**
  * Everything derived from a match result, rebuilt after it is imported, edited,
- * approved or deleted. One place, so every write path refreshes the same set:
+ * approved or deleted. One place, so every write path refreshes the same set.
  *
+ * Before this returns, as the admin looks at them next:
  * - manual stat reassignments re-applied to the map rows (and the series
  *   aggregate rebuilt if any row had drifted)
  * - calculated standings (leaderboard) for the match's season, plus any season
  *   it was just moved out of (`previousSeasonId`)
  * - playoff seeds, which fill seeds 5–8 from standings order
+ *
+ * After the response (`queueMatchRebuild`), as they read the whole league:
  * - live stat batches covering the match, the All Time batch and the Hall of
- *   Fame stat records (all via `refreshLiveBatchesForMatch`)
+ *   Fame stat records
  * - automatic season accolades (pick'em champion, placements)
  *
  * Best-effort throughout: the match itself is already saved, and each piece has
@@ -28,7 +28,7 @@ export async function refreshDerivedDataForMatch(options: {
   matchId: string
   adminProfileId: string
   previousSeasonId?: string | null
-}): Promise<RefreshedBatch[]> {
+}): Promise<void> {
   const { matchId, adminProfileId, previousSeasonId } = options
 
   // Manual stat reassignments (alt account → real player) win over whatever
@@ -54,15 +54,11 @@ export async function refreshDerivedDataForMatch(options: {
     ),
   ]
 
-  // Standings first: seeds and accolades below read them.
+  // Standings first: seeds and the accolades queued below read them.
   for (const seasonId of seasonIds) {
     await refreshStandingsForSeason(seasonId, adminProfileId)
     invalidateSeasonSeeds(seasonId)
   }
 
-  const refreshedBatches = await refreshLiveBatchesForMatch({ matchId, adminProfileId })
-
-  if (seasonIds.length > 0) await syncSeasonAccoladesSafely({ seasonIds })
-
-  return refreshedBatches
+  await queueMatchRebuild({ matchId, adminProfileId, seasonIds })
 }

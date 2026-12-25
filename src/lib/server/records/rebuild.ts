@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 import { RECORD_CATEGORIES } from '#lib/records/categories.ts'
 import { loadRecordTracks, type RecordTrack } from './tracks'
 import { CATEGORY_ENTRY_KEY } from './overrides'
@@ -84,13 +84,12 @@ async function loadRecordInputs(seasonIds: string[]): Promise<{
 }> {
   if (seasonIds.length === 0) return { performances: [], maps: [] }
 
-  const matches = await fetchAllRows<MatchRow>(() =>
+  const matches = await fetchAllRowsByKey<MatchRow>(() =>
     supabaseAdmin
       .from('matches')
       .select('id, season_id, stage, scheduled_at, team_a_id, team_b_id, metadata')
       .in('season_id', seasonIds)
       .eq('approval_status', 'approved')
-      .order('id', { ascending: true })
   )
   if (matches.length === 0) return { performances: [], maps: [] }
 
@@ -101,22 +100,20 @@ async function loadRecordInputs(seasonIds: string[]): Promise<{
   const statRows: StatRow[] = []
   for (const ids of chunk(matchIds, ID_CHUNK)) {
     mapRows.push(
-      ...(await fetchAllRows<MapRow>(() =>
+      ...(await fetchAllRowsByKey<MapRow>(() =>
         supabaseAdmin
           .from('match_maps')
           .select('id, match_id, map_order, map_name, team_a_rounds, team_b_rounds, is_voided')
           .in('match_id', ids)
-          .order('id', { ascending: true })
       ))
     )
     statRows.push(
-      ...(await fetchAllRows<StatRow>(() =>
+      ...(await fetchAllRowsByKey<StatRow>(() =>
         supabaseAdmin
           .from('player_match_map_stats')
           // Built from the category list, so the client cannot type it; the rows are StatRow.
           .select(STAT_SELECT as '*')
           .in('match_id', ids)
-          .order('id', { ascending: true })
       ))
     )
   }

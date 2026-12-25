@@ -11,15 +11,12 @@ export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30 // 30 days
 /** Re-issue the cookie once less than this much lifetime remains (sliding expiry). */
 const RENEW_BELOW_SECONDS = 60 * 60 * 24 * 15 // 15 days
 
-type SessionPayload = {
+export type SessionPayload = {
   sub: string
   name?: string
   picture?: string
   /** Discord username, when the account signed in through Discord. */
   discord_username?: string
-  access_token?: string
-  id_token: string
-  refresh_token?: string
   exp: number // seconds since epoch
 }
 
@@ -28,11 +25,23 @@ function secretKey() {
   return new TextEncoder().encode(env.AUTH_SESSION_SECRET)
 }
 
+function sanitizeSessionPayload(payload: SessionPayload): SessionPayload {
+  const clean: SessionPayload = {
+    sub: payload.sub,
+    exp: payload.exp,
+  }
+  if (payload.name !== undefined) clean.name = payload.name
+  if (payload.picture !== undefined) clean.picture = payload.picture
+  if (payload.discord_username !== undefined) clean.discord_username = payload.discord_username
+  return clean
+}
+
 export async function setSessionCookie(cookies: Cookies, payload: SessionPayload) {
-  const jwt = await new SignJWT(payload as unknown as JWTPayload)
+  const clean = sanitizeSessionPayload(payload)
+  const jwt = await new SignJWT(clean as unknown as JWTPayload)
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime(payload.exp)
+    .setExpirationTime(clean.exp)
     .sign(secretKey())
 
   cookies.set(COOKIE_NAME, jwt, {
@@ -41,7 +50,7 @@ export async function setSessionCookie(cookies: Cookies, payload: SessionPayload
     secure: !dev,
     path: '/',
     // Without maxAge the browser drops the cookie when it closes.
-    maxAge: Math.max(0, payload.exp - Math.floor(Date.now() / 1000)),
+    maxAge: Math.max(0, clean.exp - Math.floor(Date.now() / 1000)),
   })
 }
 

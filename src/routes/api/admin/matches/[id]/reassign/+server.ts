@@ -6,7 +6,7 @@ import {
   removeMatchStatReassignment,
   upsertMatchStatReassignment,
 } from '#lib/server/matches/reassignments.ts'
-import { refreshLiveBatchesForMatch } from '#lib/server/stats/from-matches.ts'
+import { queueMatchRebuild } from '#lib/server/matches/rebuild-queue.ts'
 
 /**
  * Admin per-match stat reassignment: move one source account's rows in this
@@ -46,7 +46,7 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
     createdByProfileId: admin.id,
   })
   // Generated stat batches attribute rows by profile, so they follow the move.
-  await refreshLiveBatchesForMatch({ matchId, adminProfileId: admin.id })
+  await queueMatchRebuild({ matchId, adminProfileId: admin.id, seasonIds: [] })
 
   return json({ success: true })
 }
@@ -60,6 +60,6 @@ export const DELETE: RequestHandler = async ({ locals, params, url }) => {
   if (!id) throw error(400, 'Reassignment id is required')
 
   await removeMatchStatReassignment(matchId, id)
-  await refreshLiveBatchesForMatch({ matchId, adminProfileId: admin.id })
+  await queueMatchRebuild({ matchId, adminProfileId: admin.id, seasonIds: [] })
   return json({ success: true })
 }

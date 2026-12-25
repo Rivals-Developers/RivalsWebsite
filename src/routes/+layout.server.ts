@@ -5,6 +5,7 @@ import { getAdminQueue } from '#lib/server/admin/pending-counts.ts'
 import { loadNavVisibility } from '#lib/server/nav-visibility.ts'
 
 export const load: LayoutServerLoad = async ({ locals }) => {
+  const viewer = getViewerProfileId(locals.user)
   const [
     {
       activeSeasonKind,
@@ -16,12 +17,14 @@ export const load: LayoutServerLoad = async ({ locals }) => {
       articlesPublished,
     },
     viewerProfileId,
-  ] = await Promise.all([loadNavVisibility(), getViewerProfileId(locals.user)])
-
-  // Seed the header bell so the unread count is correct on first paint.
-  const [unreadNotifications, adminQueue] = await Promise.all([
-    viewerProfileId ? countUnread(viewerProfileId) : 0,
-    viewerProfileId && locals.user?.role === 'admin' ? getAdminQueue() : [],
+    unreadNotifications,
+    adminQueue,
+  ] = await Promise.all([
+    loadNavVisibility(),
+    viewer,
+    // Seed the header bell so the unread count is correct on first paint.
+    viewer.then((id) => (id ? countUnread(id) : 0)),
+    viewer.then((id) => (id && locals.user?.role === 'admin' ? getAdminQueue() : [])),
   ])
 
   return {

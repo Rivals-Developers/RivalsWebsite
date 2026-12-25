@@ -46,7 +46,6 @@ export const actions: Actions = {
       name: profile.display_name ?? undefined,
       picture: profile.avatar_url ?? undefined,
       discord_username: profile.discord_username ?? undefined,
-      id_token: 'sandbox',
       exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
     })
     redirect(303, toSameSitePath(form.get('returnTo')) ?? '/')

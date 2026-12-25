@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
 import { aggregateFullSeasonRows } from '#lib/server/stats/aggregate-full-season.ts'
 import { buildPerformanceScale, rankScore, type PerformanceScale } from '#lib/signups/formula.ts'
@@ -93,23 +93,44 @@ async function buildFromDatabase(ratedSeasonId: string): Promise<PerformanceMode
 }
 
 async function loadSeasonRows(batchIds: string[], code: string): Promise<SeasonStatRow[]> {
-  const rows = await fetchAllRows<Record<string, unknown>>(() =>
-    supabaseAdmin.from('rivals_group_stats').select('*').in('import_batch_id', batchIds).order('id')
+  const rows = await fetchAllRowsByKey<Record<string, unknown> & { id: number }>(() =>
+    supabaseAdmin.from('rivals_group_stats').select('*').in('import_batch_id', batchIds)
   )
   return aggregateFullSeasonRows(rows, `season:${code}`) as unknown as SeasonStatRow[]
 }
 
 /** Each player's latest signup rank, the last resort for a season with no rank on record. */
 async function loadSignupRanks(): Promise<Map<string, string | null>> {
-  const rows = await fetchAllRows<{ profile_id: string; current_rank: string | null }>(() =>
+  const rows = await fetchAllRowsByKey<{
+    id: string
+    profile_id: string
+    current_rank: string | null
+    created_at: string
+  }>(() =>
     supabaseAdmin
       .from('player_signups')
-      .select('profile_id, current_rank, created_at')
-      .order('created_at', { ascending: true })
-      .order('id')
+      .select('id, profile_id, current_rank, created_at')
+      .not('current_rank', 'is', null)
   )
+  // Pick the latest signup per profile by created_at (tie-breaking on id asc).
+  const latest = new Map<string, { rank: string; createdAt: string; id: string }>()
+  for (const row of rows) {
+    if (!row.current_rank) continue
+    const prev = latest.get(row.profile_id)
+    if (
+      !prev ||
+      row.created_at > prev.createdAt ||
+      (row.created_at === prev.createdAt && row.id > prev.id)
+    ) {
+      latest.set(row.profile_id, {
+        rank: row.current_rank,
+        createdAt: row.created_at,
+        id: row.id,
+      })
+    }
+  }
   const ranks = new Map<string, string | null>()
-  for (const row of rows) if (row.current_rank) ranks.set(row.profile_id, row.current_rank)
+  for (const [profileId, entry] of latest) ranks.set(profileId, entry.rank)
   return ranks
 }
 
@@ -168,17 +189,17 @@ export type ScoringContext = {
  * on the locked scale; a signup that already had a score keeps it (`locked`).
  */
 export async function loadScoringContext(seasonId: string): Promise<ScoringContext> {
-  const rows = await fetchAllRows<{
+  const rows = await fetchAllRowsByKey<{
+    id: string
     profile_id: string
     current_rank: string | null
     peak_rank: string | null
   }>(() =>
     supabaseAdmin
       .from('player_signups')
-      .select('profile_id, current_rank, peak_rank')
+      .select('id, profile_id, current_rank, peak_rank')
       .eq('season_id', seasonId)
       .neq('status', 'rejected')
-      .order('id')
   )
   const performance = await loadPerformanceForPlayers(
     rows.map((r) => r.profile_id),

@@ -1,6 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { TtlCache } from '#lib/server/cache.ts'
-import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 import { loadIdentityIndex, type IdentityIndex } from '#lib/server/players/identity.ts'
 import { resolveMatchStageKey } from '#lib/stats/sections.ts'
 import {
@@ -13,13 +13,14 @@ import {
 } from './compute'
 
 type RawMapRow = Omit<GraphMapRow, 'profile_id' | 'match_id'> & {
+  id: number
   profile_id: string | null
   player_name: string | null
   puuid: string | null
 }
 
 const ROW_COLUMNS =
-  'match_map_id, team_id, profile_id, player_name, puuid, rounds, acs, kills, deaths, assists, adr, kast_pct, hs_pct, fk, fd'
+  'id, match_map_id, team_id, profile_id, player_name, puuid, rounds, acs, kills, deaths, assists, adr, kast_pct, hs_pct, fk, fd'
 
 type RawMatch = Omit<GraphMatch, 'stage'> & {
   stage: string | null
@@ -38,7 +39,6 @@ const playedMatches = () =>
     )
     .eq('status', 'completed')
     .eq('approval_status', 'approved')
-    .order('id')
     .order('id', { referencedTable: 'match_maps' })
 
 function assembleGraph(
@@ -66,7 +66,7 @@ function assembleGraph(
   for (const raw of rawRows) {
     const matchId = matchIdByMap.get(raw.match_map_id)
     if (!matchId) continue
-    const { player_name, puuid, ...row } = raw
+    const { id: _id, player_name, puuid, ...row } = raw
     rows.push({
       ...row,
       match_id: matchId,
@@ -83,20 +83,20 @@ function assembleGraph(
 }
 
 async function buildMatchGraph(): Promise<MatchGraph> {
-  const [matches, rows, identity, rosters] = await Promise.all([
-    fetchAllRows<RawMatch>(playedMatches),
-    fetchAllRows<RawMapRow>(() =>
-      supabaseAdmin.from('player_match_map_stats').select(ROW_COLUMNS).order('id')
+  const [matches, rows, identity, rawRosters] = await Promise.all([
+    fetchAllRowsByKey<RawMatch>(playedMatches),
+    fetchAllRowsByKey<RawMapRow>(() =>
+      supabaseAdmin.from('player_match_map_stats').select(ROW_COLUMNS)
     ),
     loadIdentityIndex(),
-    fetchAllRows<RosterSpot>(() =>
+    fetchAllRowsByKey<RosterSpot & { id: number }>(() =>
       supabaseAdmin
         .from('team_memberships')
-        .select('team_id, profile_id, joined_at, left_at')
+        .select('id, team_id, profile_id, joined_at, left_at')
         .not('profile_id', 'is', null)
-        .order('id')
     ),
   ])
+  const rosters: RosterSpot[] = rawRosters.map(({ id: _id, ...spot }) => spot)
   return assembleGraph(matches, rows, identity, rosters)
 }
 
@@ -108,13 +108,14 @@ export type TeamGraph = MatchGraph & {
 async function buildTeamGraph(teamIds: string[]): Promise<TeamGraph> {
   const list = `(${teamIds.join(',')})`
   const [matches, teamRows] = await Promise.all([
-    fetchAllRows<RawMatch>(() => playedMatches().or(`team_a_id.in.${list},team_b_id.in.${list}`)),
-    fetchAllRows<RawMapRow & { agents: string | null }>(() =>
+    fetchAllRowsByKey<RawMatch>(() =>
+      playedMatches().or(`team_a_id.in.${list},team_b_id.in.${list}`)
+    ),
+    fetchAllRowsByKey<RawMapRow & { agents: string | null }>(() =>
       supabaseAdmin
         .from('player_match_map_stats')
         .select(`${ROW_COLUMNS}, agents`)
         .in('team_id', teamIds)
-        .order('id')
     ),
   ])
   const rows = teamRows.map(({ agents: _agents, ...row }) => row)

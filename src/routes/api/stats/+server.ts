@@ -15,7 +15,10 @@ import {
   resolveSeasonStatBatchIds,
 } from '#lib/server/stats/season-batches.ts'
 import { aggregateFullSeasonRows } from '#lib/server/stats/aggregate-full-season.ts'
-import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { publicDataCache } from '#lib/server/cache.ts'
+import { fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
+
+const STATS_CACHE_CONTROL = 'public, max-age=30, s-maxage=60, stale-while-revalidate=300'
 
 /** Columns read from `rivals_group_stats`, shared by direct and aggregated reads. */
 const STATS_ROW_SELECT =
@@ -29,7 +32,7 @@ function sortColumn(sort: string): 'acs' | 'kd' | 'kast_pct' | 'adr' {
   return 'acs'
 }
 
-export const GET: RequestHandler = async ({ url }) => {
+export const GET: RequestHandler = async ({ url, setHeaders }) => {
   const batchId = url.searchParams.get('batchId')
   const onlyMatched = url.searchParams.get('onlyMatched') === 'true'
   const limit = Math.min(500, Math.max(1, safeInt(url.searchParams.get('limit'), 100)))
@@ -39,54 +42,83 @@ export const GET: RequestHandler = async ({ url }) => {
   // that id; resolve it to the season's phase batches and sum them here.
   const seasonCode = parseFullSeasonBatchId(batchId)
   if (seasonCode) {
-    const { data: season } = await supabaseAdmin
-      .from('seasons')
-      .select('code, name, kind, metadata')
-      .eq('code', seasonCode)
-      .maybeSingle()
-
-    const sourceIds = resolveSeasonStatBatchIds(season ?? { code: seasonCode })
-    const seasonKind = season?.kind === 'external' ? 'external' : 'rivals'
-    if (sourceIds.length === 0) {
-      return json({ batchId: batchId, batch: null, seasonKind, rows: [] })
+    type FullSeasonCache = {
+      batch: {
+        id: string
+        display_name: string
+        source_filename: null
+        import_kind: 'aggregate'
+        week_label: null
+        section: 'full'
+      } | null
+      seasonKind: 'rivals' | 'external'
+      rows: Record<string, unknown>[]
     }
 
-    // Every phase batch's rows together can pass PostgREST's 1000-row cap.
-    let sourceRows
-    try {
-      sourceRows = await fetchAllRows(() => {
-        let query = supabaseAdmin
-          .from('rivals_group_stats')
-          .select(STATS_ROW_SELECT)
-          .in('import_batch_id', sourceIds)
-        if (onlyMatched) query = query.not('profile_id', 'is', null)
-        return query.order('id')
-      })
-    } catch {
-      throw error(500, 'Failed to load stats')
+    const cached = (await publicDataCache.wrap(
+      `api:stats:season:${seasonCode}:${onlyMatched ? 'matched' : 'all'}`,
+      async (): Promise<FullSeasonCache> => {
+        const { data: season } = await supabaseAdmin
+          .from('seasons')
+          .select('code, name, kind, metadata')
+          .eq('code', seasonCode)
+          .maybeSingle()
+
+        const sourceIds = resolveSeasonStatBatchIds(season ?? { code: seasonCode })
+        const seasonKind = season?.kind === 'external' ? 'external' : 'rivals'
+        if (sourceIds.length === 0) {
+          return { batch: null, seasonKind, rows: [] }
+        }
+
+        // Every phase batch's rows together can pass PostgREST's 1000-row cap.
+        let sourceRows
+        try {
+          sourceRows = await fetchAllRowsByKey<Record<string, unknown> & { id: number }>(() => {
+            let query = supabaseAdmin
+              .from('rivals_group_stats')
+              .select(STATS_ROW_SELECT)
+              .in('import_batch_id', sourceIds)
+            if (onlyMatched) query = query.not('profile_id', 'is', null)
+            return query
+          })
+        } catch {
+          throw error(500, 'Failed to load stats')
+        }
+
+        const seasonName = (season?.name as string | null) ?? null
+        return {
+          batch: {
+            id: batchId!,
+            display_name: seasonName ? `${seasonName} (Full)` : 'Full Season',
+            source_filename: null,
+            import_kind: 'aggregate',
+            week_label: null,
+            section: 'full',
+          },
+          seasonKind,
+          rows: aggregateFullSeasonRows(sourceRows, batchId!),
+        }
+      },
+      (value) => (value as FullSeasonCache).batch !== null
+    )) as FullSeasonCache
+
+    if (!cached.batch) {
+      return json({ batchId, batch: null, seasonKind: cached.seasonKind, rows: [] })
     }
 
-    const aggregated = aggregateFullSeasonRows(sourceRows, batchId!)
     const col = sortColumn(sort)
-    aggregated.sort((a, b) => {
+    const sorted = [...cached.rows].sort((a, b) => {
       const av = a[col] == null ? -Infinity : Number(a[col])
       const bv = b[col] == null ? -Infinity : Number(b[col])
       return bv - av
     })
 
-    const seasonName = (season?.name as string | null) ?? null
+    setHeaders({ 'cache-control': STATS_CACHE_CONTROL })
     return json({
       batchId,
-      batch: {
-        id: batchId,
-        display_name: seasonName ? `${seasonName} (Full)` : 'Full Season',
-        source_filename: null,
-        import_kind: 'aggregate',
-        week_label: null,
-        section: 'full',
-      },
-      seasonKind,
-      rows: aggregated.slice(0, limit),
+      batch: cached.batch,
+      seasonKind: cached.seasonKind,
+      rows: sorted.slice(0, limit),
     })
   }
 
@@ -205,6 +237,7 @@ export const GET: RequestHandler = async ({ url }) => {
   const { data: rows, error: rowsError } = await rowsRequest
   if (rowsError) throw error(500, 'Failed to load stats')
 
+  if (batch) setHeaders({ 'cache-control': STATS_CACHE_CONTROL })
   return json({
     batchId: effectiveBatchId,
     batch,

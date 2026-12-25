@@ -48,4 +48,11 @@ describe('getViewerProfileId', () => {
     expect(await getViewerProfileId(null)).toBeNull()
     expect(db.reads).toBe(0)
   })
+
+  it('reuses profileId populated by hooks without querying the database', async () => {
+    expect(
+      await getViewerProfileId({ sub: 'discord|from-hooks', profileId: 'profile-hooks' })
+    ).toBe('profile-hooks')
+    expect(db.reads).toBe(0)
+  })
 })

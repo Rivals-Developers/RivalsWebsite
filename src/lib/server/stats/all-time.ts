@@ -24,7 +24,7 @@ import { currentRiotIdsByPuuid } from '#lib/server/players/directory.ts'
  * match that was later re-imported from a tracker link cannot double up with
  * the Season 4 CSV. External tournaments are excluded by `seasons.kind`.
  *
- * Rebuilt on every match import or edit (`refreshLiveBatchesForMatch`), so a
+ * Rebuilt on every match import or edit (`queueMatchRebuild`), so a
  * new season needs no setup at all — its first approved match lands here.
  */
 

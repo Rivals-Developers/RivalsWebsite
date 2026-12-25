@@ -1,3 +1,4 @@
+import { adminCountsCache } from '#lib/server/cache.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 export type AdminPendingCounts = {
@@ -49,15 +50,19 @@ async function countStandaloneAlts(): Promise<number> {
   return (alts.data ?? []).filter((a) => !signedUp.has(a.profile_id)).length
 }
 
-function countAll() {
-  return Promise.all([
-    countPending('player_signups'),
-    countStandaloneAlts(),
-    countPending('comment_reports'),
-    countPending('review_flags'),
-    countPending('bug_reports'),
-    countPending('match_reports'),
-  ])
+type AllCounts = [number, number, number, number, number, number]
+
+function countAll(): Promise<AllCounts> {
+  return adminCountsCache.wrap('counts', () =>
+    Promise.all([
+      countPending('player_signups'),
+      countStandaloneAlts(),
+      countPending('comment_reports'),
+      countPending('review_flags'),
+      countPending('bug_reports'),
+      countPending('match_reports'),
+    ])
+  ) as Promise<AllCounts>
 }
 
 export async function getAdminPendingCounts(): Promise<AdminPendingCounts> {
