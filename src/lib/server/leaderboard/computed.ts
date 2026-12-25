@@ -168,6 +168,9 @@ export async function calculateSeasonStandings(seasonId: string): Promise<Season
 /**
  * Recalculate a season and publish it as the season's current standings.
  *
+ * Results saved at the same moment each recalculate. The number taken before
+ * reading them orders the calculations, so the one that read last always wins.
+ *
  * `actorProfileId` is recorded on the batch when this is the season's first
  * calculation (the column is NOT NULL); later refreshes keep the original.
  */
@@ -175,46 +178,23 @@ export async function publishSeasonStandings(
   seasonId: string,
   actorProfileId: string
 ): Promise<SeasonStandings> {
-  const standings = await calculateSeasonStandings(seasonId)
+  const { data: calculation, error: startError } = await supabaseAdmin.rpc(
+    'start_standings_calculation'
+  )
+  if (startError) throw new Error(`Failed to start standings: ${startError.message}`)
+
+  const [standings, { data: season }] = await Promise.all([
+    calculateSeasonStandings(seasonId),
+    supabaseAdmin.from('seasons').select('name').eq('id', seasonId).maybeSingle(),
+  ])
   const now = new Date().toISOString()
   const today = now.slice(0, 10)
 
-  const { data: season } = await supabaseAdmin
-    .from('seasons')
-    .select('name')
-    .eq('id', seasonId)
-    .maybeSingle()
-
-  const metadata = {
-    import_type: 'leaderboard_entries',
-    source: COMPUTED_SOURCE,
-    display_name: 'Standings',
-    split: 'computed',
-    as_of_date: today,
-    season_name: (season?.name as string | undefined) ?? null,
-    match_count: standings.matchCount,
-    award_points: standings.awardPoints,
-  }
-
-  let batchId = standings.batch?.id ?? null
-  if (batchId) {
-    // created_at is what "newest batch" means to every reader, so a refresh
-    // moves it forward to put the calculation back in front of a CSV import.
-    const { error } = await supabaseAdmin
-      .from('stat_import_batches')
-      .update({
-        created_at: now,
-        approved_at: now,
-        row_count: standings.rows.length,
-        accepted_count: standings.rows.length,
-        metadata,
-      })
-      .eq('id', batchId)
-    if (error) throw new Error(`Failed to update standings batch: ${error.message}`)
-  } else {
-    batchId = crypto.randomUUID()
-    const { error } = await supabaseAdmin.from('stat_import_batches').insert({
-      id: batchId,
+  const { data: batchId, error } = await supabaseAdmin.rpc('save_season_standings', {
+    p_calculation: calculation,
+    // An existing batch keeps its id and who uploaded it; the rest is refreshed.
+    p_batch: {
+      id: crypto.randomUUID(),
       uploaded_by_profile_id: actorProfileId,
       season_id: seasonId,
       source_filename: 'computed-from-matches',
@@ -229,60 +209,57 @@ export async function publishSeasonStandings(
       approved_by_profile_id: actorProfileId,
       approved_at: now,
       created_at: now,
-      metadata,
-    })
-    if (error) throw new Error(`Failed to create standings batch: ${error.message}`)
-  }
-
-  const { error: deleteError } = await supabaseAdmin
-    .from('leaderboard_entries')
-    .delete()
-    .eq('import_batch_id', batchId)
-  if (deleteError) throw new Error(`Failed to clear standings rows: ${deleteError.message}`)
-
-  if (standings.rows.length > 0) {
-    // `split` keeps these rows out of the (season, split, as_of_date, team)
-    // unique slot a same-day CSV import would use.
-    const { error: insertError } = await supabaseAdmin.from('leaderboard_entries').insert(
-      standings.rows.map((row) => ({
-        season_id: seasonId,
+      metadata: {
+        import_type: 'leaderboard_entries',
+        source: COMPUTED_SOURCE,
+        display_name: 'Standings',
         split: 'computed',
         as_of_date: today,
-        team_id: row.team_id,
-        matches_played: row.matches_played,
-        wins: row.wins,
-        losses: row.losses,
-        map_wins: row.map_wins,
-        map_losses: row.map_losses,
-        round_wins: row.round_wins,
-        round_losses: row.round_losses,
-        round_diff: row.round_diff,
-        // The column is whole points, which is what teams rank on; the half
-        // points a top-4 win leaves over are kept in metadata.
-        points: rankingPoints(row.points),
-        tiebreaker_score: row.round_diff,
-        rank: row.rank,
-        import_batch_id: batchId,
-        metadata: {
-          source: COMPUTED_SOURCE,
-          group: row.group,
-          points_exact: row.points,
-          oog_wins: row.oog_wins,
-          oog_losses: row.oog_losses,
-          oog_points: row.oog_points,
-          buchholz: row.buchholz,
-          auto: row.auto,
-          adjusted: Boolean(row.adjustment),
-        },
-      }))
-    )
-    if (insertError) throw new Error(`Failed to write standings rows: ${insertError.message}`)
-  }
+        season_name: (season?.name as string | undefined) ?? null,
+        match_count: standings.matchCount,
+        award_points: standings.awardPoints,
+      },
+    },
+    // `split` keeps these rows out of the (season, split, as_of_date, team)
+    // unique slot a same-day CSV import would use.
+    p_rows: standings.rows.map((row) => ({
+      split: 'computed',
+      as_of_date: today,
+      team_id: row.team_id,
+      matches_played: row.matches_played,
+      wins: row.wins,
+      losses: row.losses,
+      map_wins: row.map_wins,
+      map_losses: row.map_losses,
+      round_wins: row.round_wins,
+      round_losses: row.round_losses,
+      round_diff: row.round_diff,
+      // The column is whole points, which is what teams rank on; the half
+      // points a top-4 win leaves over are kept in metadata.
+      points: rankingPoints(row.points),
+      tiebreaker_score: row.round_diff,
+      rank: row.rank,
+      metadata: {
+        source: COMPUTED_SOURCE,
+        group: row.group,
+        points_exact: row.points,
+        oog_wins: row.oog_wins,
+        oog_losses: row.oog_losses,
+        oog_points: row.oog_points,
+        buchholz: row.buchholz,
+        auto: row.auto,
+        adjusted: Boolean(row.adjustment),
+      },
+    })),
+  })
+  if (error) throw new Error(`Failed to save standings: ${error.message}`)
 
   publicDataCache.delete('leaderboard:standings')
   invalidateStandingsRanks(seasonId)
 
-  return { ...standings, batch: { id: batchId, refreshed_at: now } }
+  // A later calculation is already published, so show that one.
+  if (!batchId) return calculateSeasonStandings(seasonId)
+  return { ...standings, batch: { id: batchId as string, refreshed_at: now } }
 }
 
 /**
