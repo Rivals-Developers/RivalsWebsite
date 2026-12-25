@@ -46,23 +46,18 @@ export const POST: RequestHandler = async ({ locals, request }) => {
   if (!code) throw error(400, 'Season code is required')
   if (!name) throw error(400, 'Season name is required')
 
-  if (isActive) {
-    await supabaseAdmin
-      .from('seasons')
-      .update({ is_active: false })
-      .neq('id', '00000000-0000-0000-0000-000000000000')
-  }
-
   const { data, error: insertError } = await supabaseAdmin
-    .from('seasons')
-    .insert({
-      code,
-      name,
-      kind: normalizeKind(body.kind),
-      starts_on: startsOn,
-      ends_on: endsOn,
-      is_active: isActive,
-      metadata: {},
+    .rpc('save_season', {
+      p_id: null,
+      p_values: {
+        code,
+        name,
+        kind: normalizeKind(body.kind),
+        starts_on: startsOn,
+        ends_on: endsOn,
+        is_active: isActive,
+        metadata: {},
+      },
     })
     .select(SEASON_COLUMNS)
     .single()
@@ -95,10 +90,6 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
   if (!code) throw error(400, 'Season code is required')
   if (!name) throw error(400, 'Season name is required')
 
-  if (isActive) {
-    await supabaseAdmin.from('seasons').update({ is_active: false }).neq('id', id)
-  }
-
   const updates: Record<string, unknown> = {
     code,
     name,
@@ -114,11 +105,7 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
   // Signups are independent of the active flag, so the next season can take
   // registrations while the current event runs. Only one season takes them.
   if (body.signupsOpen !== undefined) {
-    const signupsOpen = Boolean(body.signupsOpen)
-    if (signupsOpen) {
-      await supabaseAdmin.from('seasons').update({ signups_open: false }).neq('id', id)
-    }
-    updates.signups_open = signupsOpen
+    updates.signups_open = Boolean(body.signupsOpen)
   }
 
   // When the team calculator opens to players. The client sends an absolute ISO
@@ -241,9 +228,8 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
   }
 
   const { data, error: updateError } = await supabaseAdmin
-    .from('seasons')
-    .update(updates)
-    .eq('id', id)
+    // Turns the active and signups flags off on the other seasons in the same transaction.
+    .rpc('save_season', { p_id: id, p_values: updates })
     .select(SEASON_COLUMNS)
     .single()
 

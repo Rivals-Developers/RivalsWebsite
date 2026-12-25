@@ -1,3 +1,4 @@
+import { replaceBatchStats } from '#lib/server/stats/replace-batch.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
 import { aggregateFullSeasonRows } from '#lib/server/stats/aggregate-full-season.ts'
@@ -54,7 +55,6 @@ const ADVANCED_FIELDS = [
 
 /** Keeps `.in()` lists well under PostgREST's URL length limit. */
 const IN_CHUNK = 200
-const INSERT_CHUNK = 500
 
 type Row = Record<string, unknown>
 
@@ -236,33 +236,15 @@ export async function rebuildAllTimeBatch(options: {
     }
   })
 
-  const { error: deleteError } = await supabaseAdmin
-    .from('rivals_group_stats')
-    .delete()
-    .eq('import_batch_id', batchId)
-  if (deleteError) throw new Error(`Failed to clear old stat rows: ${deleteError.message}`)
-
-  for (const rows of chunk(statRows, INSERT_CHUNK)) {
-    const { error: insertError } = await supabaseAdmin.from('rivals_group_stats').insert(rows)
-    if (insertError) throw new Error(`Failed to insert stat rows: ${insertError.message}`)
-  }
-
-  const { error: updateError } = await supabaseAdmin
-    .from('stat_import_batches')
-    .update({
-      row_count: statRows.length,
-      accepted_count: statRows.length,
-      rejected_count: 0,
-      updated_at: now,
-      metadata: {
-        ...(batch.metadata ?? {}),
-        csv_era_season_codes: csvEraCodes,
-        match_era_match_count: matchCount,
-        regenerated_at: now,
-      },
-    })
-    .eq('id', batchId)
-  if (updateError) throw new Error(`Failed to update batch: ${updateError.message}`)
+  await replaceBatchStats({
+    batchId,
+    rows: statRows,
+    metadata: {
+      csv_era_season_codes: csvEraCodes,
+      match_era_match_count: matchCount,
+      regenerated_at: now,
+    },
+  })
 
   return { batchId, displayName: batch.display_name, playerCount: statRows.length, matchCount }
 }

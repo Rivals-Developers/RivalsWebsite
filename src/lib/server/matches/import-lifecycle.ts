@@ -15,9 +15,13 @@ import {
   getProfilesForImports,
   getRiotAccountsForImports,
   parseMatchCsvDate,
-  rebuildPlayerMatchStats,
+  type MapStatForTotals,
+  seriesPlayerTotals,
 } from '#lib/server/imports/matching.ts'
-import { applyMatchStatReassignments } from '#lib/server/matches/reassignments.ts'
+import {
+  loadMatchStatReassignments,
+  reassignedProfileFor,
+} from '#lib/server/matches/reassignments.ts'
 import { loadRosterTimeline, matchRosterTime } from '#lib/server/matches/subs.ts'
 import { refreshDerivedDataForMatch } from '#lib/server/matches/refresh-derived.ts'
 import { inBackground, postMatchResult } from '#lib/server/discord/announce.ts'
@@ -191,54 +195,83 @@ function flipSide(side: string): 'a' | 'b' {
   return side === 'a' ? 'b' : 'a'
 }
 
-function stripForfeitFromMetadata(meta: Record<string, unknown> | null | undefined) {
-  if (!meta || typeof meta !== 'object') return {}
-  const rest = { ...(meta as Record<string, unknown>) }
-  delete rest.forfeit
-  return rest
-}
-
-/** Preserve match metadata saved while maps and stats were being imported. */
-async function saveImportedResult(
-  match: Pick<MatchRow, 'id' | 'metadata'>,
-  result: {
-    team_a_score: number
-    team_b_score: number
-    winner_team_id: string | null
-    stage: string
-  },
-  metadataPatch: Record<string, unknown>
-) {
-  let metadata = match.metadata
-  const failed = 'Failed to update imported match result'
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const update = supabaseAdmin
-      .from('matches')
-      .update({
-        ...result,
-        status: 'completed',
-        ended_at: new Date().toISOString(),
-        metadata: { ...stripForfeitFromMetadata(metadata), ...metadataPatch },
-      })
-      .eq('id', match.id)
-    const { data, error: failure } = await (
-      metadata === null
-        ? update.is('metadata', null)
-        : update.eq('metadata', JSON.stringify(metadata))
-    ).select('id')
-    if (failure) throw error(500, failed)
-    if (data?.length) return
-    if (attempt === 2) break
-
-    const latest = await supabaseAdmin
-      .from('matches')
-      .select('metadata')
-      .eq('id', match.id)
-      .single()
-    if (latest.error || !latest.data) throw error(500, failed)
-    metadata = latest.data.metadata
+/** The `matches` row for an import that found no existing match. */
+function newImportedMatch(fields: {
+  bestOf: number
+  scheduledAt: string
+  teamAId: string
+  teamBId: string
+  seasonId: string | null
+  stage: string
+  teamAName: string
+  teamBName: string
+  adminProfileId: string
+}) {
+  return {
+    id: crypto.randomUUID(),
+    status: 'completed',
+    approval_status: 'approved',
+    best_of: fields.bestOf,
+    scheduled_at: fields.scheduledAt,
+    ended_at: fields.scheduledAt,
+    team_a_id: fields.teamAId,
+    team_b_id: fields.teamBId,
+    team_a_score: 0,
+    team_b_score: 0,
+    winner_team_id: null,
+    submitted_by_profile_id: fields.adminProfileId,
+    approved_by_profile_id: fields.adminProfileId,
+    approved_at: new Date().toISOString(),
+    season_id: fields.seasonId,
+    stage: fields.stage,
+    metadata: {
+      imported_from_csv: true,
+      has_series_result: true,
+      match_import_name_a: fields.teamAName,
+      match_import_name_b: fields.teamBName,
+    },
   }
-  throw error(409, 'The match was edited during import. Try again.')
+}
+type NewMatch = ReturnType<typeof newImportedMatch>
+
+/**
+ * Write a result with its maps and stats, replacing what the match held. One
+ * transaction (`apply_match_import`): if any of it fails, the match, or the
+ * lack of one, is left as it was.
+ */
+async function saveImportedResult(
+  matchId: string,
+  write: {
+    newMatch: NewMatch | null
+    result: {
+      team_a_score: number
+      team_b_score: number
+      winner_team_id: string | null
+      stage: string
+    }
+    metadata: Record<string, unknown>
+    batch?: Record<string, unknown>
+    maps?: Record<string, unknown>[]
+    mapStats?: Record<string, unknown>[]
+    totals?: Record<string, unknown>[]
+  }
+) {
+  const { error: failure } = await supabaseAdmin.rpc('apply_match_import', {
+    p_match_id: matchId,
+    p_result: write.result,
+    p_metadata: write.metadata,
+    p_maps: write.maps ?? [],
+    p_map_stats: write.mapStats ?? [],
+    p_totals: write.totals ?? [],
+    p_batch: write.batch ?? null,
+    p_new_match: write.newMatch,
+  })
+  if (!failure) return
+  if (failure.code === 'P0002') {
+    throw error(409, 'The match was deleted during the import. Nothing was saved.')
+  }
+  console.error('Failed to save imported result:', matchId, failure)
+  throw error(500, 'Failed to save the imported result. Nothing was changed.')
 }
 
 /**
@@ -473,41 +506,28 @@ export async function importCompletedSeries({
   if (importedTeamA.id === importedTeamB.id)
     throw error(400, 'Teams must resolve to different teams')
 
-  let match = await resolveImportMatch(targetMatch, importedTeamA, importedTeamB, scheduledAt)
-  const bestOf = resolveImportBestOf(match, body.bestOf, inferBestOf(normalizedMaps.length))
-  assertImportFormat({ matchId: match?.id ?? null, bestOf }, expectedFormat)
-  if (!match) {
-    const { data: createdMatch, error: createMatchError } = await supabaseAdmin
-      .from('matches')
-      .insert({
-        status: 'completed',
-        approval_status: 'approved',
-        best_of: bestOf,
-        scheduled_at: scheduledAt,
-        ended_at: scheduledAt,
-        team_a_id: importedTeamA.id,
-        team_b_id: importedTeamB.id,
-        team_a_score: 0,
-        team_b_score: 0,
-        winner_team_id: null,
-        submitted_by_profile_id: adminProfileId,
-        approved_by_profile_id: adminProfileId,
-        approved_at: new Date().toISOString(),
-        season_id: seasonId,
+  const existingMatch = await resolveImportMatch(
+    targetMatch,
+    importedTeamA,
+    importedTeamB,
+    scheduledAt
+  )
+  const bestOf = resolveImportBestOf(existingMatch, body.bestOf, inferBestOf(normalizedMaps.length))
+  assertImportFormat({ matchId: existingMatch?.id ?? null, bestOf }, expectedFormat)
+  const newMatch = existingMatch
+    ? null
+    : newImportedMatch({
+        bestOf,
+        scheduledAt,
+        teamAId: importedTeamA.id,
+        teamBId: importedTeamB.id,
+        seasonId,
         stage,
-        metadata: {
-          imported_from_csv: true,
-          has_series_result: true,
-          match_import_name_a: teamAName,
-          match_import_name_b: teamBName,
-        },
+        teamAName,
+        teamBName,
+        adminProfileId,
       })
-      .select('id, best_of, team_a_id, team_b_id, metadata, status, scheduled_at')
-      .single()
-
-    if (createMatchError || !createdMatch) throw error(500, 'Failed to create match')
-    match = createdMatch
-  }
+  const match: MatchRow = existingMatch ?? (newMatch as NewMatch)
 
   const importMatchesTeamA = match.team_a_id === importedTeamA.id
 
@@ -732,7 +752,7 @@ export async function importCompletedSeries({
 
   const batchId = crypto.randomUUID()
   const importedAt = new Date().toISOString()
-  const { error: batchError } = await supabaseAdmin.from('stat_import_batches').insert({
+  const batch = {
     id: batchId,
     uploaded_by_profile_id: adminProfileId,
     source_filename: primarySourceFilename,
@@ -754,37 +774,14 @@ export async function importCompletedSeries({
       map_count: normalizedSeriesMaps.length,
       unresolved_players: unresolvedPlayers,
     },
-  })
-
-  if (batchError) throw error(500, 'Failed to create import batch')
-
-  const { data: existingMaps, error: existingMapsError } = await supabaseAdmin
-    .from('match_maps')
-    .select('id, map_order, source_filename, map_name')
-    .eq('match_id', match.id)
-    .order('map_order', { ascending: true })
-
-  if (existingMapsError) throw error(500, 'Failed to load existing maps')
-
-  if ((existingMaps ?? []).length > 0) {
-    const existingMapIds = (existingMaps ?? []).map((entry) => entry.id)
-
-    const { error: deleteMapStatsError } = await supabaseAdmin
-      .from('player_match_map_stats')
-      .delete()
-      .in('match_map_id', existingMapIds)
-
-    if (deleteMapStatsError) throw error(500, 'Failed to clear existing map stats for re-import')
-
-    const { error: deleteMapsError } = await supabaseAdmin
-      .from('match_maps')
-      .delete()
-      .eq('match_id', match.id)
-
-    if (deleteMapsError) throw error(500, 'Failed to clear existing maps for re-import')
   }
 
-  const insertedMapIds: string[] = []
+  // Manual per-match overrides win over automatic matching, and are stored by
+  // match so they re-apply on every re-import.
+  const reassignments = existingMatch ? await loadMatchStatReassignments(match.id) : []
+
+  const mapRows: { id: string; [column: string]: unknown }[] = []
+  const mapStatRows: MapStatForTotals[] = []
 
   for (const [mapIndex, map] of normalizedSeriesMaps.entries()) {
     const mapOrder = mapIndex + 1
@@ -798,44 +795,41 @@ export async function importCompletedSeries({
           ...(map.forfeitLabel ? { label: map.forfeitLabel } : {}),
         }
       : perMapForfeitMeta.get(mapOrder)
-    const { data: createdMap, error: createMapError } = await supabaseAdmin
-      .from('match_maps')
-      .insert({
-        match_id: match.id,
-        map_order: mapOrder,
-        map_name: map.mapName,
-        team_a_rounds: map.mapTeamARounds,
-        team_b_rounds: map.mapTeamBRounds,
-        imported_by_profile_id: adminProfileId,
-        source_filename: map.sourceFilename,
-        metadata: {
-          import_batch_id: batchId,
-          imported_at: importedAt,
-          ...(forfeitSlice ? { forfeit: forfeitSlice } : {}),
-        },
-      })
-      .select('id')
-      .single()
+    const matchMapId = crypto.randomUUID()
+    mapRows.push({
+      id: matchMapId,
+      match_id: match.id,
+      map_order: mapOrder,
+      map_name: map.mapName,
+      team_a_rounds: map.mapTeamARounds,
+      team_b_rounds: map.mapTeamBRounds,
+      imported_by_profile_id: adminProfileId,
+      source_filename: map.sourceFilename,
+      metadata: {
+        import_batch_id: batchId,
+        imported_at: importedAt,
+        ...(forfeitSlice ? { forfeit: forfeitSlice } : {}),
+      },
+    })
 
-    if (createMapError || !createdMap) throw error(500, `Failed to create map ${mapIndex + 1}`)
-    const matchMapId = createdMap.id
-
-    insertedMapIds.push(matchMapId)
-
-    const rowsToInsert = map.normalizedRows.map((row) => {
+    // A forfeited map has no scoreboard, so it adds no rows.
+    for (const row of map.normalizedRows) {
       const isImportTeamA = row.side === 'a'
       const teamId = isImportTeamA === importMatchesTeamA ? match.team_a_id : match.team_b_id
 
-      return {
+      const puuid = puuidFromMetadata(row.metadata)
+      mapStatRows.push({
         match_map_id: matchMapId,
         match_id: match.id,
-        profile_id: row.profile_id,
+        profile_id:
+          reassignedProfileFor(reassignments, { puuid, player_name: row.player_name }) ??
+          row.profile_id,
         team_id: teamId,
         player_name: row.player_name,
         // First-class copy of the Riot PUUID (also kept in metadata for the
         // richer breakdown). Indexed, so relinking a player's whole history by
         // identity is a single indexed update rather than a jsonb scan.
-        puuid: puuidFromMetadata(row.metadata),
+        puuid,
         agents: row.agents,
         games: row.games,
         games_won: row.games_won,
@@ -883,42 +877,30 @@ export async function importCompletedSeries({
           import_side: row.side,
           source_filename: map.sourceFilename,
         },
-      }
-    })
-
-    // A forfeited map has no scoreboard, so there is nothing to insert.
-    if (rowsToInsert.length > 0) {
-      const { error: insertStatsError } = await supabaseAdmin
-        .from('player_match_map_stats')
-        .insert(rowsToInsert)
-      if (insertStatsError)
-        throw error(500, `Failed to insert player map stats for map ${mapIndex + 1}`)
+      } as MapStatForTotals)
     }
   }
 
-  // Manual per-match overrides win over automatic matching, and are stored by
-  // match so they re-apply on every re-import. Applied before the rebuild so
-  // the series aggregates credit the reassigned profile.
-  await applyMatchStatReassignments(match.id)
-
-  await rebuildPlayerMatchStats(match.id)
-
-  await saveImportedResult(
-    match,
-    {
+  await saveImportedResult(match.id, {
+    newMatch,
+    result: {
       team_a_score: seriesTeamAScore,
       team_b_score: seriesTeamBScore,
       winner_team_id: winnerTeamId,
       stage,
     },
-    {
+    metadata: {
       imported_from_csv: true,
       has_series_result: true,
       latest_map_import_batch_id: batchId,
-      imported_map_count: insertedMapIds.length,
+      imported_map_count: mapRows.length,
       ...(adminMatchForfeit ? { forfeit: adminMatchForfeit } : {}),
-    }
-  )
+    },
+    batch,
+    maps: mapRows,
+    mapStats: mapStatRows,
+    totals: seriesPlayerTotals(match.id, mapStatRows),
+  })
 
   await endMatchStreams(match.id)
 
@@ -941,7 +923,7 @@ export async function importCompletedSeries({
     success: true,
     matchId: match.id,
     bestOf,
-    mapIds: insertedMapIds,
+    mapIds: mapRows.map((map) => map.id),
     teamAScore: seriesTeamAScore,
     teamBScore: seriesTeamBScore,
     unresolvedPlayers,
@@ -1012,40 +994,27 @@ export async function importNoShowForfeit({
   }
 
   const targetMatch = await loadTargetMatch(body.targetMatchId)
-  let match = await resolveImportMatch(targetMatch, importedTeamA, importedTeamB, scheduledAt)
-  const bestOf = resolveImportBestOf(match, body.bestOf, 3)
-  if (!match) {
-    const { data: createdMatch, error: createMatchError } = await supabaseAdmin
-      .from('matches')
-      .insert({
-        status: 'completed',
-        approval_status: 'approved',
-        best_of: bestOf,
-        scheduled_at: scheduledAt,
-        ended_at: scheduledAt,
-        team_a_id: importedTeamA.id,
-        team_b_id: importedTeamB.id,
-        team_a_score: 0,
-        team_b_score: 0,
-        winner_team_id: null,
-        submitted_by_profile_id: adminProfileId,
-        approved_by_profile_id: adminProfileId,
-        approved_at: new Date().toISOString(),
-        season_id: seasonId,
+  const existingMatch = await resolveImportMatch(
+    targetMatch,
+    importedTeamA,
+    importedTeamB,
+    scheduledAt
+  )
+  const bestOf = resolveImportBestOf(existingMatch, body.bestOf, 3)
+  const newMatch = existingMatch
+    ? null
+    : newImportedMatch({
+        bestOf,
+        scheduledAt,
+        teamAId: importedTeamA.id,
+        teamBId: importedTeamB.id,
+        seasonId,
         stage,
-        metadata: {
-          imported_from_csv: true,
-          has_series_result: true,
-          match_import_name_a: teamAName,
-          match_import_name_b: teamBName,
-        },
+        teamAName,
+        teamBName,
+        adminProfileId,
       })
-      .select('id, best_of, team_a_id, team_b_id, metadata, status, scheduled_at')
-      .single()
-
-    if (createMatchError || !createdMatch) throw error(500, 'Failed to create match')
-    match = createdMatch
-  }
+  const match: MatchRow = existingMatch ?? (newMatch as NewMatch)
 
   const canonicalAScore = match.team_a_id === importedTeamA.id ? teamAScore : teamBScore
   const canonicalBScore = match.team_b_id === importedTeamB.id ? teamBScore : teamAScore
@@ -1059,6 +1028,7 @@ export async function importNoShowForfeit({
     displayName,
     adminProfileId,
     announce,
+    newMatch,
   })
   return json(result)
 }
@@ -1070,7 +1040,7 @@ export async function importNoShowForfeit({
  * captain series-forfeit submission.
  */
 export async function writeNoShowForfeit(
-  match: Pick<MatchRow, 'id' | 'team_a_id' | 'team_b_id' | 'metadata'>,
+  match: Pick<MatchRow, 'id' | 'team_a_id' | 'team_b_id'>,
   opts: {
     winnerTeamId: string
     teamAScore: number
@@ -1081,6 +1051,8 @@ export async function writeNoShowForfeit(
     adminProfileId: string
     reason?: string | null
     announce?: boolean
+    /** Set when `match` isn't in the database yet; it is created with the result. */
+    newMatch?: NewMatch | null
   }
 ) {
   const { winnerTeamId, stage, displayName, adminProfileId, announce = false } = opts
@@ -1090,31 +1062,16 @@ export async function writeNoShowForfeit(
     throw error(400, 'The forfeit winner must be one of the match teams')
   }
 
-  const { data: existingMaps, error: existingMapsError } = await supabaseAdmin
-    .from('match_maps')
-    .select('id')
-    .eq('match_id', match.id)
-
-  if (existingMapsError) throw error(500, 'Failed to load existing maps')
-
-  if ((existingMaps ?? []).length > 0) {
-    const existingMapIds = (existingMaps ?? []).map((entry) => entry.id)
-    await supabaseAdmin.from('player_match_map_stats').delete().in('match_map_id', existingMapIds)
-    await supabaseAdmin.from('match_maps').delete().eq('match_id', match.id)
-  }
-
-  await rebuildPlayerMatchStats(match.id)
-
   const forfeitingTeamId = winnerTeamId === match.team_a_id ? match.team_b_id : match.team_a_id
-  await saveImportedResult(
-    match,
-    {
+  await saveImportedResult(match.id, {
+    newMatch: opts.newMatch ?? null,
+    result: {
       team_a_score: canonicalAScore,
       team_b_score: canonicalBScore,
       winner_team_id: winnerTeamId,
       stage,
     },
-    {
+    metadata: {
       imported_from_csv: true,
       has_series_result: true,
       import_display_name: displayName,
@@ -1123,8 +1080,8 @@ export async function writeNoShowForfeit(
         forfeiting_team_id: forfeitingTeamId,
         ...(opts.reason ? { reason: opts.reason } : {}),
       },
-    }
-  )
+    },
+  })
 
   await endMatchStreams(match.id)
 

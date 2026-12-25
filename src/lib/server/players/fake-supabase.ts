@@ -382,7 +382,13 @@ export const supabaseAdmin = {
   from(table: string): Query {
     return new Query(table)
   },
-  async rpc(name: string): Promise<{ data: null; error: { message: string } | null }> {
+  async rpc(name: string, args: Row = {}): Promise<{ data: null; error: Result['error'] }> {
+    if (name === 'replace_player_match_stats' && !failingRpcs.has(name)) {
+      const kept = (tables.get('player_match_stats') ?? []).filter(
+        (r) => r.match_id !== args.p_match_id
+      )
+      tables.set('player_match_stats', [...kept, ...(args.p_rows as Row[])])
+    }
     return {
       data: null,
       error: failingRpcs.has(name) ? { message: `forced rpc failure ${name}` } : null,

@@ -54,6 +54,11 @@ const h = vi.hoisted(() => {
     fetchCompetitiveMapRotation: vi.fn(),
     supabase: {
       from: query,
+      // `save_season` turns the flags off on other seasons itself, so it is one write here.
+      rpc: (_name: string, args: { p_id: string | null; p_values: Record<string, unknown> }) =>
+        args.p_id
+          ? query('seasons').update(args.p_values).eq('id', args.p_id)
+          : query('seasons').insert(args.p_values),
       storage: { from: () => ({ getPublicUrl: (p: string) => ({ data: { publicUrl: p } }) }) },
     },
   }
@@ -77,7 +82,6 @@ const ADMIN_PROFILE = { id: 'admin-1', role: 'admin' }
 const ADMIN_USER = { sub: 'auth0|admin' }
 const PLAYER_USER = { sub: 'auth0|player' }
 const PLAYER_PROFILE = { id: 'player-1', role: 'player' }
-const NIL_UUID = '00000000-0000-0000-0000-000000000000'
 
 type Event = Parameters<RequestHandler>[0]
 
@@ -212,17 +216,16 @@ describe('admin seasons API: POST creates a season', () => {
     expect(writesTo('seasons')[0].values).toMatchObject({ kind: 'rivals' })
   })
 
-  it('creating an active season deactivates every other season first', async () => {
+  it('creates an active season in a single write', async () => {
     await POST(
       event(jsonRequest('POST', { code: 'S4', name: 'Season 4', isActive: true }), ADMIN_USER)
     )
 
-    const [deactivate, insert] = h.state.writes
-    expect(deactivate.op).toBe('update')
-    expect(deactivate.values).toEqual({ is_active: false })
-    expect(deactivate.filters).toContainEqual(['neq', ['id', NIL_UUID]])
-    expect(insert.op).toBe('insert')
-    expect(insert.values).toMatchObject({ code: 'S4', is_active: true })
+    expect(h.state.writes).toHaveLength(1)
+    expect(h.state.writes[0]).toMatchObject({
+      op: 'insert',
+      values: { code: 'S4', is_active: true },
+    })
   })
 })
 
@@ -251,7 +254,7 @@ describe('admin seasons API: PATCH updates a season', () => {
     expect(h.state.writes).toEqual([])
   })
 
-  it('activating a season first deactivates every other season, then updates the target', async () => {
+  it('activates a season in a single write', async () => {
     const res = await PATCH(
       event(
         jsonRequest('PATCH', { id: 's-2', code: 'S4', name: 'Season 4', isActive: true }),
@@ -260,14 +263,13 @@ describe('admin seasons API: PATCH updates a season', () => {
     )
 
     expect(res.status).toBe(200)
-    const [deactivate, target] = h.state.writes
-    expect(deactivate.values).toEqual({ is_active: false })
-    expect(deactivate.filters).toContainEqual(['neq', ['id', 's-2']])
+    expect(h.state.writes).toHaveLength(1)
+    const [target] = h.state.writes
     expect(target.values).toMatchObject({ code: 'S4', name: 'Season 4', is_active: true })
     expect(target.filters).toContainEqual(['eq', ['id', 's-2']])
   })
 
-  it('taking signups moves them off every other season', async () => {
+  it('takes signups in a single write', async () => {
     await PATCH(
       event(
         jsonRequest('PATCH', { id: 's-2', code: 'S4', name: 'Season 4', signupsOpen: true }),
@@ -275,9 +277,8 @@ describe('admin seasons API: PATCH updates a season', () => {
       )
     )
 
-    const [closeOthers, target] = h.state.writes
-    expect(closeOthers.values).toEqual({ signups_open: false })
-    expect(closeOthers.filters).toContainEqual(['neq', ['id', 's-2']])
+    expect(h.state.writes).toHaveLength(1)
+    const [target] = h.state.writes
     expect(target.values).toMatchObject({ signups_open: true })
   })
 
@@ -345,10 +346,7 @@ describe('admin seasons API: PATCH updates a season', () => {
     expect(h.state.writes).toEqual([])
   })
 
-  // KNOWN BUG (it.fails): the clip check runs after the active/signups flags have
-  // already been written, so a refused save can still demote the live season. When
-  // the handler validates first, this test starts failing: drop the `.fails`.
-  it.fails('a refused clip must not demote the currently active season', async () => {
+  it('a refused clip must not demote the currently active season', async () => {
     const status = await statusOf(() =>
       PATCH(
         event(

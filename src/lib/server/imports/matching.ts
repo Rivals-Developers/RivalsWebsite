@@ -321,26 +321,57 @@ export async function rematchPlayerMatchMapStatsForBase(
   return { updated: updatedCount, rebuiltMatches: matchIds.size }
 }
 
-export async function rebuildPlayerMatchStats(matchId: string) {
-  const { data: mapStats, error: mapStatsError } = await supabaseAdmin
-    .from('player_match_map_stats')
-    .select(
-      'profile_id, team_id, player_name, agents, games, games_won, games_lost, rounds, rounds_won, rounds_lost, acs, kd, kast_pct, adr, kills, deaths, assists, fk, fd, hs_pct, econ_rating, kpg, kpr, dpg, dpr, apg, apr, fkpg, fdpg, plants, plants_per_game, defuses, defuses_per_game'
-    )
-    .eq('match_id', matchId)
+const SERIES_STAT_FIELDS = [
+  'games',
+  'games_won',
+  'games_lost',
+  'rounds',
+  'rounds_won',
+  'rounds_lost',
+  'acs',
+  'kd',
+  'kast_pct',
+  'adr',
+  'kills',
+  'deaths',
+  'assists',
+  'fk',
+  'fd',
+  'hs_pct',
+  'econ_rating',
+  'kpg',
+  'kpr',
+  'dpg',
+  'dpr',
+  'apg',
+  'apr',
+  'fkpg',
+  'fdpg',
+  'plants',
+  'plants_per_game',
+  'defuses',
+  'defuses_per_game',
+] as const
 
-  if (mapStatsError) throw new Error('Failed to load imported map stats')
+/** A player's stats on one map, as the series totals read them. */
+export type MapStatForTotals = {
+  profile_id: string | null
+  team_id: string | null
+  player_name: string | null
+  agents: string | null
+} & Record<(typeof SERIES_STAT_FIELDS)[number], number | null>
 
-  type MapStatRow = NonNullable<typeof mapStats>[number]
-  const grouped = new Map<string, MapStatRow[]>()
-  for (const row of mapStats ?? []) {
+/** `player_match_stats` rows for a match: each claimed player's maps added up. */
+export function seriesPlayerTotals(matchId: string, mapStats: MapStatForTotals[]) {
+  const grouped = new Map<string, MapStatForTotals[]>()
+  for (const row of mapStats) {
     if (!row.profile_id || !row.team_id) continue
     const current = grouped.get(row.profile_id) ?? []
     current.push(row)
     grouped.set(row.profile_id, current)
   }
 
-  const rows = Array.from(grouped.entries()).map(([profileId, entries]) => ({
+  return Array.from(grouped.entries()).map(([profileId, entries]) => ({
     match_id: matchId,
     profile_id: profileId,
     team_id: entries[0].team_id,
@@ -389,11 +420,21 @@ export async function rebuildPlayerMatchStats(matchId: string) {
       map_count: entries.length,
     },
   }))
+}
 
-  await supabaseAdmin.from('player_match_stats').delete().eq('match_id', matchId)
+/** Recompute a match's series totals from its map stats, replacing them in one transaction. */
+export async function rebuildPlayerMatchStats(matchId: string) {
+  const { data: mapStats, error: mapStatsError } = await supabaseAdmin
+    .from('player_match_map_stats')
+    .select(`profile_id, team_id, player_name, agents, ${SERIES_STAT_FIELDS.join(', ')}`)
+    .eq('match_id', matchId)
+    .order('id')
 
-  if (rows.length === 0) return
+  if (mapStatsError) throw new Error('Failed to load imported map stats')
 
-  const { error: insertError } = await supabaseAdmin.from('player_match_stats').insert(rows)
-  if (insertError) throw new Error('Failed to rebuild series player stats')
+  const { error: replaceError } = await supabaseAdmin.rpc('replace_player_match_stats', {
+    p_match_id: matchId,
+    p_rows: seriesPlayerTotals(matchId, (mapStats ?? []) as unknown as MapStatForTotals[]),
+  })
+  if (replaceError) throw new Error('Failed to rebuild series player stats')
 }
