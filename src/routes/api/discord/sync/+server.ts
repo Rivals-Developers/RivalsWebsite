@@ -3,6 +3,7 @@ import { error, json, type RequestHandler } from '@sveltejs/kit'
 import { env } from '$env/dynamic/private'
 import { runDiscordSync } from '#lib/server/discord-events/sync.ts'
 import { discordConfig } from '#lib/server/discord-events/api.ts'
+import { recordSyncRun } from '#lib/server/discord-events/heartbeat.ts'
 import { runThreadSync, type ThreadSyncReport } from '#lib/server/discord-bot/thread-sync.ts'
 import { releaseRatingsListIfDue } from '#lib/server/discord/ratings.ts'
 import { runScrimSync, type ScrimSyncReport } from '#lib/server/scrims/discord.ts'
@@ -68,6 +69,7 @@ const handler: RequestHandler = async ({ request, url }) => {
       return false
     }),
   ])
+  await recordSyncRun()
   if (threads.errors.length > 0) console.error('Discord thread sync errors:', threads.errors)
   if (scrims.errors.length > 0) console.error('Discord scrim sync errors:', scrims.errors)
   if (events instanceof Error) {

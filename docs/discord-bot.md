@@ -101,6 +101,8 @@ curl.exe -X POST https://YOUR_SITE/api/discord/sync -H "Authorization: Bearer YO
 
 To pause the sync: `select cron.unschedule('discord-event-sync');`. Site edits will still push to Discord as long as the bot variables are set.
 
+If the sync hasn't finished a run for 10 minutes, the site posts "The Discord sync has stopped" to the alerts channel, and again about every hour until it runs. Visits to the site trigger the check, so an alert can come late when nobody is on it. To silence it while the sync is paused, run `delete from job_runs where name = 'discord-sync';`. The next run turns it back on.
+
 ## Things to know
 
 - Anyone with **Manage Events** or **Create Events** permission in your server can create and move matches through Discord. Grant those permissions to staff only.
