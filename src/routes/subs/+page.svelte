@@ -29,6 +29,7 @@
           subs={data.list.subs}
           ratingsReleased={data.list.ratingsReleased}
           matches={data.matches}
+          alreadyAsked={data.asked}
           isCaptain={data.isCaptain}
           initialMatchId={page.url.searchParams.get('match')}
         />

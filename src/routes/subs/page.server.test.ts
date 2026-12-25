@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   removed: vi.fn(),
   list: vi.fn(),
   matches: vi.fn(),
+  asked: vi.fn(),
   ask: vi.fn(),
 }))
 
@@ -34,6 +35,7 @@ vi.mock('#lib/server/subs/listings.ts', () => ({
   loadAvailability: async () => null,
   loadAvailableSubs: h.list,
   loadUpcomingMatches: h.matches,
+  loadAsked: h.asked,
 }))
 vi.mock('#lib/supabase/admin.ts', () => ({
   supabaseAdmin: { from: () => ({ upsert: h.upsert, delete: () => ({ eq: h.removed }) }) },
@@ -65,6 +67,7 @@ beforeEach(() => {
     ratingsReleased: false,
   })
   h.matches.mockReset().mockResolvedValue([{ id: 'm-1' }])
+  h.asked.mockReset().mockResolvedValue(['m-1:p-1'])
   h.ask.mockReset().mockResolvedValue({ ok: true })
 })
 
@@ -74,12 +77,15 @@ describe('who gets the list', () => {
     const data = await open()
     expect(data.list.subs).toEqual([{ profileId: 'p-1', discord: 'subby' }])
     expect(data.matches).toEqual([{ id: 'm-1' }])
+    expect(data.asked).toEqual(['m-1:p-1'])
+    expect(h.asked).toHaveBeenCalledWith('team-a', ['m-1'])
   })
 
   it('never loads it for a player without a team to run', async () => {
     const data = await open()
     expect(data).toMatchObject({ viewer: 'player', list: null, matches: [], isCaptain: false })
     expect(h.list).not.toHaveBeenCalled()
+    expect(h.asked).not.toHaveBeenCalled()
   })
 
   it('gives it to an admin without a team, with no matches to ask for', async () => {

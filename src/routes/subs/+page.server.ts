@@ -5,6 +5,7 @@ import { enforceRateLimit } from '#lib/server/rate-limit.ts'
 import { sideForProfile } from '#lib/server/scrims/sides.ts'
 import { askToSub } from '#lib/server/subs/ask.ts'
 import {
+  loadAsked,
   loadAvailability,
   loadAvailableSubs,
   loadUpcomingMatches,
@@ -31,6 +32,12 @@ export const load: PageServerLoad = async ({ locals }) => {
     teamId || isAdmin ? loadAvailableSubs(now) : null,
     teamId ? loadUpcomingMatches(teamId, now) : [],
   ])
+  const asked = teamId
+    ? await loadAsked(
+        teamId,
+        matches.map((m) => m.id)
+      )
+    : []
   return {
     viewer: 'player' as const,
     mine,
@@ -38,6 +45,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     isCaptain: !!teamId,
     list: list && { ...list, subs: list.subs.filter((sub) => sub.profileId !== profile.id) },
     matches,
+    asked,
   }
 }
 

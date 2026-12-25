@@ -110,3 +110,8 @@ const tierValue = (tier: string) =>
 /** Highest rank first, then by name. */
 export const bySkill = (a: AvailableSub, b: AvailableSub) =>
   rankValue(b.rank) - rankValue(a.rank) || a.name.localeCompare(b.name)
+
+/** Where a sub request DM is recorded in `discord_posts`: one per match, team and player. */
+export const SUB_REQUEST_KIND = 'sub_request_dm'
+export const subRequestSubject = (matchId: string, teamId: string, profileId: string) =>
+  `${matchId}:${teamId}:${profileId}`

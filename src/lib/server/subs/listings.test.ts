@@ -11,7 +11,7 @@ vi.mock('#lib/server/players/directory.ts', () => ({
 vi.mock('#lib/server/scrims/sides.ts', () => ({ leagueTeamsOf: async () => h.teams }))
 
 import { resetFakeDb } from '#lib/server/players/fake-supabase.ts'
-import { loadAvailability, loadAvailableSubs, loadUpcomingMatches } from './listings'
+import { loadAsked, loadAvailability, loadAvailableSubs, loadUpcomingMatches } from './listings'
 
 const NOW = new Date('2026-12-16T18:00:00.000Z')
 const LATER = '2026-12-30T00:00:00.000Z'
@@ -156,4 +156,29 @@ it('loadUpcomingMatches lists only the team’s approved matches still to come',
     ['home', 'Bravo'],
     ['away', 'Bravo'],
   ])
+})
+
+describe('loadAsked', () => {
+  const post = (subject: string, extra = {}) => ({
+    kind: 'sub_request_dm',
+    subject_id: subject,
+    channel: 'dm',
+    message_id: 'sent',
+    ...extra,
+  })
+
+  it('finds the players this team was able to ask about these matches', async () => {
+    resetFakeDb({
+      discord_posts: [
+        post('m-1:team-a:p-1'),
+        post('m-2:team-a:p-2'),
+        post('m-1:team-b:p-3'),
+        post('m-9:team-a:p-4'),
+        post('m-1:team-a:p-5', { message_id: null }),
+        post('m-1:team-a:p-6', { kind: 'other' }),
+      ],
+    })
+    expect(await loadAsked('team-a', ['m-1', 'm-2'])).toEqual(['m-1:p-1', 'm-2:p-2'])
+    expect(await loadAsked('team-a', [])).toEqual([])
+  })
 })
