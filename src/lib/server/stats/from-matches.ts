@@ -1,3 +1,4 @@
+import { replaceBatchStats } from '#lib/server/stats/replace-batch.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { rankValue } from '#lib/ranks/ranks.ts'
 import { average, sum } from '#lib/server/math.ts'
@@ -409,7 +410,7 @@ export async function generateStatsBatchFromMatches(
     autoRefresh
   )
 
-  const { error: batchError } = await supabaseAdmin.from('stat_import_batches').insert({
+  const newBatch = {
     id: batchId,
     uploaded_by_profile_id: adminProfileId,
     season_id: seasonId ?? null,
@@ -435,14 +436,13 @@ export async function generateStatsBatchFromMatches(
       source_stages: stages,
       source_match_ids: includedMatchIds,
     },
-  })
-
-  if (batchError) throw new Error(`Failed to create batch: ${batchError.message}`)
-
-  if (statRows.length > 0) {
-    const { error: insertError } = await supabaseAdmin.from('rivals_group_stats').insert(statRows)
-    if (insertError) throw new Error(`Failed to insert stat rows: ${insertError.message}`)
   }
+  await replaceBatchStats({
+    batchId,
+    rows: statRows,
+    approved: { by: adminProfileId, at: now },
+    newBatch,
+  })
 
   return { batchId, playerCount: statRows.length, matchCount: includedMatchIds.length }
 }
@@ -509,9 +509,7 @@ export function batchCoversMatch(
  * re-entering anything — and without the batch id changing, which would break
  * every link and every curated season list pointing at it.
  *
- * The old rows are deleted before the new ones land. A failure between the two
- * leaves the batch empty rather than doubled, which is the safer of the two:
- * an empty batch is obvious, a doubled one silently inflates every total.
+ * The rows are swapped in one transaction, so a failure leaves the batch as it was.
  */
 export async function regenerateStatsBatch(options: {
   batchId: string
@@ -549,38 +547,19 @@ export async function regenerateStatsBatch(options: {
     autoRefresh
   )
 
-  const { error: deleteError } = await supabaseAdmin
-    .from('rivals_group_stats')
-    .delete()
-    .eq('import_batch_id', batchId)
-  if (deleteError) throw new Error(`Failed to clear old stat rows: ${deleteError.message}`)
-
-  if (statRows.length > 0) {
-    const { error: insertError } = await supabaseAdmin.from('rivals_group_stats').insert(statRows)
-    if (insertError) throw new Error(`Failed to insert stat rows: ${insertError.message}`)
-  }
-
-  const { error: updateError } = await supabaseAdmin
-    .from('stat_import_batches')
-    .update({
-      row_count: statRows.length,
-      accepted_count: statRows.length,
-      rejected_count: 0,
-      approved_by_profile_id: adminProfileId,
-      approved_at: now,
-      metadata: {
-        ...(batch.metadata ?? {}),
-        import_type: 'rivals_group_stats',
-        generated_from_matches: true,
-        source_season_id: seasonId,
-        source_stages: stages,
-        source_match_ids: includedMatchIds,
-        regenerated_at: now,
-      },
-    })
-    .eq('id', batchId)
-
-  if (updateError) throw new Error(`Failed to update batch: ${updateError.message}`)
+  await replaceBatchStats({
+    batchId,
+    rows: statRows,
+    approved: { by: adminProfileId, at: now },
+    metadata: {
+      import_type: 'rivals_group_stats',
+      generated_from_matches: true,
+      source_season_id: seasonId,
+      source_stages: stages,
+      source_match_ids: includedMatchIds,
+      regenerated_at: now,
+    },
+  })
 
   return { batchId, playerCount: statRows.length, matchCount: includedMatchIds.length }
 }

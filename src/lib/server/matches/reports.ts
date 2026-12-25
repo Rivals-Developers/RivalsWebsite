@@ -270,7 +270,6 @@ export async function applySeriesForfeit(
       id: match.id,
       team_a_id: match.team_a_id,
       team_b_id: match.team_b_id,
-      metadata: match.metadata,
     },
     {
       winnerTeamId: forfeit.winnerTeamId,
