@@ -1,5 +1,6 @@
 import type { PageServerLoad } from './$types'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
 import { cacheForNonAdmins } from '#lib/server/cache.ts'
 import { safeInt } from '#lib/server/parse.ts'
 import { loadIdentityDisplayNames } from '#lib/server/players/riot-identities.ts'
@@ -116,25 +117,27 @@ async function loadStats(fetch: typeof globalThis.fetch, batchId: string | null)
     }
   }
 
+  // The table never shows these, and there can be 500 rows.
+  for (const r of rows as Record<string, unknown>[]) {
+    delete r.econ_rating
+    delete r.import_batch_id
+    delete r.imported_at
+  }
+
   return { ...body, rows }
 }
 
 /** Who the signed-in visitor is in the table, for the Find me button. */
 async function loadViewer(user: App.Locals['user']) {
-  if (!user) return null
-  const { data: profile } = await supabaseAdmin
-    .from('profiles')
-    .select('id, display_name')
-    .eq('auth0_sub', user.sub)
-    .maybeSingle()
-  if (!profile?.id) return null
+  const profileId = await getViewerProfileId(user)
+  if (!profileId) return null
 
   // Stat rows imported before the player linked their account carry only
   // the Riot name, so Find me matches those as well as the profile id.
   const { data: directory } = await supabaseAdmin
     .from('player_directory')
     .select('riot_ids')
-    .eq('profile_id', profile.id)
+    .eq('profile_id', profileId)
     .maybeSingle()
   const riotNames = new Set<string>()
   for (const id of (directory?.riot_ids as string[] | null) ?? []) {
@@ -143,11 +146,7 @@ async function loadViewer(user: App.Locals['user']) {
     riotNames.add(full)
     riotNames.add(full.split('#')[0])
   }
-  return {
-    profileId: profile.id as string,
-    displayName: (profile.display_name ?? null) as string | null,
-    riotNames: [...riotNames],
-  }
+  return { profileId, riotNames: [...riotNames] }
 }
 
 export const load: PageServerLoad = async ({ fetch, url, locals, cookies }) => {

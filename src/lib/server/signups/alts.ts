@@ -4,6 +4,7 @@ import {
   riotIdFromTrackerUrl,
   riotIdKey,
 } from '#lib/players/tracker-url.ts'
+import { fetchAccount } from '#lib/server/riot/henrik.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 /**
@@ -44,9 +45,16 @@ async function addAlts(
 ): Promise<AltFailure[]> {
   const failed: AltFailure[] = []
 
-  for (const riotId of riotIds) {
+  // Riot is slow (up to 10 seconds a lookup), so all of them are asked at once. The
+  // saves stay in turn: two links can be the same account under an old and a new name.
+  const lookups = riotIds.map((riotId) => {
+    const account = fetchAccount(riotId.name, riotId.tag)
+    account.catch(() => {}) // Reported below, when its turn comes.
+    return { riotId, account }
+  })
+  for (const { riotId, account } of lookups) {
     try {
-      await addAltRiotAccount({ profileId, riotName: riotId.name, riotTag: riotId.tag })
+      await addAltRiotAccount({ profileId, riotName: riotId.name, riotTag: riotId.tag, account })
     } catch (err) {
       console.warn('addAlts: skipped', riotId, err)
       failed.push({ riotId: `${riotId.name}#${riotId.tag}`, ...failureReason(err) })

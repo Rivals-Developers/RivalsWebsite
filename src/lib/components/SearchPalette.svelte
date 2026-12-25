@@ -33,7 +33,7 @@
   let { open = $bindable(false) }: { open?: boolean } = $props()
 
   let query = $state('')
-  let index = $state<SearchIndex | null>(null)
+  let index = $state.raw<SearchIndex | null>(null)
   let loadError = $state(false)
   let activeIndex = $state(0)
   let inputEl = $state<HTMLInputElement | null>(null)

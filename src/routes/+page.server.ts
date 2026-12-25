@@ -100,16 +100,14 @@ async function loadHome() {
 
   // A season other than the active one taking signups is the upcoming
   // tournament, and the hero is about it — so it needs its own logo and dates.
-  const upcomingSignup =
+  const upcomingSignupQuery =
     signupSeason && signupSeason.id !== seasonId
-      ? (
-          await supabaseAdmin
-            .from('seasons')
-            .select('id, code, name, starts_on, logo_path')
-            .eq('id', signupSeason.id)
-            .maybeSingle()
-        ).data
-      : null
+      ? supabaseAdmin
+          .from('seasons')
+          .select('id, code, name, starts_on, logo_path')
+          .eq('id', signupSeason.id)
+          .maybeSingle()
+      : Promise.resolve({ data: null })
 
   // Unfinished matches, soonest first. Anything past its start time is treated
   // as live on the client, same as the /matches feed.
@@ -144,12 +142,20 @@ async function loadHome() {
   // the browser pick by the visitor's toggle.
   const splitExternal = !seasonId && externalSeasonIds.length > 0
   const emptyMatches = Promise.resolve({ data: null as RawMatch[] | null, error: null })
-  const [openAllRes, recentAllRes] = await Promise.all([
+  const [
+    { data: upcomingSignup },
+    openAllRes,
+    recentAllRes,
+    openRes,
+    recentRes,
+    teamsRes,
+    playedRes,
+    playersRes,
+    ranks,
+  ] = await Promise.all([
+    upcomingSignupQuery,
     splitExternal ? openQuery(false) : emptyMatches,
     splitExternal ? recentQuery(false) : emptyMatches,
-  ])
-
-  const [openRes, recentRes, teamsRes, playedRes, playersRes, ranks] = await Promise.all([
     openQuery(true),
     recentQuery(true),
     seasonId

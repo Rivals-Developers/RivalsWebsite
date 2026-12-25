@@ -81,7 +81,6 @@
   const viewer = $derived(
     (data.viewer ?? null) as {
       profileId: string
-      displayName: string | null
       riotNames: string[]
     } | null
   )

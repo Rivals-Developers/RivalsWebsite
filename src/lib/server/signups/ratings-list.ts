@@ -61,6 +61,10 @@ async function loadApprovedRows(seasonId: string): Promise<SignupRatingRow[]> {
  * the signups can't be read, so a failed read is never mistaken for an empty list.
  */
 export async function loadApprovedSignupRatings(seasonId: string): Promise<SignupRatingRow[]> {
+  // Doesn't need the signups, so it loads beside them. If they fail or there are
+  // none, a failure here has nobody waiting for it.
+  const scoringRequest = loadScoringContext(seasonId)
+  scoringRequest.catch(() => {})
   const { data, error } = await supabaseAdmin
     .from('player_signups')
     // `*`, so a deploy that lands before the high_cap_override migration still loads.
@@ -72,7 +76,7 @@ export async function loadApprovedSignupRatings(seasonId: string): Promise<Signu
 
   const [directory, scoring] = await Promise.all([
     loadPlayerDirectory(data.map((s) => s.profile_id)),
-    loadScoringContext(seasonId),
+    scoringRequest,
   ])
   const rows: SignupRatingRow[] = data.map((signup) => {
     const player = directory.get(signup.profile_id)

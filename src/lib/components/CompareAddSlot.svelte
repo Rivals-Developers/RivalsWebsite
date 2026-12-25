@@ -26,7 +26,7 @@
 
   let open = $state(false)
   let query = $state('')
-  let index = $state<SearchIndex | null>(null)
+  let index = $state.raw<SearchIndex | null>(null)
   let activeIndex = $state(0)
   let inputEl = $state<HTMLInputElement | null>(null)
   let rootEl = $state<HTMLElement | null>(null)

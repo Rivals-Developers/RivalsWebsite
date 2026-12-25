@@ -43,6 +43,10 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
 
   if (!season) return { season: null, cap, ratedPlayers: [] }
 
+  // Doesn't need the signups, so it loads beside them. If they fail or there are
+  // none, a failure here has nobody waiting for it.
+  const scoringRequest = loadScoringContext(season.id)
+  scoringRequest.catch(() => {})
   const { data: signups, error: signupsError } = await supabaseAdmin
     .from('player_signups')
     // `*`, so a deploy that lands before the high_cap_override migration still loads.
@@ -64,7 +68,7 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
       console.error('Failed to load player directory for calculator:', err)
       return new Map()
     }),
-    loadScoringContext(season.id),
+    scoringRequest,
   ])
 
   const ratedPlayers = rows
