@@ -20,6 +20,7 @@ pg sh -c 'pg_dump "$SUPABASE_DB_URL" --format=custom --schema=public --no-owner'
   key --symmetric --cipher-algo AES256 --output "$1"
 
 # Read it back: a backup that can't be opened, or has no data, must fail here and not on the day it is needed.
-tables=$(key --decrypt "$1" | pg pg_restore --list | grep -c ' TABLE DATA public ')
+# pg_restore stops after the table of contents, so cat reads the rest: otherwise gpg fails on a closed pipe.
+tables=$(key --decrypt "$1" | pg sh -c 'pg_restore --list && cat >/dev/null' | grep -c ' TABLE DATA public ')
 [ "$tables" -ge 20 ] || { echo "The backup only holds $tables tables" >&2; exit 1; }
 echo "Backed up $tables tables ($(du -h "$1" | cut -f1))"
