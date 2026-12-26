@@ -42,13 +42,41 @@ import type { PageServerLoad } from './$types'
 
 export const load: PageServerLoad = async ({ locals }) => {
   if (!scrimsEnabled()) throw error(404)
-  // Shared for a minute: the board reloads often, and only needs names and records.
+  const { user } = locals
+  const now = new Date()
+  // None of these needs another's answer. The board's rows stay on the server until `loadBoard`
+  // has picked out what this viewer may see.
+  const [teams, maps, viewer, mapOptions, boardRows, publicRows] = await Promise.all([
+    loadLeagueTeams(),
+    getValorantMapList().catch(() => []),
+    user ? loadViewer(user) : null,
+    user ? loadScrimMapOptions() : [],
+    user ? selectBoardRows(now) : null,
+    user ? null : selectPublicRows(now),
+  ])
+  // Map name (lowercase) -> wide list-view art, for map strips on the cards.
+  const art = Object.fromEntries(maps.map((m) => [m.displayName.toLowerCase(), m.listViewIcon]))
+
+  if (!viewer || !boardRows)
+    return {
+      art,
+      board: null,
+      mapOptions: [],
+      signedIn: !!user,
+      publicRequests: await loadPublicRequests(publicRows ?? (await selectPublicRows(now)), teams),
+    }
+  const board = await loadBoard(viewer, boardRows, teams, now)
+  return { art, board, mapOptions, signedIn: true, publicRequests: [] }
+}
+
+/** The season's teams by id, with their records. Shared for a minute: the board reloads often. */
+async function loadLeagueTeams(): Promise<Map<string, Team>> {
   const { rows } = await (
-    publicDataCache.wrap('scrims:standings', () => loadStandings()) as ReturnType<
-      typeof loadStandings
-    >
+    publicDataCache.wrap('scrims:standings', () =>
+      loadStandings(undefined, { tableOnly: true })
+    ) as ReturnType<typeof loadStandings>
   ).catch(() => ({ rows: [] }))
-  const teams = new Map<string, Team>(
+  return new Map(
     rows.map((r) => [
       r.id,
       {
@@ -64,26 +92,15 @@ export const load: PageServerLoad = async ({ locals }) => {
       },
     ])
   )
-  const maps = await getValorantMapList().catch(() => [])
-  // Map name (lowercase) -> wide list-view art, for map strips on the cards.
-  const art = Object.fromEntries(maps.map((m) => [m.displayName.toLowerCase(), m.listViewIcon]))
+}
 
-  const profile = locals.user ? await requireProfile(locals.user) : null
-  const side = profile ? await sideForProfile(profile) : null
-  if (!profile || !side)
-    return {
-      art,
-      board: null,
-      mapOptions: [],
-      signedIn: !!locals.user,
-      publicRequests: await loadPublicRequests(teams),
-    }
-  const me =
-    side.column === 'team_id'
-      ? teamOrUnknown(teams, side.id)
-      : personalTeam(profile, await leagueTeamOf(side))
-  const [board, mapOptions] = await Promise.all([loadBoard(side, me, teams), loadScrimMapOptions()])
-  return { art, board, mapOptions, signedIn: true, publicRequests: [] }
+type Viewer = { profile: Awaited<ReturnType<typeof requireProfile>>; side: Side }
+
+/** The signed-in viewer and the side they act as, or null for a restricted account. */
+async function loadViewer(user: NonNullable<App.Locals['user']>): Promise<Viewer | null> {
+  const profile = await requireProfile(user)
+  const side = await sideForProfile(profile)
+  return side && { profile, side }
 }
 
 const teamOrUnknown = (teams: Map<string, Team>, id: string): Team =>
@@ -95,11 +112,10 @@ async function namer(teams: Map<string, Team>, rows: SideRow[]) {
   return (id: string) => personal.get(id) ?? teamOrUnknown(teams, id)
 }
 
-/** Open requests, plus my bookings, with only the offers my side may see. */
-async function loadBoard(side: Side, me: Team, teams: Map<string, Team>): Promise<BoardData> {
-  const now = new Date()
+/** Open requests and current bookings with their offers, whoever they belong to. */
+const selectBoardRows = (now: Date) =>
   // One query, so a booking saved meanwhile can't show as an open request with an accepted offer.
-  const { data: requestRows, error: e } = await supabaseAdmin
+  supabaseAdmin
     .from('scrim_requests')
     .select(
       `${REQUEST_COLUMNS}, offers:scrim_offers!scrim_offers_request_id_fkey (${OFFER_COLUMNS})`
@@ -109,12 +125,25 @@ async function loadBoard(side: Side, me: Team, teams: Map<string, Team>): Promis
     )
     .in('offers.status', ['pending', 'accepted', 'declined', 'cancelled'])
     .order('created_at', { referencedTable: 'offers' })
+
+/** Open requests, plus my bookings, with only the offers my side may see. */
+async function loadBoard(
+  { profile, side }: Viewer,
+  { data: requestRows, error: e }: Awaited<ReturnType<typeof selectBoardRows>>,
+  teams: Map<string, Team>,
+  now: Date
+): Promise<BoardData> {
   if (e) throw error(500, 'Failed to load scrim requests.')
 
-  const name = await namer(
-    teams,
-    requestRows.flatMap((r) => [r, ...r.offers])
-  )
+  const [name, me] = await Promise.all([
+    namer(
+      teams,
+      requestRows.flatMap((r) => [r, ...r.offers])
+    ),
+    side.column === 'team_id'
+      ? teamOrUnknown(teams, side.id)
+      : leagueTeamOf(side).then((league) => personalTeam(profile, league)),
+  ])
   // A captain's rows from before they captained (their own pickup side) are still theirs.
   const isMine = (id: string) => id === side.id || id === side.profileId
   const team = (id: string) => (isMine(id) ? me : name(id))
@@ -133,14 +162,19 @@ async function loadBoard(side: Side, me: Team, teams: Map<string, Team>): Promis
   return { me, requests, sent }
 }
 
-/** Open requests for signed-out and restricted viewers. Offers, bookings, and threads stay private. */
-async function loadPublicRequests(teams: Map<string, Team>): Promise<ScrimRequest[]> {
-  const { data: rows, error: e } = await supabaseAdmin
+const selectPublicRows = (now: Date) =>
+  supabaseAdmin
     .from('scrim_requests')
     .select(REQUEST_COLUMNS)
     .eq('status', 'open')
-    .gt('window_end', new Date().toISOString())
+    .gt('window_end', now.toISOString())
     .order('window_start')
+
+/** Open requests for signed-out and restricted viewers. Offers, bookings, and threads stay private. */
+async function loadPublicRequests(
+  { data: rows, error: e }: Awaited<ReturnType<typeof selectPublicRows>>,
+  teams: Map<string, Team>
+): Promise<ScrimRequest[]> {
   if (e) throw error(500, 'Failed to load scrim requests.')
   const name = await namer(teams, rows ?? [])
   return (rows ?? [])

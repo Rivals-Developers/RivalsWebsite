@@ -206,3 +206,21 @@ it('says a deep-linked request is gone when under an hour is left to book', asyn
     history.replaceState(null, '', location.pathname)
   }
 })
+
+it('redraws the clock once a minute, not every second', async () => {
+  vi.useFakeTimers({ now: parseCentralDateTime('2099-12-17T18:30')! })
+  try {
+    const { container } = await render(ScrimBoard, { b: makeBoard(), art: {} })
+    expect(container.textContent).toContain('Starts in 30 min')
+
+    const formatted = vi.spyOn(Date.prototype, 'toLocaleDateString')
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(formatted).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(container.textContent).toContain('Starts in 29 min')
+  } finally {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  }
+})

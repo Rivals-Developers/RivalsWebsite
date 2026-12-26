@@ -358,7 +358,11 @@ async function loadLastFinishedStandings(): Promise<CurrentStandings | null> {
 export async function loadStandings(
   seasonCode?: string,
   /** A specific standings import, such as a finished season's official final table. */
-  options: { batchId?: string | null } = {}
+  options: {
+    batchId?: string | null
+    /** Only the table: skips the seeds and bracket, for callers that never show them. */
+    tableOnly?: boolean
+  } = {}
 ) {
   // Another season's table on request (the preview card's dev check); the
   // running season otherwise.
@@ -398,9 +402,9 @@ export async function loadStandings(
       .eq('approval_status', 'approved')
       .order('name', { ascending: true }),
     // Seeds come from the active season's bracket, matching the team list.
-    getSeasonSeeds(activeSeasonId),
+    options.tableOnly ? {} : getSeasonSeeds(activeSeasonId),
     // Drawn whenever the season has a published bracket pick'em.
-    loadSeasonBracket(activeSeasonId),
+    options.tableOnly ? null : loadSeasonBracket(activeSeasonId),
   ])
 
   const teamIds = (teams ?? []).map((t) => t.id)
