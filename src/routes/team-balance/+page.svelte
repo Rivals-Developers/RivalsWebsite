@@ -3,7 +3,7 @@
   import { CheckCircle, XCircle, RotateCcw, Search, AlertCircle, Copy, Check } from '@lucide/svelte'
   import { browser } from '$app/env'
   import { resolve } from '$app/paths'
-  import { capTagText, type HighCapReason } from '#lib/team-balance.ts'
+  import { capTagText, checkLineup, type HighCapReason } from '#lib/team-balance.ts'
   import type { PageProps } from './$types'
 
   let { data }: PageProps = $props()
@@ -196,34 +196,14 @@
   )
 
   /** Each rule the five breaks, with a heading of its own when it is the only one. */
-  const problems = $derived.by(() => {
-    const list: { heading: string; text: string }[] = []
-    if (immortalsOver) {
-      list.push({
-        heading: 'Too many Immortals.',
-        text: `${immortalCount} players peaked Immortal; no more than ${maxImmortals} can play at once.`,
-      })
-    }
-    if (totalOver) {
-      list.push({
-        heading: 'Over the cap.',
-        text: `Total rating ${fmt(totalValue)} is over ${maxTotal} by ${fmt(totalValue - maxTotal)}.`,
-      })
-    }
-    if (totalUnder) {
-      list.push({
-        heading: 'Under the minimum.',
-        text: `Total rating ${fmt(totalValue)} is ${fmt(minTotal - totalValue)} short of the ${minTotal} minimum.`,
-      })
-    }
-    if (highOver) {
-      list.push({
-        heading: 'Over the Immortal-level limit.',
-        text: `Players who count toward it total ${fmt(highTotal)}, over the ${maxHighTotal} limit by ${fmt(highTotal - maxHighTotal)}.`,
-      })
-    }
-    return list
-  })
+  const problems = $derived(
+    cap
+      ? checkLineup(
+          matchedRoster.map((p) => ({ rating: p.value, high: isHigh(p), immortal: p.immortal })),
+          cap
+        ).problems
+      : []
+  )
 
   // ── Copy the lineup as text, for Discord ───────────────────────────────
   let copied = $state(false)

@@ -1,0 +1,151 @@
+<!-- The team as a pre-match lineup. Picking a player marks them out, and the sub takes their place. -->
+<script lang="ts">
+  import { ChevronLeft, ChevronRight } from '@lucide/svelte'
+  import { rankIconUrlByKey } from '#lib/icons.ts'
+  import { rankImageKey, rankLabel } from '#lib/ranks/ranks.ts'
+  import { type AvailableSub } from '#lib/subs.ts'
+  import type { Fit, Lineup, PlayerFacts, RosterPlayer } from '#lib/subs-fit.ts'
+  import { MIN_TEAM_PLAYERS } from '#lib/team-balance.ts'
+  import AgentArt from './AgentArt.svelte'
+
+  let {
+    roster,
+    lineup,
+    sub,
+    fit,
+    canStep,
+    rated,
+    outId = $bindable(),
+    playingIds = $bindable(),
+    onpick,
+    onstep,
+  }: {
+    roster: RosterPlayer[]
+    lineup: Lineup
+    /** The sub being looked at; null when the filters leave nobody. */
+    sub: AvailableSub | null
+    fit: Fit | null
+    canStep: boolean
+    /** Ratings are released, so a player without one is worth pointing out. */
+    rated: boolean
+    outId: string
+    playingIds: string[]
+    onpick: () => void
+    onstep: (by: 1 | -1) => void
+  } = $props()
+
+  const OTHERS = MIN_TEAM_PLAYERS - 1
+  const short = $derived(lineup.status === 'short')
+  const out = $derived(short ? undefined : roster.find((p) => p.id === outId))
+  const rest = $derived(roster.filter((p) => p.id !== outId))
+  /** Past five on the roster, the captain also says which four play. */
+  const mustPick = $derived(!!out && rest.length > OTHERS)
+  const onStage = $derived(
+    mustPick ? roster.filter((p) => p.id === outId || playingIds.includes(p.id)) : roster
+  )
+  const openSpots = $derived(mustPick ? OTHERS - playingIds.length : 0)
+
+  function markOut(player: RosterPlayer) {
+    // Someone who was playing swaps places with the player who was out.
+    playingIds = out
+      ? playingIds.map((id) => (id === player.id ? out.id : id))
+      : playingIds.filter((id) => id !== player.id)
+    outId = player.id
+    onpick()
+  }
+</script>
+
+<div class="lineup">
+  <p class="prompt" class:big={!out && !short}>
+    {#if short}
+      <span class="warn">
+        Your roster has fewer than {MIN_TEAM_PLAYERS} players, so the fit can’t be checked. Tell an admin.
+      </span>
+    {:else if out}
+      Pick a teammate to mark them out instead.
+    {:else}
+      Who’s out? Pick the player who can’t make it.
+    {/if}
+  </p>
+
+  <ul class="five" class:choosing={!out} aria-label="Your lineup">
+    {#each onStage as p (p.id)}
+      {#if out && p.id === out.id}
+        {@render slot()}
+      {:else}
+        <li class="spot">
+          <AgentArt agent={p.mainAgent} size="tile" />
+          {#if !short}
+            <button type="button" class="hit" onclick={() => markOut(p)}>
+              <span class="sr-only">{p.name} is out</span>
+            </button>
+            <span class="swap" aria-hidden="true">Mark out</span>
+          {/if}
+          <div class="cap">
+            <span class="cap-name">{p.name}</span>
+            {#if rated}<span>{p.rating?.toFixed(2) ?? 'No rating'}</span>{/if}
+            {@render rank(p)}
+          </div>
+        </li>
+      {/if}
+    {/each}
+    {#each { length: openSpots }, n (n)}
+      <li class="spot open">
+        <AgentArt agent={null} size="tile" />
+        <div class="cap"><span>Pick who’s playing</span></div>
+      </li>
+    {/each}
+    {#if short}{@render slot()}{/if}
+  </ul>
+
+  {#if mustPick}
+    <fieldset class="playing">
+      <legend>Who’s playing ({playingIds.length} of {OTHERS})</legend>
+      <div class="toggles">
+        {#each rest as p (p.id)}
+          <label class="toggle">
+            <input
+              type="checkbox"
+              value={p.id}
+              bind:group={playingIds}
+              onchange={onpick}
+              disabled={playingIds.length >= OTHERS && !playingIds.includes(p.id)}
+            />
+            {p.name}
+          </label>
+        {/each}
+      </div>
+    </fieldset>
+  {/if}
+</div>
+
+{#snippet slot()}
+  <li class="spot slot {fit?.kind ?? ''}">
+    {#key sub?.profileId}<AgentArt agent={sub?.mainAgent ?? null} size="lead" />{/key}
+    {#if canStep}
+      <button type="button" class="step prev" aria-label="Previous sub" onclick={() => onstep(-1)}>
+        <ChevronLeft size={24} />
+      </button>
+      <button type="button" class="step next" aria-label="Next sub" onclick={() => onstep(1)}>
+        <ChevronRight size={24} />
+      </button>
+    {/if}
+    <div class="cap">
+      {#if out}
+        <span>In for {out.name}{out.rating === null ? '' : ` (${out.rating.toFixed(2)})`}</span>
+      {/if}
+      <span class="cap-name">{sub?.name ?? 'Nobody yet'}</span>
+      {#if sub}{@render rank(sub)}{/if}
+    </div>
+  </li>
+{/snippet}
+
+{#snippet rank(player: PlayerFacts)}
+  {@const icon = rankIconUrlByKey(rankImageKey(player.rank))}
+  {#if player.rank}
+    <span class="cap-rank">
+      {#if icon}<img src={icon} alt="" width="22" height="22" />{/if}
+      {rankLabel(player.rank)}
+    </span>
+  {/if}
+{/snippet}

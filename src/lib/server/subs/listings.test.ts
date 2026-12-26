@@ -2,140 +2,125 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('#lib/supabase/admin.ts', () => import('#lib/server/players/fake-supabase.ts'))
 const h = vi.hoisted(() => ({
-  directory: new Map<string, Record<string, unknown>>(),
+  facts: new Map<string, Record<string, unknown>>(),
   teams: new Map<string, string>(),
 }))
-vi.mock('#lib/server/players/directory.ts', () => ({
-  loadPlayerDirectory: async () => h.directory,
-}))
+vi.mock('#lib/server/subs/players.ts', () => ({ loadPlayerFacts: async () => h.facts }))
 vi.mock('#lib/server/scrims/sides.ts', () => ({ leagueTeamsOf: async () => h.teams }))
 
 import { resetFakeDb } from '#lib/server/players/fake-supabase.ts'
-import { loadAsked, loadAvailability, loadAvailableSubs, loadUpcomingMatches } from './listings'
+import {
+  loadAsked,
+  loadAvailability,
+  loadAvailableSubs,
+  loadTeamMatches,
+  loadUpcomingMatches,
+} from './listings'
 
 const NOW = new Date('2026-12-16T18:00:00.000Z')
 const LATER = '2026-12-30T00:00:00.000Z'
 const PAST = '2026-12-01T00:00:00.000Z'
 
-const player = (name: string, role = 'user') => ({
-  role,
-  display_name: name,
-  riot_name: name,
-  riot_tag: 'NA1',
-  discord_id: `id-${name}`,
-  discord_username: name.toLowerCase(),
+const RULES = { season: null, limits: null }
+
+const player = (name: string, rank: string, role = 'user') => ({
+  name,
+  rank,
+  login: { role, discord_id: `id-${name}`, discord_username: name.toLowerCase() },
 })
 const listing = (id: string, until = LATER) => ({
   profile_id: id,
   days: [0],
-  note: null,
+  roles: ['Duelist'],
+  earliest_start: 19,
+  latest_start: null,
   available_until: until,
 })
-const signup = (id: string, season: string, rank: string, extra = {}) => ({
-  profile_id: id,
-  season_id: season,
-  status: 'approved',
-  current_rank: rank,
-  peak_rank: rank,
-  computed_value: 50,
-  manual_adjustment: 0,
-  manual_value_override: null,
-  created_at: season === 's-2' ? '2026-11-01' : '2026-06-01',
-  ...extra,
-})
-
-function seed(calculatorOpensAt: string | null) {
+function seed(extra = {}) {
   resetFakeDb({
     sub_availability: [
-      listing('now'),
-      listing('old'),
+      listing('low'),
+      listing('high'),
       listing('ran-out', PAST),
       listing('banned'),
-      listing('pending'),
     ],
-    seasons: [
-      {
-        id: 's-2',
-        code: 'S2',
-        name: 'Two',
-        is_active: true,
-        calculator_opens_at: calculatorOpensAt,
-      },
+    teams: [
+      { id: 't-1', name: 'Alpha' },
+      { id: 't-2', name: 'Bravo' },
     ],
-    player_signups: [
-      signup('now', 's-1', 'Gold 1'),
-      signup('now', 's-2', 'Diamond 1'),
-      signup('old', 's-1', 'Silver 2'),
-      signup('pending', 's-2', 'Radiant', { status: 'pending' }),
-    ],
-    teams: [{ id: 't-1', name: 'Alpha' }],
+    ...extra,
   })
 }
 
 beforeEach(() => {
-  h.directory = new Map([
-    ['now', player('Now')],
-    ['old', player('Old')],
-    ['ran-out', player('RanOut')],
-    ['banned', player('Banned', 'banned')],
-    ['pending', player('Pending')],
+  h.facts = new Map([
+    ['low', player('Low', 'Gold 1')],
+    ['high', player('High', 'Diamond 1')],
+    ['ran-out', player('RanOut', 'Gold 1')],
+    ['banned', player('Banned', 'Gold 1', 'banned')],
   ])
-  h.teams = new Map([['now', 't-1']])
+  h.teams = new Map([['high', 't-1']])
+})
+
+const match = (id: string, extra = {}) => ({
+  id,
+  team_a_id: 't-1',
+  team_b_id: 't-2',
+  best_of: 3,
+  approval_status: 'approved',
+  status: 'scheduled',
+  scheduled_at: '2026-12-20T02:00:00.000Z',
+  ...extra,
 })
 
 describe('loadAvailableSubs', () => {
-  it('leaves out expired entries and restricted players', async () => {
-    seed(PAST)
-    const { subs } = await loadAvailableSubs(NOW)
-    expect(subs.map((s) => s.profileId).sort()).toEqual(['now', 'old', 'pending'])
-  })
-
-  it('uses this season’s approved signup, and marks a rank from an earlier one', async () => {
-    seed(PAST)
-    const { subs, ratingsReleased } = await loadAvailableSubs(NOW)
-    const by = new Map(subs.map((s) => [s.profileId, s]))
-    expect(ratingsReleased).toBe(true)
-    expect(by.get('now')).toMatchObject({
-      rank: 'Diamond 1',
-      oldRank: false,
-      rating: 50,
+  it('leaves out expired entries and restricted players, best rank first', async () => {
+    seed({ matches: [match('own')] })
+    const subs = await loadAvailableSubs(NOW, RULES)
+    expect(subs.map((s) => s.name)).toEqual(['High', 'Low'])
+    expect(subs[0]).toMatchObject({
       team: { id: 't-1', name: 'Alpha' },
-      discord: 'now',
+      teamMatches: [{ scheduledAt: '2026-12-20T02:00:00.000Z', bestOf: 3, opponent: 'Bravo' }],
+      discord: 'high',
       canMessage: true,
     })
-    expect(by.get('old')).toMatchObject({ rank: 'Silver 2', oldRank: true, rating: null })
-    // A signup nobody approved is private.
-    expect(by.get('pending')).toMatchObject({ rank: null, rating: null })
-  })
-
-  it.each([null, LATER])('hides every rating before release (%s)', async (opensAt) => {
-    seed(opensAt)
-    const { subs, ratingsReleased } = await loadAvailableSubs(NOW)
-    expect(ratingsReleased).toBe(false)
-    expect(subs.every((s) => s.rating === null)).toBe(true)
+    expect(subs[1]).toMatchObject({ team: null, teamMatches: [] })
+    // The rest of the login stays on the server.
+    expect(subs[0]).not.toHaveProperty('login')
   })
 })
 
+it('loadTeamMatches keeps matches still to come or possibly still going', async () => {
+  seed({
+    matches: [
+      match('next'),
+      match('live', { status: 'live', scheduled_at: '2026-12-16T14:00:00.000Z' }),
+      match('long over', { scheduled_at: '2026-12-16T12:00:00.000Z' }),
+      match('done', { status: 'completed' }),
+      match('unapproved', { approval_status: 'pending' }),
+      match('others', { team_a_id: 't-3' }),
+    ],
+  })
+  const teams = await loadTeamMatches(['t-1'], NOW)
+  expect(teams.get('t-1')!.map((m) => m.scheduledAt)).toEqual([
+    '2026-12-16T14:00:00.000Z',
+    '2026-12-20T02:00:00.000Z',
+  ])
+})
+
 it('loadAvailability treats an expired entry as not available', async () => {
-  seed(null)
-  expect(await loadAvailability('now', NOW)).toEqual({
+  seed()
+  expect(await loadAvailability('low', NOW)).toEqual({
     days: [0],
-    note: null,
+    roles: ['Duelist'],
+    earliestStart: 19,
+    latestStart: null,
     availableUntil: LATER,
   })
   expect(await loadAvailability('ran-out', NOW)).toBeNull()
 })
 
 it('loadUpcomingMatches lists only the team’s approved matches still to come', async () => {
-  const match = (id: string, extra = {}) => ({
-    id,
-    team_a_id: 't-1',
-    team_b_id: 't-2',
-    approval_status: 'approved',
-    status: 'scheduled',
-    scheduled_at: '2026-12-20T02:00:00.000Z',
-    ...extra,
-  })
   resetFakeDb({
     teams: [{ id: 't-2', name: 'Bravo' }],
     matches: [
@@ -152,9 +137,9 @@ it('loadUpcomingMatches lists only the team’s approved matches still to come',
     ],
   })
   const matches = await loadUpcomingMatches('t-1', NOW)
-  expect(matches.map((m) => [m.id, m.opponent])).toEqual([
-    ['home', 'Bravo'],
-    ['away', 'Bravo'],
+  expect(matches.map((m) => [m.id, m.opponent, m.bestOf])).toEqual([
+    ['home', 'Bravo', 3],
+    ['away', 'Bravo', 3],
   ])
 })
 

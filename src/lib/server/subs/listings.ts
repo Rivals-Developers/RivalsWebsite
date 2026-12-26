@@ -1,25 +1,34 @@
 // Who is available to sub, and the matches a team might need one for.
 import { error } from '@sveltejs/kit'
 import { isRestrictedRole } from '#lib/server/auth/profile.ts'
-import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
 import { leagueTeamsOf } from '#lib/server/scrims/sides.ts'
-import { effectiveValue } from '#lib/server/signups/index.ts'
-import { isCalculatorOpen, type SignupSeason } from '#lib/server/signups/season.ts'
+import { loadPlayerFacts, type SeasonRules } from '#lib/server/subs/players.ts'
 import {
   bySkill,
   SUB_REQUEST_KIND,
   subRequestSubject,
   type Availability,
   type AvailableSub,
+  type Role,
 } from '#lib/subs.ts'
+import type { TeamMatch } from '#lib/subs-fit.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
-type Row = { profile_id: string; days: number[]; note: string | null; available_until: string }
-const COLUMNS = 'profile_id, days, note, available_until'
+type Row = {
+  profile_id: string
+  days: number[]
+  roles: Role[]
+  earliest_start: number | null
+  latest_start: number | null
+  available_until: string
+}
+const COLUMNS = 'profile_id, days, roles, earliest_start, latest_start, available_until'
 
 const toAvailability = (row: Row): Availability => ({
   days: row.days,
-  note: row.note,
+  roles: row.roles,
+  earliestStart: row.earliest_start,
+  latestStart: row.latest_start,
   availableUntil: row.available_until,
 })
 
@@ -39,65 +48,76 @@ export async function loadAvailability(profileId: string, now: Date): Promise<Av
  * Everyone available right now, for captains and admins only: it carries
  * Discord names. Ratings are included once the active season's are released.
  */
-export async function loadAvailableSubs(
-  now: Date
-): Promise<{ subs: AvailableSub[]; ratingsReleased: boolean }> {
-  const [{ data, error: e }, { data: season, error: se }] = await Promise.all([
-    supabaseAdmin.from('sub_availability').select(COLUMNS).gt('available_until', now.toISOString()),
-    supabaseAdmin
-      .from('seasons')
-      .select('id, code, name, calculator_opens_at')
-      .eq('is_active', true)
-      .maybeSingle(),
-  ])
-  if (e || se) throw error(500, 'Failed to load available subs.')
-  const ratingsReleased = isCalculatorOpen(season as SignupSeason | null, now.getTime())
+export async function loadAvailableSubs(now: Date, rules: SeasonRules): Promise<AvailableSub[]> {
+  const { data, error: e } = await supabaseAdmin
+    .from('sub_availability')
+    .select(COLUMNS)
+    .gt('available_until', now.toISOString())
+  if (e) throw error(500, 'Failed to load available subs.')
   const rows = (data ?? []) as Row[]
-  if (!rows.length) return { subs: [], ratingsReleased }
+  if (!rows.length) return []
 
   const ids = rows.map((row) => row.profile_id)
-  const [directory, teamIds, { data: signups, error: ge }] = await Promise.all([
-    loadPlayerDirectory(ids),
+  const [players, teamIds] = await Promise.all([
+    loadPlayerFacts(ids, rules, { withStats: true }),
     leagueTeamsOf(ids),
-    supabaseAdmin
-      .from('player_signups')
-      .select(
-        'profile_id, season_id, current_rank, peak_rank, computed_value, manual_adjustment, manual_value_override'
-      )
-      .in('profile_id', ids)
-      .eq('status', 'approved')
-      .order('created_at', { ascending: false }),
   ])
-  if (ge) throw error(500, 'Failed to load player ranks.')
-  const teamNames = await loadTeamNames([...teamIds.values()])
+  const [teamNames, teamMatches] = await Promise.all([
+    loadTeamNames([...teamIds.values()]),
+    loadTeamMatches([...teamIds.values()], now),
+  ])
 
   const subs = rows.flatMap((row): AvailableSub[] => {
-    const player = directory.get(row.profile_id)
-    if (!player || isRestrictedRole(player.role)) return []
-    // This season's signup if there is one, else the latest.
-    const own = (signups ?? []).filter((s) => s.profile_id === row.profile_id)
-    const current = own.find((s) => s.season_id === season?.id)
-    const signup = current ?? own[0]
+    const player = players.get(row.profile_id)
+    if (!player || isRestrictedRole(player.login.role)) return []
+    const { login, ...facts } = player
     const teamId = teamIds.get(row.profile_id)
     return [
       {
         ...toAvailability(row),
+        ...facts,
         profileId: row.profile_id,
-        name: player.display_name || player.riot_name || 'Player',
-        riotId: player.riot_name
-          ? [player.riot_name, player.riot_tag].filter(Boolean).join('#')
-          : null,
-        rank: signup?.current_rank ?? null,
-        peakRank: signup?.peak_rank ?? null,
-        oldRank: !!signup && !current,
-        rating: ratingsReleased && current ? effectiveValue(current) : null,
         team: teamId ? { id: teamId, name: teamNames.get(teamId) ?? 'Unknown team' } : null,
-        discord: player.discord_username,
-        canMessage: !!player.discord_id,
+        teamMatches: teamMatches.get(teamId ?? '') ?? [],
+        discord: login.discord_username,
+        canMessage: !!login.discord_id,
       },
     ]
   })
-  return { subs: subs.sort(bySkill), ratingsReleased }
+  return subs.sort(bySkill)
+}
+
+/** Longest a match can run (a best of 5), so one that has started still counts. */
+const LONGEST_MATCH_MS = 5 * 60 * 60_000
+
+/** Each team's league matches that are still to be played or may still be going. */
+export async function loadTeamMatches(
+  teamIds: string[],
+  now: Date
+): Promise<Map<string, TeamMatch[]>> {
+  const teams = new Map<string, TeamMatch[]>(teamIds.map((id) => [id, []]))
+  if (!teams.size) return teams
+  const { data, error: e } = await supabaseAdmin
+    .from('matches')
+    .select('scheduled_at, best_of, team_a_id, team_b_id')
+    .eq('approval_status', 'approved')
+    .in('status', ['scheduled', 'live'])
+    .gt('scheduled_at', new Date(now.getTime() - LONGEST_MATCH_MS).toISOString())
+    .order('scheduled_at')
+  if (e) throw error(500, 'Failed to load league matches.')
+  const sides = (data ?? []).flatMap((m) => [
+    { match: m, teamId: m.team_a_id, opponentId: m.team_b_id },
+    { match: m, teamId: m.team_b_id, opponentId: m.team_a_id },
+  ])
+  const own = sides.filter((side) => teams.has(side.teamId))
+  const names = await loadTeamNames(own.map((side) => side.opponentId).filter(Boolean))
+  for (const { match, teamId, opponentId } of own)
+    teams.get(teamId)!.push({
+      scheduledAt: match.scheduled_at,
+      bestOf: match.best_of,
+      opponent: names.get(opponentId) ?? 'another team',
+    })
+  return teams
 }
 
 async function loadTeamNames(ids: string[]): Promise<Map<string, string>> {
@@ -127,13 +147,13 @@ export async function loadAsked(teamId: string, matchIds: string[]): Promise<str
   })
 }
 
-export type SubMatch = { id: string; scheduledAt: string; opponentId: string; opponent: string }
+export type SubMatch = TeamMatch & { id: string; opponentId: string }
 
 /** The team's approved matches that have a time and have not started, soonest first. */
 export async function loadUpcomingMatches(teamId: string, now: Date): Promise<SubMatch[]> {
   const { data, error: e } = await supabaseAdmin
     .from('matches')
-    .select('id, scheduled_at, team_a_id, team_b_id')
+    .select('id, scheduled_at, best_of, team_a_id, team_b_id')
     .or(`team_a_id.eq.${teamId},team_b_id.eq.${teamId}`)
     .eq('approval_status', 'approved')
     .eq('status', 'scheduled')
@@ -143,6 +163,7 @@ export async function loadUpcomingMatches(teamId: string, now: Date): Promise<Su
   const matches = (data ?? []).map((m) => ({
     id: m.id as string,
     scheduledAt: m.scheduled_at as string,
+    bestOf: m.best_of as number,
     opponentId: (m.team_a_id === teamId ? m.team_b_id : m.team_a_id) as string,
   }))
   const names = await loadTeamNames(matches.map((m) => m.opponentId).filter(Boolean))

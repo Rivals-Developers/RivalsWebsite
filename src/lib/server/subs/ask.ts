@@ -10,8 +10,14 @@ import {
 import { isRestrictedRole } from '#lib/server/auth/profile.ts'
 import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
 import { leagueTeamsOf, type Side } from '#lib/server/scrims/sides.ts'
-import { loadAvailability, loadUpcomingMatches } from '#lib/server/subs/listings.ts'
-import { matchWeekday, SUB_REQUEST_KIND, subRequestSubject } from '#lib/subs.ts'
+import {
+  loadAvailability,
+  loadTeamMatches,
+  loadUpcomingMatches,
+} from '#lib/server/subs/listings.ts'
+import { loadPlayerFacts, loadRoster, loadSeasonRules } from '#lib/server/subs/players.ts'
+import { canPlayAt, SUB_REQUEST_KIND, subRequestSubject } from '#lib/subs.ts'
+import { fitOf, lineupOf, missingPick } from '#lib/subs-fit.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 type AskResult = { ok: true } | { ok: false; status: number; error: string }
@@ -20,7 +26,7 @@ const refuse = (status: number, error: string): AskResult => ({ ok: false, statu
 
 export async function askToSub(
   side: Side,
-  target: { profileId: string; matchId: string },
+  target: { profileId: string; matchId: string; outId: string; playingIds: string[] },
   now: Date
 ): Promise<AskResult> {
   if (side.column !== 'team_id') return refuse(403, 'Only captains and managers can ask for a sub.')
@@ -38,10 +44,32 @@ export async function askToSub(
   const player = directory.get(target.profileId)
   if (!availability || !player || isRestrictedRole(player.role))
     return refuse(409, 'That player is no longer available.')
-  if (!availability.days.includes(matchWeekday(match.scheduledAt)))
-    return refuse(409, 'That player isn’t available on the day of this match.')
-  if (teams.get(target.profileId) === match.opponentId)
+  if (!canPlayAt(availability, match.scheduledAt))
+    return refuse(409, 'That player isn’t available when this match starts.')
+  const ownTeam = teams.get(target.profileId)
+  if (ownTeam === match.opponentId)
     return refuse(409, 'That player is on the team you are playing.')
+  if (ownTeam === side.id) return refuse(409, 'That player is already on your team.')
+
+  const rules = await loadSeasonRules(now)
+  const [roster, facts, teamMatches] = await Promise.all([
+    loadRoster(side.id, rules, { withStats: false }),
+    loadPlayerFacts([target.profileId], rules, { withStats: false }),
+    loadTeamMatches(ownTeam ? [ownTeam] : [], now),
+  ])
+  const lineup = lineupOf(roster, target.outId, target.playingIds)
+  const missing = missingPick(lineup, rules.limits)
+  if (missing) return refuse(400, missing)
+  const sub = facts.get(target.profileId)
+  if (!sub) return refuse(409, 'That player is no longer available.')
+  const fit = fitOf(
+    { ...sub, teamMatches: teamMatches.get(ownTeam ?? '') ?? [] },
+    match,
+    lineup,
+    rules.limits
+  )
+  if (fit?.kind === 'no') return refuse(409, fit.text)
+
   const discordId = player.discord_id
   if (!discordId)
     return refuse(409, 'That player has no Discord account linked, so the bot can’t message them.')

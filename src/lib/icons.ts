@@ -2,7 +2,7 @@
 // 1024px PNGs of about 400 KB each, and the site shows them at 18 to 40px.
 //
 // To add an agent, save its icon as assets/agents/<name>.webp: lowercase, letters and digits
-// only. Rank files are named after the imageKey from parseRank() (#lib/ranks/ranks.ts).
+// only. It also needs portraits, see agent-portraits.ts. Rank files are named after the imageKey from parseRank() (#lib/ranks/ranks.ts).
 
 // `no-inline` keeps them as files: Vite would put images this small into the page's script.
 const agentFiles = import.meta.glob<string>('./assets/agents/*.webp', {
@@ -16,7 +16,7 @@ const rankFiles = import.meta.glob<string>('./assets/ranks/*.webp', {
   query: '?no-inline',
 })
 
-const byFileName = (files: Record<string, string>) =>
+export const byFileName = (files: Record<string, string>) =>
   new Map(
     Object.entries(files).map(([path, url]) => [
       path.slice(path.lastIndexOf('/') + 1, -'.webp'.length),
@@ -28,14 +28,16 @@ const agentIcons = byFileName(agentFiles)
 const rankIcons = byFileName(rankFiles)
 
 /** Lowercase, letters and digits only, so "KAY/O" finds `kayo`. */
-const normalizeAgentKey = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '')
+export const normalizeAgentKey = (v: string) => {
+  const key = v.toLowerCase().replace(/[^a-z0-9]/g, '')
+  // British spelling that shows up in some imported data.
+  return key === 'harbour' ? 'harbor' : key
+}
 
 /** Url of an agent's icon, or null if the name is unknown. */
 export function agentIconUrl(agentName: unknown): string | null {
   if (typeof agentName !== 'string') return null
-  const key = normalizeAgentKey(agentName)
-  // British spelling that shows up in some imported data.
-  return agentIcons.get(key === 'harbour' ? 'harbor' : key) ?? null
+  return agentIcons.get(normalizeAgentKey(agentName)) ?? null
 }
 
 /** Url of a rank icon given a rank imageKey (from parseRank), or null. */

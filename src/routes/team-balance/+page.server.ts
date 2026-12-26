@@ -6,15 +6,8 @@ import { loadScoringContext } from '#lib/server/signups/performance.ts'
 import { computePlayerScore } from '#lib/signups/formula.ts'
 import { isCalculatorOpen, loadSignupSeason } from '#lib/server/signups/season.ts'
 import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
-import {
-  TEAM_MIN_TOTAL,
-  TEAM_MAX_TOTAL,
-  TEAM_MAX_HIGH_TOTAL,
-  HIGH_SCORE_THRESHOLD,
-  highCapReason,
-  isImmortalPeak,
-  MAX_IMMORTAL_PLAYERS,
-} from '#lib/team-balance.ts'
+import { TEAM_LIMITS } from '#lib/server/signups/team-limits.ts'
+import { HIGH_SCORE_THRESHOLD, highCapReason, isImmortalPeak } from '#lib/team-balance.ts'
 
 /**
  * Players with an approved signup carry a rating from the signup formula.
@@ -36,13 +29,7 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
 
 async function loadTeamBalance(locals: App.Locals) {
   const season = await loadSignupSeason()
-  const teamCap = {
-    minTotal: TEAM_MIN_TOTAL,
-    maxTotal: TEAM_MAX_TOTAL,
-    maxHighTotal: TEAM_MAX_HIGH_TOTAL,
-    highThreshold: HIGH_SCORE_THRESHOLD,
-    maxImmortals: MAX_IMMORTAL_PLAYERS,
-  }
+  const teamCap = { ...TEAM_LIMITS, highThreshold: HIGH_SCORE_THRESHOLD }
 
   // The caps go public with the calculator, at the season's calculator_opens_at
   // (players get a 404 before then anyway). Admins always see them.

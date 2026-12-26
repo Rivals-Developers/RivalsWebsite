@@ -1,15 +1,26 @@
-<!-- A player's own entry in the sub finder: the days they can play, a note, and for how long. -->
+<!-- A player's own entry in the sub finder: the days, start times and roles they can play, and for how long. -->
 <script lang="ts">
   import { untrack } from 'svelte'
   import { enhance, type SubmitFunction } from '$app/forms'
+  import RoleIcon from '#lib/components/icons/RoleIcon.svelte'
   import { leagueTime } from '#lib/meta.ts'
-  import { DURATIONS, NOTE_MAX, WEEKDAYS, type Availability } from '#lib/subs.ts'
+  import {
+    DURATIONS,
+    hourLabel,
+    ROLES,
+    START_HOURS,
+    WEEKDAYS,
+    type Availability,
+    type Role,
+  } from '#lib/subs.ts'
 
   let { mine, hasDiscord }: { mine: Availability | null; hasDiscord: boolean } = $props()
 
   // Starting values only: what is typed survives the reload after a save.
   let days = $state(untrack(() => mine?.days.map(String) ?? []))
-  let note = $state(untrack(() => mine?.note ?? ''))
+  let roles = $state<Role[]>(untrack(() => mine?.roles ?? []))
+  let earliest = $state(untrack(() => String(mine?.earliestStart ?? '')))
+  let latest = $state(untrack(() => String(mine?.latestStart ?? '')))
   let duration = $state('14')
   let busy = $state(false)
   let message = $state<{ text: string; bad: boolean } | null>(null)
@@ -26,7 +37,9 @@
         }
         if (removing) {
           days = []
-          note = ''
+          roles = []
+          earliest = ''
+          latest = ''
         }
         await update({ reset: false })
       } else {
@@ -45,32 +58,46 @@
   }
 </script>
 
-<section class="sheet" aria-labelledby="availability-title">
-  <div class="sheet-head">
-    <h2 class="sheet-title" id="availability-title">Can you sub?</h2>
-    <span class="sheet-note">
+<section class="me" aria-labelledby="availability-title">
+  <div class="bench-head">
+    <h2 id="availability-title">Can you sub?</h2>
+    <span class="dim">
       {mine
         ? `You’re available until ${leagueTime(mine.availableUntil)}.`
         : 'You’re not available right now.'}
     </span>
   </div>
-  <form method="POST" action="?/save" class="sheet-body form" use:enhance={submit}>
+  <form method="POST" action="?/save" class="form" use:enhance={submit}>
     <p class="hint">
-      Captains and managers will see your name, rank, note and Discord name, and can have the bot DM
-      you about a match.
+      Captains and managers will see your name, rank, roles, times and Discord name, and can have
+      the bot DM you about a match.
     </p>
     {#if !hasDiscord}
       <p class="warn">
-        Your account has no Discord linked, so the bot can’t message you. Put a way to reach you in
-        the note.
+        Your account has no Discord linked, so the bot can’t message you. Captains will only see
+        your name and Riot ID.
       </p>
     {/if}
 
     <fieldset>
+      <legend>Roles you’re comfortable playing</legend>
+      <div class="tiles">
+        {#each ROLES as role (role)}
+          <label class="toggle tile">
+            <input type="checkbox" name="roles" value={role} bind:group={roles} />
+            <RoleIcon {role} size={30} />
+            {role}
+          </label>
+        {/each}
+      </div>
+      <p class="hint">Pick Flex if you can fill any role.</p>
+    </fieldset>
+
+    <fieldset>
       <legend>Days you can play (Central time)</legend>
-      <div class="days">
+      <div class="toggles week">
         {#each WEEKDAYS as label, day (day)}
-          <label class="day">
+          <label class="toggle">
             <input type="checkbox" name="days" value={String(day)} bind:group={days} />
             {label}
           </label>
@@ -79,15 +106,23 @@
     </fieldset>
 
     <div class="row">
-      <label class="field grow">
-        Note (optional)
-        <input
-          type="text"
-          name="note"
-          maxlength={NOTE_MAX}
-          placeholder="Roles, agents, times"
-          bind:value={note}
-        />
+      <label class="field">
+        Earliest match start
+        <select name="earliest_start" bind:value={earliest}>
+          <option value="">Any time</option>
+          {#each START_HOURS as hour (hour)}
+            <option value={String(hour)}>{hourLabel(hour)}</option>
+          {/each}
+        </select>
+      </label>
+      <label class="field">
+        Latest match start
+        <select name="latest_start" bind:value={latest}>
+          <option value="">Any time</option>
+          {#each START_HOURS as hour (hour)}
+            <option value={String(hour)}>{hourLabel(hour)}</option>
+          {/each}
+        </select>
       </label>
       <label class="field">
         Available for
@@ -100,7 +135,7 @@
     </div>
 
     <div class="actions">
-      <button type="submit" class="primary" disabled={busy || days.length === 0}>
+      <button type="submit" class="primary go" disabled={busy || !days.length || !roles.length}>
         {mine ? 'Update' : 'I can sub'}
       </button>
       {#if mine}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { capTagText, highCapReason, isImmortalPeak } from './team-balance'
+import { capTagText, checkLineup, highCapReason, isImmortalPeak } from './team-balance'
 
 describe('highCapReason', () => {
   it('counts an Immortal 2+ peak', () => {
@@ -48,5 +48,24 @@ describe('isImmortalPeak', () => {
     expect(isImmortalPeak('Radiant')).toBe(true)
     expect(isImmortalPeak('Ascendant 3')).toBe(false)
     expect(isImmortalPeak(null)).toBe(false)
+  })
+})
+
+describe('checkLineup', () => {
+  const limits = { minTotal: 94, maxTotal: 99, maxHighTotal: 63, maxImmortals: 3 }
+  const p = (rating: number, high = false) => ({ rating, high, immortal: high })
+
+  it('allows totals exactly on the limits, whatever float noise adds', () => {
+    expect(
+      checkLineup([p(21, true), p(21, true), p(21, true), p(17.9), p(18.1)], limits)
+    ).toMatchObject({ total: 99, highTotal: 63, immortals: 3, problems: [] })
+    expect(checkLineup([p(18.7), p(18.7), p(18.7), p(18.7), p(19.2)], limits).problems).toEqual([])
+  })
+
+  it('holds a partial lineup to the maximums only', () => {
+    expect(checkLineup([p(20)], limits).problems).toEqual([])
+    expect(checkLineup([p(50), p(50)], limits).problems).toEqual([
+      { heading: 'Over the cap.', text: 'Total rating 100.00 is over 99 by 1.00.' },
+    ])
   })
 })

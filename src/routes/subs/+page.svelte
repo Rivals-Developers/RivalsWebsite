@@ -2,6 +2,7 @@
 <script lang="ts">
   import { UserPlus } from '@lucide/svelte'
   import { page } from '$app/state'
+  import mapArt from '#lib/assets/img/ascent.webp'
   import PageContainer from '#lib/components/PageContainer.svelte'
   import PageHeading from '#lib/components/PageHeading.svelte'
   import EmptyState from '#lib/components/EmptyState.svelte'
@@ -18,25 +19,25 @@
 <svelte:head><title>Sub finder</title></svelte:head>
 
 <PageContainer>
-  <div class="feed-page subs-page">
+  <div class="feed-page subs-page" style:--map-art="url({mapArt})">
     <PageHeading
       title="Sub finder"
       subtitle="Say when you can sub, or find a sub for your next match."
       icon={UserPlus}
     />
     {#if data.viewer === 'player'}
-      {#if data.list}
+      {#if data.subs}
         <SubList
-          subs={data.list.subs}
-          ratingsReleased={data.list.ratingsReleased}
+          subs={data.subs}
+          limits={data.limits}
+          roster={data.roster}
           matches={data.matches}
           alreadyAsked={data.asked}
-          isCaptain={data.isCaptain}
-          initialMatchId={page.url.searchParams.get('match')}
+          teamId={data.teamId}
         />
       {/if}
       <AvailabilityForm mine={data.mine} hasDiscord={data.hasDiscord} />
-      {#if !data.list}
+      {#if !data.subs}
         <p class="hint">Only team captains and managers can see who is available.</p>
       {/if}
     {:else if data.viewer === 'restricted'}
