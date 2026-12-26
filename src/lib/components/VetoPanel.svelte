@@ -545,6 +545,28 @@
     align-items: center;
     gap: 0.5rem;
   }
+  /* The base form reset makes every select white. */
+  .vp-standin select {
+    max-width: 100%;
+    min-height: 2.75rem;
+    border: 1px solid var(--vp-line-strong);
+    border-radius: var(--vp-radius);
+    background-color: var(--vp-raised);
+    color: var(--text);
+    color-scheme: dark;
+  }
+  .vp-standin select:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+  }
+  .vp-standin select:disabled {
+    opacity: 0.45;
+  }
+  /* The browser draws the open list, so it needs a solid background. */
+  .vp-standin option {
+    background-color: var(--background);
+    color: var(--text);
+  }
   .vp-flip {
     margin: 0 0 0.875rem;
   }
