@@ -74,6 +74,14 @@ export const STATIC_PAGE_META: Record<string, PageMeta> = {
     description: 'Champions, MVPs and the stat record book.',
   },
   '/pickems': { title: 'Pick’ems', description: 'Predict the results and climb the leaderboard.' },
+  '/rivalsdle': {
+    title: 'Rivalsdle',
+    description: 'Guess today’s Rivals player in six tries.',
+  },
+  '/rivalsdle/leaderboard': {
+    title: 'Rivalsdle leaderboard',
+    description: 'This month’s points and current streaks.',
+  },
   '/subs': {
     title: 'Sub finder',
     description: 'Say when you can sub, or find a sub for your next match.',

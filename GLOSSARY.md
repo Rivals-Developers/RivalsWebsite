@@ -53,3 +53,6 @@ The pre-veto step where both captains confirm readiness on the match page, trigg
 
 **Riot account / PUUID**:
 A Valorant account tracked in `riot_accounts` by immutable Riot PUUID. Imports automatically observe new PUUIDs as unlinked rows for admin review; once linked to a profile, stats follow the player across Riot ID renames.
+
+**Rivalsdle**:
+The daily guess-the-player game (`/rivalsdle`). Everyone gets the same **mystery player** for a Central-time day and six guesses to find them; each guess is compared on six **clues**. Solving earns points toward a monthly leaderboard and keeps a **streak** of days solved in a row.

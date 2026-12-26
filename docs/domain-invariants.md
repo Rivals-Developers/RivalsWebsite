@@ -43,3 +43,10 @@ Non-obvious business rules enforced across the codebase. Check these before edit
 
 - `src/hooks.server.ts` applies `enforceLocalRateLimit` (`src/lib/server/rate-limit.ts`) as a blanket per-instance ceiling across `/api/*` (except `/api/discord/interactions`, which is ed25519-signed). Because it is in-memory per Vercel serverless instance, treat it as a coarse abuse ceiling, not an exact global counter.
 - Use `enforceRateLimit` (backed by the Postgres `consume_rate_limit` RPC, falling back to local on DB error) for strict per-user or per-action rate limits.
+
+## 7. Rivalsdle
+
+- Rules live in `src/lib/rivalsdle.ts`; the server compares guesses (`src/lib/server/rivalsdle/`). Never send the answer or the pool's clue values to a browser before the game is over: names only.
+- The first visitor of a Central day creates that day's row in `rivalsdle_puzzles`, with every player's clue values stored in it. A later stat import must not change a running game, so never recompute a stored day.
+- Players with 10 or more career maps can be guessed. A missing value is an unknown clue, never a wrong one, and an answer has at most one.
+- Guests play from their browser's storage. Their games don't count toward streaks or points until they log in on the same day.
