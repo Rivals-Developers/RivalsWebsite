@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byFit, fitOf, lineupOf, missingPick } from './subs-fit'
+import { byFit, fitOf, lineupOf, missingPick, neededSub } from './subs-fit'
 
 const LIMITS = { minTotal: 94, maxTotal: 99, maxHighTotal: 63, maxImmortals: 3 }
 const player = (id: string, rating: number | null = 19, extra = {}) => ({
@@ -164,4 +164,44 @@ it('byFit puts subs who fit first, then unsure ones, highest rating first', () =
     'unknown',
     'over',
   ])
+})
+
+describe('neededSub', () => {
+  const four = (extra: object[] = []) =>
+    [0, 1, 2, 3].map((n) => player(`p${n}`, 19, extra[n] ?? {}))
+
+  it('gives the ratings that fit, and they do', () => {
+    expect(neededSub(four(), LIMITS)).toBe('You need a sub rated 18.00 to 23.00.')
+    expect([17.99, 18, 23, 23.01].map((rating) => fit(sub(rating))!.kind)).toEqual([
+      'no',
+      'yes',
+      'yes',
+      'no',
+    ])
+  })
+
+  it('adds the Immortal limits the four are up against', () => {
+    const immortal = { immortal: true }
+    expect(neededSub(four([immortal, immortal, immortal]), LIMITS)).toBe(
+      'You need a sub rated 18.00 to 23.00 who hasn’t peaked Immortal.'
+    )
+    const high = { high: true }
+    // 38 of 63 is left at 25, over what the total allows.
+    expect(neededSub(four([high, high]), LIMITS)).toBe('You need a sub rated 18.00 to 23.00.')
+    expect(neededSub(four([high, high, high]), LIMITS)).toBe(
+      'You need a sub rated 18.00 to 23.00 who isn’t Immortal-level.'
+    )
+    expect(neededSub(four([high, high]), { ...LIMITS, maxHighTotal: 58 })).toBe(
+      'You need a sub rated 18.00 to 23.00, or up to 20.00 if they’re Immortal-level.'
+    )
+  })
+
+  it('says when the four already break a limit', () => {
+    const none = 'The other four are already over a limit, so no sub can fit.'
+    const immortal = { immortal: true }
+    expect(neededSub(four([immortal, immortal, immortal, immortal]), LIMITS)).toBe(none)
+    const high = { high: true }
+    expect(neededSub(four([high, high, high, high]), LIMITS)).toBe(none)
+    expect(neededSub(four(), { ...LIMITS, maxTotal: 76 })).toBe(none)
+  })
 })

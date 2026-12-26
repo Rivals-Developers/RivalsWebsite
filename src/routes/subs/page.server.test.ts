@@ -27,7 +27,8 @@ vi.mock('#lib/server/auth/profile.ts', async () => {
   }
 })
 vi.mock('#lib/server/players/directory.ts', () => ({
-  loadPlayerDirectory: async () => new Map([['me', { discord_id: '1' }]]),
+  loadPlayerDirectory: async () =>
+    new Map([['me', { discord_id: '1', discord_username: 'cap', display_name: 'Cap' }]]),
 }))
 vi.mock('#lib/server/rate-limit.ts', () => ({ enforceRateLimit: async () => {} }))
 vi.mock('#lib/server/scrims/sides.ts', () => ({ sideForProfile: async () => h.side }))
@@ -41,6 +42,9 @@ vi.mock('#lib/server/subs/listings.ts', () => ({
   loadAvailableSubs: h.list,
   loadUpcomingMatches: h.matches,
   loadAsked: h.asked,
+}))
+vi.mock('#lib/server/teams/lookup.ts', () => ({
+  loadTeamsById: async (ids: string[]) => new Map(ids.map((id) => [id, { name: 'Alpha' }])),
 }))
 vi.mock('#lib/supabase/admin.ts', () => ({
   supabaseAdmin: { from: () => ({ upsert: h.upsert, delete: () => ({ eq: h.removed }) }) },
@@ -88,6 +92,7 @@ describe('who gets the list', () => {
     })
     expect(data.matches).toEqual([{ id: 'm-1' }])
     expect(data.asked).toEqual(['m-1:p-1'])
+    expect(data.sender).toEqual({ captain: 'Cap', team: 'Alpha', discord: 'cap' })
     expect(h.asked).toHaveBeenCalledWith('team-a', ['m-1'])
   })
 
@@ -100,6 +105,7 @@ describe('who gets the list', () => {
       roster: [],
       matches: [],
       teamId: null,
+      sender: null,
     })
     expect(h.list).not.toHaveBeenCalled()
     expect(h.asked).not.toHaveBeenCalled()

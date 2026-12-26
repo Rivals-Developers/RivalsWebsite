@@ -161,6 +161,26 @@ export function missingPick(lineup: Lineup<{ id: string }>, limits: TeamLimits |
   return null
 }
 
+/** The sub these four could play with, for when nobody listed fits. */
+export function neededSub(others: Omit<Rated, 'name'>[], limits: TeamLimits): string {
+  const four = others.map((p) => ({ ...p, rating: p.rating ?? 0 }))
+  const { total, highTotal, immortals } = checkLineup(four, limits)
+  // Floats: 99 - 76.1 is a hair under 22.9.
+  const left = (max: number, used: number) => Math.round((max - used) * 100) / 100
+  const least = Math.max(0, left(limits.minTotal, total))
+  const most = left(limits.maxTotal, total)
+  const mostHigh = left(limits.maxHighTotal, highTotal)
+  if (most <= 0 || mostHigh < 0 || immortals > limits.maxImmortals)
+    return 'The other four are already over a limit, so no sub can fit.'
+
+  let text = `You need a sub rated ${least.toFixed(2)} to ${most.toFixed(2)}`
+  if (immortals === limits.maxImmortals) text += ' who hasn’t peaked Immortal'
+  if (mostHigh < least)
+    text += `${immortals === limits.maxImmortals ? ' and' : ' who'} isn’t Immortal-level`
+  else if (mostHigh < most) text += `, or up to ${mostHigh.toFixed(2)} if they’re Immortal-level`
+  return `${text}.`
+}
+
 const FIT_ORDER = { yes: 0, unsure: 1, no: 2 }
 
 /** Subs who fit, then the unsure ones, then the rest; highest rating first in each. */

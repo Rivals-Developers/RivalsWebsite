@@ -123,6 +123,7 @@ describe('askToSub', () => {
     expect(body.content).toContain('**Cap\\_1** is looking for a sub for **Al\\*pha**')
     expect(body.content).toContain('<@222>')
     expect(body.content).toContain('https://site.test/matches/m-1')
+    expect(body.content).toContain('<https://site.test/subs?tab=available>')
     expect(body.allowed_mentions).toEqual({ parse: [] })
 
     expect(await askToSub(side, target, NOW)).toMatchObject({ ok: false, status: 409 })

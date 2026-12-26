@@ -17,6 +17,7 @@ import {
 } from '#lib/server/subs/listings.ts'
 import { loadPlayerFacts, loadRoster, loadSeasonRules } from '#lib/server/subs/players.ts'
 import { canPlayAt, SUB_REQUEST_KIND, subRequestSubject } from '#lib/subs.ts'
+import { AVAILABILITY_PATH, subRequestText } from '#lib/subs-message.ts'
 import { fitOf, lineupOf, missingPick } from '#lib/subs-fit.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
@@ -79,12 +80,15 @@ export async function askToSub(
     return refuse(409, 'Your account has no Discord linked, so the player couldn’t reply to you.')
   const captainName = escapeMarkdown(captain.display_name || 'A captain')
   const body = {
-    content: [
-      `**${captainName}** is looking for a sub for **${escapeMarkdown(team?.name ?? 'their team')}** against **${escapeMarkdown(match.opponent)}** on ${discordTimestamp(match.scheduledAt)}.`,
-      `If you can play, message <@${captain.discord_id}>.`,
-      `Match: <${siteUrl()}/matches/${match.id}>`,
-      `Not available any more? Turn it off at <${siteUrl()}/subs>`,
-    ].join('\n'),
+    content: subRequestText({
+      captain: `**${captainName}**`,
+      team: `**${escapeMarkdown(team?.name ?? 'their team')}**`,
+      opponent: `**${escapeMarkdown(match.opponent)}**`,
+      when: discordTimestamp(match.scheduledAt),
+      replyTo: `<@${captain.discord_id}>`,
+      matchUrl: `<${siteUrl()}/matches/${match.id}>`,
+      availabilityUrl: `<${siteUrl()}${AVAILABILITY_PATH}>`,
+    }),
     // Names are user input: nothing in this message may ping.
     allowed_mentions: { parse: [] },
   }

@@ -1,6 +1,7 @@
 // Who is available to sub, and the matches a team might need one for.
 import { error } from '@sveltejs/kit'
 import { isRestrictedRole } from '#lib/server/auth/profile.ts'
+import { loadTeamsById } from '#lib/server/teams/lookup.ts'
 import { leagueTeamsOf } from '#lib/server/scrims/sides.ts'
 import { loadPlayerFacts, type SeasonRules } from '#lib/server/subs/players.ts'
 import {
@@ -147,7 +148,7 @@ export async function loadAsked(teamId: string, matchIds: string[]): Promise<str
   })
 }
 
-export type SubMatch = TeamMatch & { id: string; opponentId: string }
+export type SubMatch = TeamMatch & { id: string; opponentId: string; opponentLogo?: string | null }
 
 /** The team's approved matches that have a time and have not started, soonest first. */
 export async function loadUpcomingMatches(teamId: string, now: Date): Promise<SubMatch[]> {
@@ -166,6 +167,10 @@ export async function loadUpcomingMatches(teamId: string, now: Date): Promise<Su
     bestOf: m.best_of as number,
     opponentId: (m.team_a_id === teamId ? m.team_b_id : m.team_a_id) as string,
   }))
-  const names = await loadTeamNames(matches.map((m) => m.opponentId).filter(Boolean))
-  return matches.map((m) => ({ ...m, opponent: names.get(m.opponentId) ?? 'TBD' }))
+  const teams = await loadTeamsById(matches.map((m) => m.opponentId))
+  return matches.map((m) => ({
+    ...m,
+    opponent: teams.get(m.opponentId)?.name ?? 'TBD',
+    opponentLogo: teams.get(m.opponentId)?.logo_url,
+  }))
 }

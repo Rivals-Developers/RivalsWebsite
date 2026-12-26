@@ -32,13 +32,13 @@ test('a captain asks an available player to sub, and the page remembers it', asy
   const pick = captain
     .getByRole('button', { name: newcomer })
     .and(captain.locator('[aria-pressed]'))
-  await pick.click()
   const ask = captain.getByRole('button', { name: /^Ask/ })
-  await expect(ask).toBeDisabled()
+  await expect(ask).toHaveCount(0)
   await captain
     .getByRole('button', { name: / is out$/ })
     .nth(1)
     .click()
+  await pick.click()
   await ask.click()
   await expect(ask).toHaveText(/^Asked E2E ?Newcomer$/)
 
