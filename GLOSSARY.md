@@ -41,7 +41,7 @@ An official scheduled or completed league series (`BO1`, `BO3`, `BO5`) between t
 A player who fills in for a team in a league match without being a regular starter on that team's roster; tracked via `match_player_subs` overrides and auto-detection.
 
 **Available sub**:
-A player who turned on their availability in the sub finder (`/subs`, `sub_availability`): the weekdays they can play, until a date they chose. Captains and managers can have the bot DM them about one upcoming match.
+A player who turned on their availability in the sub finder (`/subs`, `sub_availability`): the weekdays, match start times and roles they can play, until a date they chose. **Flex** means any role. Captains and managers can have the bot DM them about one upcoming match.
 _Avoid_: free agent, listing
 
 **Veto**:

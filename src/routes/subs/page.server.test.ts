@@ -107,17 +107,22 @@ describe('actions', () => {
   it('saves only the signed-in player’s own entry', async () => {
     const result = await submit('save', [
       ['days', '0'],
+      ['roles', 'Flex'],
       ['duration', '14'],
       ['profile_id', 'someone-else'],
     ])
     expect(result).toEqual({ saved: true })
-    expect(h.upsert.mock.calls[0][0]).toMatchObject({ profile_id: 'me', days: [0] })
+    expect(h.upsert.mock.calls[0][0]).toMatchObject({
+      profile_id: 'me',
+      days: [0],
+      roles: ['Flex'],
+    })
   })
 
   it('refuses an entry without days and one from a banned player', async () => {
     expect(await submit('save', [['duration', '14']])).toMatchObject({ status: 400 })
     h.profile.role = 'banned'
-    await expect(submit('save', [['days', '0']])).rejects.toMatchObject({ status: 403 })
+    await expect(submit('save')).rejects.toMatchObject({ status: 403 })
     expect(h.upsert).not.toHaveBeenCalled()
   })
 

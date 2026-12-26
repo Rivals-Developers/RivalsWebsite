@@ -5,9 +5,19 @@
   import { enhance, type SubmitFunction } from '$app/forms'
   import { resolve } from '$app/paths'
   import EmptyState from '#lib/components/EmptyState.svelte'
+  import RoleIcon from '#lib/components/icons/RoleIcon.svelte'
   import { leagueTime } from '#lib/meta.ts'
-  import { rankLabel } from '#lib/ranks/ranks.ts'
-  import { filterSubs, matchWeekday, RANK_TIERS, WEEKDAYS, type AvailableSub } from '#lib/subs.ts'
+  import { rankIconUrlByKey } from '#lib/icons.ts'
+  import { rankImageKey, rankLabel } from '#lib/ranks/ranks.ts'
+  import {
+    filterSubs,
+    RANK_TIERS,
+    ROLES,
+    startsLabel,
+    WEEKDAYS,
+    type AvailableSub,
+    type Role,
+  } from '#lib/subs.ts'
 
   type Match = { id: string; scheduledAt: string; opponentId: string; opponent: string }
   let {
@@ -30,20 +40,22 @@
   let matchId = $state(
     untrack(() => (matches.find((m) => m.id === initialMatchId) ?? matches[0])?.id ?? '')
   )
+  let role = $state<Role | ''>('')
   let minRank = $state('')
   let maxRank = $state('')
   let maxRating = $state<number | null>(null)
   let anyDay = $state('')
 
   const match = $derived(matches.find((m) => m.id === matchId) ?? null)
-  // Picking a match sets the day; without one it can be chosen directly.
-  const day = $derived(match ? matchWeekday(match.scheduledAt) : anyDay ? Number(anyDay) : null)
   const shown = $derived(
     filterSubs(subs, {
       minRank,
       maxRank,
       maxRating: maxRating ?? null,
-      day,
+      role,
+      // Picking a match sets the day and time; without one the day can be chosen directly.
+      day: !match && anyDay ? Number(anyDay) : null,
+      scheduledAt: match?.scheduledAt ?? null,
       opponentId: match?.opponentId ?? null,
     })
   )
@@ -103,6 +115,13 @@
         </label>
       {/if}
       <label class="field">
+        Role
+        <select bind:value={role}>
+          <option value="">Any</option>
+          {#each ROLES as name (name)}<option value={name}>{name}</option>{/each}
+        </select>
+      </label>
+      <label class="field">
         Lowest rank
         <select bind:value={minRank}>
           <option value="">Any</option>
@@ -133,15 +152,27 @@
       <ul class="subs">
         {#each shown as sub (sub.profileId)}
           {@const key = keyOf(sub)}
+          {@const rankIcon = rankIconUrlByKey(rankImageKey(sub.rank))}
           <li class="sub">
             <div class="who">
               <a href={resolve('/players/[id]', { id: sub.profileId })} class="name">{sub.name}</a>
               {#if sub.riotId && sub.riotId !== sub.name}<span class="dim">{sub.riotId}</span>{/if}
               <span class="dim">{sub.team ? `On ${sub.team.name}` : 'No team this season'}</span>
-              {#if sub.note}<p class="note">{sub.note}</p>{/if}
+              {#if sub.roles.length}
+                <ul class="roles" aria-label="Roles">
+                  {#each sub.roles as name (name)}
+                    <li class="role"><RoleIcon role={name} size={13} />{name}</li>
+                  {/each}
+                </ul>
+              {:else}
+                <span class="dim">No roles picked</span>
+              {/if}
             </div>
             <div class="facts">
-              <span class="rank">{rankLabel(sub.rank) ?? 'No rank on file'}</span>
+              <span class="rank">
+                {#if rankIcon}<img src={rankIcon} alt="" width="24" height="24" />{/if}
+                {rankLabel(sub.rank) ?? 'No rank on file'}
+              </span>
               {#if sub.peakRank}<span class="dim">Peak {rankLabel(sub.peakRank)}</span>{/if}
               {#if sub.oldRank}<span class="dim">From an earlier season</span>{/if}
               {#if ratingsReleased}
@@ -152,6 +183,7 @@
             </div>
             <div class="when">
               <span>{sub.days.map((d) => WEEKDAYS[d]).join(', ')}</span>
+              <span class="dim">{startsLabel(sub)}</span>
               {#if sub.discord}<span class="dim">Discord: {sub.discord}</span>{/if}
             </div>
             {#if match}
@@ -187,7 +219,7 @@
         size="sm"
         title={subs.length ? 'Nobody fits' : 'Nobody is available yet'}
         text={subs.length
-          ? 'Try a wider rank or rating range, or another match.'
+          ? 'Try another role, a wider rank or rating range, or another match.'
           : 'Ask in Discord for players to add themselves on this page.'}
       />
     {/if}

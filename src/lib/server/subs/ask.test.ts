@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Availability } from '#lib/subs.ts'
 
 const h = vi.hoisted(() => ({
-  availability: null as null | { days: number[]; note: null; availableUntil: string },
+  availability: null as null | Availability,
   players: new Map<string, Record<string, unknown>>(),
   playerTeam: null as string | null,
   dryRun: false,
@@ -60,7 +61,13 @@ const side = { column: 'team_id' as const, id: 'team-a', profileId: 'cap' }
 const target = { profileId: 'p-1', matchId: 'm-1' }
 
 beforeEach(() => {
-  h.availability = { days: [0], note: null, availableUntil: '2026-12-30T00:00:00Z' }
+  h.availability = {
+    days: [0],
+    roles: ['Flex'],
+    earliestStart: null,
+    latestStart: null,
+    availableUntil: '2026-12-30T00:00:00Z',
+  }
   h.players = new Map([
     ['p-1', { role: 'user', discord_id: '111', discord_username: 'subby' }],
     ['cap', { role: 'user', display_name: 'Cap_1', discord_id: '222' }],
@@ -106,6 +113,7 @@ describe('askToSub', () => {
   it.each<[string, () => void, number]>([
     ['a player who is not available', () => (h.availability = null), 409],
     ['a day the player did not pick', () => (h.availability!.days = [1]), 409],
+    ['a start too early for the player', () => (h.availability!.earliestStart = 21), 409],
     ['a banned player', () => (h.players.get('p-1')!.role = 'banned'), 409],
     ['a player on the opposing team', () => (h.playerTeam = 'team-b'), 409],
     ['a player without Discord', () => (h.players.get('p-1')!.discord_id = null), 409],

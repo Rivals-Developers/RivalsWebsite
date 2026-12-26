@@ -22,7 +22,7 @@ test('a captain asks an available player to sub, and the page remembers it', asy
 
   const player = await signIn(browser, newcomer)
   await open(player, '/subs')
-  // Every day, so the test passes whatever day it runs on.
+  // Every day and role, so the test passes whatever day it runs on.
   for (const day of await player.getByRole('checkbox').all()) await day.check()
   await player.getByRole('button', { name: 'I can sub' }).click()
   await expect(player.getByText('You’re available until')).toBeVisible()

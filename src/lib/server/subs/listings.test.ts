@@ -28,7 +28,9 @@ const player = (name: string, role = 'user') => ({
 const listing = (id: string, until = LATER) => ({
   profile_id: id,
   days: [0],
-  note: null,
+  roles: ['Duelist'],
+  earliest_start: 19,
+  latest_start: null,
   available_until: until,
 })
 const signup = (id: string, season: string, rank: string, extra = {}) => ({
@@ -120,7 +122,9 @@ it('loadAvailability treats an expired entry as not available', async () => {
   seed(null)
   expect(await loadAvailability('now', NOW)).toEqual({
     days: [0],
-    note: null,
+    roles: ['Duelist'],
+    earliestStart: 19,
+    latestStart: null,
     availableUntil: LATER,
   })
   expect(await loadAvailability('ran-out', NOW)).toBeNull()

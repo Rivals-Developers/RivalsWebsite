@@ -11,7 +11,7 @@ import { isRestrictedRole } from '#lib/server/auth/profile.ts'
 import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
 import { leagueTeamsOf, type Side } from '#lib/server/scrims/sides.ts'
 import { loadAvailability, loadUpcomingMatches } from '#lib/server/subs/listings.ts'
-import { matchWeekday, SUB_REQUEST_KIND, subRequestSubject } from '#lib/subs.ts'
+import { canPlayAt, SUB_REQUEST_KIND, subRequestSubject } from '#lib/subs.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 type AskResult = { ok: true } | { ok: false; status: number; error: string }
@@ -38,8 +38,8 @@ export async function askToSub(
   const player = directory.get(target.profileId)
   if (!availability || !player || isRestrictedRole(player.role))
     return refuse(409, 'That player is no longer available.')
-  if (!availability.days.includes(matchWeekday(match.scheduledAt)))
-    return refuse(409, 'That player isn’t available on the day of this match.')
+  if (!canPlayAt(availability, match.scheduledAt))
+    return refuse(409, 'That player isn’t available when this match starts.')
   if (teams.get(target.profileId) === match.opponentId)
     return refuse(409, 'That player is on the team you are playing.')
   const discordId = player.discord_id

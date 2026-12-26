@@ -11,15 +11,25 @@ import {
   subRequestSubject,
   type Availability,
   type AvailableSub,
+  type Role,
 } from '#lib/subs.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
-type Row = { profile_id: string; days: number[]; note: string | null; available_until: string }
-const COLUMNS = 'profile_id, days, note, available_until'
+type Row = {
+  profile_id: string
+  days: number[]
+  roles: Role[]
+  earliest_start: number | null
+  latest_start: number | null
+  available_until: string
+}
+const COLUMNS = 'profile_id, days, roles, earliest_start, latest_start, available_until'
 
 const toAvailability = (row: Row): Availability => ({
   days: row.days,
-  note: row.note,
+  roles: row.roles,
+  earliestStart: row.earliest_start,
+  latestStart: row.latest_start,
   availableUntil: row.available_until,
 })
 
