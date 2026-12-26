@@ -9,25 +9,25 @@ const props = { find: text('The finder'), available: text('The form') }
 const tab = (name: string) => page.getByRole('tab', { name })
 
 beforeEach(() =>
-  window.history.replaceState(window.history.state, '', `${window.location.pathname}?match=m-1`)
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}?out=bo`)
 )
 
 it('opens on the finder, and keeps the tab in the link with the picks', async () => {
   render(SubTabs, props)
   await expect.element(page.getByText('The finder')).toBeVisible()
   await expect.element(page.getByText('The form')).not.toBeVisible()
-  await tab('I can sub').click()
+  await tab('Join a team').click()
   await expect.element(page.getByText('The form')).toBeVisible()
   await expect.element(page.getByText('The finder')).not.toBeVisible()
-  expect(window.location.search).toBe('?match=m-1&tab=available')
+  expect(window.location.search).toBe('?out=bo&tab=available')
   await tab('Find a sub').click()
-  expect(window.location.search).toBe('?match=m-1')
+  expect(window.location.search).toBe('?out=bo')
 })
 
 it('opens on the form from a link, and moves with the arrow keys', async () => {
   render(SubTabs, { ...props, start: 'available' })
   await expect.element(page.getByText('The form')).toBeVisible()
-  await tab('I can sub').click()
+  await tab('Join a team').click()
   await userEvent.keyboard('{ArrowLeft}')
   await expect.element(tab('Find a sub')).toHaveFocus()
   await expect.element(tab('Find a sub')).toHaveAttribute('aria-selected', 'true')

@@ -1,5 +1,4 @@
-// Whether a sub can play one match for a team, shared by the page and the server.
-import { LEAGUE_TIME_ZONE } from '#lib/meta.ts'
+// Whether a player would fit a team's lineup as its sub.
 import { checkLineup, MIN_TEAM_PLAYERS, type TeamLimits } from '#lib/team-balance.ts'
 
 export type PlayerStats = { acs: number | null; kd: number | null; maps: number }
@@ -31,8 +30,6 @@ export type PlayerFacts = {
 /** A roster spot that can play. `id` is the spot's own, as some have no profile. */
 export type RosterPlayer = PlayerFacts & { id: string; profileId: string | null }
 
-export type TeamMatch = { scheduledAt: string; bestOf: number; opponent: string }
-
 type Rated = Pick<RosterPlayer, 'name' | 'rating' | 'high' | 'immortal'>
 
 /** The four who play alongside the sub, or what is still missing to know them. */
@@ -57,32 +54,12 @@ export function lineupOf<P extends { id: string }>(
   return others.length === OTHERS ? { status: 'ready', others } : { status: 'pick-playing' }
 }
 
-/** `no` can't be asked; `unsure` can, once an admin has looked. */
+/** `no` breaks a limit in this lineup, though they may still cover for someone else. */
 export type Fit = {
   kind: 'yes' | 'unsure' | 'no'
   text: string
   /** The reason in a word or two, for tight spots. */
   tag: string
-}
-
-/** Allow an hour a map: a best of 3 blocks three hours. */
-const endOf = (match: Pick<TeamMatch, 'scheduledAt' | 'bestOf'>) =>
-  Date.parse(match.scheduledAt) + match.bestOf * 60 * 60_000
-
-function clash(
-  teamMatches: TeamMatch[],
-  match: Pick<TeamMatch, 'scheduledAt' | 'bestOf'>
-): string | null {
-  const own = teamMatches.find(
-    (m) => Date.parse(m.scheduledAt) < endOf(match) && Date.parse(match.scheduledAt) < endOf(m)
-  )
-  if (!own) return null
-  const time = new Date(own.scheduledAt).toLocaleTimeString('en-US', {
-    timeZone: LEAGUE_TIME_ZONE,
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-  return `Their team plays ${own.opponent} at ${time} CT.`
 }
 
 function overTag(total: number, { minTotal, maxTotal }: TeamLimits): string {
@@ -129,36 +106,23 @@ function ratingFit(
 }
 
 /**
- * Whether the sub can play this match, with the exact reason when not. Null
- * while there is nothing to say yet: no lineup picked, or ratings (and so
+ * Whether the sub fits alongside these four, with the exact reason when not.
+ * Null while there is nothing to say yet: no lineup picked, or ratings (and so
  * `limits`) not released.
  */
 export function fitOf(
-  sub: Rated & Pick<PlayerFacts, 'estimated'> & { teamMatches: TeamMatch[] },
-  match: Pick<TeamMatch, 'scheduledAt' | 'bestOf'>,
+  sub: Rated & Pick<PlayerFacts, 'estimated'>,
   lineup: Lineup<Rated & { id: string }>,
   limits: TeamLimits | null
 ): Fit | null {
-  let fit: Fit | null = null
-  if (limits && lineup.status === 'ready') fit = ratingFit(sub, lineup.others, limits)
-  else if (limits && lineup.status === 'short') {
-    fit = {
-      kind: 'unsure',
-      tag: 'Can’t check',
-      text: `Can’t check the fit: your roster has fewer than ${MIN_TEAM_PLAYERS} players. Tell an admin.`,
-    }
-  }
-  const busy = clash(sub.teamMatches, match)
-  if (!busy) return fit
-  return { kind: 'no', tag: 'Busy', text: fit?.kind === 'no' ? `${busy} ${fit.text}` : busy }
-}
-
-/** What the captain still has to pick before asking anyone, or null. */
-export function missingPick(lineup: Lineup<{ id: string }>, limits: TeamLimits | null) {
   if (!limits) return null
-  if (lineup.status === 'pick-out') return 'Pick who’s out first.'
-  if (lineup.status === 'pick-playing') return `Pick the ${OTHERS} who are playing first.`
-  return null
+  if (lineup.status === 'ready') return ratingFit(sub, lineup.others, limits)
+  if (lineup.status !== 'short') return null
+  return {
+    kind: 'unsure',
+    tag: 'Can’t check',
+    text: `Can’t check the fit: your roster has fewer than ${MIN_TEAM_PLAYERS} players. Tell an admin.`,
+  }
 }
 
 /** The sub these four could play with, for when nobody listed fits. */

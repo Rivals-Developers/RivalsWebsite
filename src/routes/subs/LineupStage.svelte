@@ -1,4 +1,4 @@
-<!-- The team as a pre-match lineup. Picking a player marks them out, and the sub takes their place. -->
+<!-- The team as a lineup. Picking a player shows how a sub would do in their place. -->
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { ChevronLeft, ChevronRight } from '@lucide/svelte'
@@ -42,14 +42,14 @@
   const short = $derived(lineup.status === 'short')
   const out = $derived(short ? undefined : roster.find((p) => p.id === outId))
   const rest = $derived(roster.filter((p) => p.id !== outId))
-  /** Past five on the roster, the captain also says which four play. */
+  /** Past five on the roster, the captain also says which four play with the sub. */
   const mustPick = $derived(!!out && rest.length > OTHERS)
   const onStage = $derived(
     mustPick ? roster.filter((p) => p.id === outId || playingIds.includes(p.id)) : roster
   )
   const openSpots = $derived(mustPick ? OTHERS - playingIds.length : 0)
 
-  function markOut(player: RosterPlayer) {
+  function coverFor(player: RosterPlayer) {
     // Someone who was playing swaps places with the player who was out.
     playingIds = out
       ? playingIds.map((id) => (id === player.id ? out.id : id))
@@ -77,7 +77,7 @@
           admin.
         </span>
       {:else if out}
-        Replacing <strong>{out.name}</strong>
+        Covering for <strong>{out.name}</strong>
         <button
           type="button"
           class="change"
@@ -86,9 +86,9 @@
             onpick()
           }}>Change</button
         >
-        <span class="swap-hint">Pick a teammate to mark them out instead.</span>
+        <span class="swap-hint">Pick another teammate to compare with them.</span>
       {:else}
-        Who’s out? Pick the player who can’t make it.
+        Who should your sub cover for? Pick a player to compare.
       {/if}
     </p>
     {@render tools?.()}
@@ -102,10 +102,10 @@
         <li class="spot">
           <AgentArt agent={p.mainAgent} size="tile" />
           {#if !short}
-            <button type="button" class="hit" onclick={() => markOut(p)}>
-              <span class="sr-only">{p.name} is out</span>
+            <button type="button" class="hit" onclick={() => coverFor(p)}>
+              <span class="sr-only">Cover for {p.name}</span>
             </button>
-            <span class="swap" aria-hidden="true">Mark out</span>
+            <span class="swap" aria-hidden="true">Cover for</span>
           {/if}
           <div class="cap">
             <span class="cap-name">{p.name}</span>
@@ -118,7 +118,7 @@
     {#each { length: openSpots }, n (n)}
       <li class="spot open">
         <AgentArt agent={null} size="tile" />
-        <div class="cap"><span>Pick who’s playing</span></div>
+        <div class="cap"><span>Pick who plays</span></div>
       </li>
     {/each}
     {#if short}{@render slot()}{/if}
@@ -126,7 +126,7 @@
 
   {#if mustPick}
     <fieldset class="playing">
-      <legend>Who’s playing ({playingIds.length} of {OTHERS})</legend>
+      <legend>Who plays with them ({playingIds.length} of {OTHERS})</legend>
       <div class="toggles">
         {#each rest as p (p.id)}
           <label class="toggle">

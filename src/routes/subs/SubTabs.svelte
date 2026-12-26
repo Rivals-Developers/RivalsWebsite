@@ -1,4 +1,4 @@
-<!-- The page's two jobs for a captain, one at a time. Both stay in place, so nothing typed is lost. -->
+<!-- The page's two jobs, for an admin who isn't on a team, one at a time. Both stay in place, so nothing typed is lost. -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte'
 
@@ -10,7 +10,7 @@
 
   const TABS = [
     { id: 'find', label: 'Find a sub' },
-    { id: 'available', label: 'I can sub' },
+    { id: 'available', label: 'Join a team' },
   ] as const
   type Tab = (typeof TABS)[number]['id']
   let open = $state<Tab>(untrack(() => start))
