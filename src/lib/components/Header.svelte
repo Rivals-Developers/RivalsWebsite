@@ -27,6 +27,7 @@
     Newspaper,
     Swords,
     UserPlus,
+    Puzzle,
   } from '@lucide/svelte'
   import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
   import NotificationBell from '#lib/components/NotificationBell.svelte'
@@ -117,6 +118,7 @@
     | '/hall-of-fame'
     | '/leaderboard'
     | '/pickems'
+    | '/rivalsdle'
     | '/rulebook'
     | '/scrims'
     | '/signup'
@@ -146,6 +148,7 @@
       { href: '/stats', label: 'Stats', icon: BarChart3 },
     ]
     const community: NavItem[] = [
+      { href: '/rivalsdle', label: 'Rivalsdle', icon: Puzzle },
       { href: '/events', label: 'Events', icon: CalendarClock },
       { href: '/hall-of-fame', label: 'Hall of Fame', icon: Award },
       ...(articlesPublished

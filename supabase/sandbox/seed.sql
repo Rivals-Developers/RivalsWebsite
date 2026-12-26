@@ -176,3 +176,36 @@ values
 insert into scrim_requests (team_id, created_by, window_start, window_end, map_count, maps, note)
 select pg_temp.sid(2, 2), pg_temp.sid(1, 6), at, at + interval '3 hours', 2, array['Ascent', 'Bind'], 'Any server.'
 from (select date_trunc('hour', now()) + interval '2 days' as at) t;
+
+-- Rivalsdle needs 10 career maps to pick a player, which nobody here has. A run of days with
+-- made-up clue values instead: each day's answer is the next rostered player.
+insert into rivalsdle_puzzles (day, number, answer_id, players)
+select (now() at time zone 'America/Chicago')::date - 5 + d, d + 1, pg_temp.sid(1, d % 20 + 1), pool.players
+from generate_series(0, 90) d, (
+  select jsonb_agg(jsonb_build_object(
+    'id', p.id, 'name', p.display_name,
+    'team', jsonb_build_object('name', t.name, 'tag', t.tag, 'logo', null),
+    'teamIds', jsonb_build_array(t.id),
+    'agents', jsonb_build_array(
+      (array['Jett', 'Sova', 'Omen', 'Killjoy', 'Raze', 'Skye', 'Viper'])[n % 7 + 1],
+      (array['Sova', 'Omen', 'Killjoy', 'Raze', 'Skye', 'Viper', 'Jett'])[n % 7 + 1]
+    ),
+    'rank', (array['Diamond 2', 'Ascendant 1', 'Ascendant 3', 'Immortal 1', 'Immortal 3', 'Radiant'])[n % 6 + 1],
+    'season', n % 5 + 1, 'acs', 150 + n * 7 % 110, 'finish', n * 3 % 5 + 1
+  )) as players
+  from generate_series(1, 20) n
+  join profiles p on p.id = pg_temp.sid(1, n)
+  join teams t on t.id = pg_temp.sid(2, (n - 1) / 5 + 1)
+) pool;
+
+-- Ash has solved every day so far, Falcon missed one, Kelvin only played once.
+insert into rivalsdle_games (day, profile_id, guesses, solved)
+select z.day, player, case when solved then array[pg_temp.sid(1, 20), z.answer_id]
+  else array(select pg_temp.sid(1, n) from generate_series(13, 18) n) end, solved
+from rivalsdle_puzzles z
+cross join (select (now() at time zone 'America/Chicago')::date as today) ct
+join (values (0, 1, true), (1, 1, true), (2, 1, true), (3, 1, true), (4, 1, true),
+  (1, 6, true), (2, 6, false), (3, 6, true), (2, 11, true)) as g (back, who, solved)
+  on z.day = ct.today - 1 - g.back
+cross join lateral (select pg_temp.sid(1, g.who) as player) p
+where z.day < ct.today;

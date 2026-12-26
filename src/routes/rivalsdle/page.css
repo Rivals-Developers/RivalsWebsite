@@ -1,0 +1,180 @@
+.rivalsdle {
+  width: 100%;
+  max-width: 36rem;
+  margin: 0 auto;
+  padding-bottom: 2.5rem;
+}
+header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
+}
+h1 {
+  color: var(--title);
+  font-size: 2.125rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.tools.left {
+  justify-self: start;
+}
+.tools.right {
+  justify-self: end;
+}
+.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4375rem;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+  color: var(--heading);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+.stats.has-streak {
+  padding: 0 0.625rem;
+  border: 1px solid var(--surface-border);
+  background: var(--surface);
+}
+.streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--title);
+  font: 700 0.875rem/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.streak :global(.flame) {
+  color: var(--gold);
+}
+@media (hover: hover) {
+  .tool:hover {
+    background: rgb(255 255 255 / 9%);
+    color: var(--title);
+  }
+  .stats.has-streak:hover {
+    border-color: rgb(255 255 255 / 20%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tool:active {
+    transform: scale(0.96);
+  }
+}
+.tagline {
+  margin-top: 0.125rem;
+  font: 500 1rem/1.4 var(--font-body);
+  text-align: center;
+}
+.problem:not(:empty) {
+  margin-bottom: 0.75rem;
+  color: var(--bad-text);
+  font: 500 1rem/1.4 var(--font-body);
+  text-align: center;
+}
+
+.six {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.4375rem;
+}
+.columns {
+  align-items: end;
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid rgb(236 228 248 / 14%);
+  color: var(--text-muted);
+  font: 600 0.8125rem/1.15 var(--font-body);
+  text-align: center;
+}
+.board {
+  display: grid;
+  gap: 0.4375rem;
+}
+.guess {
+  display: grid;
+  gap: 0.375rem;
+}
+.guess + .guess,
+.guess + .empty {
+  margin-top: 0.4375rem;
+}
+.guess.answer {
+  margin-top: 0.625rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid rgb(236 228 248 / 16%);
+}
+.row-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4375rem;
+  min-width: 0;
+}
+.guess-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.25rem;
+  border-radius: 0.25rem;
+  background: rgb(236 228 248 / 10%);
+  color: var(--text-muted);
+  font: 700 0.75rem/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.name {
+  margin: 0;
+  color: var(--title);
+  font: 700 0.9375rem/1.2 var(--font-display);
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+.answer .name {
+  color: var(--teal-text);
+}
+.empty span {
+  aspect-ratio: 1;
+  border: 1.5px solid rgb(236 228 248 / 26%);
+  border-radius: 0.375rem;
+  background: var(--surface);
+}
+.next span {
+  border-color: rgb(236 228 248 / 54%);
+  background: rgb(16 6 32 / 44%);
+}
+
+@media (max-width: 480px) {
+  h1 {
+    font-size: 1.75rem;
+  }
+  .six,
+  .board {
+    gap: 0.3125rem;
+  }
+  .columns {
+    font-size: 0.75rem;
+    padding-bottom: 0.375rem;
+    margin-bottom: 0.625rem;
+  }
+  .guess {
+    gap: 0.3125rem;
+  }
+  .name {
+    font-size: 0.875rem;
+  }
+}
