@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { cacheForNonAdmins } from '#lib/server/cache.ts'
+import { cachePublicPage } from '#lib/server/cache.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { getSeasonLogoUrl } from '#lib/server/seasons/logo.ts'
 import { normalizePickemSeeds } from '#lib/pickems.ts'
@@ -14,22 +14,24 @@ function firstRel<T>(value: T | T[] | null | undefined): T | null {
   return Array.isArray(value) ? (value[0] ?? null) : value
 }
 
-export const load = ({ locals }: { locals: App.Locals }) =>
-  cacheForNonAdmins(
-    locals.user,
+export const load = async ({ locals }: { locals: App.Locals }) => {
+  return cachePublicPage(
+    locals,
     'events',
     () => loadEvents(locals),
     // A failed read gives an empty list, which must not outlast the outage.
     (page) => page.seasons.length > 0
   )
+}
 
 async function loadEvents(locals: App.Locals) {
   const isAdmin = locals.user?.role === 'admin'
 
-  const { data: seasons, error: seasonsError } = await supabaseAdmin
-    .from('seasons')
-    .select(
-      `
+  const [{ data: seasons, error: seasonsError }, countsRes] = await Promise.all([
+    supabaseAdmin
+      .from('seasons')
+      .select(
+        `
       id,
       code,
       name,
@@ -49,26 +51,70 @@ async function loadEvents(locals: App.Locals) {
       runner_up:teams!seasons_runner_up_team_id_fkey (id, name, tag, logo_path),
       third_place:teams!seasons_third_place_team_id_fkey (id, name, tag, logo_path),
       mvp:profiles!seasons_mvp_profile_id_fkey (id, display_name),
-      matches!matches_season_id_fkey (status),
-      teams!teams_season_id_fkey (approval_status),
       pickem_events!pickem_events_season_id_fkey (
         format, config, pickem_matches (team_a_id, team_b_id)
       )
     `
-    )
-    // What each card counts: its matches and teams, and its bracket's teams.
-    .eq('matches.approval_status', 'approved')
-    .neq('matches.status', 'cancelled')
-    .eq('teams.approval_status', 'approved')
-    .eq('pickem_events.format', 'bracket')
-    .neq('pickem_events.status', 'draft')
-    .order('is_active', { ascending: false })
-    .order('starts_on', { ascending: false, nullsFirst: false })
-    .order('created_at', { ascending: false })
+      )
+      .eq('pickem_events.format', 'bracket')
+      .neq('pickem_events.status', 'draft')
+      .order('is_active', { ascending: false })
+      .order('starts_on', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false }),
+    supabaseAdmin.rpc('season_event_counts'),
+  ])
 
   if (seasonsError) {
     console.error('Failed to load seasons:', seasonsError)
     return { seasons: [], viewer: { isAdmin } }
+  }
+
+  type SeasonCountRow = {
+    season_id: string
+    match_count: number
+    completed_count: number
+    team_count: number
+  }
+  const countsBySeason = new Map<string, SeasonCountRow>()
+  if (!countsRes.error && Array.isArray(countsRes.data)) {
+    for (const row of countsRes.data as SeasonCountRow[]) {
+      countsBySeason.set(row.season_id, row)
+    }
+  } else if (countsRes.error) {
+    // Fallback if the RPC migration hasn't landed yet during a deploy window.
+    const [{ data: matchRows }, { data: teamRows }] = await Promise.all([
+      supabaseAdmin
+        .from('matches')
+        .select('season_id, status')
+        .eq('approval_status', 'approved')
+        .neq('status', 'cancelled'),
+      supabaseAdmin.from('teams').select('season_id').eq('approval_status', 'approved'),
+    ])
+    for (const m of matchRows ?? []) {
+      const sid = m.season_id as string | null
+      if (!sid) continue
+      const entry = countsBySeason.get(sid) ?? {
+        season_id: sid,
+        match_count: 0,
+        completed_count: 0,
+        team_count: 0,
+      }
+      entry.match_count++
+      if (m.status === 'completed') entry.completed_count++
+      countsBySeason.set(sid, entry)
+    }
+    for (const t of teamRows ?? []) {
+      const sid = t.season_id as string | null
+      if (!sid) continue
+      const entry = countsBySeason.get(sid) ?? {
+        season_id: sid,
+        match_count: 0,
+        completed_count: 0,
+        team_count: 0,
+      }
+      entry.team_count++
+      countsBySeason.set(sid, entry)
+    }
   }
 
   const pickemBySeason = new Map<string, { format: string; seedCount: number; teamCount: number }>()
@@ -99,7 +145,8 @@ async function loadEvents(locals: App.Locals) {
     const thirdPlace = firstRel(season.third_place as TeamRel | TeamRel[] | null)
     const mvp = firstRel(season.mvp as unknown as ProfileRel | ProfileRel[] | null)
     const pickem = pickemBySeason.get(season.id) ?? null
-    const matchCount = season.matches.length
+    const counts = countsBySeason.get(season.id)
+    const matchCount = counts?.match_count ?? 0
     // Archived seasons keep their bracket in `seasons.metadata`, not the pick'em
     // tables — the detail page already falls back to it, so the list must too or
     // those seasons show no playoff label despite rendering a full bracket.
@@ -152,8 +199,8 @@ async function loadEvents(locals: App.Locals) {
         : null,
       mvp: resolveSeasonMvp(mvp, season.metadata),
       match_count: matchCount,
-      completed_count: season.matches.filter((m) => m.status === 'completed').length,
-      team_count: season.teams.length,
+      completed_count: counts?.completed_count ?? 0,
+      team_count: counts?.team_count ?? 0,
       has_bracket: (pickem?.format === 'bracket' && pickem.seedCount > 0) || legacySeedCount > 0,
       // Teams in the bracket — how many made playoffs.
       playoff_team_count: playoffTeamCount,

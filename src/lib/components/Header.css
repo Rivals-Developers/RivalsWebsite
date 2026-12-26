@@ -231,6 +231,11 @@
   transition: background-color 0.15s;
 }
 
+/* Signed in, but handed a stored signed-out page: their data is on its way. */
+:global(html[data-viewer='pending']) .signin-btn {
+  visibility: hidden;
+}
+
 .signin-btn:hover {
   background-color: var(--hover);
 }

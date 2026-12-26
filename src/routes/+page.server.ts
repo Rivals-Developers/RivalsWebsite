@@ -17,7 +17,7 @@ const MATCH_COLUMNS = `
   scheduled_at,
   team_a_score,
   team_b_score,
-  metadata,
+  designation:metadata->>designation,
   team_a:teams!matches_team_a_id_fkey (id, name, tag, logo_path),
   team_b:teams!matches_team_b_id_fkey (id, name, tag, logo_path)
 `
@@ -45,7 +45,7 @@ type RawMatch = {
   scheduled_at: string | null
   team_a_score: number | null
   team_b_score: number | null
-  metadata: unknown
+  designation: string | null
   team_a: unknown
   team_b: unknown
 }
@@ -53,7 +53,7 @@ type RawMatch = {
 function normalizeMatch(match: RawMatch) {
   return {
     ...match,
-    designation: (match.metadata as Record<string, unknown> | null)?.designation ?? null,
+    designation: match.designation ?? null,
     team_a: withLogo(match.team_a as TeamRef | TeamRef[] | null),
     team_b: withLogo(match.team_b as TeamRef | TeamRef[] | null),
   }
@@ -63,15 +63,16 @@ function normalizeMatch(match: RawMatch) {
  * The landing page: one hero chosen from the season's state, plus short
  * a preview of the schedule. The full feed lives at /matches.
  */
-export const load = () =>
-  // Kept in memory for a minute rather than on the CDN: Vercel's cache ignores
-  // cookies, so a cached page would show signed-in visitors a signed-out header.
-  publicDataCache.wrap(
+export const load = async ({ locals }: { locals: App.Locals }) => {
+  const home = (await publicDataCache.wrap(
     HOME_CACHE_KEY,
     loadHome,
     // An outage must not stick around after the database is back.
     (home) => !(home as Home).unreachable
-  ) as Promise<Home>
+  )) as Home
+  if (home.unreachable) locals.skipEdgeCache = true
+  return home
+}
 
 type Home = Awaited<ReturnType<typeof loadHome>>
 
@@ -100,16 +101,14 @@ async function loadHome() {
 
   // A season other than the active one taking signups is the upcoming
   // tournament, and the hero is about it — so it needs its own logo and dates.
-  const upcomingSignup =
+  const upcomingSignupQuery =
     signupSeason && signupSeason.id !== seasonId
-      ? (
-          await supabaseAdmin
-            .from('seasons')
-            .select('id, code, name, starts_on, logo_path')
-            .eq('id', signupSeason.id)
-            .maybeSingle()
-        ).data
-      : null
+      ? supabaseAdmin
+          .from('seasons')
+          .select('id, code, name, starts_on, logo_path')
+          .eq('id', signupSeason.id)
+          .maybeSingle()
+      : Promise.resolve({ data: null })
 
   // Unfinished matches, soonest first. Anything past its start time is treated
   // as live on the client, same as the /matches feed.
@@ -144,12 +143,20 @@ async function loadHome() {
   // the browser pick by the visitor's toggle.
   const splitExternal = !seasonId && externalSeasonIds.length > 0
   const emptyMatches = Promise.resolve({ data: null as RawMatch[] | null, error: null })
-  const [openAllRes, recentAllRes] = await Promise.all([
+  const [
+    { data: upcomingSignup },
+    openAllRes,
+    recentAllRes,
+    openRes,
+    recentRes,
+    teamsRes,
+    playedRes,
+    playersRes,
+    ranks,
+  ] = await Promise.all([
+    upcomingSignupQuery,
     splitExternal ? openQuery(false) : emptyMatches,
     splitExternal ? recentQuery(false) : emptyMatches,
-  ])
-
-  const [openRes, recentRes, teamsRes, playedRes, playersRes, ranks] = await Promise.all([
     openQuery(true),
     recentQuery(true),
     seasonId

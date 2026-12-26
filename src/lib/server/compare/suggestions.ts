@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { loadSearchIndex } from '#lib/server/search/index.ts'
+import { loadStatsBatch } from '#lib/server/stats/load-batch.ts'
 import { loadPickerBatches } from '#lib/server/stats/picker-batches.ts'
 import type { CompareKind } from '#lib/compare.ts'
 
@@ -38,7 +39,7 @@ async function seasonFinals(teamIds: Set<string>) {
 
 export async function loadCompareSuggestions(
   kind: CompareKind,
-  fetch: typeof globalThis.fetch
+  _fetch?: typeof globalThis.fetch
 ): Promise<CompareSuggestions> {
   const index = await loadSearchIndex()
 
@@ -55,11 +56,7 @@ export async function loadCompareSuggestions(
   const playerById = new Map(index.players.map((p) => [p.id, p]))
   const picker = await loadPickerBatches()
   const batchId = picker.allTimeBatchId
-  const body = (await fetch(
-    `/api/stats?limit=500${batchId ? `&batchId=${encodeURIComponent(batchId)}` : ''}`
-  )
-    .then((res) => res.json())
-    .catch(() => ({ rows: [] }))) as {
+  const body = (await loadStatsBatch({ batchId, limit: 500 }).catch(() => ({ rows: [] }))) as {
     rows?: { profile_id?: string | null; games?: number | null; acs?: number | null }[]
   }
 

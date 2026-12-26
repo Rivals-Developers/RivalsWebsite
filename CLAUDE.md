@@ -61,7 +61,7 @@ Merging to `main` applies the migration to production. Never apply one yourself:
 - `.env` holds shared/production credentials (used by `tsx --env-file=.env` scripts). Keep it `chmod 600`.
 - `.env.development.local` holds local development overrides (local Supabase on `127.0.0.1:54321`, `DISCORD_DRY_RUN=1`).
 - New git worktrees start without `.env*` files. Use `npm run sandbox`, which needs none. Copy `.env` from the main checkout only when a task needs real credentials; see `.env.example` for every key.
-- `src/lib/supabase/admin.ts` and `src/lib/supabase/client.ts` lazily fail fast if Supabase env vars are missing — never silently default back to localhost.
+- `src/lib/supabase/admin.ts` and `src/lib/supabase/realtime.ts` lazily fail fast if Supabase env vars are missing — never silently default back to localhost.
 - **Script safety:** mutating scripts in `scripts/` use `assertWriteAllowed` (`scripts/lib/guard.ts`). Localhost targets run freely; remote/prod writes require passing `--prod` explicitly. Dry-run first whenever `--apply` is supported.
 
 ## Repo Map

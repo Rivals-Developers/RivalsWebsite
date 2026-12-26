@@ -7,145 +7,29 @@ import { enforceRateLimit } from '#lib/server/rate-limit.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { MAX_OPEN_REQUESTS, parseEdit, parseOffer, parsePost } from '#lib/scrims/input.ts'
 import * as lifecycle from '#lib/scrims/lifecycle.ts'
-import {
-  loadPersonalTeams,
-  loadScrim,
-  OFFER_COLUMNS,
-  refusal,
-  REQUEST_COLUMNS,
-  toScrimRequest,
-} from '#lib/server/scrims/store.ts'
-import {
-  leagueTeamOf,
-  sideForProfile,
-  sideOf,
-  type Side,
-  type SideRow,
-} from '#lib/server/scrims/sides.ts'
+import { loadScrimBoard } from '#lib/server/scrims/board.ts'
+import { loadScrim, refusal } from '#lib/server/scrims/store.ts'
+import { leagueTeamOf, sideForProfile, type Side } from '#lib/server/scrims/sides.ts'
 import { actorFor, makeMove, type Move } from '#lib/server/scrims/moves.ts'
 import { inBackground } from '#lib/server/discord/announce.ts'
 import { previewConfig, sendTestPreview } from '#lib/server/scrims/test-preview.ts'
 import { kickScrimSync, refreshRequestAnnouncement } from '#lib/server/scrims/discord.ts'
-import { publicDataCache } from '#lib/server/cache.ts'
-import { loadStandings } from '#lib/server/leaderboard/standings.ts'
 import { getValorantMapList } from '#lib/server/valorant/maps.ts'
 import { findOwnOverlap, overlapMessage } from '#lib/server/scrims/overlap.ts'
 import { loadScrimMapOptions } from '#lib/server/scrims/maps.ts'
-import {
-  personalTeam,
-  SCRIM_THREAD_WINDOW_MS,
-  type ScrimRequest,
-  type Team,
-} from '#lib/scrims/rules.ts'
-import type { BoardData } from './board.svelte'
 import type { PageServerLoad } from './$types'
 
 export const load: PageServerLoad = async ({ locals }) => {
   if (!scrimsEnabled()) throw error(404)
-  // Shared for a minute: the board reloads often, and only needs names and records.
-  const { rows } = await (
-    publicDataCache.wrap('scrims:standings', () => loadStandings()) as ReturnType<
-      typeof loadStandings
-    >
-  ).catch(() => ({ rows: [] }))
-  const teams = new Map<string, Team>(
-    rows.map((r) => [
-      r.id,
-      {
-        id: r.id,
-        name: r.name,
-        tag: r.tag,
-        logo_url: r.logo_url,
-        league: r.id,
-        standing:
-          r.stats?.rank != null
-            ? { rank: r.stats.rank, wins: r.stats.series_wins, losses: r.stats.series_losses }
-            : null,
-      },
-    ])
-  )
-  const maps = await getValorantMapList().catch(() => [])
+  const { user } = locals
+  const [data, maps] = await Promise.all([
+    loadScrimBoard(user, new Date()),
+    getValorantMapList().catch(() => []),
+  ])
   // Map name (lowercase) -> wide list-view art, for map strips on the cards.
   const art = Object.fromEntries(maps.map((m) => [m.displayName.toLowerCase(), m.listViewIcon]))
 
-  const profile = locals.user ? await requireProfile(locals.user) : null
-  const side = profile ? await sideForProfile(profile) : null
-  if (!profile || !side)
-    return {
-      art,
-      board: null,
-      mapOptions: [],
-      signedIn: !!locals.user,
-      publicRequests: await loadPublicRequests(teams),
-    }
-  const me =
-    side.column === 'team_id'
-      ? teamOrUnknown(teams, side.id)
-      : personalTeam(profile, await leagueTeamOf(side))
-  const [board, mapOptions] = await Promise.all([loadBoard(side, me, teams), loadScrimMapOptions()])
-  return { art, board, mapOptions, signedIn: true, publicRequests: [] }
-}
-
-const teamOrUnknown = (teams: Map<string, Team>, id: string): Team =>
-  teams.get(id) ?? { id, name: 'Unknown team', tag: null, logo_url: null, league: id }
-
-/** League teams from the standings, pickup sides from their players' profiles. */
-async function namer(teams: Map<string, Team>, rows: SideRow[]) {
-  const personal = await loadPersonalTeams(rows)
-  return (id: string) => personal.get(id) ?? teamOrUnknown(teams, id)
-}
-
-/** Open requests, plus my bookings, with only the offers my side may see. */
-async function loadBoard(side: Side, me: Team, teams: Map<string, Team>): Promise<BoardData> {
-  const now = new Date()
-  // One query, so a booking saved meanwhile can't show as an open request with an accepted offer.
-  const { data: requestRows, error: e } = await supabaseAdmin
-    .from('scrim_requests')
-    .select(
-      `${REQUEST_COLUMNS}, offers:scrim_offers!scrim_offers_request_id_fkey (${OFFER_COLUMNS})`
-    )
-    .or(
-      `and(status.eq.open,window_end.gt.${now.toISOString()}),and(status.eq.booked,scheduled_at.gt.${new Date(+now - SCRIM_THREAD_WINDOW_MS).toISOString()})`
-    )
-    .in('offers.status', ['pending', 'accepted', 'declined', 'cancelled'])
-    .order('created_at', { referencedTable: 'offers' })
-  if (e) throw error(500, 'Failed to load scrim requests.')
-
-  const name = await namer(
-    teams,
-    requestRows.flatMap((r) => [r, ...r.offers])
-  )
-  // A captain's rows from before they captained (their own pickup side) are still theirs.
-  const isMine = (id: string) => id === side.id || id === side.profileId
-  const team = (id: string) => (isMine(id) ? me : name(id))
-  const sent: BoardData['sent'] = []
-  const requests: ScrimRequest[] = []
-  for (const { offers, ...row } of requestRows) {
-    const mineRequest = isMine(sideOf(row))
-    // Only my own request shows every offer; on others' requests I see only mine.
-    const visible = offers.filter((o) => mineRequest || isMine(sideOf(o)))
-    const request = toScrimRequest(row, visible, team, now)
-    if (!request) continue
-    requests.push(request)
-    for (const offer of request.offers)
-      if (offer.team.id === side.id) sent.push({ requestId: row.id, offer })
-  }
-  return { me, requests, sent }
-}
-
-/** Open requests for signed-out and restricted viewers. Offers, bookings, and threads stay private. */
-async function loadPublicRequests(teams: Map<string, Team>): Promise<ScrimRequest[]> {
-  const { data: rows, error: e } = await supabaseAdmin
-    .from('scrim_requests')
-    .select(REQUEST_COLUMNS)
-    .eq('status', 'open')
-    .gt('window_end', new Date().toISOString())
-    .order('window_start')
-  if (e) throw error(500, 'Failed to load scrim requests.')
-  const name = await namer(teams, rows ?? [])
-  return (rows ?? [])
-    .map((row) => toScrimRequest(row, [], name))
-    .filter((r): r is ScrimRequest => r !== null)
+  return { ...data, art, signedIn: !!user }
 }
 
 /** The side the signed-in user acts as; 401 signed out, 403 restricted. */

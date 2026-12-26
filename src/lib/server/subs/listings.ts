@@ -119,7 +119,7 @@ export async function loadAsked(teamId: string, matchIds: string[]): Promise<str
     .eq('kind', SUB_REQUEST_KIND)
     // A row without a message is a send still in progress, or one that failed.
     .not('message_id', 'is', null)
-    .or(matchIds.map((id) => `subject_id.ilike."${subRequestSubject(id, teamId, '%')}"`).join(','))
+    .or(matchIds.map((id) => `subject_id.like."${subRequestSubject(id, teamId, '%')}"`).join(','))
   if (e) throw error(500, 'Failed to load who you have asked.')
   return (data ?? []).map((row) => {
     const [matchId, , profileId] = (row.subject_id as string).split(':')

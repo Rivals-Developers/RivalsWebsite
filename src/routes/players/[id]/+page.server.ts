@@ -2,8 +2,8 @@ import { membershipRoles } from '#lib/teams/roles.ts'
 import { error, redirect } from '@sveltejs/kit'
 import { cardVersion, joinDescription, statText, type PageMeta } from '#lib/meta.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { cacheForGuests } from '#lib/server/cache.ts'
-import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
+import { cachePublicPage, invalidateProfileRole } from '#lib/server/cache.ts'
+import { fetchAllRowsByKeyResult } from '#lib/server/supabase/fetch-all.ts'
 import { claimRelinkAfterProfileUpdate } from '#lib/server/players/claim-relink.ts'
 import { normalizeRiotBase, isValidRiotBase } from '#lib/server/riot-id.ts'
 import { average, sum } from '#lib/server/math.ts'
@@ -14,7 +14,7 @@ import {
 } from '#lib/server/stats/season-batches.ts'
 import { getValorantMapLookup, mapThumbFor } from '#lib/server/valorant/maps.ts'
 import { rematchPlayerMatchMapStatsForBase } from '#lib/server/imports/matching.ts'
-import { loadCommentThread } from '#lib/server/comments/index.ts'
+import { loadCommentThread, loadViewerThread } from '#lib/server/comments/index.ts'
 import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
 import { loadProfileSeasonRating } from '#lib/server/signups/profile-rating.ts'
 import {
@@ -31,7 +31,8 @@ import {
   setStatsNameAlias,
   statsNameAlias,
 } from '#lib/server/players/riot-accounts.ts'
-import { loadPlayerDirectory, riotNamesByProfile } from '#lib/server/players/directory.ts'
+import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
+import { accountNames } from '#lib/server/players/identity.ts'
 import {
   loadReassignmentsForMatches,
   loadReassignmentsToProfile,
@@ -84,31 +85,55 @@ type RawMapStatsRow = Omit<ParticipatedRow, 'id' | 'metadata' | 'matches'> &
   }
 type MapStatsRow = WithMatch<RawMapStatsRow>
 
-type LoadInput = { params: { id: string }; url: URL; locals: App.Locals }
-
-export const load = ({ params, url, locals }: LoadInput) => {
-  if (!UUID_RE.test(params.id)) throw error(404, 'Player not found')
-  const batchId = url.searchParams.get('batchId')
-  return cacheForGuests(locals.user, `player:${params.id}:${batchId ?? ''}`, () =>
-    loadPlayer(params.id, batchId, locals)
-  )
+type LoadInput = {
+  params: { id: string }
+  url: URL
+  locals: App.Locals
+  depends?: (dep: string) => void
 }
 
-async function loadPlayer(profileId: string, selectedBatchId: string | null, locals: App.Locals) {
-  const viewerRequest = getViewerProfileId(locals.user)
+export const load = async ({ params, url, locals, depends }: LoadInput) => {
+  depends?.('app:viewer')
+  if (!UUID_RE.test(params.id)) throw error(404, 'Player not found')
+  const batchId = url.searchParams.get('batchId')
+  const { user } = locals
+  const profileId = await getViewerProfileId(user)
+  const comments = user && loadViewerThread('player', params.id, user)
 
+  // Admins and the player themselves get edit tools and see their changes at once. Everyone else
+  // shares one copy, loaded without knowing who asked, so nothing personal can end up in it.
+  const editor = user && (user.role === 'admin' || profileId === params.id) ? user : null
+  const { page, complete } = editor
+    ? await loadPlayer(params.id, batchId, editor)
+    : await cachePublicPage(
+        locals,
+        `player:${params.id}:${batchId ?? ''}`,
+        () => loadPlayer(params.id, batchId, null),
+        // A failed read leaves gaps, which must not outlast the outage.
+        (result) => result.complete
+      )
+  if (editor && !complete) locals.skipEdgeCache = true
+
+  return {
+    ...page,
+    comments: comments ?? page.comments,
+    viewer: { ...page.viewer, profileId, isAdmin: user?.role === 'admin' },
+  }
+}
+
+/** The page as `editor` sees it, or with null, as the public does. */
+async function loadPlayer(
+  profileId: string,
+  selectedBatchId: string | null,
+  editor: App.Locals['user']
+) {
   // Slower reads that nothing below waits on; they are collected at the end.
   const lateReads = Promise.all([
     loadTeamHistory(profileId),
     // The upcoming season's rating; it never throws.
     loadProfileSeasonRating(profileId),
-    // The thread needs the viewer's profile id to mark the comments they voted on.
-    viewerRequest.then((viewerProfileId) =>
-      loadCommentThread('player', profileId, {
-        includeReportCounts: locals.user?.role === 'admin',
-        viewerProfileId,
-      })
-    ),
+    // Signed-in viewers load their own thread.
+    editor ? [] : loadCommentThread('player', profileId),
   ])
   // If the page fails first (no such player), a later failure has nobody waiting for it.
   lateReads.catch(() => {})
@@ -119,18 +144,16 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
     // The player's Riot identity: primary account, every name they are known by
     // (for matching stat rows that predate their claim), and any stats alias.
     directory,
-    riotNames,
     statsAlias,
     riotAccounts,
-    { data: membershipRows },
-    { data: activeSeason },
-    { data: latestSignup },
-    { data: statsRows },
-    { data: allSeasonsRaw },
-    { data: accoladeAssignments },
-    { data: claimedRows },
+    { data: membershipRows, error: membershipError },
+    { data: activeSeason, error: activeSeasonError },
+    { data: latestSignup, error: signupError },
+    { data: statsRows, error: statsError },
+    { data: allSeasonsRaw, error: seasonsError },
+    { data: accoladeAssignments, error: accoladesError },
+    { data: claimedRows, error: claimedError },
     reassignedToProfile,
-    viewerProfileId,
   ] = await Promise.all([
     supabaseAdmin
       .from('profiles')
@@ -140,7 +163,6 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
       .eq('id', profileId)
       .maybeSingle(),
     loadPlayerDirectory([profileId]),
-    riotNamesByProfile([profileId]),
     statsNameAlias(profileId),
     listProfileRiotAccounts(profileId),
     // Rosters are exclusive per season, so a player who has been backfilled into
@@ -190,15 +212,13 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
       .select('accolade_id, context, season_id, accolades (id, name, logo_path, icon_key)')
       .eq('profile_id', profileId),
     // Every map, not a capped page: these feed career per-map averages.
-    fetchAllRowsResult(() =>
+    fetchAllRowsByKeyResult(() =>
       supabaseAdmin
         .from('player_match_map_stats')
         .select(MAP_STATS_SELECT)
         .eq('profile_id', profileId)
-        .order('id')
     ),
     loadReassignmentsToProfile(profileId).catch(() => [] as MatchStatReassignment[]),
-    viewerRequest,
   ])
 
   if (profileError) {
@@ -209,12 +229,24 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
   if (!profileRel) throw error(404, 'Player not found')
 
   const directoryEntry = directory.get(profileId) ?? null
-  const knownNames = [profileRel.display_name, ...(riotNames.get(profileId) ?? [])]
+  const approvedRiotNames = riotAccounts
+    .filter((a) => a.status === 'approved')
+    .flatMap((a) => accountNames(a).reverse())
+  const knownNames = [profileRel.display_name, ...approvedRiotNames]
+
+  const complete = ![
+    membershipError,
+    activeSeasonError,
+    signupError,
+    statsError,
+    seasonsError,
+    accoladesError,
+    claimedError,
+  ].some(Boolean)
 
   // Viewer permissions for inline Riot ID setup; the actions check them again.
-  const isAdmin = locals.user?.role === 'admin'
   const canEditRiotIdBase = Boolean(
-    locals.user && (isAdmin || profileRel.auth0_sub === locals.user.sub)
+    editor && (editor.role === 'admin' || profileRel.auth0_sub === editor.sub)
   )
 
   const allSeasons = (allSeasonsRaw ?? []) as ProfileSeasonRow[]
@@ -281,8 +313,9 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
     { data: unmatchedRows },
     { data: reassignedRows },
   ] = await Promise.all([
+    // Only the "Link your stats" prompt reads these, and only the owner or an admin sees it.
     Promise.all(
-      possibleUnmatchedNames.map((playerName) =>
+      (canEditRiotIdBase ? possibleUnmatchedNames : []).map((playerName) =>
         supabaseAdmin
           .from('rivals_group_stats')
           .select('id', { count: 'exact', head: true })
@@ -292,7 +325,7 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
     ),
     selectProfileStats((statsRows ?? []) as StatRow[], allSeasons, selectedBatchId),
     importNameFilters.length > 0
-      ? fetchAllRowsResult(() =>
+      ? fetchAllRowsByKeyResult(() =>
           supabaseAdmin
             .from('player_match_map_stats')
             .select(MAP_STATS_SELECT)
@@ -306,7 +339,6 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
                 )
                 .join(',')
             )
-            .order('id')
         )
       : { data: [] },
     reassignedMatchIds.length > 0
@@ -614,7 +646,16 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
     }
   }
   const roleStats = buildRoleStats(scopedMapStats, true)
-  const roleStatsNoExternal = buildRoleStats(scopedMapStats, false)
+  // Null when leaving external events out changes nothing: the page then uses `roleStats`.
+  const playedExternal = [...groupedParticipation.values()].some(([row]) => {
+    const matchRel = Array.isArray(row.matches) ? row.matches[0] : row.matches
+    return Boolean(
+      matchRel?.season_id &&
+      externalSeasonIds.has(matchRel.season_id) &&
+      isMatchInScope(matchRel.id, matchRel.season_id)
+    )
+  })
+  const roleStatsNoExternal = playedExternal ? buildRoleStats(scopedMapStats, false) : null
   const { mapStats } = roleStats
   // List-view thumbnails for the Breakdown's map rows, keyed by lowercased map
   // name. The lookup is cached server-wide, so only the first page pays for it.
@@ -668,7 +709,7 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
     type: 'profile',
   }
 
-  return {
+  const page = {
     meta,
     seasonRating,
     player: {
@@ -701,14 +742,9 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
     externalSeasonIds: allSeasons.filter((s) => s.kind === 'external').map((s) => s.id),
     accolades: playerAccolades,
     riotAccounts,
-    viewer: {
-      canEditRiotIdBase,
-      profileId: viewerProfileId,
-      isAdmin,
-    },
+    viewer: { canEditRiotIdBase },
     comments: playerComments,
     stats: {
-      rows: normalizedStats,
       selected,
       selectedBatchId: selected?.import_batch_id ?? null,
       batches: pickerBatches,
@@ -717,7 +753,7 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
     matchHistory,
     mapArt,
     // Match-derived stats with external events included, and without them for
-    // when the client hides those events.
+    // when the client hides those events (null when there are none to hide).
     roleStats,
     roleStatsNoExternal,
     // Main vs Sub compares one season's (or one generated batch's) matches. A
@@ -729,6 +765,7 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
     // recorded map.
     mapStatsScope,
   }
+  return { page, complete }
 }
 
 export const actions = {
@@ -786,6 +823,7 @@ export const actions = {
       .update({ display_name: riotIdBase })
       .eq('id', target.id)
       .eq('display_name_is_custom', false)
+    invalidateProfileRole(target.auth0_sub)
 
     try {
       await claimRelinkAfterProfileUpdate(target.id)
@@ -913,6 +951,7 @@ export const actions = {
       .eq('id', target.id)
 
     if (updateError) return { success: false, message: updateError.message }
+    invalidateProfileRole(target.auth0_sub)
 
     throw redirect(303, `/players/${target.id}`)
   },

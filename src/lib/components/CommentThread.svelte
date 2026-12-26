@@ -11,13 +11,15 @@
     ChevronDown,
   } from '@lucide/svelte'
   import { resolve } from '$app/paths'
-  import type { Snippet } from 'svelte'
+  import { tick, type Snippet } from 'svelte'
+  import { latest } from '#lib/latest.svelte.ts'
   import type { CommentNode, CommentEntityType } from '#lib/server/comments/index.ts'
 
   interface Props {
     entityType: CommentEntityType
     entityId: string
-    comments: CommentNode[]
+    /** A promise while the thread is still streaming in. */
+    comments: CommentNode[] | Promise<CommentNode[]>
     /** Null when signed out — the composer is replaced by a sign-in prompt. */
     viewerId: string | null
     isAdmin?: boolean
@@ -45,7 +47,26 @@
    * updates without a round trip through the page load.
    */
   let localThread = $state<CommentNode[] | null>(null)
-  const thread = $derived(localThread ?? comments)
+  const loaded = latest(
+    () => comments,
+    () => entityId
+  )
+  const loading = $derived(!localThread && !loaded.value)
+  const thread = $derived(localThread ?? loaded.value ?? [])
+
+  // The browser looked for a linked comment before a streamed thread was there.
+  let arrivedLate = false
+  $effect(() => {
+    if (loading) {
+      arrivedLate = true
+      return
+    }
+    if (!arrivedLate) return
+    arrivedLate = false
+    const { hash } = window.location
+    if (hash.startsWith('#comment-'))
+      tick().then(() => document.getElementById(hash.slice(1))?.scrollIntoView())
+  })
 
   let draft = $state('')
   let replyingTo = $state<string | null>(null)
@@ -250,7 +271,13 @@
   {/if}
 
   <!-- Thread -->
-  {#if thread.length === 0}
+  {#if loading}
+    <p class="empty">
+      {loaded.failed
+        ? 'The comments could not be loaded. Reload to try again.'
+        : 'Loading comments…'}
+    </p>
+  {:else if thread.length === 0}
     <p class="empty">No comments yet. Be the first to say something.</p>
   {:else}
     <div class="thread">

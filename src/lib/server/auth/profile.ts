@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit'
+import { profileRoleCache } from '#lib/server/cache.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 type AuthUser = {
@@ -11,6 +12,11 @@ export async function requireProfile(user: AuthUser | null) {
     throw error(401, 'You must be logged in')
   }
 
+  const cached = profileRoleCache.get(user.sub)
+  if (cached?.id && cached.display_name !== undefined) {
+    return { id: cached.id, role: cached.role, display_name: cached.display_name }
+  }
+
   const { data: profile, error: profileError } = await supabaseAdmin
     .from('profiles')
     .select('id, role, display_name')
@@ -21,7 +27,13 @@ export async function requireProfile(user: AuthUser | null) {
     throw error(403, 'Profile not found')
   }
 
-  return profile
+  const resolved = {
+    id: profile.id as string,
+    role: profile.role as string,
+    display_name: (profile.display_name as string | null) ?? null,
+  }
+  profileRoleCache.set(user.sub, resolved)
+  return resolved
 }
 
 export async function requireAdmin(user: AuthUser | null) {

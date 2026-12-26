@@ -101,7 +101,7 @@ export function toScrimRequest(
   }
   const acceptedRow = offerRows.find((o) => o.id === row.accepted_offer_id)
   const accepted = offers.find((o) => o.id === row.accepted_offer_id)
-  // Someone else's booking: not mine to see.
+  // A booked request cannot be represented without its accepted offer.
   if (!acceptedRow || !accepted) return null
   return {
     ...base,

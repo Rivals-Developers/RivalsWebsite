@@ -2,7 +2,8 @@ import { redirect } from '@sveltejs/kit'
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks'
 import { readSessionCookie, renewSessionCookieIfStale } from '#lib/server/auth/session.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { clearPageCaches, profileRoleCache } from '#lib/server/cache.ts'
+import { adminCountsCache, clearPageCaches, profileRoleCache } from '#lib/server/cache.ts'
+import { edgeTimeZone, storeAtEdge } from '#lib/server/edge-cache.ts'
 import { watchSync } from '#lib/server/discord-events/heartbeat.ts'
 import { installErrorAlerts } from '#lib/server/error-alerts.ts'
 import { enforceLocalRateLimit } from '#lib/server/rate-limit.ts'
@@ -74,7 +75,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     const profile = await profileRoleCache.wrap(session.sub, async () => {
       const { data } = await supabaseAdmin
         .from('profiles')
-        .select('role, discord_username')
+        .select('id, role, display_name, discord_username')
         .eq('auth0_sub', session.sub)
         .single()
       if (!data) return null
@@ -91,7 +92,11 @@ export const handle: Handle = async ({ event, resolve }) => {
         if (backfillError) console.warn('Failed to backfill Discord username:', backfillError)
       }
 
-      return { role: data.role }
+      return {
+        id: data.id as string,
+        role: data.role,
+        display_name: (data.display_name as string | null) ?? null,
+      }
     })
 
     event.locals.user = {
@@ -100,6 +105,7 @@ export const handle: Handle = async ({ event, resolve }) => {
       picture: session.picture,
       discord_username: session.discord_username,
       role: profile?.role || 'user',
+      profileId: profile?.id ?? null,
     }
   } else {
     event.locals.user = null
@@ -132,19 +138,37 @@ export const handle: Handle = async ({ event, resolve }) => {
         message: 'Too many requests. Please slow down.',
       })
     }
+  } else if (pathname.startsWith('/og/')) {
+    // OG card endpoints rasterize SVG + resize remote images with Sharp; cap
+    // uncached query-string floods per caller.
+    enforceLocalRateLimit(rateLimitKey(event, 'og:read'), {
+      limit: 60,
+      windowMs: 60_000,
+      message: 'Too many requests. Please slow down.',
+    })
   }
 
-  // Pages carry no shared-cache header on purpose. Vercel's CDN ignores cookies,
-  // so a stored signed-out page would also reach signed-in visitors. Cache the
-  // data instead: `cacheForGuests` in src/lib/server/cache.ts.
-  const timeZone = requestTimeZone(event.cookies.get(TIME_ZONE_COOKIE))
+  // Signed-out copies of public pages may be stored by the CDN; see edge-cache.ts.
+  const edgeZone = edgeTimeZone(event)
+  const timeZone = edgeZone ?? requestTimeZone(event.cookies.get(TIME_ZONE_COOKIE))
   const response = await withTimeZone(timeZone, () => resolve(event))
-  // Even a refused or failed admin write may have saved part of its work.
+  if (edgeZone) storeAtEdge(event, response)
+  // Only clear caches when an admin write wasn't rejected before mutating (4xx).
+  // Internal moderation queues (bug reports, review flags, comment reports) and
+  // comment votes don't alter public page caches — only clear the admin badge counts.
   if (
     event.locals.user?.role === 'admin' &&
     WRITE_METHODS.has(event.request.method) &&
-    /^\/(api\/)?admin\//.test(pathname)
-  )
-    clearPageCaches()
+    !(response.status >= 400 && response.status < 500)
+  ) {
+    if (/^\/api\/admin\/(bug-reports|review-flags|comment-reports)(\/|$)/.test(pathname)) {
+      adminCountsCache.clear()
+    } else if (
+      /^\/(admin|api\/admin|api\/comments)(\/|$)/.test(pathname) &&
+      pathname !== '/api/comments/vote'
+    ) {
+      clearPageCaches()
+    }
+  }
   return response
 }

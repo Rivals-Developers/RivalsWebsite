@@ -15,6 +15,7 @@ import {
   parseVetoText,
 } from '#lib/server/matches/reports.ts'
 import { loadWritableMatchVeto, saveMatchVeto } from '#lib/server/matches/veto-metadata.ts'
+import { clearPageCaches } from '#lib/server/cache.ts'
 import { inBackground, postAdminAlert } from '#lib/server/discord/announce.ts'
 
 const NOTE_MAX = 1000
@@ -67,7 +68,10 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
         willApply: false,
       })
     }
-    if (vetoVersion) await saveMatchVeto(match.id, vetoVersion, vetoLines)
+    if (vetoVersion) {
+      await saveMatchVeto(match.id, vetoVersion, vetoLines)
+      clearPageCaches()
+    }
     const { data: report, error: insertError } = await supabaseAdmin
       .from('match_reports')
       .insert({
@@ -112,6 +116,7 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
     if (!vetoVersion) throw error(400, 'Paste the veto log or the tracker links.')
     if (dryRun) return json({ success: true, dryRun: true, vetoLines })
     await saveMatchVeto(match.id, vetoVersion, vetoLines)
+    clearPageCaches()
     return json({ success: true, outcome: 'veto_saved', vetoLines })
   }
 
@@ -176,6 +181,9 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
       reasons.push(`The automatic import failed: ${message}`)
     }
   }
+
+  // The captain's page reloads next and must show what was just saved.
+  if (vetoVersion || status === 'applied') clearPageCaches()
 
   const { data: report, error: insertError } = await supabaseAdmin
     .from('match_reports')

@@ -1,4 +1,13 @@
+<script lang="ts" module>
+  /** Cards drawn at first, and added each time the reader nears the end of the list. */
+  const CARDS_PER_STEP = 40
+  /** How far the reader had scrolled, so Back can return to the same card. */
+  let cardsWhenLeft = CARDS_PER_STEP
+</script>
+
 <script lang="ts">
+  import { beforeNavigate } from '$app/navigation'
+  import { navigating } from '$app/state'
   import { scrollFade } from '#lib/actions/scroll-fade.ts'
   import type { PageProps } from './$types'
   import PageContainer from '#lib/components/PageContainer.svelte'
@@ -139,7 +148,8 @@
    * ones go by week: most past days had a single match, so a day label would
    * sit over nearly every card. Consecutive only: the list's own order decides,
    * so the All tab's live → upcoming → finished buckets stay intact. Each match
-   * keeps its position in the whole list for the mobile cut below.
+   * keeps its position in the whole list for the cuts below. Stops at the end of
+   * the group that holds the last card drawn, so counts are always complete.
    */
   const today = $derived(formatMatchDay(new Date(now).toISOString()))
   const thisWeek = $derived(formatMatchWeek(new Date(now).toISOString()))
@@ -151,16 +161,35 @@
       items: { match: any; index: number }[]
     }
     const out: Group[] = []
-    filteredMatches.forEach((match: any, index: number) => {
+    for (const [index, match] of filteredMatches.entries()) {
       const byWeek = isFinished(match)
       const when = match.scheduled_at ?? match.ended_at
       const key = (byWeek ? formatMatchWeek(when) : formatMatchDay(when)) ?? 'Date TBD'
       const last = out.at(-1)
       if (last?.key === key && last.byWeek === byWeek) last.items.push({ match, index })
+      else if (index >= cardLimit) break
       else out.push({ key, byWeek, start: index, items: [{ match, index }] })
-    })
+    }
     return out
   })
+
+  /** The feed is every match on record, so only the cards near the reader are drawn. */
+  let cardLimit = $state(navigating.type === 'popstate' ? cardsWhenLeft : CARDS_PER_STEP)
+  beforeNavigate(() => {
+    cardsWhenLeft = cardLimit
+  })
+
+  /** Draws more cards when `node`, at the end of the list, comes within reach. */
+  function drawMoreNear(node: HTMLElement) {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) cardLimit += CARDS_PER_STEP
+      },
+      { rootMargin: '1200px 0px' }
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }
 
   const recentComments = $derived(data.recentComments ?? [])
 
@@ -174,12 +203,18 @@
   let showAllOnMobile = $state(false)
   const hiddenOnMobile = $derived(Math.max(0, filteredMatches.length - MOBILE_MATCH_LIMIT))
 
+  let opened = false
   // Changing the filter gives a different list, so collapse it again.
   $effect(() => {
     void activeTab
     void searchQuery
     void externalEvents.show
-    untrack(() => (showAllOnMobile = false))
+    untrack(() => {
+      showAllOnMobile = false
+      // The first run is the page opening, where Back may have restored the limit.
+      if (opened) cardLimit = CARDS_PER_STEP
+      opened = true
+    })
   })
 </script>
 
@@ -291,13 +326,19 @@
                     >{group.items.length} {group.items.length === 1 ? 'match' : 'matches'}</span
                   >
                 </h2>
-                {#each group.items as { match, index } (match.id)}
+                {#each group.items.slice(0, cardLimit - group.start) as { match, index } (match.id)}
                   <div class="match-slot" class:over-limit={index >= MOBILE_MATCH_LIMIT}>
                     <MatchCard {match} {seeds} live={isLive(match)} timeOnly={!group.byWeek} />
                   </div>
                 {/each}
               </section>
             {/each}
+            {#if filteredMatches.length > cardLimit}
+              <!-- Keyed: an observer only reports changes, and the end may still be in reach. -->
+              {#key cardLimit}
+                <div class="over-limit" aria-hidden="true" {@attach drawMoreNear}></div>
+              {/key}
+            {/if}
           </div>
 
           {#if !showAllOnMobile && hiddenOnMobile > 0}

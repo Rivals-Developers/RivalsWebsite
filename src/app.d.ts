@@ -10,9 +10,6 @@ declare global {
         picture?: string
         /** Discord username, when the account signed in through Discord. */
         discord_username?: string
-        access_token?: string
-        id_token: string
-        refresh_token?: string
         exp: number
       }
       user: null | {
@@ -21,7 +18,10 @@ declare global {
         picture?: string
         discord_username?: string
         role?: string
+        profileId?: string | null
       }
+      /** Set by a page load whose result the CDN must not keep (see edge-cache.ts). */
+      skipEdgeCache?: boolean
     }
   }
 }

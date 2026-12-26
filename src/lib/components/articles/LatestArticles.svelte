@@ -19,8 +19,16 @@
     {#each articles as article (article.id)}
       <li>
         <a href={resolve(`articles/${article.slug}`)} class="latest-item">
-          {#if article.coverUrl}
-            <img src={article.coverUrl} alt="" class="latest-thumb" loading="lazy" />
+          {#if article.coverThumbUrl}
+            <img
+              src={article.coverThumbUrl}
+              alt=""
+              class="latest-thumb"
+              width="56"
+              height="40"
+              loading="lazy"
+              decoding="async"
+            />
           {:else}
             <span class="latest-thumb latest-thumb-empty"><Newspaper size={16} /></span>
           {/if}

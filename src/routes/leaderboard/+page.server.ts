@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { loadCurrentStandings } from '#lib/server/leaderboard/standings.ts'
 import { loadCurrentWeeklyPerformers } from '#lib/server/leaderboard/weekly-performers.ts'
@@ -16,21 +17,14 @@ type TeamRel = {
 }
 
 /** The signed-in viewer's team, if they are on one. Never cached. */
-async function loadMyTeam(authSub: string | undefined) {
-  if (!authSub) return null
-
-  const { data: profile } = await supabaseAdmin
-    .from('profiles')
-    .select('id')
-    .eq('auth0_sub', authSub)
-    .maybeSingle()
-
-  if (!profile?.id) return null
+async function loadMyTeam(user: App.Locals['user']) {
+  const profileId = await getViewerProfileId(user)
+  if (!profileId) return null
 
   const { data: membership } = await supabaseAdmin
     .from('team_memberships')
     .select('team_id, role, teams (id, name, tag, logo_path, approval_status, metadata)')
-    .eq('profile_id', profile.id)
+    .eq('profile_id', profileId)
     .eq('is_active', true)
     .is('left_at', null)
     .maybeSingle()
@@ -48,16 +42,25 @@ async function loadMyTeam(authSub: string | undefined) {
   }
 }
 
-export const load = async ({ locals }: { locals: App.Locals }) => {
+export const load = async ({
+  locals,
+  depends,
+}: {
+  locals: App.Locals
+  depends?: (dep: string) => void
+}) => {
+  depends?.('app:viewer')
   // Only the shared standings are cached — myTeam is per-viewer and must not
   // be served from a shared cache.
   const standings = await loadCurrentStandings()
+  // Between seasons, or an outage.
+  if (standings.rows.length === 0) locals.skipEdgeCache = true
 
   // A past season's final table has no "your team": memberships carry across seasons.
   // Before a season's teams are in, an old membership would name last season's team.
   const live = !standings.archived && !standings.upcoming && standings.season?.id
   const [myTeam, weeklyPerformers] = await Promise.all([
-    live ? loadMyTeam(locals.user?.sub) : null,
+    live ? loadMyTeam(locals.user) : null,
     // The running season's best players this week; none between seasons.
     live ? loadCurrentWeeklyPerformers(standings.season!.id) : null,
   ])

@@ -1,5 +1,6 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 import { syncMatchToDiscord } from '#lib/server/discord-events/sync.ts'
+import { inBackground } from '#lib/server/discord/announce.ts'
 import { requireAdmin } from '#lib/server/auth/profile.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { listAdminMatches } from '#lib/server/admin/dashboard.ts'
@@ -106,7 +107,7 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
 
   if (createError || !created) throw error(500, 'Failed to create match')
 
-  await syncMatchToDiscord(created.id, url.origin)
+  inBackground('event sync', () => syncMatchToDiscord(created.id, url.origin))
 
   return json({ success: true, match: created })
 }

@@ -1,6 +1,6 @@
 import { requireNavPage } from '#lib/server/nav-visibility.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { cacheForGuests } from '#lib/server/cache.ts'
+import { cachePublicPage } from '#lib/server/cache.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { loadRecordTracks, RIVALS_TRACK } from '#lib/server/records/tracks.ts'
 import {
@@ -27,15 +27,51 @@ function firstRel<T>(value: T | T[] | null | undefined): T | null {
   return Array.isArray(value) ? (value[0] ?? null) : value
 }
 
-export const load = async ({ locals, url }: { locals: App.Locals; url: URL }) => {
+export const load = async ({
+  locals,
+  url,
+  depends,
+}: {
+  locals: App.Locals
+  url: URL
+  depends?: (dep: string) => void
+}) => {
+  depends?.('app:viewer')
   await requireNavPage(locals, 'hall-of-fame')
   const requested = url.searchParams.get('track')
-  return cacheForGuests(locals.user, `hall-of-fame:${requested ?? ''}`, () =>
-    loadHallOfFame(locals, requested)
-  )
+  const { user } = locals
+  const [{ page, trackRecords }, viewer] = await Promise.all([
+    // The shared copy is loaded without knowing who asked.
+    cachePublicPage(
+      locals,
+      `hall-of-fame:${requested ?? ''}`,
+      () => loadHallOfFame(requested),
+      // A failed read leaves gaps, which must not outlast the outage.
+      (result) => result.complete
+    ),
+    loadRecordViewer(user?.sub),
+  ])
+
+  return {
+    ...page,
+    // The tie lists and the editor's bookkeeping stay server-side.
+    statRecords: trackRecords.map((record) => ({
+      ...record,
+      categoryOverride: null,
+      detachedEdits: [],
+      /** The signed-in viewer is one of the ties cut off the bottom of the card. */
+      viewerTiedOff: viewerIsTiedOff(record.top, record.top.at(-1)?.context ?? {}, viewer),
+      top: record.top.map((entry) => ({
+        ...entry,
+        context: withoutTieLists(entry.context),
+        override: null,
+      })),
+    })),
+    viewer: { isAdmin: user?.role === 'admin' },
+  }
 }
 
-async function loadHallOfFame(locals: App.Locals, requested: string | null) {
+async function loadHallOfFame(requested: string | null) {
   // The whole page is one book at a time: Rivals, or one side league (an external
   // event like Shitter League). Rivals shows while a Rivals season is active; a
   // side league's book is the default only when it is the sole active season.
@@ -49,13 +85,11 @@ async function loadHallOfFame(locals: App.Locals, requested: string | null) {
     ),
   ]
   const recordTrack = candidates.find((t) => t.key === requested) ?? display
-  const isAdmin = locals.user?.role === 'admin'
 
   const [
     { data: entries, error: entriesError },
     { data: champions, error: championsError },
     trackRecords,
-    viewer,
   ] = await Promise.all([
     supabaseAdmin
       .from('hall_of_fame_entries')
@@ -106,7 +140,6 @@ async function loadHallOfFame(locals: App.Locals, requested: string | null) {
 
     // Generated stat records with admin edits applied; hidden ones left out.
     loadTrackRecords(recordTrack.key),
-    loadRecordViewer(locals.user?.sub),
   ])
 
   if (entriesError) {
@@ -116,20 +149,6 @@ async function loadHallOfFame(locals: App.Locals, requested: string | null) {
   if (championsError) {
     console.error('Failed to load season champions:', championsError)
   }
-  // The editor's bookkeeping stays server-side.
-  const statRecords = trackRecords.map((record) => ({
-    ...record,
-    categoryOverride: null,
-    detachedEdits: [],
-    /** The signed-in viewer is one of the ties cut off the bottom of the card. */
-    viewerTiedOff: viewerIsTiedOff(record.top, record.top.at(-1)?.context ?? {}, viewer),
-    top: record.top.map((entry) => ({
-      ...entry,
-      context: withoutTieLists(entry.context),
-      override: null,
-    })),
-  }))
-
   const normalized = (entries ?? []).map((entry) => {
     const profile = firstRel(entry.profile as unknown as ProfileRel | ProfileRel[] | null)
     const team = firstRel(entry.team as unknown as TeamRel | TeamRel[] | null)
@@ -209,12 +228,11 @@ async function loadHallOfFame(locals: App.Locals, requested: string | null) {
 
   const shown = normalized.filter((e) => inTrack(e.season?.code))
 
-  return {
+  const page = {
     records: shown.filter((e) => e.entry_type === 'record'),
     moments: shown.filter((e) => e.entry_type === 'moment'),
     awards: shown.filter((e) => e.entry_type === 'award'),
     seasonChampions: seasonChampions.filter((c) => inTrack(c.code)),
-    statRecords,
     recordTrack: {
       key: recordTrack.key,
       label: recordTrack.label,
@@ -228,6 +246,11 @@ async function loadHallOfFame(locals: App.Locals, requested: string | null) {
       // Side leagues (Shitter League) are hidden on the client unless shown.
       isSideLeague: t.isSideLeague,
     })),
-    viewer: { isAdmin },
+  }
+  return {
+    page,
+    trackRecords,
+    // `loadTrackRecords` logs a failed read and returns nothing.
+    complete: !entriesError && !championsError && trackRecords.length > 0,
   }
 }

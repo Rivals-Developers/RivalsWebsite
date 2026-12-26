@@ -1,11 +1,10 @@
 import { membershipRoles } from '#lib/teams/roles.ts'
 import { error } from '@sveltejs/kit'
 import { cardVersion, joinDescription, type PageMeta } from '#lib/meta.ts'
-import { loadSearchIndex } from '#lib/server/search/index.ts'
 import { isComputedBatch, pickStandingsBatch } from '#lib/server/leaderboard/batch.ts'
 import { loadTeamRankHistory } from '#lib/server/leaderboard/history.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { cacheForGuests } from '#lib/server/cache.ts'
+import { cacheForNonAdmins, publicDataCache } from '#lib/server/cache.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { getSeasonSeeds } from '#lib/server/seasons/seeds.ts'
 import { isShortStint } from '#lib/server/matches/subs.ts'
@@ -39,7 +38,7 @@ type MembershipRow = {
 type LoadInput = { params: { id: string }; locals: App.Locals }
 
 export const load = (input: LoadInput) =>
-  cacheForGuests(input.locals.user, `team:${input.params.id}`, () => loadTeam(input))
+  cacheForNonAdmins(input.locals.user, `team:${input.params.id}`, () => loadTeam(input))
 
 async function loadTeam({ params, locals }: LoadInput) {
   const teamId = params.id
@@ -50,7 +49,9 @@ async function loadTeam({ params, locals }: LoadInput) {
 
   const { data: team, error: teamError } = await supabaseAdmin
     .from('teams')
-    .select('id, name, tag, logo_path, approval_status, status, metadata, created_at, season_id')
+    .select(
+      'id, name, tag, logo_path, approval_status, status, metadata, created_at, season_id, season:seasons!teams_season_id_fkey (name)'
+    )
     .eq('id', teamId)
     .maybeSingle()
 
@@ -58,6 +59,11 @@ async function loadTeam({ params, locals }: LoadInput) {
   if (!isAdmin && team.approval_status !== 'approved') throw error(404, 'Team not found')
 
   const teamSeasonIdRaw = (team as { season_id?: string | null }).season_id ?? null
+  const teamSeasonRel = (
+    team as { season?: { name?: string | null } | Array<{ name?: string | null }> | null }
+  ).season
+  const teamSeasonName =
+    (Array.isArray(teamSeasonRel) ? teamSeasonRel[0]?.name : teamSeasonRel?.name) ?? null
 
   /*
    * Everything below depends only on the team, so it goes out in one round
@@ -66,12 +72,11 @@ async function loadTeam({ params, locals }: LoadInput) {
    */
   const [
     { data: membershipRows, error: membershipError },
-    { data: matchHistory },
+    { data: completedMatches },
     { data: upcomingMatches },
     { data: leaderboardBatches },
     { data: activeSeason },
     teamSeeds,
-    { data: teamMatches },
     { data: vetoRuns },
   ] = await Promise.all([
     supabaseAdmin
@@ -81,6 +86,8 @@ async function loadTeam({ params, locals }: LoadInput) {
       // Closed stints too: they are the players who left this team mid-event.
       .or('is_active.eq.true,left_at.not.is.null')
       .order('left_at', { ascending: false, nullsFirst: true }),
+    // One query serves both the match history list (top 20) and every completed
+    // match id for the Maps card.
     supabaseAdmin
       .from('matches')
       .select(
@@ -102,8 +109,7 @@ async function loadTeam({ params, locals }: LoadInput) {
       .eq('status', 'completed')
       .eq('approval_status', 'approved')
       .or(`team_a_id.eq.${teamId},team_b_id.eq.${teamId}`)
-      .order('scheduled_at', { ascending: false })
-      .limit(20),
+      .order('scheduled_at', { ascending: false }),
     supabaseAdmin
       .from('matches')
       .select(
@@ -132,18 +138,15 @@ async function loadTeam({ params, locals }: LoadInput) {
       .eq('status', 'applied')
       .order('created_at', { ascending: false })
       .limit(50),
-    supabaseAdmin.from('seasons').select('id, name, code').eq('is_active', true).maybeSingle(),
+    supabaseAdmin
+      .from('seasons')
+      .select('id, name, code, metadata')
+      .eq('is_active', true)
+      .maybeSingle(),
     // Seed comes from the bracket of the season this team belongs to.
     getSeasonSeeds(teamSeasonIdRaw),
-    // For the Maps card: every completed match, unpaged, for map records…
-    supabaseAdmin
-      .from('matches')
-      .select('id, team_a_id')
-      .eq('status', 'completed')
-      .eq('approval_status', 'approved')
-      .or(`team_a_id.eq.${teamId},team_b_id.eq.${teamId}`),
-    // …and every site veto. Kept apart so a database without the veto
-    // columns still shows the records.
+    // Every site veto, kept apart so a database without the veto columns still
+    // shows the records.
     supabaseAdmin
       .from('matches')
       .select('team_a_id, team_b_id, veto_run')
@@ -154,6 +157,8 @@ async function loadTeam({ params, locals }: LoadInput) {
   ])
 
   if (membershipError) throw error(500, 'Failed to load team roster')
+
+  const matchHistory = (completedMatches ?? []).slice(0, 20)
 
   // The team's season's calculated standings when it has them; otherwise the
   // newest import, as before.
@@ -172,7 +177,8 @@ async function loadTeam({ params, locals }: LoadInput) {
   // Roster numbers always describe the active season, regardless of which
   // season the team itself belongs to. (Bracket seeds above still use the
   // team's own season.)
-  const statsSeasonId = activeSeason?.id ?? null
+  const statsSeason = activeSeason ?? null
+  const statsSeasonId = statsSeason?.id ?? null
 
   // Week-by-week rank, replayed from matches. Only for calculated standings of
   // the team's own season: a CSV table has no matches behind it to replay.
@@ -184,7 +190,7 @@ async function loadTeam({ params, locals }: LoadInput) {
       : null
 
   const completedTeamA = new Map(
-    ((teamMatches ?? []) as Array<{ id: string; team_a_id: string }>).map((m) => [
+    ((completedMatches ?? []) as Array<{ id: string; team_a_id: string }>).map((m) => [
       m.id,
       m.team_a_id,
     ])
@@ -193,9 +199,9 @@ async function loadTeam({ params, locals }: LoadInput) {
   const [
     { data: profileRows },
     { data: leaderboardEntry },
-    { data: statsSeason },
     rankHistory,
     { data: playedMapRows },
+    riotNames,
   ] = await Promise.all([
     profileIds.length > 0
       ? supabaseAdmin.from('profiles').select('id, display_name').in('id', profileIds)
@@ -208,13 +214,6 @@ async function loadTeam({ params, locals }: LoadInput) {
           .eq('team_id', teamId)
           .maybeSingle()
       : Promise.resolve({ data: null }),
-    statsSeasonId
-      ? supabaseAdmin
-          .from('seasons')
-          .select('id, name, code, metadata')
-          .eq('id', statsSeasonId)
-          .maybeSingle()
-      : Promise.resolve({ data: null }),
     rankHistorySeasonId
       ? loadTeamRankHistory(rankHistorySeasonId, teamId).catch(() => [])
       : Promise.resolve([]),
@@ -224,6 +223,7 @@ async function loadTeam({ params, locals }: LoadInput) {
           .select('match_id, map_name, team_a_rounds, team_b_rounds, is_voided')
           .in('match_id', [...completedTeamA.keys()])
       : Promise.resolve({ data: [] }),
+    riotNamesByProfile(profileIds),
   ])
 
   const vetoStats = teamVetoStats(
@@ -324,39 +324,39 @@ async function loadTeam({ params, locals }: LoadInput) {
     seasonBatchIds = ((seasonBatches ?? []) as Array<{ id: string }>).map((b) => b.id)
   }
 
-  const [{ data: seasonStatRows }, { data: seasonBatchRows }] = await Promise.all([
+  const { seasonStatRows, statsSources } =
     seasonBatchIds.length > 0
-      ? supabaseAdmin
-          .from('rivals_group_stats')
-          .select('profile_id, player_name, acs, kd, adr, games, rounds, kills, deaths')
-          .in('import_batch_id', seasonBatchIds)
-      : Promise.resolve({ data: [] as SeasonStatRow[] }),
-    seasonBatchIds.length > 0
-      ? supabaseAdmin
-          .from('stat_import_batches')
-          .select('id, display_name, sort_order')
-          // `sort_order` counts down from the newest import, so descending
-          // lists the events in the order they were played.
-          .in('id', seasonBatchIds)
-          .order('sort_order', { ascending: false, nullsFirst: false })
-      : Promise.resolve({ data: [] as Array<{ display_name: string | null }> }),
-  ])
-
-  const statsSources = (seasonBatchRows ?? [])
-    .map((batch) => batch.display_name)
-    .filter((name): name is string => Boolean(name))
+      ? ((await publicDataCache.wrap(`team-season-stats:${seasonBatchIds.join(',')}`, async () => {
+          const [{ data: statRows }, { data: batchRows }] = await Promise.all([
+            supabaseAdmin
+              .from('rivals_group_stats')
+              .select('profile_id, player_name, acs, kd, adr, games, rounds, kills, deaths')
+              .in('import_batch_id', seasonBatchIds),
+            supabaseAdmin
+              .from('stat_import_batches')
+              .select('id, display_name, sort_order')
+              // `sort_order` counts down from the newest import, so descending
+              // lists the events in the order they were played.
+              .in('id', seasonBatchIds)
+              .order('sort_order', { ascending: false, nullsFirst: false }),
+          ])
+          return {
+            seasonStatRows: (statRows ?? []) as SeasonStatRow[],
+            statsSources: (batchRows ?? [])
+              .map((batch) => batch.display_name)
+              .filter((name): name is string => Boolean(name)),
+          }
+        })) as { seasonStatRows: SeasonStatRow[]; statsSources: string[] })
+      : { seasonStatRows: [] as SeasonStatRow[], statsSources: [] as string[] }
 
   // Match rows to the roster by profile, then by any alias the player is known
   // by — most pre-claim imports have a NULL profile_id.
-  const riotNames = await riotNamesByProfile(
-    roster.map((player) => player.profile_id).filter((id): id is string => Boolean(id))
-  )
   const rosterStats = aggregateRoster(
     roster.map((player) => ({
       profile_id: player.profile_id,
       names: [player.player_name, ...(riotNames.get(player.profile_id ?? '') ?? [])],
     })),
-    (seasonStatRows ?? []) as SeasonStatRow[]
+    seasonStatRows
   )
 
   type MatchTeamRel = { id: string; name: string; tag: string | null; logo_path?: string | null }
@@ -378,11 +378,8 @@ async function loadTeam({ params, locals }: LoadInput) {
   const rosterNames = roster
     .map((p) => p.display_name ?? p.player_name)
     .filter((n): n is string => !!n)
-  // The team's own season (cached search index), not just the active one.
-  const metaSeason =
-    (await loadSearchIndex()).teams.find((t) => t.id === team.id)?.season ??
-    statsSeason?.name ??
-    null
+  // The team's own season (embedded on the team row), falling back to the active one.
+  const metaSeason = teamSeasonName ?? statsSeason?.name ?? null
   const meta: PageMeta = {
     title: team.tag ? `${team.name} [${team.tag}]` : team.name,
     description: joinDescription([
@@ -425,7 +422,9 @@ async function loadTeam({ params, locals }: LoadInput) {
     seeds: teamSeeds,
     matchHistory: withTeamLogos(matchHistory ?? []),
     upcomingMatches: withTeamLogos(upcomingMatches ?? []),
-    activeSeason: activeSeason ?? null,
+    activeSeason: activeSeason
+      ? { id: activeSeason.id, name: activeSeason.name, code: activeSeason.code }
+      : null,
     /** The season the roster numbers cover, so the page can say so. */
     statsSeasonName: statsSeason?.name ?? null,
     /** Every event folded into those numbers, for the card's tooltip. */

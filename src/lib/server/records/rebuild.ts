@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { eachLimit } from '#lib/server/each-limit.ts'
+import { fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 import { RECORD_CATEGORIES } from '#lib/records/categories.ts'
 import { loadRecordTracks, type RecordTrack } from './tracks'
 import { CATEGORY_ENTRY_KEY } from './overrides'
@@ -38,7 +39,7 @@ type MatchRow = {
   scheduled_at: string | null
   team_a_id: string
   team_b_id: string
-  metadata: Record<string, unknown> | null
+  designation: string | null
 }
 
 type MapRow = {
@@ -84,13 +85,14 @@ async function loadRecordInputs(seasonIds: string[]): Promise<{
 }> {
   if (seasonIds.length === 0) return { performances: [], maps: [] }
 
-  const matches = await fetchAllRows<MatchRow>(() =>
+  const matches = await fetchAllRowsByKey<MatchRow>(() =>
     supabaseAdmin
       .from('matches')
-      .select('id, season_id, stage, scheduled_at, team_a_id, team_b_id, metadata')
+      .select(
+        'id, season_id, stage, scheduled_at, team_a_id, team_b_id, designation:metadata->>designation'
+      )
       .in('season_id', seasonIds)
       .eq('approval_status', 'approved')
-      .order('id', { ascending: true })
   )
   if (matches.length === 0) return { performances: [], maps: [] }
 
@@ -99,27 +101,25 @@ async function loadRecordInputs(seasonIds: string[]): Promise<{
 
   const mapRows: MapRow[] = []
   const statRows: StatRow[] = []
-  for (const ids of chunk(matchIds, ID_CHUNK)) {
-    mapRows.push(
-      ...(await fetchAllRows<MapRow>(() =>
+  await eachLimit(chunk(matchIds, ID_CHUNK), 4, async (ids) => {
+    const [chunkMaps, chunkStats] = await Promise.all([
+      fetchAllRowsByKey<MapRow>(() =>
         supabaseAdmin
           .from('match_maps')
           .select('id, match_id, map_order, map_name, team_a_rounds, team_b_rounds, is_voided')
           .in('match_id', ids)
-          .order('id', { ascending: true })
-      ))
-    )
-    statRows.push(
-      ...(await fetchAllRows<StatRow>(() =>
+      ),
+      fetchAllRowsByKey<StatRow>(() =>
         supabaseAdmin
           .from('player_match_map_stats')
           // Built from the category list, so the client cannot type it; the rows are StatRow.
           .select(STAT_SELECT as '*')
           .in('match_id', ids)
-          .order('id', { ascending: true })
-      ))
-    )
-  }
+      ),
+    ])
+    mapRows.push(...chunkMaps)
+    statRows.push(...chunkStats)
+  })
 
   const contextByMapId = new Map<string, RecordMapContext>()
   const maps: MapResult[] = []
@@ -133,7 +133,7 @@ async function loadRecordInputs(seasonIds: string[]): Promise<{
       mapOrder: map.map_order,
       mapName: map.map_name,
       seasonId: match.season_id,
-      stage: resolveMatchStageKey(match.stage, match.metadata?.designation),
+      stage: resolveMatchStageKey(match.stage, match.designation),
       scheduledAt: match.scheduled_at,
     }
     contextByMapId.set(map.id, ctx)
@@ -221,7 +221,9 @@ async function rebuildTrack(track: RecordTrack): Promise<number> {
  */
 export async function rebuildStatRecords(): Promise<{ recordCount: number }> {
   const { rivals, sideLeague } = await loadRecordTracks()
-  let recordCount = await rebuildTrack(rivals)
-  if (sideLeague) recordCount += await rebuildTrack(sideLeague)
-  return { recordCount }
+  const counts = await Promise.all([
+    rebuildTrack(rivals),
+    ...(sideLeague ? [rebuildTrack(sideLeague)] : []),
+  ])
+  return { recordCount: counts.reduce((total, n) => total + n, 0) }
 }

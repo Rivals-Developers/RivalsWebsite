@@ -909,12 +909,11 @@ export async function importCompletedSeries({
   // purpose: the match is already written, and a batch that failed to rebuild
   // can be fixed with the Regenerate button.
   // Standings, seeds and season accolades follow the same way.
-  const refreshedBatches = await refreshDerivedDataForMatch({
+  await refreshDerivedDataForMatch({
     matchId: match.id,
     adminProfileId,
   }).catch((err) => {
     console.error('Failed to refresh derived data after match import:', err)
-    return []
   })
 
   if (announce) inBackground('match result', () => postMatchResult(match.id))
@@ -927,7 +926,6 @@ export async function importCompletedSeries({
     teamAScore: seriesTeamAScore,
     teamBScore: seriesTeamBScore,
     unresolvedPlayers,
-    refreshedBatches,
   })
 }
 
@@ -1087,12 +1085,11 @@ export async function writeNoShowForfeit(
 
   // Any maps it held before were just deleted, so the stat batches and records
   // that counted them rebuild too, not only the standings.
-  const refreshedBatches = await refreshDerivedDataForMatch({
+  await refreshDerivedDataForMatch({
     matchId: match.id,
     adminProfileId,
   }).catch((err) => {
     console.error('Failed to refresh derived data after forfeit import:', err)
-    return []
   })
 
   if (announce) inBackground('match result', () => postMatchResult(match.id))
@@ -1104,6 +1101,5 @@ export async function writeNoShowForfeit(
     teamAScore: canonicalAScore,
     teamBScore: canonicalBScore,
     unresolvedPlayers: [] as string[],
-    refreshedBatches,
   }
 }

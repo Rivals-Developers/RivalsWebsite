@@ -1,6 +1,6 @@
 import { combinePickemSeasonTotals, isPickemComplete } from '#lib/pickems.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { fetchAllRows, fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 import { createNotification } from '#lib/server/notifications/index.ts'
 import {
   getPickemResults,
@@ -108,12 +108,11 @@ async function loadTeamPlayers(
       .from('team_memberships')
       .select('profile_id, puuid, player_name, is_active, joined_at, left_at')
       .eq('team_id', teamId),
-    fetchAllRows<RosterSource & { id: string; match_map_id: string }>(() =>
+    fetchAllRowsByKey<RosterSource & { id: number; match_map_id: string }>(() =>
       supabaseAdmin
         .from('player_match_map_stats')
         .select('id, match_map_id, profile_id, puuid, player_name')
         .eq('team_id', teamId)
-        .order('id')
     ),
   ])
   if (membershipError) throw new Error(`Failed to load roster for team ${teamId}`)
@@ -336,18 +335,21 @@ export async function syncSeasonAccolades(
 
     if (notify) {
       const names = new Map(((accolades ?? []) as AccoladeRow[]).map((a) => [a.id, a.name]))
-      for (const a of plan.insert) {
-        const name = names.get(a.accoladeId)
-        await createNotification({
-          recipientProfileId: a.profileId,
-          type: 'accolade_awarded',
-          title: name ? `You earned an accolade: ${name}` : 'You earned an accolade',
-          body: a.context,
-          link: `/players/${a.profileId}`,
-          entityType: 'accolade',
-          entityId: a.accoladeId,
+      // Each links to its own player, so they can't share one `notifyMany`.
+      await Promise.all(
+        plan.insert.map((a) => {
+          const name = names.get(a.accoladeId)
+          return createNotification({
+            recipientProfileId: a.profileId,
+            type: 'accolade_awarded',
+            title: name ? `You earned an accolade: ${name}` : 'You earned an accolade',
+            body: a.context,
+            link: `/players/${a.profileId}`,
+            entityType: 'accolade',
+            entityId: a.accoladeId,
+          })
         })
-      }
+      )
     }
   }
 

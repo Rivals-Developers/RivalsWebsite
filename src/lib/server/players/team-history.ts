@@ -1,7 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { isShortStint } from '#lib/server/matches/subs.ts'
-import { loadSeasonThirdPlaceTeamIds } from '#lib/server/seasons/thirdPlace.ts'
 import { loadSeasonFinalPlacements } from '#lib/server/seasons/finalPlacements.ts'
 import { membershipRoles, type RosterRole } from '#lib/teams/roles.ts'
 
@@ -115,7 +114,6 @@ export async function loadTeamHistory(profileId: string): Promise<TeamHistoryRow
   const openTeams = new Set<string>()
   const mvpSeasonByTeam = new Map<string, string>()
   const seasonByTeam = new Map<string, string>()
-  const bracketSeasonIds = new Set<string>()
   const finishedSeasonByTeam = new Map<string, string>()
   for (const row of (data ?? []) as Row[]) {
     const team = Array.isArray(row.teams) ? row.teams[0] : row.teams
@@ -176,7 +174,6 @@ export async function loadTeamHistory(profileId: string): Promise<TeamHistoryRow
       seasonRel.winner_team_id !== team.id &&
       seasonRel.runner_up_team_id !== team.id
     ) {
-      bracketSeasonIds.add(seasonRel.id)
       seasonByTeam.set(team.id, seasonRel.id)
     }
   }
@@ -185,34 +182,28 @@ export async function loadTeamHistory(profileId: string): Promise<TeamHistoryRow
     if (entry) entry.left_at = null
   }
 
-  // 3rd place comes from the season's admin-set result or, failing that, its
-  // bracket — only for finished seasons where this player's team did not already place 1st/2nd.
-  const thirdRequest = Promise.all(
-    [...bracketSeasonIds].map(
-      async (seasonId) => [seasonId, await loadSeasonThirdPlaceTeamIds(seasonId)] as const
-    )
-  )
-  // Full finishing position for every finished season.
-  const finalsRequest = Promise.all(
+  // Full finishing position for every finished season (cached). Third place
+  // comes from the same bracket/podium placements rather than re-querying.
+  const finalRows = await Promise.all(
     [...new Set(finishedSeasonByTeam.values())].map(
       async (seasonId) => [seasonId, await loadSeasonFinalPlacements(seasonId)] as const
     )
   )
-  const [thirdRows, finalRows] = await Promise.all([thirdRequest, finalsRequest])
-  const thirdBySeason = new Map(thirdRows)
   const finals = new Map(finalRows)
-  for (const [teamId, seasonId] of seasonByTeam) {
-    const entry = byTeam.get(teamId)
-    if (entry && thirdBySeason.get(seasonId)?.includes(teamId)) entry.placement = 'third'
-  }
 
   for (const [teamId, seasonId] of finishedSeasonByTeam) {
     const entry = byTeam.get(teamId)
     const final = finals.get(seasonId)
     if (!entry || !final) continue
     const p = final.placements[teamId]
-    if (p) entry.finish = { start: p.start, end: p.end, of: final.teamCount }
-    else entry.finish_missing = true
+    if (p) {
+      entry.finish = { start: p.start, end: p.end, of: final.teamCount }
+      if (seasonByTeam.has(teamId) && final.bracketSize >= 3 && p.start === 3) {
+        entry.placement = 'third'
+      }
+    } else {
+      entry.finish_missing = true
+    }
   }
 
   // Newest season first; within a season, the most recent roster first.

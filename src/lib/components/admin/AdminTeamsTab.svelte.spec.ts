@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 
 import '../../../routes/layout.css'
+import '#lib/styles/admin.css'
 import AdminTeamsTab from './AdminTeamsTab.svelte'
 
 const noop = () => {}

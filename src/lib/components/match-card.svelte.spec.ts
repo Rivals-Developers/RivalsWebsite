@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
+import appHtml from '../../app.html?raw'
 import MatchCard from './MatchCard.svelte'
 
 describe('MatchCard', () => {
@@ -19,6 +20,9 @@ describe('MatchCard', () => {
     })
     const logos = [...container.querySelectorAll('img')]
     expect(logos.map((img) => img.loading)).toEqual(['lazy', 'lazy'])
-    expect(container.querySelector('a')?.dataset.sveltekitPreloadData).toBe('tap')
+    // The whole page sets this, and the card must not override it.
+    const { body } = new DOMParser().parseFromString(appHtml, 'text/html')
+    expect(body.dataset.sveltekitPreloadData).toBe('tap')
+    expect(container.querySelector('[data-sveltekit-preload-data]')).toBeNull()
   })
 })

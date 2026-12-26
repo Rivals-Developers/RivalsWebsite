@@ -7,23 +7,18 @@
   import './scrims.css'
   import { untrack } from 'svelte'
   import { page } from '$app/state'
-  import { createBoard } from './board.svelte'
   import PublicBoard from './PublicBoard.svelte'
-  import ScrimBoard from './ScrimBoard.svelte'
   import PageContainer from '#lib/components/PageContainer.svelte'
 
   let { data } = $props()
-  // Created once so drafts and focus survive reloads; server data replaces its state after each action.
-  const b = untrack(() => data.board && createBoard(data.board))
-  $effect(() => {
-    if (b && data.board) b.sync(data.board)
-  })
+  // Chosen once, so a session that ends mid-visit doesn't take the board and its drafts away.
+  const SignedInBoard = untrack(() => data.SignedInBoard)
 
   const initialRequestId = $derived(page.url.searchParams.get('request'))
 
   let pageNow = $state(new Date())
   $effect(() => {
-    if (b) return
+    if (SignedInBoard) return
     const t = setInterval(() => (pageNow = new Date()), 30_000)
     return () => clearInterval(t)
   })
@@ -35,8 +30,13 @@
 
 <PageContainer>
   <div class="feed-page scrim-page scrim-shell">
-    {#if b}
-      <ScrimBoard {b} art={data.art} mapOptions={data.mapOptions} {initialRequestId} />
+    {#if SignedInBoard}
+      <SignedInBoard
+        board={data.board}
+        art={data.art}
+        mapOptions={data.mapOptions}
+        {initialRequestId}
+      />
     {:else}
       <PublicBoard
         requests={data.publicRequests}

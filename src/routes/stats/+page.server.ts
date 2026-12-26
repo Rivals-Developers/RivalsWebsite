@@ -1,8 +1,10 @@
 import type { PageServerLoad } from './$types'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
 import { cacheForNonAdmins } from '#lib/server/cache.ts'
 import { safeInt } from '#lib/server/parse.ts'
 import { loadIdentityDisplayNames } from '#lib/server/players/riot-identities.ts'
+import { loadStatsBatch } from '#lib/server/stats/load-batch.ts'
 import { loadPickerBatches } from '#lib/server/stats/picker-batches.ts'
 
 function normalizeSort(value: string | null): string {
@@ -69,22 +71,34 @@ function normalizeDir(value: string | null, sort: string): 'asc' | 'desc' {
 const LAST_BATCH_COOKIE = 'stats_last_batch'
 const LAST_BATCH_MAX_AGE = 60 * 60 * 24 * 365
 
-/** One batch's rows, with the names the site shows for its players. */
-async function loadStats(fetch: typeof globalThis.fetch, batchId: string | null) {
-  const res = await fetch(
-    `/api/stats?limit=500${batchId ? `&batchId=${encodeURIComponent(batchId)}` : ''}`
-  )
-  const body = await res.json().catch(() => ({}))
+type StatsTableRow = Record<string, unknown> & {
+  id?: string | number | null
+  profile_id?: string | null
+  profile_name?: string | null
+  player_name?: string | null
+  agents?: string | null
+  league_rank?: string | null
+  games?: number | null
+  games_won?: number | null
+  games_lost?: number | null
+  rounds?: number | null
+  rounds_won?: number | null
+  rounds_lost?: number | null
+  clutches_won?: number | null
+  clutches_attempted?: number | null
+}
 
-  // Stat rows carry the Riot name from the import; claimed players are shown
-  // under their chosen profile name instead, like everywhere else on the site.
-  const rows = body.rows ?? []
+/** One batch's rows, with the names the site shows for its players. */
+async function loadStats(batchId: string | null) {
+  const body = await loadStatsBatch({ batchId, limit: 500 })
+
+  // Clone rows before mutating/stripping fields so the shared batch cache stays pristine.
+  const rows: StatsTableRow[] = body.rows.map((r) => {
+    const { econ_rating: _e, import_batch_id: _b, imported_at: _i, ...rest } = r
+    return rest as StatsTableRow
+  })
   const profileIds = Array.from(
-    new Set(
-      (rows as Record<string, unknown>[])
-        .map((r) => r.profile_id)
-        .filter((id): id is string => typeof id === 'string')
-    )
+    new Set(rows.map((r) => r.profile_id).filter((id): id is string => typeof id === 'string'))
   )
   if (profileIds.length > 0) {
     const { data: profiles } = await supabaseAdmin
@@ -92,7 +106,7 @@ async function loadStats(fetch: typeof globalThis.fetch, batchId: string | null)
       .select('id, display_name')
       .in('id', profileIds)
     const nameById = new Map((profiles ?? []).map((p) => [p.id as string, p.display_name || null]))
-    for (const r of rows as Record<string, unknown>[]) {
+    for (const r of rows) {
       r.profile_name =
         typeof r.profile_id === 'string' ? (nameById.get(r.profile_id) ?? null) : null
     }
@@ -100,13 +114,13 @@ async function loadStats(fetch: typeof globalThis.fetch, batchId: string | null)
 
   // Unclaimed rows: players who never logged in may still have a name an admin
   // set on their match identity.
-  if ((rows as Record<string, unknown>[]).some((r) => !r.profile_id)) {
+  if (rows.some((r) => !r.profile_id)) {
     const identityNames = await loadIdentityDisplayNames().catch((err) => {
       console.warn('Failed to load identity display names for stats:', err)
       return new Map<string, string>()
     })
     if (identityNames.size > 0) {
-      for (const r of rows as Record<string, unknown>[]) {
+      for (const r of rows) {
         if (r.profile_id) continue
         const key = String(r.player_name ?? '')
           .trim()
@@ -121,20 +135,15 @@ async function loadStats(fetch: typeof globalThis.fetch, batchId: string | null)
 
 /** Who the signed-in visitor is in the table, for the Find me button. */
 async function loadViewer(user: App.Locals['user']) {
-  if (!user) return null
-  const { data: profile } = await supabaseAdmin
-    .from('profiles')
-    .select('id, display_name')
-    .eq('auth0_sub', user.sub)
-    .maybeSingle()
-  if (!profile?.id) return null
+  const profileId = await getViewerProfileId(user)
+  if (!profileId) return null
 
   // Stat rows imported before the player linked their account carry only
   // the Riot name, so Find me matches those as well as the profile id.
   const { data: directory } = await supabaseAdmin
     .from('player_directory')
     .select('riot_ids')
-    .eq('profile_id', profile.id)
+    .eq('profile_id', profileId)
     .maybeSingle()
   const riotNames = new Set<string>()
   for (const id of (directory?.riot_ids as string[] | null) ?? []) {
@@ -143,14 +152,10 @@ async function loadViewer(user: App.Locals['user']) {
     riotNames.add(full)
     riotNames.add(full.split('#')[0])
   }
-  return {
-    profileId: profile.id as string,
-    displayName: (profile.display_name ?? null) as string | null,
-    riotNames: [...riotNames],
-  }
+  return { profileId, riotNames: [...riotNames] }
 }
 
-export const load: PageServerLoad = async ({ fetch, url, locals, cookies }) => {
+export const load: PageServerLoad = async ({ url, locals, cookies }) => {
   const urlBatchId = url.searchParams.get('batchId')
   const rememberedBatchId = urlBatchId ? null : (cookies.get(LAST_BATCH_COOKIE) ?? null)
   const initialQ = String(url.searchParams.get('q') ?? '')
@@ -171,7 +176,7 @@ export const load: PageServerLoad = async ({ fetch, url, locals, cookies }) => {
     cacheForNonAdmins(
       locals.user,
       `stats:${batchId ?? ''}`,
-      () => loadStats(fetch, batchId),
+      () => loadStats(batchId),
       // No batch means an unknown id or a failed read.
       (stats) => Boolean(stats.batch)
     )

@@ -37,6 +37,15 @@ export function normalizeSearch(value: string): string {
     .trim()
 }
 
+const normalized = new Map<string, string>()
+
+/** `normalizeSearch` for names in the index, which every keystroke compares again. */
+function normalizeName(name: string): string {
+  let value = normalized.get(name)
+  if (value === undefined) normalized.set(name, (value = normalizeSearch(name)))
+  return value
+}
+
 /**
  * How well `query` matches `candidate`, both already normalized: 3 for an
  * exact match, 2 for a prefix, 1 for the start of a later word, 0.5 for
@@ -55,7 +64,7 @@ function bestScore(candidates: Array<string | null | undefined>, query: string):
   let best = 0
   for (const candidate of candidates) {
     if (!candidate) continue
-    best = Math.max(best, scoreText(normalizeSearch(candidate), query))
+    best = Math.max(best, scoreText(normalizeName(candidate), query))
     if (best === 3) break
   }
   return best
@@ -87,7 +96,7 @@ export function searchIndex(
   const players = topBy(
     index.players,
     (player) => {
-      const nameScore = scoreText(normalizeSearch(player.name), query)
+      const nameScore = scoreText(normalizeName(player.name), query)
       // The small bonus breaks ties toward the name people know them by.
       return Math.max(nameScore ? nameScore + 0.1 : 0, bestScore(player.riotIds, query))
     },

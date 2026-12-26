@@ -27,22 +27,23 @@ async function access({ locals, params, url }: RequestEvent) {
   if (!scrimsEnabled()) error(404)
   if (!isUuid(params.offer)) error(404)
   const profile = await requireProfile(locals.user)
-  const side = await sideForProfile(profile)
+  const [side, memberships, { data: o, error: e }] = await Promise.all([
+    sideForProfile(profile),
+    getActiveMemberships(profile.id),
+    supabaseAdmin
+      .from('scrim_offers')
+      .select(
+        'id,team_id,profile_id,created_by,status,note,proposed_at,discord_thread_id,thread_closed_at,request:scrim_requests!scrim_offers_request_id_fkey(team_id,profile_id,status,accepted_offer_id)'
+      )
+      .eq('id', params.offer)
+      .maybeSingle(),
+  ])
   if (!side) error(403)
   if (
     side.column === 'team_id' &&
-    !(await getActiveMemberships(profile.id)).some(
-      (m) => m.team_id === side.id && isCaptainLike(m.role)
-    )
+    !memberships.some((m) => m.team_id === side.id && isCaptainLike(m.role))
   )
     error(403, 'Only team captains and managers can use team chat.')
-  const { data: o, error: e } = await supabaseAdmin
-    .from('scrim_offers')
-    .select(
-      'id,team_id,profile_id,created_by,status,note,proposed_at,discord_thread_id,thread_closed_at,request:scrim_requests!scrim_offers_request_id_fkey(team_id,profile_id,status,accepted_offer_id)'
-    )
-    .eq('id', params.offer)
-    .maybeSingle()
   if (e) error(503, 'Could not check the offer.')
   const r = Array.isArray(o?.request) ? o.request[0] : o?.request
   // Their side now, or their own pickup side from before they captained.
@@ -79,9 +80,10 @@ async function access({ locals, params, url }: RequestEvent) {
 
 /**
  * Both sides (and each of their tabs) poll every couple of seconds. One Discord read per thread
- * serves them all for a moment, so viewers don't multiply the bot's Discord calls.
+ * serves them all for a moment (longer than the 2s poll so steady polling shares reads), and
+ * `POST` drops the cache immediately so the sender sees their own message right away.
  */
-const HISTORY_TTL_MS = 1_500
+const HISTORY_TTL_MS = 2_500
 const historyCache = new Map<string, { at: number; rows: ReturnType<typeof listMessages> }>()
 function cachedMessages(config: Parameters<typeof listMessages>[0], threadId: string) {
   const now = Date.now()

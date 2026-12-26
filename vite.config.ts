@@ -39,6 +39,22 @@ export default defineConfig({
     devtoolsJson(),
   ],
 
+  // Every icon is its own module, so shared ones each became a file under 1 KB. One shared
+  // file (with the Svelte runtime they import) halves the scripts a page requests.
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              groups: [{ name: 'icons', test: /@lucide\/svelte\//, minShareCount: 2 }],
+            },
+          },
+        },
+      },
+    },
+  },
+
   // A local production build leaves the Vercel output in .vercel/. Vite must
   // not watch it: the browser tests hang while it churns through those files.
   server: { watch: { ignored: ['**/.vercel/**'] } },

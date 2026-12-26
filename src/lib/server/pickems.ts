@@ -54,6 +54,8 @@ type MatchRow = {
 
 type TeamRow = { id: string; name: string; tag: string | null; logo_path?: string | null }
 
+type EventWithMatches = EventRow & { pickem_matches: MatchRow[] }
+
 const EVENT_COLUMNS = 'id, season_id, format, title, status, lock_at, config'
 const MATCH_COLUMNS =
   'slot_key, group_key, sort_order, label, points, team_a_id, team_b_id, feed_a, feed_b, linked_match_id, actual_winner_id'
@@ -158,7 +160,14 @@ async function loadContext(
   ])
 
   if (eventError) throw error(500, 'Failed to load pick’em')
-  const rows = (eventRows ?? []) as Array<EventRow & { pickem_matches: MatchRow[] }>
+  return contextFrom(season, (eventRows ?? []) as EventWithMatches[], format)
+}
+
+async function contextFrom(
+  season: SeasonRow,
+  rows: EventWithMatches[],
+  format?: PickemFormat
+): Promise<PickemContext> {
   const eventRow = format
     ? rows.find((row) => normalizePickemFormat(row.format) === format)
     : (rows.find((row) => normalizePickemFormat(row.format) === 'bracket') ?? rows[0])
@@ -194,12 +203,25 @@ async function getSeasonBy(column: 'code' | 'id', value: string): Promise<Season
   return season as SeasonRow
 }
 
-export async function getPickemContextBySeasonCode(
-  seasonCode: string,
-  format?: PickemFormat
-): Promise<PickemContext> {
-  const season = await getSeasonBy('code', seasonCode)
-  return loadContext(season.id, season, format)
+/** Both of a season's pick'ems, drafts included. */
+export async function getPickemContextsBySeasonCode(
+  seasonCode: string
+): Promise<Record<PickemFormat, PickemContext>> {
+  const [season, { data, error: eventError }] = await Promise.all([
+    getSeasonBy('code', seasonCode),
+    supabaseAdmin
+      .from('pickem_events')
+      .select(`${EVENT_COLUMNS}, pickem_matches (${MATCH_COLUMNS}), seasons!inner (code)`)
+      .eq('seasons.code', seasonCode)
+      .order('sort_order', { referencedTable: 'pickem_matches', ascending: true }),
+  ])
+  if (eventError) throw error(500, 'Failed to load pick’em')
+  const rows = (data ?? []) as unknown as EventWithMatches[]
+  const [bracket, matchups] = await Promise.all([
+    contextFrom(season, rows, 'bracket'),
+    contextFrom(season, rows, 'matchups'),
+  ])
+  return { bracket, matchups }
 }
 
 export async function getPickemContextBySeasonId(
@@ -442,14 +464,17 @@ export async function upsertPickemSubmission(input: {
 export async function listPickemPublicSubmissions(
   eventId: string,
   matches: PickemMatch[],
-  actualWinners: Record<string, string>
+  actualWinnersRequest: Record<string, string> | Promise<Record<string, string>>
 ): Promise<PickemPublicSubmission[]> {
-  const { data, error: listError } = await supabaseAdmin
-    .from('pickem_submissions')
-    .select(
-      'id, created_at, payload, profiles!pickem_submissions_profile_id_fkey (id, display_name)'
-    )
-    .eq('event_id', eventId)
+  const [actualWinners, { data, error: listError }] = await Promise.all([
+    actualWinnersRequest,
+    supabaseAdmin
+      .from('pickem_submissions')
+      .select(
+        'id, created_at, payload, profiles!pickem_submissions_profile_id_fkey (id, display_name)'
+      )
+      .eq('event_id', eventId),
+  ])
 
   if (listError) throw error(500, 'Failed to load pick’em submissions')
 

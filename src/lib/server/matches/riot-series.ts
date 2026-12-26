@@ -32,8 +32,10 @@ import {
   getRiotAccountsForImports,
 } from '#lib/server/imports/matching.ts'
 import { backfillRiotAccountPuuids } from '#lib/server/imports/puuid-backfill.ts'
-import { upsertRiotIdentities } from '#lib/server/players/riot-identities.ts'
+import { upsertRiotIdentities, type RiotObservation } from '#lib/server/players/riot-identities.ts'
 import { refreshSeasonRanks } from '#lib/server/players/riot-ranks.ts'
+import { runInBackground } from '#lib/server/background.ts'
+import { queueMatchRebuild } from '#lib/server/matches/rebuild-queue.ts'
 import { importCompletedSeries, type ImportFormat } from '#lib/server/matches/import-lifecycle.ts'
 import { resolveTargetSeasonId } from '#lib/server/seasons/resolve.ts'
 import { loadRosterTimeline, matchRosterTime } from '#lib/server/matches/subs.ts'
@@ -416,9 +418,9 @@ export type CommitResult = {
 }
 
 /**
- * Write a prepared series. Ranks are refreshed first so the stat batches the
- * import rebuilds pick them up; PUUID backfill and identity recording follow,
- * best-effort, once the match is written.
+ * Write a prepared series. PUUID backfill and identity recording follow,
+ * best-effort, once the match is written. Tournament ranks are looked up after
+ * the response, as Riot lookups can take 20 seconds (see `updateSeasonRanks`).
  */
 export async function commitRiotSeries(
   series: PreparedSeries,
@@ -436,20 +438,6 @@ export async function commitRiotSeries(
 ): Promise<CommitResult> {
   const { matches, seasonId, profileMatcher } = series
   const first = matches[0]
-
-  // Tournament ranks: each player's highest rank between the season's start
-  // and end dates. Bounded so a busy rate limit cannot stall the import.
-  let seasonRanks = new Map<string, string>()
-  if (seasonId) {
-    seasonRanks = await refreshSeasonRanks(
-      seasonId,
-      matches.flatMap((m) => m.players.map((p) => p.puuid)),
-      { deadline: Date.now() + 20_000 }
-    ).catch((err) => {
-      console.warn('Failed to refresh season ranks for import:', err)
-      return new Map<string, string>()
-    })
-  }
 
   const response = await importCompletedSeries({
     expectedFormat: opts.expectedFormat,
@@ -476,14 +464,13 @@ export async function commitRiotSeries(
   })
 
   // Record every PUUID seen, whether or not it maps to a profile yet, so a
-  // player can be tracked through a rename before anyone links them. The
-  // tournament rank rides along. Best-effort: the match is already written.
+  // player can be tracked through a rename before anyone links them.
+  // Best-effort: the match is already written.
   const observations = matches.flatMap((m) =>
     m.players.map((p) => ({
       puuid: p.puuid,
       name: p.name,
       tag: p.tag,
-      rank: seasonRanks.get(p.puuid) ?? null,
     }))
   )
   const playedAt = first.startedAt ? new Date(first.startedAt).toISOString() : null
@@ -491,10 +478,62 @@ export async function commitRiotSeries(
     console.warn('Failed to record Riot identities after import:', err)
   })
 
+  const matchId = typeof body.matchId === 'string' ? body.matchId : null
+  if (seasonId && matchId) {
+    runInBackground('Season ranks after import', () =>
+      updateSeasonRanks({
+        seasonId,
+        matchId,
+        adminProfileId: opts.importerProfileId,
+        observations,
+        playedAt,
+      })
+    )
+  }
+
   return {
-    matchId: typeof body.matchId === 'string' ? body.matchId : null,
+    matchId,
     bestOf: Number(body.bestOf),
     teamAScore: typeof body.teamAScore === 'number' ? body.teamAScore : null,
     teamBScore: typeof body.teamBScore === 'number' ? body.teamBScore : null,
+  }
+}
+
+/**
+ * Tournament ranks for an imported series: each player's highest rank between
+ * the season's start and end dates. Bounded so a busy rate limit cannot hold
+ * the server. The import already rebuilt the stat tables with the ranks known
+ * then, so they are rebuilt once more, but only when a rank is new or changed.
+ */
+async function updateSeasonRanks(opts: {
+  seasonId: string
+  matchId: string
+  adminProfileId: string
+  observations: RiotObservation[]
+  playedAt: string | null
+}): Promise<void> {
+  const { seasonId, matchId, adminProfileId, observations, playedAt } = opts
+  const puuids = [...new Set(observations.map((o) => o.puuid).filter((id) => id != null))]
+  // Read before the refresh writes over them. A failed read counts them all as changed.
+  const { data: stored } = await supabaseAdmin
+    .from('riot_season_ranks')
+    .select('puuid, rank')
+    .eq('season_id', seasonId)
+    .in('puuid', puuids)
+  const before = new Map((stored ?? []).map((row) => [row.puuid as string, row.rank as string]))
+
+  const ranks = await refreshSeasonRanks(seasonId, puuids, { deadline: Date.now() + 20_000 })
+  if (ranks.size === 0) return
+
+  await upsertRiotIdentities(
+    observations
+      .filter((o) => o.puuid && ranks.has(o.puuid))
+      .map((o) => ({ ...o, rank: ranks.get(o.puuid!) })),
+    { playedAt }
+  ).catch((err) => console.warn('Failed to record Riot ranks after import:', err))
+
+  if ([...ranks].some(([puuid, rank]) => before.get(puuid) !== rank)) {
+    // No seasons: ranks don't move results, so accolades stay as they are.
+    await queueMatchRebuild({ matchId, adminProfileId, seasonIds: [] })
   }
 }

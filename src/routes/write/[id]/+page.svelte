@@ -1,4 +1,5 @@
 <script lang="ts">
+  import '#lib/styles/admin.css'
   import { onMount } from 'svelte'
   import { resolve } from '$app/paths'
   import { goto, replaceState } from '$app/navigation'

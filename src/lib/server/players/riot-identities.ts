@@ -1,6 +1,9 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { publicDataCache } from '#lib/server/cache.ts'
 import { claimRelinkAfterProfileUpdate } from '#lib/server/players/claim-relink.ts'
 import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+
+const IDENTITY_DISPLAY_NAMES_CACHE_KEY = 'riot-identities:display-names'
 
 /**
  * The PUUID side of `riot_accounts`: every PUUID seen in a match import gets an
@@ -278,6 +281,7 @@ export async function setIdentityDisplayName(
     .select('puuid')
   if (error) throw new RiotIdentityError(500, 'Failed to update display name.')
   if (!data?.length) throw new RiotIdentityError(404, 'No such identity.')
+  publicDataCache.delete(IDENTITY_DISPLAY_NAMES_CACHE_KEY)
 }
 
 /**
@@ -286,16 +290,28 @@ export async function setIdentityDisplayName(
  * shown under them.
  */
 export async function loadIdentityDisplayNames(): Promise<Map<string, string>> {
-  const identities = (await listUnclaimedIdentities()).filter((i) => i.display_name)
-  const names = new Map<string, string>()
-  for (const i of identities) {
-    const base = i.latest_name?.trim().toLowerCase()
-    if (!base) continue
-    const tag = i.latest_tag?.trim().toLowerCase()
-    if (tag) names.set(`${base}#${tag}`, i.display_name!)
-    if (!names.has(base)) names.set(base, i.display_name!)
-  }
-  return names
+  return publicDataCache.wrap(IDENTITY_DISPLAY_NAMES_CACHE_KEY, async () => {
+    const { data, error } = await supabaseAdmin
+      .from('riot_accounts')
+      .select('riot_name, riot_tag, display_name')
+      .is('profile_id', null)
+      .not('puuid', 'is', null)
+      .not('display_name', 'is', null)
+      .order('last_seen_at', { ascending: false, nullsFirst: false })
+      .order('puuid')
+    if (error) throw new Error(`Failed to load identity display names: ${error.message}`)
+    const names = new Map<string, string>()
+    for (const row of data ?? []) {
+      const displayName = (row.display_name as string | null)?.trim()
+      if (!displayName) continue
+      const base = (row.riot_name as string | null)?.trim().toLowerCase()
+      if (!base) continue
+      const tag = (row.riot_tag as string | null)?.trim().toLowerCase()
+      if (tag) names.set(`${base}#${tag}`, displayName)
+      if (!names.has(base)) names.set(base, displayName)
+    }
+    return names
+  }) as Promise<Map<string, string>>
 }
 
 /** The admin-set name waiting on this PUUID, if any. */
@@ -424,6 +440,7 @@ export async function linkRiotIdentity(opts: {
   if (!linked?.length) {
     throw new RiotIdentityError(409, 'That identity is already linked to a player.')
   }
+  publicDataCache.delete(IDENTITY_DISPLAY_NAMES_CACHE_KEY)
 
   try {
     await adoptIdentityDisplayName(opts.profileId, puuid)

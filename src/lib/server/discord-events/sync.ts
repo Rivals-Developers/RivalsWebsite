@@ -316,7 +316,7 @@ export async function runDiscordSync(requestOrigin: string): Promise<SyncReport>
 
   const [events, linksResult, upcomingResult] = await Promise.all([
     listEvents(config),
-    supabaseAdmin.from(LINKS).select('*').eq('guild_id', config.guildId),
+    supabaseAdmin.from(LINKS).select('*').eq('guild_id', config.guildId).is('closed_at', null),
     supabaseAdmin
       .from('matches')
       .select('id')
@@ -330,13 +330,30 @@ export async function runDiscordSync(requestOrigin: string): Promise<SyncReport>
   if (upcomingResult.error)
     throw new Error(`Failed to load matches: ${upcomingResult.error.message}`)
 
-  const links = (linksResult.data ?? []) as LinkRow[]
-  const open = links.filter((l) => !l.closed_at)
+  const open = (linksResult.data ?? []) as LinkRow[]
   const eventById = new Map(events.map((e) => [e.id, e]))
   const upcomingIds = (upcomingResult.data ?? []).map((m) => m.id as string)
-  const rows = await loadMatches([
-    ...new Set([...upcomingIds, ...open.map((l) => l.match_id).filter((id) => id != null)]),
+  // Closed links pile up for good, so only the ones this run asks about are read.
+  const [rows, closedForUpcoming, linkedEvents] = await Promise.all([
+    loadMatches([
+      ...new Set([...upcomingIds, ...open.map((l) => l.match_id).filter((id) => id != null)]),
+    ]),
+    supabaseAdmin
+      .from(LINKS)
+      .select('match_id, site_start')
+      .in('match_id', upcomingIds)
+      .not('closed_at', 'is', null),
+    supabaseAdmin
+      .from(LINKS)
+      .select('guild_event_id')
+      .in(
+        'guild_event_id',
+        events.map((e) => e.id)
+      ),
   ])
+  // Guessing here would make duplicate events or matches.
+  const linkError = closedForUpcoming.error ?? linkedEvents.error
+  if (linkError) throw new Error(`Failed to load Discord links: ${linkError.message}`)
 
   // 1. Linked pairs, both directions.
   for (const link of open) {
@@ -358,7 +375,9 @@ export async function runDiscordSync(requestOrigin: string): Promise<SyncReport>
   for (const id of upcomingIds) {
     const row = rows.get(id)
     if (!row || openMatchIds.has(id)) continue
-    const closedStarts = links.filter((l) => l.match_id === id).map((l) => l.site_start)
+    const closedStarts = (closedForUpcoming.data ?? [])
+      .filter((l) => l.match_id === id)
+      .map((l) => l.site_start)
     if (!shouldCreateEvent(toSyncMatch(row), now, closedStarts)) continue
     try {
       await createForMatch(config, row, origin)
@@ -369,7 +388,7 @@ export async function runDiscordSync(requestOrigin: string): Promise<SyncReport>
   }
 
   // 3. Events someone made in Discord.
-  const known = new Set(links.map((l) => l.guild_event_id))
+  const known = new Set((linkedEvents.data ?? []).map((l) => l.guild_event_id))
   const botId = await getBotUserId(config)
   const handMade = events.filter(
     (e) => !known.has(e.id) && e.status === EventStatus.Scheduled && e.creator_id !== botId

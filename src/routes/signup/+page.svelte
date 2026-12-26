@@ -1,4 +1,5 @@
 <script lang="ts">
+  import '#lib/styles/admin.css'
   import type { PageProps } from './$types'
   import PageContainer from '#lib/components/PageContainer.svelte'
   import { ClipboardList, Plus, X, Lock, Info, ChevronDown, Search } from '@lucide/svelte'

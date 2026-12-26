@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
+import { fetchAllRowsByKeyResult } from '#lib/server/supabase/fetch-all.ts'
 import {
   extractMapRowPuuid,
   rebuildPlayerMatchStats,
@@ -138,14 +138,13 @@ export async function relinkTeamMembershipsForClaim(
     throw new Error('Failed to load active team membership')
   }
 
-  const { data: nameOnlyRows, error: listErr } = await fetchAllRowsResult(() =>
+  const { data: nameOnlyRows, error: listErr } = await fetchAllRowsByKeyResult(() =>
     supabaseAdmin
       .from('team_memberships')
       .select('id, team_id, player_name, puuid, profile_id, season_id')
       .is('profile_id', null)
       .eq('is_active', true)
       .is('left_at', null)
-      .order('id')
   )
 
   if (listErr) {
@@ -283,13 +282,12 @@ export async function relinkPlayerMatchMapStatsForClaim(
     return { rowsLinked: 0, matchIds: [] }
   }
 
-  const { data: candidates, error: candErr } = await fetchAllRowsResult(() =>
+  const { data: candidates, error: candErr } = await fetchAllRowsByKeyResult(() =>
     supabaseAdmin
       .from('player_match_map_stats')
-      .select('id, match_id, player_name, puuid, metadata')
+      .select('id, match_id, player_name, puuid, meta_puuid:metadata->>puuid')
       .is('profile_id', null)
       .or(orParts.join(','))
-      .order('id')
   )
 
   if (candErr) {
@@ -306,11 +304,21 @@ export async function relinkPlayerMatchMapStatsForClaim(
   const idsToUpdate: string[] = []
 
   for (const row of candidates) {
-    const name = String((row as { player_name?: string | null }).player_name ?? '')
-    const rowPuuid = extractMapRowPuuid(row as { puuid?: string | null; metadata?: unknown })
+    const typed = row as {
+      id: string
+      player_name?: string | null
+      puuid?: string | null
+      meta_puuid?: string | null
+    }
+    const name = String(typed.player_name ?? '')
+    const rowPuuid =
+      extractMapRowPuuid({
+        puuid: typed.puuid,
+        metadata: typed.meta_puuid ? { puuid: typed.meta_puuid } : null,
+      }) ?? null
 
     if (matcher.resolve(name, rowPuuid) === profileId) {
-      idsToUpdate.push(String((row as { id: string }).id))
+      idsToUpdate.push(String(typed.id))
     }
   }
 
@@ -361,13 +369,12 @@ export async function syncRivalsGroupStatsByProfileNames(
   const orParts = buildNameOrClauses(names)
   if (orParts.length === 0) return 0
 
-  const { data: candidates, error: findErr } = await fetchAllRowsResult(() =>
+  const { data: candidates, error: findErr } = await fetchAllRowsByKeyResult(() =>
     supabaseAdmin
       .from('rivals_group_stats')
       .select('id, player_name')
       .is('profile_id', null)
       .or(orParts.join(','))
-      .order('id')
   )
 
   if (findErr) {

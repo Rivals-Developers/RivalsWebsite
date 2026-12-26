@@ -100,6 +100,18 @@ describe('TtlCache', () => {
     expect(cache.size).toBe(0)
   })
 
+  it('deletes only keys matching a prefix', () => {
+    const cache = new TtlCache<number>({ ttlMs: 1000 })
+    cache.set('pickem-shared:s5', 1)
+    cache.set('pickem-shared:s4', 2)
+    cache.set('standings:s5', 3)
+
+    cache.deleteByPrefix('pickem-shared:')
+    expect(cache.get('pickem-shared:s5')).toBeUndefined()
+    expect(cache.get('pickem-shared:s4')).toBeUndefined()
+    expect(cache.get('standings:s5')).toBe(3)
+  })
+
   describe('wrap', () => {
     it('runs the loader on a miss and caches the result', async () => {
       const cache = new TtlCache<number>({ ttlMs: 1000 })

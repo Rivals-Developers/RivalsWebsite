@@ -2,8 +2,8 @@ import { replaceBatchStats } from '#lib/server/stats/replace-batch.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { rankValue } from '#lib/ranks/ranks.ts'
 import { average, sum } from '#lib/server/math.ts'
-import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
-import { rebuildStatRecords } from '#lib/server/records/rebuild.ts'
+import { eachLimit } from '#lib/server/each-limit.ts'
+import { fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 import { currentRiotIdsByPuuid } from '#lib/server/players/directory.ts'
 import { normalizeSectionKey, resolveMatchStageKey, type SectionKey } from '#lib/stats/sections.ts'
 import {
@@ -32,7 +32,7 @@ import {
  * The scope is stored on the batch, not the list of matches it happened to
  * find. That is what makes a batch created *before* the event work: "Season 5
  * Kickoff" can be set up empty, and every match import afterwards re-runs the
- * same season+stage query and refills it — see `refreshLiveBatchesForMatch`.
+ * same season+stage query and refills it — see `refreshLiveBatchesForMatches`.
  * The batch id never changes, so links and curated season lists keep working.
  *
  * Only maps that actually carry advanced stats are included. A CSV-imported map
@@ -62,6 +62,7 @@ export type GenerateOptions = {
 }
 
 type MapStatRow = {
+  id: number
   match_id: string
   profile_id: string | null
   team_id: string | null
@@ -100,8 +101,10 @@ type MapStatRow = {
 
 type MatchRow = {
   id: string
+  season_id?: string | null
   stage: string | null
-  metadata: Record<string, unknown> | null
+  designation?: string | null
+  metadata?: Record<string, unknown> | null
 }
 
 export type GenerateResult = {
@@ -132,7 +135,15 @@ function weightedByRounds(rows: MapStatRow[], key: keyof MapStatRow): number | n
  * can be split into sections without editing every match by hand first.
  */
 export function resolveMatchStage(match: MatchRow): SectionKey | null {
-  return resolveMatchStageKey(match.stage, (match.metadata ?? {})?.designation)
+  return resolveMatchStageKey(match.stage, match.designation ?? (match.metadata ?? {})?.designation)
+}
+
+const MATCH_ID_CHUNK = 200
+
+function chunkIds(ids: string[], size = MATCH_ID_CHUNK): string[][] {
+  const out: string[][] = []
+  for (let i = 0; i < ids.length; i += size) out.push(ids.slice(i, i + size))
+  return out
 }
 
 /**
@@ -145,18 +156,28 @@ export function resolveMatchStage(match: MatchRow): SectionKey | null {
 async function filterToAdvancedStatMatches(matchIds: string[]): Promise<Set<string>> {
   if (matchIds.length === 0) return new Set()
 
-  // One row per player per map, so a season passes 1000 quickly — page it.
-  const data = await fetchAllRows<{ match_id: string }>(() =>
-    supabaseAdmin
-      .from('player_match_map_stats')
-      .select('match_id')
-      .in('match_id', matchIds)
-      .not('clutches_attempted', 'is', null)
-      .order('id')
-  ).catch((err: Error) => {
-    throw new Error(`Failed to check advanced stats: ${err.message}`)
+  const { data: rpcRows, error: rpcError } = await supabaseAdmin.rpc('advanced_stat_match_ids', {
+    p_match_ids: matchIds,
   })
-  return new Set(data.map((r) => r.match_id))
+  if (!rpcError && Array.isArray(rpcRows)) {
+    return new Set((rpcRows as Array<{ match_id: string }>).map((r) => r.match_id))
+  }
+
+  // Fallback if the RPC migration hasn't landed yet during a deploy window.
+  const found = new Set<string>()
+  await eachLimit(chunkIds(matchIds), 4, async (ids) => {
+    const data = await fetchAllRowsByKey<{ id: number; match_id: string }>(() =>
+      supabaseAdmin
+        .from('player_match_map_stats')
+        .select('id, match_id')
+        .in('match_id', ids)
+        .not('clutches_attempted', 'is', null)
+    ).catch((err: Error) => {
+      throw new Error(`Failed to check advanced stats: ${err.message}`)
+    })
+    for (const r of data) found.add(r.match_id)
+  })
+  return found
 }
 
 /**
@@ -171,7 +192,7 @@ export async function selectMatchesForStages(options: {
 }): Promise<{ matchIds: string[]; countsByStage: Record<string, number> }> {
   let query = supabaseAdmin
     .from('matches')
-    .select('id, stage, metadata')
+    .select('id, stage, designation:metadata->>designation')
     .eq('approval_status', 'approved')
   if (options.seasonId) query = query.eq('season_id', options.seasonId)
 
@@ -252,19 +273,21 @@ async function buildStatRows(
     return { statRows: [], includedMatchIds: [], now }
   }
 
-  // Paged: a single select stops at 1000 rows without saying so, which once
-  // dropped every map past the 1000th from the season's totals.
-  const rows = await fetchAllRows<MapStatRow>(() =>
-    supabaseAdmin
-      .from('player_match_map_stats')
-      .select(
-        'match_id, profile_id, team_id, player_name, agents, games, games_won, games_lost, rounds, rounds_won, rounds_lost, acs, kd, kast_pct, adr, kills, deaths, assists, fk, fd, hs_pct, econ_rating, plants, defuses, mk_2k, mk_3k, mk_4k, mk_5k, mk_6k, mk_7k, clutches_won, clutches_attempted, puuid'
-      )
-      .in('match_id', matchIds)
-      .not('clutches_attempted', 'is', null)
-      .order('id')
-  ).catch((err: Error) => {
-    throw new Error(`Failed to load map stats: ${err.message}`)
+  // Keyset-paged and chunked so large seasons stay O(N) and within URL limits.
+  const rows: MapStatRow[] = []
+  await eachLimit(chunkIds(matchIds), 4, async (ids) => {
+    const page = await fetchAllRowsByKey<MapStatRow>(() =>
+      supabaseAdmin
+        .from('player_match_map_stats')
+        .select(
+          'id, match_id, profile_id, team_id, player_name, agents, games, games_won, games_lost, rounds, rounds_won, rounds_lost, acs, kd, kast_pct, adr, kills, deaths, assists, fk, fd, hs_pct, econ_rating, plants, defuses, mk_2k, mk_3k, mk_4k, mk_5k, mk_6k, mk_7k, clutches_won, clutches_attempted, puuid'
+        )
+        .in('match_id', ids)
+        .not('clutches_attempted', 'is', null)
+    ).catch((err: Error) => {
+      throw new Error(`Failed to load map stats: ${err.message}`)
+    })
+    rows.push(...page)
   })
   if (rows.length === 0) {
     if (!allowEmpty) {
@@ -574,7 +597,7 @@ export async function regenerateStatsBatch(options: {
  * under its own uploader, so a link made on a player's login never stamps
  * them as the batch's approver.
  *
- * Best-effort and never throws, like `refreshLiveBatchesForMatch`.
+ * Best-effort and never throws, like `refreshLiveBatchesForMatches`.
  */
 export async function regenerateBatchesHoldingMatches(matchIds: string[]): Promise<number> {
   if (matchIds.length === 0) return 0
@@ -620,7 +643,7 @@ export async function regenerateBatchesHoldingMatches(matchIds: string[]): Promi
  * season+stage query. Nothing to click, and no risk of a stale snapshot sitting
  * on /stats for a week.
  *
- * A batch only qualifies when the match is inside its scope, so importing a
+ * A batch only qualifies when a match is inside its scope, so importing a
  * Season 5 playoffs match never touches the kickoff batch. Batches scoped to
  * every season (`source_season_id: null`) are deliberately skipped — that is
  * the shape that swallows backfilled history, and it should not be a thing that
@@ -634,87 +657,48 @@ export async function regenerateBatchesHoldingMatches(matchIds: string[]): Promi
  * written. One batch failing is logged and the rest still rebuild; the admin
  * can fix the straggler with Regenerate.
  */
-export async function refreshLiveBatchesForMatch(options: {
-  matchId: string
+export async function refreshLiveBatchesForMatches(options: {
+  matchIds: string[]
   adminProfileId: string
-}): Promise<Array<{ batchId: string; displayName: string | null; playerCount: number }>> {
+}): Promise<void> {
+  const { matchIds, adminProfileId } = options
   try {
-    return await refreshLiveBatchesForMatchUnsafe(options)
-  } catch (err) {
-    console.error('Failed to refresh live stat batches for match', options.matchId, err)
-    return []
-  }
-}
+    const [{ data: matches, error: matchError }, { data: batches, error: batchesError }] =
+      await Promise.all([
+        supabaseAdmin
+          .from('matches')
+          .select('id, season_id, stage, designation:metadata->>designation')
+          .in('id', matchIds),
+        supabaseAdmin
+          .from('stat_import_batches')
+          .select('id, display_name, season_id, metadata')
+          .filter('metadata->>import_type', 'eq', 'rivals_group_stats')
+          .filter('metadata->>auto_refresh', 'eq', 'true')
+          .limit(100),
+      ])
+    if (matchError) throw new Error(`Failed to load matches: ${matchError.message}`)
+    if (batchesError) throw new Error(`Failed to load live batches: ${batchesError.message}`)
 
-async function refreshLiveBatchesForMatchUnsafe(options: {
-  matchId: string
-  adminProfileId: string
-}): Promise<Array<{ batchId: string; displayName: string | null; playerCount: number }>> {
-  const { matchId, adminProfileId } = options
+    const placements = ((matches ?? []) as MatchRow[]).map((match) => ({
+      seasonId: match.season_id ?? null,
+      stage: resolveMatchStage(match),
+    }))
 
-  const { data: match, error: matchError } = await supabaseAdmin
-    .from('matches')
-    .select('id, season_id, stage, metadata')
-    .eq('id', matchId)
-    .maybeSingle()
+    for (const row of (batches ?? []) as GeneratedBatchRow[]) {
+      const scope = batchScope(row)
+      // A batch that already holds a match is rebuilt too, so an edit that moves
+      // the match to another stage or season takes it out of the old batch.
+      const held = row.metadata?.source_match_ids
+      const alreadyHolds = Array.isArray(held) && matchIds.some((id) => held.includes(id))
+      if (!alreadyHolds && !placements.some((match) => batchCoversMatch(scope, match))) continue
 
-  if (matchError) throw new Error(`Failed to load match: ${matchError.message}`)
-
-  const matchStage = match ? resolveMatchStage(match as MatchRow) : null
-  const matchSeasonId = (match?.season_id as string | null | undefined) ?? null
-
-  const { data: batches, error: batchesError } = await supabaseAdmin
-    .from('stat_import_batches')
-    .select('id, display_name, season_id, metadata')
-    .filter('metadata->>import_type', 'eq', 'rivals_group_stats')
-    .filter('metadata->>auto_refresh', 'eq', 'true')
-    .limit(100)
-
-  if (batchesError) throw new Error(`Failed to load live batches: ${batchesError.message}`)
-
-  const refreshed: Array<{ batchId: string; displayName: string | null; playerCount: number }> = []
-
-  for (const row of (batches ?? []) as GeneratedBatchRow[]) {
-    const scope = batchScope(row)
-    // A batch that already holds the match is rebuilt too, so an edit that moves
-    // the match to another stage or season takes it out of the old batch.
-    const alreadyHolds =
-      Array.isArray(row.metadata?.source_match_ids) &&
-      row.metadata.source_match_ids.includes(matchId)
-    const covers =
-      match !== null && batchCoversMatch(scope, { seasonId: matchSeasonId, stage: matchStage })
-    if (!alreadyHolds && !covers) continue
-
-    try {
-      const result = await regenerateStatsBatch({ batchId: row.id, adminProfileId })
-      refreshed.push({
-        batchId: row.id,
-        displayName: row.display_name,
-        playerCount: result.playerCount,
-      })
-    } catch (err) {
-      console.error('Failed to regenerate live stat batch', row.id, err)
+      try {
+        await regenerateStatsBatch({ batchId: row.id, adminProfileId })
+      } catch (err) {
+        console.error('Failed to regenerate live stat batch', row.id, err)
+      }
     }
+  } catch (err) {
+    console.error('Failed to refresh live stat batches for matches', matchIds, err)
   }
-
-  // All Time spans every season, so any match import or edit can move it.
-  // Best-effort like the rest: a failure is logged and fixed with Regenerate.
-  const allTime = await refreshAllTimeBatches({ adminProfileId }).catch((err) => {
-    console.error('Failed to refresh all-time stat batches:', err)
-    return []
-  })
-  for (const result of allTime) {
-    refreshed.push({
-      batchId: result.batchId,
-      displayName: result.displayName,
-      playerCount: result.playerCount,
-    })
-  }
-
-  // Hall of Fame stat records follow the same matches, so they rebuild here too.
-  await rebuildStatRecords().catch((err) => {
-    console.error('Failed to rebuild stat records:', err)
-  })
-
-  return refreshed
 }

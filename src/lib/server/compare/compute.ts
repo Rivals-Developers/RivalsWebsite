@@ -64,6 +64,11 @@ export type MatchGraph = {
    * Seasons 2–3): who played is then read from who was on each team.
    */
   rosters: RosterSpot[]
+  /**
+   * Optional set of match ids known to have per-map stats even when `rows` only
+   * holds the compared players' rows (scoped player graphs).
+   */
+  matchesWithStats?: ReadonlySet<string>
 }
 
 export type Record2 = { won: number; lost: number }
@@ -86,6 +91,7 @@ export function scopeGraph(graph: MatchGraph, scope: GraphScope): MatchGraph {
     maps: graph.maps.filter((m) => ids.has(m.match_id)),
     rows: graph.rows.filter((r) => ids.has(r.match_id)),
     rosters: graph.rosters,
+    matchesWithStats: graph.matchesWithStats,
   }
 }
 
@@ -383,7 +389,8 @@ export function comparePlayers(profileIds: string[], graph: MatchGraph): { pairs
 
   // Matches with any per-map stats are judged by who actually played each
   // map; the rest fall back to rosters below.
-  const matchesWithRows = new Set(graph.rows.map((r) => r.match_id))
+  const matchesWithRows = new Set(graph.matchesWithStats ?? [])
+  for (const r of graph.rows) matchesWithRows.add(r.match_id)
   const spotsByPlayer = new Map<string, RosterSpot[]>()
   for (const spot of graph.rosters) {
     if (!wanted.has(spot.profile_id)) continue

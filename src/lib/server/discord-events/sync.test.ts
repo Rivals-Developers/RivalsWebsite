@@ -44,7 +44,10 @@ const db = vi.hoisted(() => {
       const matching = () => rows().filter((r) => preds.every((p) => p(r)))
       let data: unknown
       if (op === 'select') {
-        data = matching().map((r) => embed(table, r, cols))
+        // PostgREST returns at most 1000 rows, without saying it left any out.
+        data = matching()
+          .slice(0, 1000)
+          .map((r) => embed(table, r, cols))
       } else if (op === 'insert' || op === 'upsert') {
         writes.push({ table, op })
         const list = Array.isArray(payload) ? payload : [payload!]
@@ -102,6 +105,7 @@ const db = vi.hoisted(() => {
       eq: (c: string, v: unknown) => where((r) => (r[c] ?? null) === (v ?? null)),
       neq: (c: string, v: unknown) => where((r) => r[c] !== v),
       is: (c: string, v: unknown) => where((r) => (v === null ? r[c] == null : r[c] === v)),
+      not: (c: string, _is: 'is', _null: null) => where((r) => r[c] != null),
       in: (c: string, list: unknown[]) => where((r) => list.includes(r[c])),
       gt: (c: string, v: string) =>
         where((r) => new Date(r[c] as string).getTime() > new Date(v).getTime()),
@@ -740,6 +744,28 @@ describe('runDiscordSync', () => {
     await runDiscordSync(SITE)
 
     expect(api.updateEvent).not.toHaveBeenCalled()
+    expect(api.createEvent).not.toHaveBeenCalled()
+  })
+
+  it('still finds its links once more than 1,000 old ones have piled up', async () => {
+    const old = Array.from({ length: 1000 }, (_, i) =>
+      seedLink({ guild_event_id: `old${i}`, match_id: `gone${i}`, closed_at: at(-DAY) })
+    )
+    db.seed({
+      teams: TEAMS,
+      matches: [seedMatch(), seedMatch({ id: 'm2' })],
+      discord_match_events: [
+        ...old,
+        seedLink(),
+        seedLink({ guild_event_id: 'taken-down', match_id: 'm2', closed_at: at(-DAY) }),
+      ],
+    })
+    api.events.set('e1', discordEvent())
+    api.events.set('taken-down', discordEvent({ id: 'taken-down', creator_id: 'someone' }))
+
+    const report = await runDiscordSync(SITE)
+
+    expect(report).toMatchObject({ created: 0, imported: 0, adopted: 0, errors: [] })
     expect(api.createEvent).not.toHaveBeenCalled()
   })
 

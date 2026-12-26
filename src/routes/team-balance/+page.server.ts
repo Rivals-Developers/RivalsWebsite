@@ -1,3 +1,4 @@
+import { cacheForNonAdmins } from '#lib/server/cache.ts'
 import { requireNavPage } from '#lib/server/nav-visibility.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { effectiveValue } from '#lib/server/signups/index.ts'
@@ -25,8 +26,15 @@ import {
  * Admins also get pending signups, flagged `isPending`, so they can try
  * rosters before approving everyone. Players never receive them.
  */
+const TEAM_BALANCE_SIGNUP_COLUMNS =
+  'profile_id, status, current_rank, peak_rank, computed_value, manual_adjustment, manual_value_override, high_cap_override'
+
 export const load = async ({ locals }: { locals: App.Locals }) => {
   await requireNavPage(locals, 'team-balance')
+  return cacheForNonAdmins(locals.user, 'team-balance', () => loadTeamBalance(locals))
+}
+
+async function loadTeamBalance(locals: App.Locals) {
   const season = await loadSignupSeason()
   const teamCap = {
     minTotal: TEAM_MIN_TOTAL,
@@ -45,27 +53,25 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
 
   const { data: signups, error: signupsError } = await supabaseAdmin
     .from('player_signups')
-    // `*`, so a deploy that lands before the high_cap_override migration still loads.
-    .select('*')
+    .select(TEAM_BALANCE_SIGNUP_COLUMNS)
     .in('status', isAdmin ? ['approved', 'pending'] : ['approved'])
     .eq('season_id', season.id)
 
   if (signupsError) {
     // The table may not exist yet if migrations have not been applied.
     console.error('Failed to load rated players:', signupsError)
+    locals.skipEdgeCache = true
     return { season, cap, ratedPlayers: [] }
   }
 
   const rows = signups ?? []
   if (rows.length === 0) return { season, cap, ratedPlayers: [] }
 
-  const [directory, scoring] = await Promise.all([
-    loadPlayerDirectory(rows.map((r) => r.profile_id)).catch((err) => {
-      console.error('Failed to load player directory for calculator:', err)
-      return new Map()
-    }),
-    loadScoringContext(season.id),
-  ])
+  const directory = await loadPlayerDirectory(rows.map((r) => r.profile_id)).catch((err) => {
+    console.error('Failed to load player directory for calculator:', err)
+    return new Map()
+  })
+  const scoring = await loadScoringContext(season.id, { directory })
 
   const ratedPlayers = rows
     .map((row) => {

@@ -1,6 +1,7 @@
 import { requireNavPage } from '#lib/server/nav-visibility.ts'
 import { redirect, fail } from '@sveltejs/kit'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { invalidateProfileRole } from '#lib/server/cache.ts'
 import { requireProfile } from '#lib/server/auth/profile.ts'
 import { normalizeRiotBase, isValidRiotBase, normalizeRiotTag } from '#lib/server/riot-id.ts'
 import {
@@ -14,7 +15,6 @@ import { loadSignupRatings } from '#lib/server/signups/ratings-list.ts'
 import { riotIdOwnedByOther, upsertPrimaryRiotAccount } from '#lib/server/players/riot-accounts.ts'
 import { lookupPlayer } from '#lib/server/players/directory.ts'
 import { addAltsFromTrackerLinks } from '#lib/server/signups/alts.ts'
-import { withSignupRiotIds } from '#lib/server/signups/riot-ids.ts'
 import { trackerProfileUrl } from '#lib/players/tracker-url.ts'
 
 const SIGNUP_COLUMNS = `
@@ -33,14 +33,14 @@ const SIGNUP_COLUMNS = `
   updated_at
 `
 
-async function loadSignup(profileId: string, seasonId: string) {
+async function loadSignupRow(profileId: string, seasonId: string) {
   const { data } = await supabaseAdmin
     .from('player_signups')
     .select(SIGNUP_COLUMNS)
     .eq('profile_id', profileId)
     .eq('season_id', seasonId)
     .maybeSingle()
-  return data ? (await withSignupRiotIds([data]))[0] : null
+  return data
 }
 
 export const load = async ({ locals }: { locals: App.Locals }) => {
@@ -71,13 +71,19 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
     }
   }
 
-  const profile = await requireProfile(locals.user)
-  const signupSeason = await loadSignupSeason()
+  const [profile, signupSeason] = await Promise.all([
+    requireProfile(locals.user),
+    loadSignupSeason(),
+  ])
 
-  // The Riot ID and Discord details the form pre-fills.
-  const player = await lookupPlayer({ profileId: profile.id })
-
-  const existing = signupSeason ? await loadSignup(profile.id, signupSeason.id) : null
+  const [player, existing, ratings] = await Promise.all([
+    // The Riot ID and Discord details the form pre-fills.
+    lookupPlayer({ profileId: profile.id }),
+    signupSeason ? loadSignupRow(profile.id, signupSeason.id) : null,
+    signupSeason
+      ? loadSignupRatings(signupSeason, { isAdmin: locals.user.role === 'admin' })
+      : null,
+  ])
 
   return {
     signedIn: true,
@@ -100,6 +106,9 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
     // private until they are released (frozen) when the team calculator opens.
     signup: existing && {
       ...existing,
+      // The Riot ID is the player's primary account, not a copy kept on the signup.
+      display_name: player?.riot_name ?? null,
+      riot_tag: player?.riot_tag ?? null,
       computed_value: null,
       manual_value_override: null,
       manual_adjustment: null,
@@ -110,9 +119,7 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
     },
     ratingsReleaseAt: signupSeason?.calculator_opens_at ?? null,
     maxTrackerLinks: MAX_TRACKER_LINKS,
-    ratings: signupSeason
-      ? await loadSignupRatings(signupSeason, { isAdmin: locals.user.role === 'admin' })
-      : null,
+    ratings,
     // The cap's numbers and the most-Immortals rule are announced when the calculator opens.
     capPublic: isCalculatorOpen(signupSeason) || locals.user.role === 'admin',
   }
@@ -179,7 +186,7 @@ export const actions = {
 
     // One signup per player per season. An approved signup is locked so a
     // player cannot quietly change their details after being rated.
-    const existing = await loadSignup(profile.id, signupSeason.id)
+    const existing = await loadSignupRow(profile.id, signupSeason.id)
     if (existing?.status === 'approved') {
       return fail(409, {
         success: false,
@@ -236,6 +243,7 @@ export const actions = {
       .update({ display_name: riotId })
       .eq('id', profile.id)
       .eq('display_name_is_custom', false)
+    invalidateProfileRole(locals.user?.sub)
 
     const failedAlts = await addAltsFromTrackerLinks(
       { profileId: profile.id, seasonId: signupSeason.id },
@@ -267,7 +275,7 @@ export const actions = {
       return fail(400, { success: false, message: 'Signups are closed right now.' })
     }
 
-    const existing = await loadSignup(profile.id, signupSeason.id)
+    const existing = await loadSignupRow(profile.id, signupSeason.id)
     if (!existing) {
       return fail(404, { success: false, message: 'You do not have a signup to withdraw.' })
     }

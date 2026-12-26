@@ -1,7 +1,7 @@
 import { onMount, untrack } from 'svelte'
 import { refreshAll } from '$app/navigation'
 import type { VetoCommand, VetoState } from '#lib/matches/veto.ts'
-import { supabase } from '#lib/supabase/client.ts'
+import { getRealtimeClient } from '#lib/supabase/realtime.ts'
 import type { VetoTransport } from './vetoPresentation'
 
 export function createVetoSession(
@@ -72,9 +72,10 @@ export function createVetoSession(
 
   onMount(() => {
     const { channel: name } = readTransport()
-    const channel = name
-      ? supabase
-          .channel(name)
+    const realtime = name ? getRealtimeClient() : null
+    const channel = realtime
+      ? realtime
+          .channel(name!)
           .on('broadcast', { event: 'change' }, () => refetch())
           .subscribe((status) => {
             if (status === 'SUBSCRIBED') void refetch()
@@ -86,7 +87,7 @@ export function createVetoSession(
     document.addEventListener('visibilitychange', onVisible)
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
-      if (channel) supabase.removeChannel(channel)
+      if (channel) realtime?.removeChannel(channel)
     }
   })
 

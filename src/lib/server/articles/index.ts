@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { TtlCache } from '#lib/server/cache.ts'
+import { clearEdgeTags } from '#lib/server/edge-cache.ts'
 import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
 import {
   normalizeArticleInput,
@@ -48,6 +49,7 @@ function toSummary(row: ArticleRow): ArticleSummary {
     title: row.title,
     summary: row.summary,
     coverUrl: articleMediaUrl(row.cover_image_path),
+    coverThumbUrl: row.cover_image_path ? `/og/article-thumb/${row.cover_image_path}` : null,
     pinned: row.pinned,
     status: row.status,
     publishedAt: row.published_at,
@@ -96,6 +98,7 @@ export async function hasPublishedArticles(): Promise<boolean> {
 
 export function invalidateArticleCaches(): void {
   publishedCache.clear()
+  clearEdgeTags('articles')
 }
 
 export async function loadArticleBySlug(slug: string): Promise<Article | null> {
@@ -263,9 +266,11 @@ export async function saveArticle(
   }
   if (!data) throw new ArticleConflictError(CONFLICT_MESSAGE)
 
-  invalidateArticleCaches()
+  const saved = toArticle(data as ArticleRow)
+  // Draft-only edits never change public pages; only invalidate when published state is involved.
+  if (existing?.status === 'published' || saved.status === 'published') invalidateArticleCaches()
   await removeOrphanedCover(existing?.coverImagePath ?? null, input.coverImagePath)
-  return toArticle(data as ArticleRow)
+  return saved
 }
 
 export async function deleteArticle(editor: ArticleEditor, id: string): Promise<void> {
@@ -281,7 +286,7 @@ export async function deleteArticle(editor: ArticleEditor, id: string): Promise<
 
   // Its discussion goes with it, so the sidebar never links to a dead page.
   await supabaseAdmin.from('comments').delete().eq('entity_type', 'article').eq('entity_id', id)
-  invalidateArticleCaches()
+  if (existing.status === 'published') invalidateArticleCaches()
   await removeOrphanedCover(existing.coverImagePath, null)
 }
 

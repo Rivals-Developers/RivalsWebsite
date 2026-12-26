@@ -24,24 +24,19 @@ export function isCalculatorOpen(season: SignupSeason | null, now = Date.now()):
  * external event takes its signups elsewhere and must never collect them here.
  */
 export async function loadSignupSeason(): Promise<SignupSeason | null> {
-  const { data: open } = await supabaseAdmin
+  const { data } = await supabaseAdmin
     .from('seasons')
-    .select('id, code, name, calculator_opens_at')
-    .eq('signups_open', true)
-    .maybeSingle()
-  if (open) return open
+    .select('id, code, name, kind, signups_open, is_active, calculator_opens_at')
+    .or('signups_open.eq.true,is_active.eq.true')
 
-  const { data: active } = await supabaseAdmin
-    .from('seasons')
-    .select('id, code, name, kind, calculator_opens_at')
-    .eq('is_active', true)
-    .maybeSingle()
-  if (!active || active.kind === 'external') return null
+  const active = (data ?? []).filter((s) => s.is_active && s.kind !== 'external')
+  const season = data?.find((s) => s.signups_open) ?? (active.length === 1 ? active[0] : null)
+  if (!season) return null
 
   return {
-    id: active.id,
-    code: active.code,
-    name: active.name,
-    calculator_opens_at: active.calculator_opens_at,
+    id: season.id,
+    code: season.code,
+    name: season.name,
+    calculator_opens_at: season.calculator_opens_at,
   }
 }

@@ -15,8 +15,8 @@ const { refreshAll, realtime } = vi.hoisted(() => ({
   realtime: { refresh: async () => {} },
 }))
 vi.mock('$app/navigation', () => ({ refreshAll }))
-vi.mock('#lib/supabase/client.ts', () => ({
-  supabase: {
+vi.mock('#lib/supabase/realtime.ts', () => ({
+  getRealtimeClient: () => ({
     channel: () => {
       const channel = {
         on: (_type: string, _event: unknown, refresh: () => Promise<void>) => {
@@ -28,7 +28,7 @@ vi.mock('#lib/supabase/client.ts', () => ({
       return channel
     },
     removeChannel: vi.fn(),
-  },
+  }),
 }))
 
 afterEach(() => vi.unstubAllGlobals())
@@ -317,4 +317,30 @@ it('loads a newer revision after a rejected ready command', async () => {
   })
   await page.getByRole('button', { name: 'Ready up' }).click()
   await expect.element(page.getByText('Pool unavailable.')).toBeVisible()
+})
+
+it('keeps the stand-in captain dropdown readable on the dark page', async () => {
+  // The site's stylesheet, whose form reset gives every select a white background.
+  await import('../../routes/layout.css')
+  const snap: VetoSnapshot = { ...openSnap(['Haven', 'Lotus']), run: null }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ revision: 1, veto: snap }))
+  )
+  await render(VetoPanel, {
+    transport: { url: '/api/matches/match/veto', channel: 'veto:match' },
+    teams: [
+      { id: 'a', name: 'Alpha', logo: null, tag: null },
+      { id: 'b', name: 'Bravo', logo: null, tag: null },
+    ],
+    initial: { revision: 1, veto: snap },
+    teamId: 'a',
+    captainTeamId: 'a',
+    rosters: { a: [{ id: 'p1', name: 'Ash' }] },
+    isAdmin: false,
+    art: {},
+  })
+  const select = page.getByLabelText('Stand-in captain for Alpha this match').element()
+  expect(getComputedStyle(select).backgroundColor).not.toBe('rgb(255, 255, 255)')
+  expect(getComputedStyle(select).colorScheme).toBe('dark')
 })

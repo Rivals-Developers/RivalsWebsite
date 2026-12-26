@@ -1,4 +1,5 @@
 <script lang="ts">
+  import '#lib/styles/admin.css'
   import { resolve } from '$app/paths'
   import { ExternalLink, Newspaper, PenLine, Pin, Plus } from '@lucide/svelte'
   import PageContainer from '#lib/components/PageContainer.svelte'

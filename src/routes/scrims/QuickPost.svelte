@@ -47,7 +47,7 @@
     onEditMine?: (request: ScrimRequest) => void
   } = $props()
 
-  // Bucket `now` to the minute for calendar layout derivations so the 1s board clock doesn't churn.
+  // The minute `now` falls in, for the calendar layout.
   const nowMinute = $derived(Math.floor(+now / 60_000))
   const clockNow = $derived(new Date(nowMinute * 60_000))
   const today = $derived(centralTodayIso(clockNow))

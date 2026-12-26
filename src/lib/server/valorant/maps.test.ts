@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseVetoLine, resolveVetoActions } from './maps'
 
 describe('parseVetoLine', () => {
@@ -70,4 +70,51 @@ it('resolves the played map from the action even when a team name contains a map
       label: null,
     },
   ])
+})
+
+describe('getValorantMapLookup caching', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.resetModules()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it('backs off after an upstream failure instead of stalling every request', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 503 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { getValorantMapLookup } = await import('./maps')
+
+    const first = await getValorantMapLookup()
+    expect(first.size).toBe(0)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    // Subsequent calls inside the 5-minute backoff return immediately without fetching.
+    const second = await getValorantMapLookup()
+    expect(second.size).toBe(0)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    // After the backoff window elapses, it retries and caches a good response.
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        data: [
+          {
+            displayName: 'Ascent',
+            splash: 'ascent-splash.png',
+            listViewIcon: 'ascent-list.png',
+            tacticalDescription: 'A/B Sites',
+          },
+        ],
+      })
+    )
+    vi.advanceTimersByTime(5 * 60 * 1000 + 1)
+
+    const third = await getValorantMapLookup()
+    expect(third.get('ascent')?.displayName).toBe('Ascent')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
 })

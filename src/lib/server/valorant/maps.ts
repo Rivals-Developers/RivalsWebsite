@@ -28,9 +28,11 @@ type MapLookup = Map<string, ValorantMapArt>
 
 const MAPS_URL = 'https://valorant-api.com/v1/maps'
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
+const FAILURE_BACKOFF_MS = 5 * 60 * 1000
 const FETCH_TIMEOUT_MS = 4000
 
 let cache: { at: number; lookup: MapLookup } | null = null
+let retryAfter = 0
 let inFlight: Promise<MapLookup> | null = null
 
 /** Collapse a name to a comparison key: lowercase, letters and digits only. */
@@ -84,15 +86,23 @@ export function mapMinimapFor(lookup: MapLookup, name: string): string | null {
 }
 
 /**
- * Cached map-name → art lookup. A failed fetch is not cached, so the next
- * veto-bearing page retries rather than showing text for a whole day.
+ * Cached map-name → art lookup. Failed fetches back off for 5 minutes (while
+ * retaining any last-known-good map list) so an upstream outage doesn't stall
+ * every uncached SSR render for the full 4-second timeout.
  */
 export async function getValorantMapLookup(): Promise<MapLookup> {
-  if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.lookup
+  const now = Date.now()
+  if (cache && now - cache.at < CACHE_TTL_MS) return cache.lookup
+  if (now < retryAfter) return cache?.lookup ?? new Map()
   if (inFlight) return inFlight
   inFlight = fetchLookup()
     .then((lookup) => {
-      if (lookup.size > 0) cache = { at: Date.now(), lookup }
+      if (lookup.size > 0) {
+        cache = { at: Date.now(), lookup }
+        retryAfter = 0
+      } else {
+        retryAfter = Date.now() + FAILURE_BACKOFF_MS
+      }
       return cache?.lookup ?? lookup
     })
     .finally(() => {

@@ -426,10 +426,12 @@ export async function addAltRiotAccount(opts: {
   riotName: string
   riotTag: string
   label?: string | null
+  /** The Riot lookup, when the caller has already started it. */
+  account?: ReturnType<typeof fetchAccount>
 }): Promise<PublicRiotAccount> {
   let puuid: string | null
   try {
-    const account = await fetchAccount(opts.riotName, opts.riotTag)
+    const account = await (opts.account ?? fetchAccount(opts.riotName, opts.riotTag))
     puuid = account.puuid ?? null
   } catch (err) {
     if (err instanceof RiotLookupError) throw new RiotAccountError(err.status, err.message)

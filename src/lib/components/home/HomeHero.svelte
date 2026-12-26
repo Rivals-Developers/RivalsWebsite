@@ -12,7 +12,7 @@
   } from '@lucide/svelte'
   import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
   import TeamSeed from '#lib/components/TeamSeed.svelte'
-  import tcRivalsLogo from '#lib/assets/img/tcrivals.png'
+  import tcRivalsLogo from '#lib/assets/img/tcrivals.webp'
   import { localDateKey, seasonPhaseLabel, type SeasonSchedule } from '#lib/seasons/schedule.ts'
 
   type HeroTeam = { id: string; name: string; logo_url: string | null } | null
@@ -169,12 +169,25 @@
         <img
           src={nextSeasonSignups.logoUrl}
           alt="{nextSeasonSignups.name} logo"
+          fetchpriority="high"
           class="hero-logo hero-logo-season"
         />
       {:else if mode !== 'signups' && season?.logoUrl}
-        <img src={season.logoUrl} alt="{season.name} logo" class="hero-logo hero-logo-season" />
+        <img
+          src={season.logoUrl}
+          alt="{season.name} logo"
+          fetchpriority="high"
+          class="hero-logo hero-logo-season"
+        />
       {:else}
-        <img src={tcRivalsLogo} alt="Rivals" class="hero-logo" />
+        <img
+          src={tcRivalsLogo}
+          alt="Rivals"
+          width="480"
+          height="420"
+          fetchpriority="high"
+          class="hero-logo"
+        />
       {/if}
 
       <div class="hero-eyebrow">

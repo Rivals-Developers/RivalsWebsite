@@ -66,7 +66,12 @@
   })
 
   $effect(() => {
-    const t = setInterval(() => (now = new Date()), 1000)
+    // Every time on the board falls on a whole minute, so nothing changes in between. Checked each
+    // second, so the minute lands on time even after the tab was asleep.
+    const t = setInterval(() => {
+      const time = new Date()
+      if (Math.floor(+time / 60_000) !== Math.floor(+now / 60_000)) now = time
+    }, 1000)
     return () => clearInterval(t)
   })
 

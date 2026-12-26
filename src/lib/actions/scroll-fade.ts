@@ -10,10 +10,11 @@ export const scrollFade: Action<HTMLElement> = (node) => {
     const max = node.scrollWidth - node.clientWidth
     const atStart = node.scrollLeft <= 1
     const atEnd = node.scrollLeft >= max - 1
-    if (max <= 1) delete node.dataset.fade
-    else if (atStart) node.dataset.fade = 'end'
-    else if (atEnd) node.dataset.fade = 'start'
-    else node.dataset.fade = 'both'
+    const fade = max <= 1 ? undefined : atStart ? 'end' : atEnd ? 'start' : 'both'
+    // Runs on every scroll frame, and even writing the same value restyles the strip.
+    if (fade === node.dataset.fade) return
+    if (fade) node.dataset.fade = fade
+    else delete node.dataset.fade
   }
 
   update()

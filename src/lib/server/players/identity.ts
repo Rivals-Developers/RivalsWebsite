@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { eachLimit } from '#lib/server/each-limit.ts'
+import { fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 
 /**
  * Name → profile and PUUID → profile resolution, in one place.
@@ -62,7 +63,7 @@ export function accountNames(account: Pick<RiotAccountRow, 'riot_name' | 'riot_t
   return tag ? [`${name}#${tag}`, name] : [name]
 }
 
-const ACCOUNT_SELECT = 'profile_id, riot_name, riot_tag, riot_puuid:puuid'
+const ACCOUNT_SELECT = 'id, profile_id, riot_name, riot_tag, riot_puuid:puuid'
 const ID_CHUNK = 100
 
 /**
@@ -79,16 +80,19 @@ export async function loadApprovedRiotAccounts(profileIds?: string[]): Promise<R
 
   try {
     if (!profileIds) {
-      return await fetchAllRows<RiotAccountRow>(() => base().order('id'))
+      return await fetchAllRowsByKey<RiotAccountRow & { id: string }>(base)
     }
     const ids = [...new Set(profileIds.filter(Boolean))]
+    const chunks: string[][] = []
+    for (let i = 0; i < ids.length; i += ID_CHUNK) chunks.push(ids.slice(i, i + ID_CHUNK))
     const rows: RiotAccountRow[] = []
-    for (let i = 0; i < ids.length; i += ID_CHUNK) {
-      const chunk = ids.slice(i, i + ID_CHUNK)
+    await eachLimit(chunks, 4, async (chunk) => {
       rows.push(
-        ...(await fetchAllRows<RiotAccountRow>(() => base().in('profile_id', chunk).order('id')))
+        ...(await fetchAllRowsByKey<RiotAccountRow & { id: string }>(() =>
+          base().in('profile_id', chunk)
+        ))
       )
-    }
+    })
     return rows
   } catch {
     throw new Error('Failed to load Riot accounts')
@@ -98,8 +102,8 @@ export async function loadApprovedRiotAccounts(profileIds?: string[]): Promise<R
 /** Every profile's display name, paged past the row cap. */
 export async function loadProfileNames(): Promise<ProfileRow[]> {
   try {
-    return await fetchAllRows<ProfileRow>(() =>
-      supabaseAdmin.from('profiles').select('id, display_name').order('id')
+    return await fetchAllRowsByKey<ProfileRow>(() =>
+      supabaseAdmin.from('profiles').select('id, display_name')
     )
   } catch {
     throw new Error('Failed to load profiles')

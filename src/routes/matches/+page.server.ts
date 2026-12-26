@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { cacheForNonAdmins } from '#lib/server/cache.ts'
+import { cachePublicPage } from '#lib/server/cache.ts'
 import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
 import { loadTeamsById } from '#lib/server/teams/lookup.ts'
 import { isUnreachableError } from '#lib/server/supabase/unreachable.ts'
@@ -10,7 +10,7 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
   const [feed, recentComments] = await Promise.all([
     // The feed is every match on record, so visitors share one copy of it.
     // A failed read must not outlast the outage.
-    cacheForNonAdmins(locals.user, 'matches', loadFeed, (page) => !page.loadFailed),
+    cachePublicPage(locals, 'matches', loadFeed, (page) => !page.loadFailed),
     loadRecentComments(8),
   ])
   return { ...feed, recentComments, viewer: { isAdmin: locals.user?.role === 'admin' } }

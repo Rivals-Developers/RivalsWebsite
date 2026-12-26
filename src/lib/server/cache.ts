@@ -1,3 +1,5 @@
+import { clearEdgePages, clearEdgeTags } from '#lib/server/edge-cache.ts'
+
 type Entry<T> = {
   value: T
   /** Epoch ms after which the entry is stale. */
@@ -65,6 +67,16 @@ export class TtlCache<T> {
     this.#loading.delete(key)
   }
 
+  /** Drop every entry and in-flight load whose key starts with `prefix`. */
+  deleteByPrefix(prefix: string): void {
+    for (const key of this.#entries.keys()) {
+      if (key.startsWith(prefix)) this.#entries.delete(key)
+    }
+    for (const key of this.#loading.keys()) {
+      if (key.startsWith(prefix)) this.#loading.delete(key)
+    }
+  }
+
   clear(): void {
     this.#entries.clear()
     this.#loading.clear()
@@ -106,10 +118,27 @@ export class TtlCache<T> {
 
 /**
  * Profile role lookup, hit on every authenticated request in hooks.server.ts.
- * Short TTL so a role change takes effect promptly without hammering the DB.
+ * Longer than the 45s header bell poll so idle tabs hit the cache; role and
+ * ban changes call `invalidateProfileRole` explicitly.
  */
-export const profileRoleCache = new TtlCache<{ role: string } | null>({
-  ttlMs: 30_000,
+export const profileRoleCache = new TtlCache<{
+  id?: string
+  role: string
+  display_name?: string | null
+} | null>({
+  ttlMs: 120_000,
+  maxEntries: 2000,
+})
+
+/** Admin pending review queue counts — shared across header navs and bell polls. */
+export const adminCountsCache = new TtlCache<[number, number, number, number, number, number]>({
+  ttlMs: 60_000,
+  maxEntries: 4,
+})
+
+/** Per-player unread notification badge counts, shared across layout loads and bell polls. */
+export const unreadCountCache = new TtlCache<number>({
+  ttlMs: 60_000,
   maxEntries: 2000,
 })
 
@@ -127,8 +156,7 @@ const guestPageCache = new TtlCache<unknown>({
 
 /**
  * Load page data, reusing it for a minute between signed-out visitors.
- * Signed-in visitors always load their own and never fill the cache, so
- * viewer-specific fields stay correct and admins see their edits at once.
+ * Signed-in visitors always load their own and never fill the cache.
  *
  * `key` must name everything the data depends on. A load that throws is not
  * stored; pass `keep` to also skip results that should not stick, such as an
@@ -167,14 +195,37 @@ export async function cacheForNonAdmins<T>(
   ) as Promise<T>
 }
 
+/** Apply the same eligibility rule to shared page data and the rendered response. */
+export async function cachePublicPage<T>(
+  locals: App.Locals,
+  key: string,
+  load: () => Promise<T>,
+  keep: (value: T) => boolean
+): Promise<T> {
+  const value = await cacheForNonAdmins(locals.user, key, load, keep)
+  // Concurrent requests share a load, but each response needs its own decision.
+  if (!keep(value)) locals.skipEdgeCache = true
+  return value
+}
+
 /**
  * Drop every shared page after an admin changes something, so a deleted match or
- * a corrected score doesn't linger. Other server instances keep theirs for up to
- * a minute.
+ * a corrected score doesn't linger, here and on the CDN. Other server instances keep
+ * theirs for up to a minute, and the CDN can store such a copy again.
  */
 export function clearPageCaches() {
   guestPageCache.clear()
   publicDataCache.clear()
+  adminCountsCache.clear()
+  clearEdgePages()
+}
+
+/** Drop cached pick'em pages after a player submits or updates picks. */
+export function clearPickemCaches() {
+  publicDataCache.deleteByPrefix('pickem-shared:')
+  guestPageCache.deleteByPrefix('guest:pickem:')
+  guestPageCache.deleteByPrefix('shared:pickem:')
+  clearEdgeTags('pickems')
 }
 
 /** Drop a cached profile role — call after any role or ban change. */

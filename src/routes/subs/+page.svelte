@@ -8,6 +8,7 @@
   import AvailabilityForm from './AvailabilityForm.svelte'
   import SubList from './SubList.svelte'
   import type { PageProps } from './$types'
+  import '#lib/styles/barlow.css'
   import './subs.css'
 
   let { data }: PageProps = $props()

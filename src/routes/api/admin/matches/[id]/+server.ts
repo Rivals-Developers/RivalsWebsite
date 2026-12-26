@@ -82,7 +82,7 @@ export const PATCH: RequestHandler = async ({ locals, request, params, url }) =>
       const updated = await cancelMatch({ matchId, adminProfileId: admin.id })
       await refreshStandingsAfterEdit(matchId, previousSeasonId, admin.id)
       await notifyMatchCancelled(matchId, admin.id)
-      await syncMatchToDiscord(matchId, url.origin)
+      inBackground('event sync', () => syncMatchToDiscord(matchId, url.origin))
       return json({ success: true, match: updated })
     }
 
@@ -134,7 +134,7 @@ export const PATCH: RequestHandler = async ({ locals, request, params, url }) =>
         // A corrected score or a new VOD link updates what Discord already shows.
         inBackground('match refresh', () => refreshMatchPosts(matchId))
       }
-      await syncMatchToDiscord(matchId, url.origin)
+      inBackground('event sync', () => syncMatchToDiscord(matchId, url.origin))
       return json({ success: true, match: updated })
     }
 
@@ -148,7 +148,7 @@ export const PATCH: RequestHandler = async ({ locals, request, params, url }) =>
       })
       await refreshStandingsAfterEdit(matchId, previousSeasonId, admin.id)
       await notifyMatchResult(matchId, admin.id)
-      await syncMatchToDiscord(matchId, url.origin)
+      inBackground('event sync', () => syncMatchToDiscord(matchId, url.origin))
       return json({ success: true, match: updated })
     }
   } catch (err) {
