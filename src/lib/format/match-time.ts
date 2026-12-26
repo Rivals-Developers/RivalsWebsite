@@ -5,13 +5,13 @@ const formatters = new Map<string, Intl.DateTimeFormat>()
  * hundreds of dates, so the browser keeps them. The server must not: there each
  * request renders in its reader's own time zone (lib/server/time-zone.ts).
  */
-function format(date: Date, options: Intl.DateTimeFormatOptions): string {
+function format(date: Date, options: Intl.DateTimeFormatOptions, locale?: string): string {
   if (typeof window === 'undefined') {
-    return new Intl.DateTimeFormat(undefined, options).format(date)
+    return new Intl.DateTimeFormat(locale, options).format(date)
   }
-  const key = JSON.stringify(options)
+  const key = JSON.stringify([locale, options])
   let formatter = formatters.get(key)
-  if (!formatter) formatters.set(key, (formatter = new Intl.DateTimeFormat(undefined, options)))
+  if (!formatter) formatters.set(key, (formatter = new Intl.DateTimeFormat(locale, options)))
   return formatter.format(date)
 }
 
@@ -70,12 +70,22 @@ export function formatMatchWeek(value: string | null | undefined): string | null
   if (!value) return null
   const date = new Date(value)
   if (!Number.isFinite(date.getTime())) return null
-  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate())
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
+  // Date's own getters use the server's zone, so read the viewer's day from the formatter
+  // and count back to Monday in UTC.
+  const [month, day, year] = format(
+    date,
+    { year: 'numeric', month: 'numeric', day: 'numeric' },
+    'en-US'
+  )
+    .split('/')
+    .map(Number)
+  const monday = new Date(Date.UTC(year, month - 1, day))
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7))
   const label = format(monday, {
     month: 'short',
     day: 'numeric',
-    ...(monday.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' as const } : {}),
+    ...(monday.getUTCFullYear() !== new Date().getFullYear() ? { year: 'numeric' as const } : {}),
+    timeZone: 'UTC',
   })
   return `Week of ${label}`
 }
