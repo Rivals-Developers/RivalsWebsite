@@ -1,5 +1,6 @@
 <!-- The team as a pre-match lineup. Picking a player marks them out, and the sub takes their place. -->
 <script lang="ts">
+  import type { Snippet } from 'svelte'
   import { ChevronLeft, ChevronRight } from '@lucide/svelte'
   import { rankIconUrlByKey } from '#lib/icons.ts'
   import { rankImageKey, rankLabel } from '#lib/ranks/ranks.ts'
@@ -19,6 +20,7 @@
     playingIds = $bindable(),
     onpick,
     onstep,
+    tools,
   }: {
     roster: RosterPlayer[]
     lineup: Lineup
@@ -32,6 +34,8 @@
     playingIds: string[]
     onpick: () => void
     onstep: (by: 1 | -1) => void
+    /** Shown beside the prompt. */
+    tools?: Snippet
   } = $props()
 
   const OTHERS = MIN_TEAM_PLAYERS - 1
@@ -53,20 +57,42 @@
     outId = player.id
     onpick()
   }
+  let start: Touch | undefined
+  function swipe(event: TouchEvent) {
+    const end = event.changedTouches[0]
+    if (!start || !end || !canStep) return
+    const dx = end.clientX - start.clientX
+    if (Math.abs(dx) > 48 && Math.abs(dx) > 2 * Math.abs(end.clientY - start.clientY))
+      onstep(dx < 0 ? 1 : -1)
+    start = undefined
+  }
 </script>
 
 <div class="lineup">
-  <p class="prompt" class:big={!out && !short}>
-    {#if short}
-      <span class="warn">
-        Your roster has fewer than {MIN_TEAM_PLAYERS} players, so the fit can’t be checked. Tell an admin.
-      </span>
-    {:else if out}
-      Pick a teammate to mark them out instead.
-    {:else}
-      Who’s out? Pick the player who can’t make it.
-    {/if}
-  </p>
+  <div class="stage-head">
+    <p class="prompt" class:big={!out && !short}>
+      {#if short}
+        <span class="warn">
+          Your roster has fewer than {MIN_TEAM_PLAYERS} players, so the fit can’t be checked. Tell an
+          admin.
+        </span>
+      {:else if out}
+        Replacing <strong>{out.name}</strong>
+        <button
+          type="button"
+          class="change"
+          onclick={() => {
+            outId = ''
+            onpick()
+          }}>Change</button
+        >
+        <span class="swap-hint">Pick a teammate to mark them out instead.</span>
+      {:else}
+        Who’s out? Pick the player who can’t make it.
+      {/if}
+    </p>
+    {@render tools?.()}
+  </div>
 
   <ul class="five" class:choosing={!out} aria-label="Your lineup">
     {#each onStage as p (p.id)}
@@ -120,8 +146,18 @@
 </div>
 
 {#snippet slot()}
-  <li class="spot slot {fit?.kind ?? ''}">
-    {#key sub?.profileId}<AgentArt agent={sub?.mainAgent ?? null} size="lead" />{/key}
+  <li
+    class="spot slot {fit?.kind ?? ''}"
+    ontouchstart={(e) => (start = e.touches.length === 1 ? e.touches[0] : undefined)}
+    ontouchend={swipe}
+  >
+    {#if out}<div class="departing" aria-hidden="true">
+        <AgentArt agent={out.mainAgent} size="tile" />
+      </div>{/if}
+    {#if sub || !out}{#key sub?.profileId}<AgentArt
+          agent={sub?.mainAgent ?? null}
+          size="lead"
+        />{/key}{/if}
     {#if canStep}
       <button type="button" class="step prev" aria-label="Previous sub" onclick={() => onstep(-1)}>
         <ChevronLeft size={24} />
@@ -134,7 +170,9 @@
       {#if out}
         <span>In for {out.name}{out.rating === null ? '' : ` (${out.rating.toFixed(2)})`}</span>
       {/if}
-      <span class="cap-name">{sub?.name ?? 'Nobody yet'}</span>
+      <span class="cap-name"
+        >{sub?.name ?? (lineup.status === 'pick-playing' ? 'Open spot' : 'Nobody yet')}</span
+      >
       {#if sub}{@render rank(sub)}{/if}
     </div>
   </li>

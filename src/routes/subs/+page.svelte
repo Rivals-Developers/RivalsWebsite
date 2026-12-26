@@ -8,6 +8,7 @@
   import EmptyState from '#lib/components/EmptyState.svelte'
   import AvailabilityForm from './AvailabilityForm.svelte'
   import SubList from './SubList.svelte'
+  import SubTabs from './SubTabs.svelte'
   import type { PageProps } from './$types'
   import '#lib/styles/barlow.css'
   import './subs.css'
@@ -27,17 +28,17 @@
     />
     {#if data.viewer === 'player'}
       {#if data.subs}
-        <SubList
-          subs={data.subs}
-          limits={data.limits}
-          roster={data.roster}
-          matches={data.matches}
-          alreadyAsked={data.asked}
-          teamId={data.teamId}
-        />
-      {/if}
-      <AvailabilityForm mine={data.mine} hasDiscord={data.hasDiscord} />
-      {#if !data.subs}
+        {@const { subs, limits, roster, matches, asked, teamId, sender } = data}
+        <SubTabs start={page.url.searchParams.get('tab') === 'available' ? 'available' : 'find'}>
+          {#snippet find()}
+            <SubList {subs} {limits} {roster} {matches} alreadyAsked={asked} {teamId} {sender} />
+          {/snippet}
+          {#snippet available()}
+            <AvailabilityForm mine={data.mine} hasDiscord={data.hasDiscord} />
+          {/snippet}
+        </SubTabs>
+      {:else}
+        <AvailabilityForm mine={data.mine} hasDiscord={data.hasDiscord} />
         <p class="hint">Only team captains and managers can see who is available.</p>
       {/if}
     {:else if data.viewer === 'restricted'}

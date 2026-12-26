@@ -11,6 +11,7 @@ import {
   loadUpcomingMatches,
 } from '#lib/server/subs/listings.ts'
 import { loadRoster, loadSeasonRules } from '#lib/server/subs/players.ts'
+import { loadTeamsById } from '#lib/server/teams/lookup.ts'
 import { parseAvailability } from '#lib/subs.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import type { PageServerLoad } from './$types'
@@ -38,16 +39,18 @@ export const load: PageServerLoad = async ({ locals }) => {
     loadPlayerDirectory([profile.id]),
   ])
   const teamId = side?.column === 'team_id' ? side.id : null
-  const [subs, roster, { matches, asked }] = await Promise.all([
+  const [subs, roster, { matches, asked }, teams] = await Promise.all([
     // Discord names are in here, so only people who can use them get the list.
     teamId || isAdmin ? loadAvailableSubs(now, rules) : null,
     teamId ? loadRoster(teamId, rules, { withStats: true }) : [],
     teamId ? loadMatchesAndAsked(teamId, now) : { matches: [], asked: [] },
+    loadTeamsById(teamId ? [teamId] : []),
   ])
+  const me = directory.get(profile.id)
   return {
     viewer: 'player' as const,
     mine,
-    hasDiscord: !!directory.get(profile.id)?.discord_id,
+    hasDiscord: !!me?.discord_id,
     teamId,
     subs: subs && subs.filter((sub) => sub.profileId !== profile.id),
     /** Null until the season's ratings are released. */
@@ -55,6 +58,15 @@ export const load: PageServerLoad = async ({ locals }) => {
     roster,
     matches,
     asked,
+    /** Who the bot says is asking; null when the viewer can't ask, or a reply couldn't reach them. */
+    sender:
+      teamId && me?.discord_id
+        ? {
+            captain: me.display_name || 'A captain',
+            team: teams.get(teamId)?.name ?? 'their team',
+            discord: me.discord_username,
+          }
+        : null,
   }
 }
 
