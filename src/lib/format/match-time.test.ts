@@ -23,6 +23,12 @@ describe('match times', () => {
     })
   })
 
+  it("starts the week on the reader's Monday, whatever zone the server is in", () => {
+    const week = (zone: string) => withTimeZone(zone, () => formatMatchWeek('2025-08-04T02:00:00Z'))
+    expect(week('America/Chicago')).toBe('Week of Jul 28, 2025')
+    expect(week('Asia/Tokyo')).toBe('Week of Aug 4, 2025')
+  })
+
   it('builds one formatter for many dates in the browser', () => {
     vi.stubGlobal('window', {})
     const build = vi.spyOn(Intl, 'DateTimeFormat')
