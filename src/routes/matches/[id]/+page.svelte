@@ -7,7 +7,7 @@
   import MatchPerformance from '#lib/components/MatchPerformance.svelte'
   import MatchPreview from '#lib/components/MatchPreview.svelte'
   import TeamSeed from '#lib/components/TeamSeed.svelte'
-  import { ChevronRight, RadioTower, Video, AlertTriangle, UserPlus } from '@lucide/svelte'
+  import { ChevronRight, RadioTower, Video, AlertTriangle } from '@lucide/svelte'
   import { resolve } from '$app/paths'
   import { latest } from '#lib/latest.svelte.ts'
   import { displayPlayerName } from '#lib/stats/ui.ts'
@@ -27,13 +27,6 @@
     () => data.match.id
   )
   const hasRealStats = $derived(data.match?.has_real_stats ?? false)
-  /** Captains of either team, while the match is still ahead and has a time. */
-  const canFindSub = $derived(
-    !!data.vetoCaptainTeamId &&
-      match?.status === 'scheduled' &&
-      !!match.scheduled_at &&
-      new Date(match.scheduled_at) > new Date()
-  )
 
   // Distinct source accounts across all maps, for the admin reassignment panel.
   const reassignRoster = $derived.by(() => {
@@ -531,12 +524,6 @@
                 <Video size={15} class="watch-icon" />
                 <span class="watch-name">VOD</span>
                 <span class="watch-meta">{hostName(match.vod_url)}</span>
-              </a>
-            {/if}
-            {#if canFindSub}
-              <a href="{resolve('/subs')}?match={match.id}" class="watch-btn">
-                <UserPlus size={15} class="watch-icon" />
-                <span class="watch-name">Find a sub</span>
               </a>
             {/if}
             {#if isAdmin}

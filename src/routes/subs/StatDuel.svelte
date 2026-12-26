@@ -1,4 +1,4 @@
-<!-- The player who's out against the sub, stat by stat. With nobody out, just the sub's numbers. -->
+<!-- The player being covered for against the sub, stat by stat. With nobody picked, just the sub's numbers. -->
 <script lang="ts">
   import { agentIconUrl, rankIconUrlByKey } from '#lib/icons.ts'
   import { rankImageKey, rankLabel } from '#lib/ranks/ranks.ts'
@@ -47,9 +47,9 @@
     {#if !out}<colgroup><col class="labels" /><col /></colgroup>{/if}
     <thead>
       <tr>
-        {#if out}<th scope="col">{@render who(out, 'Out')}</th>{/if}
+        {#if out}<th scope="col">{@render who(out, 'Your player')}</th>{/if}
         {#if out}<td></td>{/if}
-        <th scope="col" colspan={out ? 1 : 2}>{@render who(sub, out ? 'In' : '')}</th>
+        <th scope="col" colspan={out ? 1 : 2}>{@render who(sub, out ? 'Sub' : '')}</th>
       </tr>
     </thead>
     {#each groups as group (group.title)}

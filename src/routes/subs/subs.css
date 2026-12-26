@@ -270,17 +270,12 @@
     margin-inline: var(--pad);
   }
 
-  .fixture,
   .roles {
     display: flex;
     align-items: center;
     gap: 0.75rem;
     flex-wrap: wrap;
   }
-  .fixture img {
-    object-fit: contain;
-  }
-  .kickoff,
   .position {
     font-variant-numeric: tabular-nums;
     color: var(--dim);
@@ -289,10 +284,6 @@
   .position {
     display: block;
     margin-bottom: 0.25rem;
-  }
-  .match {
-    flex: 1 1 14rem;
-    max-width: 28rem;
   }
 
   .finder > .lineup {
@@ -1166,10 +1157,6 @@
 
     margin-block: 1rem 2rem;
 
-    .match {
-      max-width: none;
-    }
-
     /* The sub gets the full width, with the four who stay in a row below. */
     .five {
       display: grid;
@@ -1237,12 +1224,6 @@
     .roles button {
       font-size: 0.75rem;
       flex: 1 1 3.5rem;
-    }
-    .fixture {
-      gap: 0.5rem;
-    }
-    .kickoff {
-      flex-basis: 100%;
     }
 
     .go {

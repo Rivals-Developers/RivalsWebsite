@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canPlayAt, filterSubs, parseAvailability, startsLabel, type AvailableSub } from './subs'
+import { filterSubs, parseAvailability, startsLabel, type AvailableSub } from './subs'
 
 const NOW = new Date('2026-12-16T18:00:00Z')
 
@@ -25,8 +25,6 @@ const sub = (name: string, extra: Partial<AvailableSub> = {}): AvailableSub => (
   allTime: null,
   agents: [],
   mainAgent: null,
-  teamMatches: [],
-  team: null,
   days: [0, 3],
   roles: ['Duelist'],
   earliestStart: null,
@@ -78,28 +76,6 @@ describe('parseAvailability', () => {
   })
 })
 
-describe('canPlayAt', () => {
-  // Monday 02:00 UTC is Sunday 8 PM in Central.
-  const at = '2026-12-21T02:00:00Z'
-  const when = (days: number[], earliestStart: number | null, latestStart: number | null) => ({
-    days,
-    earliestStart,
-    latestStart,
-  })
-
-  it('uses the Central day, not the UTC one', () => {
-    expect(canPlayAt(when([0], null, null), at)).toBe(true)
-    expect(canPlayAt(when([1], null, null), at)).toBe(false)
-  })
-
-  it('includes both ends of the start times', () => {
-    expect(canPlayAt(when([0], 20, 20), at)).toBe(true)
-    expect(canPlayAt(when([0], 21, null), at)).toBe(false)
-    expect(canPlayAt(when([0], null, 19), at)).toBe(false)
-    expect(canPlayAt(when([0], null, 20), '2026-12-21T02:30:00Z')).toBe(false)
-  })
-})
-
 describe('startsLabel', () => {
   it.each([
     [null, null, 'Any time'],
@@ -118,8 +94,6 @@ describe('filterSubs', () => {
     maxRank: '',
     role: '' as const,
     day: null,
-    scheduledAt: null,
-    teamIds: [],
   }
   const names = (subs: AvailableSub[]) => subs.map((s) => s.name)
   const subs = [
@@ -155,22 +129,5 @@ describe('filterSubs', () => {
     ]
     expect(names(filterSubs(roles, { ...all, role: 'Sentinel' }))).toEqual(['flex', 'both'])
     expect(names(filterSubs(roles, { ...all, role: 'Flex' }))).toEqual(['flex'])
-  })
-
-  it('leaves out players who can’t make the start of the match', () => {
-    const late = sub('late', { earliestStart: 21 })
-    expect(
-      names(filterSubs([sub('any'), late], { ...all, scheduledAt: '2026-12-21T02:00:00Z' }))
-    ).toEqual(['any'])
-  })
-
-  it('leaves out players on either team in the match', () => {
-    const rival = sub('rival', { team: { id: 'team-b', name: 'Bravo' } })
-    const other = sub('other', { team: { id: 'team-c', name: 'Charlie' } })
-    const teammate = sub('teammate', { team: { id: 'team-a', name: 'Alpha' } })
-    const free = sub('free', { team: null })
-    expect(
-      names(filterSubs([rival, teammate, other, free], { ...all, teamIds: ['team-b', 'team-a'] }))
-    ).toEqual(['other', 'free'])
   })
 })

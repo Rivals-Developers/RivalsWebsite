@@ -1,4 +1,4 @@
-<!-- A player's own entry in the sub finder: the days, start times and roles they can play, and for how long. -->
+<!-- An unsigned player's own listing: the days, start times and roles they can play, and for how long. -->
 <script lang="ts">
   import { untrack } from 'svelte'
   import { enhance, type SubmitFunction } from '$app/forms'
@@ -32,7 +32,7 @@
     return async ({ result, update }) => {
       if (result.type === 'success') {
         message = {
-          text: removing ? 'You’re no longer listed.' : 'Saved. Captains can see you now.',
+          text: removing ? 'You’re no longer listed.' : 'Saved. Teams can find you now.',
           bad: false,
         }
         if (removing) {
@@ -60,17 +60,18 @@
 
 <section class="me" aria-labelledby="availability-title">
   <div class="bench-head">
-    <h2 id="availability-title">Can you sub?</h2>
+    <h2 id="availability-title">Looking for a team?</h2>
     <span class="dim">
       {mine
-        ? `You’re available until ${leagueTime(mine.availableUntil)}.`
-        : 'You’re not available right now.'}
+        ? `You’re listed until ${leagueTime(mine.availableUntil)}.`
+        : 'You’re not listed right now.'}
     </span>
   </div>
   <form method="POST" action="?/save" class="form" use:enhance={submit}>
     <p class="hint">
-      Captains and managers will see your name, rank, roles, times and Discord name, and can have
-      the bot DM you about a match.
+      Teams sign a substitute who stays on their roster. Captains and managers will see your name,
+      rank, stats, roles, times and Discord name, and can have the bot DM you if they want to sign
+      you. You drop off the list once you’re on a team.
     </p>
     {#if !hasDiscord}
       <p class="warn">
@@ -94,7 +95,7 @@
     </fieldset>
 
     <fieldset>
-      <legend>Days you can play (Central time)</legend>
+      <legend>Days you can usually play (Central time)</legend>
       <div class="toggles week">
         {#each WEEKDAYS as label, day (day)}
           <label class="toggle">
@@ -125,7 +126,7 @@
         </select>
       </label>
       <label class="field">
-        Available for
+        Keep me listed for
         <select name="duration" bind:value={duration}>
           {#each DURATIONS as n (n)}
             <option value={String(n)}>{n} days</option>
@@ -136,11 +137,11 @@
 
     <div class="actions">
       <button type="submit" class="primary go" disabled={busy || !days.length || !roles.length}>
-        {mine ? 'Update' : 'I can sub'}
+        {mine ? 'Update' : 'List me'}
       </button>
       {#if mine}
         <button type="submit" class="quiet" formaction="?/remove" disabled={busy}>
-          Stop being available
+          Take me off the list
         </button>
       {/if}
       <span class="message" class:bad={message?.bad} aria-live="polite">{message?.text ?? ''}</span>

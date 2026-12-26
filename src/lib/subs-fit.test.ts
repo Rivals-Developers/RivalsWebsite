@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byFit, fitOf, lineupOf, missingPick, neededSub } from './subs-fit'
+import { byFit, fitOf, lineupOf, neededSub } from './subs-fit'
 
 const LIMITS = { minTotal: 94, maxTotal: 99, maxHighTotal: 63, maxImmortals: 3 }
 const player = (id: string, rating: number | null = 19, extra = {}) => ({
@@ -13,14 +13,12 @@ const player = (id: string, rating: number | null = 19, extra = {}) => ({
 const sub = (rating: number | null, extra = {}) => ({
   ...player('sub', rating),
   estimated: false,
-  teamMatches: [] as { scheduledAt: string; bestOf: number; opponent: string }[],
   ...extra,
 })
 const five = ['a', 'b', 'c', 'd', 'e'].map((id) => player(id))
 // The four who stay total 76, so a sub fits from 18 to 23.
 const ready = lineupOf(five, 'e', [])
-const match = { scheduledAt: '2026-12-21T01:00:00Z', bestOf: 3 } // 7 PM Central
-const fit = (s: ReturnType<typeof sub>, lineup = ready) => fitOf(s, match, lineup, LIMITS)
+const fit = (s: ReturnType<typeof sub>, lineup = ready) => fitOf(s, lineup, LIMITS)
 
 describe('lineupOf', () => {
   it('fills in the other four of a five-player roster', () => {
@@ -108,41 +106,15 @@ describe('fitOf', () => {
 
   it('has nothing to say before the lineup is picked or ratings are released', () => {
     expect(fit(sub(20), lineupOf(five, '', []))).toBeNull()
-    expect(fitOf(sub(20), match, ready, null)).toBeNull()
+    expect(fitOf(sub(20), ready, null)).toBeNull()
   })
 
-  it.each([
-    ['starts during it', '2026-12-21T03:59:00Z', 1, true],
-    ['starts as it ends', '2026-12-21T04:00:00Z', 1, false],
-    ['is still going when it starts', '2026-12-20T23:00:00Z', 3, true],
-    ['ends as it starts', '2026-12-21T00:00:00Z', 1, false],
-    ['is a long one from earlier', '2026-12-20T20:30:00Z', 5, true],
-  ])('blocks a sub whose own match %s', (_, scheduledAt, bestOf, blocked) => {
-    const busy = sub(20, { teamMatches: [{ scheduledAt, bestOf, opponent: 'Harbor Lights' }] })
-    expect(fit(busy)!.kind).toBe(blocked ? 'no' : 'yes')
-  })
-
-  it('names the match, even before a lineup or ratings, along with any limit broken', () => {
-    const teamMatches = [{ ...match, opponent: 'Harbor Lights' }]
-    const text = 'Their team plays Harbor Lights at 7:00 PM CT.'
-    expect(fitOf(sub(20, { teamMatches }), match, lineupOf(five, '', []), null)).toEqual({
-      kind: 'no',
-      tag: 'Busy',
-      text,
+  it('can’t check a roster that is too small', () => {
+    expect(fit(sub(20), lineupOf(five.slice(1), 'b', []))).toMatchObject({
+      kind: 'unsure',
+      tag: 'Can’t check',
     })
-    expect(fit(sub(24.4, { teamMatches }))!.text).toBe(
-      `${text} Over the cap. Total rating 100.40 is over 99 by 1.40.`
-    )
-    expect(fit(sub(null, { teamMatches }))).toEqual({ kind: 'no', tag: 'Busy', text })
   })
-})
-
-it('missingPick only asks for a lineup once ratings are released', () => {
-  const noOne = lineupOf(five, '', [])
-  expect(missingPick(noOne, LIMITS)).toBe('Pick who’s out first.')
-  expect(missingPick(noOne, null)).toBeNull()
-  expect(missingPick(ready, LIMITS)).toBeNull()
-  expect(missingPick(lineupOf(five.slice(1), '', []), LIMITS)).toBeNull()
 })
 
 it('byFit puts subs who fit first, then unsure ones, highest rating first', () => {

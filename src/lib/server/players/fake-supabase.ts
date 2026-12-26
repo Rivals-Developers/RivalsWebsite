@@ -267,6 +267,11 @@ class Query implements PromiseLike<Result> {
     else this.predicates.push((r) => r[col] !== value)
     return this
   }
+  like(col: string, pattern: string): this {
+    const re = new RegExp(likeRegex(pattern).source)
+    this.predicates.push((r) => r[col] != null && re.test(String(r[col])))
+    return this
+  }
   ilike(col: string, pattern: string): this {
     const re = likeRegex(pattern)
     this.predicates.push((r) => r[col] != null && re.test(String(r[col])))

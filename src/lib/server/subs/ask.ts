@@ -1,6 +1,7 @@
-// A captain asking an available player to sub: one bot DM per player, team and match.
+// A captain asking an unsigned player to join as the team's sub: one bot DM per player and team.
+// Rosters are changed by admins, so this only puts the two in touch.
 import { isDryRun, siteUrl } from '#lib/server/discord/config.ts'
-import { discordTimestamp, escapeMarkdown } from '#lib/server/discord/embeds.ts'
+import { escapeMarkdown } from '#lib/server/discord/embeds.ts'
 import { sendOnce } from '#lib/server/discord/posts.ts'
 import {
   DiscordApiError,
@@ -10,66 +11,35 @@ import {
 import { isRestrictedRole } from '#lib/server/auth/profile.ts'
 import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
 import { leagueTeamsOf, type Side } from '#lib/server/scrims/sides.ts'
-import {
-  loadAvailability,
-  loadTeamMatches,
-  loadUpcomingMatches,
-} from '#lib/server/subs/listings.ts'
-import { loadPlayerFacts, loadRoster, loadSeasonRules } from '#lib/server/subs/players.ts'
-import { canPlayAt, SUB_REQUEST_KIND, subRequestSubject } from '#lib/subs.ts'
+import { loadAvailability } from '#lib/server/subs/listings.ts'
+import { SUB_REQUEST_KIND, subRequestSubject } from '#lib/subs.ts'
 import { AVAILABILITY_PATH, subRequestText } from '#lib/subs-message.ts'
-import { fitOf, lineupOf, missingPick } from '#lib/subs-fit.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 type AskResult = { ok: true } | { ok: false; status: number; error: string }
 
 const refuse = (status: number, error: string): AskResult => ({ ok: false, status, error })
 
-export async function askToSub(
+export async function askToSign(
   side: Side,
-  target: { profileId: string; matchId: string; outId: string; playingIds: string[] },
+  target: { profileId: string },
   now: Date
 ): Promise<AskResult> {
-  if (side.column !== 'team_id') return refuse(403, 'Only captains and managers can ask for a sub.')
-  if (target.profileId === side.profileId) return refuse(400, 'You can’t ask yourself to sub.')
+  if (side.column !== 'team_id') return refuse(403, 'Only captains and managers can sign a sub.')
+  if (target.profileId === side.profileId) return refuse(400, 'You can’t sign yourself.')
 
-  const [matches, availability, directory, teams, { data: team }] = await Promise.all([
-    loadUpcomingMatches(side.id, now),
+  const [availability, directory, teams, { data: team }] = await Promise.all([
     loadAvailability(target.profileId, now),
     loadPlayerDirectory([target.profileId, side.profileId]),
     leagueTeamsOf([target.profileId]),
     supabaseAdmin.from('teams').select('name').eq('id', side.id).maybeSingle(),
   ])
-  const match = matches.find((m) => m.id === target.matchId)
-  if (!match) return refuse(404, 'That match has started or is no longer yours. Pick another.')
   const player = directory.get(target.profileId)
+  const signedTo = teams.get(target.profileId)
+  if (signedTo === side.id) return refuse(409, 'That player is already on your team.')
+  if (signedTo) return refuse(409, 'That player has signed to another team.')
   if (!availability || !player || isRestrictedRole(player.role))
-    return refuse(409, 'That player is no longer available.')
-  if (!canPlayAt(availability, match.scheduledAt))
-    return refuse(409, 'That player isn’t available when this match starts.')
-  const ownTeam = teams.get(target.profileId)
-  if (ownTeam === match.opponentId)
-    return refuse(409, 'That player is on the team you are playing.')
-  if (ownTeam === side.id) return refuse(409, 'That player is already on your team.')
-
-  const rules = await loadSeasonRules(now)
-  const [roster, facts, teamMatches] = await Promise.all([
-    loadRoster(side.id, rules, { withStats: false }),
-    loadPlayerFacts([target.profileId], rules, { withStats: false }),
-    loadTeamMatches(ownTeam ? [ownTeam] : [], now),
-  ])
-  const lineup = lineupOf(roster, target.outId, target.playingIds)
-  const missing = missingPick(lineup, rules.limits)
-  if (missing) return refuse(400, missing)
-  const sub = facts.get(target.profileId)
-  if (!sub) return refuse(409, 'That player is no longer available.')
-  const fit = fitOf(
-    { ...sub, teamMatches: teamMatches.get(ownTeam ?? '') ?? [] },
-    match,
-    lineup,
-    rules.limits
-  )
-  if (fit?.kind === 'no') return refuse(409, fit.text)
+    return refuse(409, 'That player is no longer looking for a team.')
 
   const discordId = player.discord_id
   if (!discordId)
@@ -83,10 +53,8 @@ export async function askToSub(
     content: subRequestText({
       captain: `**${captainName}**`,
       team: `**${escapeMarkdown(team?.name ?? 'their team')}**`,
-      opponent: `**${escapeMarkdown(match.opponent)}**`,
-      when: discordTimestamp(match.scheduledAt),
       replyTo: `<@${captain.discord_id}>`,
-      matchUrl: `<${siteUrl()}/matches/${match.id}>`,
+      teamUrl: `<${siteUrl()}/teams/${side.id}>`,
       availabilityUrl: `<${siteUrl()}${AVAILABILITY_PATH}>`,
     }),
     // Names are user input: nothing in this message may ping.
@@ -103,7 +71,7 @@ export async function askToSub(
   const sent = await sendOnce(
     {
       kind: SUB_REQUEST_KIND,
-      subjectId: subRequestSubject(match.id, side.id, target.profileId),
+      subjectId: subRequestSubject(side.id, target.profileId),
       channel: 'dm',
     },
     async () => {
@@ -121,8 +89,7 @@ export async function askToSub(
       }
     }
   )
-  if (sent === 'skipped')
-    return refuse(409, 'Your team already asked this player about this match.')
+  if (sent === 'skipped') return refuse(409, 'Your team already asked this player.')
   if (closed) return refuse(409, `Their Discord DMs are closed.${byHand}`)
   if (sent === 'failed') return refuse(502, `Discord didn’t take the message.${byHand}`)
   return { ok: true }

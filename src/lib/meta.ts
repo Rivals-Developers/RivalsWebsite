@@ -84,7 +84,7 @@ export const STATIC_PAGE_META: Record<string, PageMeta> = {
   },
   '/subs': {
     title: 'Sub finder',
-    description: 'Say when you can sub, or find a sub for your next match.',
+    description: 'Find a substitute to sign, or list yourself for teams to find.',
   },
   '/signup': { title: 'Player Signup', description: 'Sign up for the next season.' },
   '/team-balance': {

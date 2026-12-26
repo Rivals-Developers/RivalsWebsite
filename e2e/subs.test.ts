@@ -1,41 +1,33 @@
 import { expect, test } from '@playwright/test'
-import { admin, north, south } from './league'
+import { north } from './league'
 import { open, signIn } from './session'
 
 const newcomer = /E2E ?Newcomer/ // Signing up, in another test, renames them.
 
-test('a captain asks an available player to sub, and the page remembers it', async ({
+test('a captain asks an unsigned player to join, and the page remembers it', async ({
   browser,
 }) => {
-  const boss = await signIn(browser, admin.name)
-  const res = await boss.request.post('/api/admin/matches', {
-    data: {
-      teamAId: north.id,
-      teamBId: south.id,
-      bestOf: 3,
-      stage: 'regular',
-      scheduledAt: new Date(Date.now() + 60 * 60_000).toISOString(),
-    },
-  })
-  expect(res.ok(), await res.text()).toBe(true)
-  const matchId = (await res.json()).match.id
-
   const player = await signIn(browser, newcomer)
   await open(player, '/subs')
   // Every day and role, so the test passes whatever day it runs on.
   for (const day of await player.getByRole('checkbox').all()) await day.check()
-  await player.getByRole('button', { name: 'I can sub' }).click()
-  await expect(player.getByText('You’re available until')).toBeVisible()
+  await player.getByRole('button', { name: 'List me' }).click()
+  await expect(player.getByText('You’re listed until')).toBeVisible()
+
+  // A player who is already on a team can’t be listed.
+  const signed = await signIn(browser, north.players[1]!.name)
+  await open(signed, '/subs')
+  await expect(signed.getByText(`You’re on ${north.name}`)).toBeVisible()
 
   const captain = await signIn(browser, north.players[0]!.name)
-  await open(captain, `/subs?match=${matchId}`)
+  await open(captain, '/subs')
   const pick = captain
     .getByRole('button', { name: newcomer })
     .and(captain.locator('[aria-pressed]'))
   const ask = captain.getByRole('button', { name: /^Ask/ })
   await expect(ask).toHaveCount(0)
   await captain
-    .getByRole('button', { name: / is out$/ })
+    .getByRole('button', { name: /^Cover for / })
     .nth(1)
     .click()
   await pick.click()
@@ -46,7 +38,5 @@ test('a captain asks an available player to sub, and the page remembers it', asy
   await pick.click()
   await expect(ask).toHaveText(/^Asked/)
   await expect(ask).toBeDisabled()
-  await expect(
-    captain.getByText(/Your team already asked E2E ?Newcomer about this match\./)
-  ).toBeVisible()
+  await expect(captain.getByText(/Your team already asked E2E ?Newcomer to join\./)).toBeVisible()
 })

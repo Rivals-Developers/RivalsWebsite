@@ -1,7 +1,6 @@
 // The sub finder's rules, shared by the page and the server.
-import { centralClock } from '#lib/central-time.ts'
 import { rankBaseValue, rankValue } from '#lib/ranks/ranks.ts'
-import type { PlayerFacts, TeamMatch } from '#lib/subs-fit.ts'
+import type { PlayerFacts } from '#lib/subs-fit.ts'
 
 /** Index is the weekday number stored in `sub_availability.days`. */
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -14,7 +13,7 @@ export const START_HOURS = Array.from({ length: 15 }, (_, i) => i + 9)
 
 export const hourLabel = (hour: number) => `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`
 
-/** How many days a player can stay available before confirming again. */
+/** How many days a player can stay listed before confirming again. */
 export const DURATIONS = [7, 14, 30]
 
 const DAY_MS = 24 * 60 * 60_000
@@ -29,13 +28,10 @@ export type Availability = {
   availableUntil: string
 }
 
+/** A player without a team this season who wants to sign with one as its sub. */
 export type AvailableSub = Availability &
   PlayerFacts & {
     profileId: string
-    /** The team they are rostered on this season. */
-    team: { id: string; name: string } | null
-    /** That team's league matches still to be played, which they can't sub during. */
-    teamMatches: TeamMatch[]
     discord: string | null
     /** The bot can only message a player whose login has a Discord account. */
     canMessage: boolean
@@ -72,7 +68,7 @@ export function parseAvailability(form: FormData, now: Date): ParsedAvailability
     return { ok: false, error: 'The earliest start has to be before the latest.' }
 
   const duration = Number(form.get('duration'))
-  if (!DURATIONS.includes(duration)) return { ok: false, error: 'Pick how long you are available.' }
+  if (!DURATIONS.includes(duration)) return { ok: false, error: 'Pick how long to list you.' }
 
   return {
     ok: true,
@@ -84,20 +80,6 @@ export function parseAvailability(form: FormData, now: Date): ParsedAvailability
       available_until: new Date(now.getTime() + duration * DAY_MS).toISOString(),
     },
   }
-}
-
-/** Whether a match starting then is on a day and at a time the player picked, in Central time. */
-export function canPlayAt(
-  sub: Pick<Availability, 'days' | 'earliestStart' | 'latestStart'>,
-  scheduledAt: string
-): boolean {
-  const { weekday, hour, minute } = centralClock(new Date(scheduledAt))
-  const start = hour + minute / 60
-  return (
-    sub.days.includes(weekday) &&
-    start >= (sub.earliestStart ?? 0) &&
-    start <= (sub.latestStart ?? 24)
-  )
 }
 
 /** The start times a player can make, e.g. "7 PM to 9 PM starts". */
@@ -119,10 +101,6 @@ export type SubFilters = {
   role: Role | ''
   /** Weekday number; null for any day. */
   day: number | null
-  /** When the match starts; null for no match. */
-  scheduledAt: string | null
-  /** The two teams playing, whose own players can't sub in it; empty for no match. */
-  teamIds: string[]
 }
 
 /** A player with no rank on file is left out once that filter is set. */
@@ -130,10 +108,8 @@ export function filterSubs(subs: AvailableSub[], filters: SubFilters): Available
   const min = tierValue(filters.minRank)
   const max = tierValue(filters.maxRank)
   return subs.filter((sub) => {
-    if (sub.team && filters.teamIds.includes(sub.team.id)) return false
     if (filters.role && !sub.roles.includes(filters.role) && !sub.roles.includes('Flex'))
       return false
-    if (filters.scheduledAt && !canPlayAt(sub, filters.scheduledAt)) return false
     const rank = rankBaseValue(sub.rank)
     if ((min || max) && !rank) return false
     if (min && rank < min) return false
@@ -162,7 +138,6 @@ const tierValue = (tier: string) =>
 export const bySkill = (a: AvailableSub, b: AvailableSub) =>
   rankValue(b.rank) - rankValue(a.rank) || a.name.localeCompare(b.name)
 
-/** Where a sub request DM is recorded in `discord_posts`: one per match, team and player. */
-export const SUB_REQUEST_KIND = 'sub_request_dm'
-export const subRequestSubject = (matchId: string, teamId: string, profileId: string) =>
-  `${matchId}:${teamId}:${profileId}`
+/** Where a sub request DM is recorded in `discord_posts`: one per team and player. */
+export const SUB_REQUEST_KIND = 'sub_signing_dm'
+export const subRequestSubject = (teamId: string, profileId: string) => `${teamId}:${profileId}`
