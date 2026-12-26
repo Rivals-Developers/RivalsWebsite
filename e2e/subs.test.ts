@@ -30,6 +30,8 @@ test('a captain asks an available player to sub, and the page remembers it', asy
   const captain = await signIn(browser, north.players[0]!.name)
   await open(captain, `/subs?match=${matchId}`)
   const row = captain.getByRole('listitem').filter({ hasText: newcomer })
+  await expect(row.getByRole('button')).toBeDisabled()
+  await captain.getByLabel('Who’s out').selectOption({ index: 2 })
   await row.getByRole('button').click()
   await expect(row.getByRole('button')).toHaveText('Asked')
 

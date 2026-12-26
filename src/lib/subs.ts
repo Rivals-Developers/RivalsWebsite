@@ -1,6 +1,7 @@
 // The sub finder's rules, shared by the page and the server.
 import { centralClock } from '#lib/central-time.ts'
 import { rankBaseValue, rankValue } from '#lib/ranks/ranks.ts'
+import type { PlayerFacts, TeamMatch } from '#lib/subs-fit.ts'
 
 /** Index is the weekday number stored in `sub_availability.days`. */
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -28,22 +29,17 @@ export type Availability = {
   availableUntil: string
 }
 
-export type AvailableSub = Availability & {
-  profileId: string
-  name: string
-  riotId: string | null
-  rank: string | null
-  peakRank: string | null
-  /** The rank is from an earlier season's signup. */
-  oldRank: boolean
-  /** Null until the season's ratings are released, or when they have none. */
-  rating: number | null
-  /** The team they are rostered on this season. */
-  team: { id: string; name: string } | null
-  discord: string | null
-  /** The bot can only message a player whose login has a Discord account. */
-  canMessage: boolean
-}
+export type AvailableSub = Availability &
+  PlayerFacts & {
+    profileId: string
+    /** The team they are rostered on this season. */
+    team: { id: string; name: string } | null
+    /** That team's league matches still to be played, which they can't sub during. */
+    teamMatches: TeamMatch[]
+    discord: string | null
+    /** The bot can only message a player whose login has a Discord account. */
+    canMessage: boolean
+  }
 
 export type ParsedAvailability =
   | {
@@ -119,24 +115,22 @@ export type SubFilters = {
   /** Lowest and highest rank tier, e.g. "Gold"; empty for no limit. */
   minRank: string
   maxRank: string
-  /** Highest rating; null for no limit. */
-  maxRating: number | null
   /** Empty for any role. Flex players fit every role. */
   role: Role | ''
   /** Weekday number; null for any day. */
   day: number | null
   /** When the match starts; null for no match. */
   scheduledAt: string | null
-  /** The team being played, whose players can't sub against it; null for none. */
-  opponentId: string | null
+  /** The two teams playing, whose own players can't sub in it; empty for no match. */
+  teamIds: string[]
 }
 
-/** A player with no rank or rating on file is left out once that filter is set. */
+/** A player with no rank on file is left out once that filter is set. */
 export function filterSubs(subs: AvailableSub[], filters: SubFilters): AvailableSub[] {
   const min = tierValue(filters.minRank)
   const max = tierValue(filters.maxRank)
   return subs.filter((sub) => {
-    if (filters.opponentId && sub.team?.id === filters.opponentId) return false
+    if (sub.team && filters.teamIds.includes(sub.team.id)) return false
     if (filters.role && !sub.roles.includes(filters.role) && !sub.roles.includes('Flex'))
       return false
     if (filters.scheduledAt && !canPlayAt(sub, filters.scheduledAt)) return false
@@ -144,8 +138,6 @@ export function filterSubs(subs: AvailableSub[], filters: SubFilters): Available
     if ((min || max) && !rank) return false
     if (min && rank < min) return false
     if (max && rank > max) return false
-    if (filters.maxRating !== null && (sub.rating === null || sub.rating > filters.maxRating))
-      return false
     return filters.day === null || sub.days.includes(filters.day)
   })
 }

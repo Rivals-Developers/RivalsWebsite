@@ -18,6 +18,13 @@ const sub = (name: string, extra: Partial<AvailableSub> = {}): AvailableSub => (
   peakRank: null,
   oldRank: false,
   rating: 15,
+  estimated: false,
+  high: false,
+  immortal: false,
+  season: null,
+  allTime: null,
+  agents: [],
+  teamMatches: [],
   team: null,
   days: [0, 3],
   roles: ['Duelist'],
@@ -108,11 +115,10 @@ describe('filterSubs', () => {
   const all = {
     minRank: '',
     maxRank: '',
-    maxRating: null,
     role: '' as const,
     day: null,
     scheduledAt: null,
-    opponentId: null,
+    teamIds: [],
   }
   const names = (subs: AvailableSub[]) => subs.map((s) => s.name)
   const subs = [
@@ -133,10 +139,6 @@ describe('filterSubs', () => {
     ])
     expect(names(filterSubs(subs, { ...all, maxRank: 'Immortal' }))).toEqual(['gold', 'immortal'])
     expect(names(filterSubs(subs, { ...all, minRank: 'Radiant' }))).toEqual(['radiant'])
-  })
-
-  it('filters by rating, leaving out players without one', () => {
-    expect(names(filterSubs(subs, { ...all, maxRating: 30 }))).toEqual(['gold', 'immortal'])
   })
 
   it('filters by day', () => {
@@ -161,13 +163,13 @@ describe('filterSubs', () => {
     ).toEqual(['any'])
   })
 
-  it('leaves out players on the team being played', () => {
+  it('leaves out players on either team in the match', () => {
     const rival = sub('rival', { team: { id: 'team-b', name: 'Bravo' } })
     const other = sub('other', { team: { id: 'team-c', name: 'Charlie' } })
+    const teammate = sub('teammate', { team: { id: 'team-a', name: 'Alpha' } })
     const free = sub('free', { team: null })
-    expect(names(filterSubs([rival, other, free], { ...all, opponentId: 'team-b' }))).toEqual([
-      'other',
-      'free',
-    ])
+    expect(
+      names(filterSubs([rival, teammate, other, free], { ...all, teamIds: ['team-b', 'team-a'] }))
+    ).toEqual(['other', 'free'])
   })
 })

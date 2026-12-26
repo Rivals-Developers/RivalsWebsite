@@ -10,6 +10,7 @@ import {
   loadAvailableSubs,
   loadUpcomingMatches,
 } from '#lib/server/subs/listings.ts'
+import { loadRoster, loadSeasonRules } from '#lib/server/subs/players.ts'
 import { parseAvailability } from '#lib/subs.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import type { PageServerLoad } from './$types'
@@ -21,15 +22,17 @@ export const load: PageServerLoad = async ({ locals }) => {
   if (!isAdmin && isRestrictedRole(profile.role)) return { viewer: 'restricted' as const }
 
   const now = new Date()
-  const [side, mine, directory] = await Promise.all([
+  const [side, rules, mine, directory] = await Promise.all([
     sideForProfile(profile),
+    loadSeasonRules(now),
     loadAvailability(profile.id, now),
     loadPlayerDirectory([profile.id]),
   ])
   const teamId = side?.column === 'team_id' ? side.id : null
-  const [list, matches] = await Promise.all([
+  const [subs, roster, matches] = await Promise.all([
     // Discord names are in here, so only people who can use them get the list.
-    teamId || isAdmin ? loadAvailableSubs(now) : null,
+    teamId || isAdmin ? loadAvailableSubs(now, rules) : null,
+    teamId ? loadRoster(teamId, rules, { withStats: true }) : [],
     teamId ? loadUpcomingMatches(teamId, now) : [],
   ])
   const asked = teamId
@@ -42,8 +45,11 @@ export const load: PageServerLoad = async ({ locals }) => {
     viewer: 'player' as const,
     mine,
     hasDiscord: !!directory.get(profile.id)?.discord_id,
-    isCaptain: !!teamId,
-    list: list && { ...list, subs: list.subs.filter((sub) => sub.profileId !== profile.id) },
+    teamId,
+    subs: subs && subs.filter((sub) => sub.profileId !== profile.id),
+    /** Null until the season's ratings are released. */
+    limits: subs && rules.limits,
+    roster,
     matches,
     asked,
   }
@@ -93,7 +99,9 @@ export const actions = {
       windowMs: 60 * 60_000,
       message: 'You have asked a lot of players. Try again later.',
     })
-    const result = await askToSub(side, { profileId, matchId }, new Date())
+    const outId = String(form.get('out') ?? '')
+    const playingIds = form.getAll('playing').map(String)
+    const result = await askToSub(side, { profileId, matchId, outId, playingIds }, new Date())
     if (!result.ok) return fail(result.status, { error: result.error, askedId: profileId })
     return { asked: profileId, matchId }
   },

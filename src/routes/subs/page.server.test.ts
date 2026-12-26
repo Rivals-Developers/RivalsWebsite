@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   upsert: vi.fn(),
   removed: vi.fn(),
   list: vi.fn(),
+  roster: vi.fn(),
   matches: vi.fn(),
   asked: vi.fn(),
   ask: vi.fn(),
@@ -31,6 +32,10 @@ vi.mock('#lib/server/players/directory.ts', () => ({
 vi.mock('#lib/server/rate-limit.ts', () => ({ enforceRateLimit: async () => {} }))
 vi.mock('#lib/server/scrims/sides.ts', () => ({ sideForProfile: async () => h.side }))
 vi.mock('#lib/server/subs/ask.ts', () => ({ askToSub: h.ask }))
+vi.mock('#lib/server/subs/players.ts', () => ({
+  loadSeasonRules: async () => ({ season: null, limits: { maxTotal: 99 } }),
+  loadRoster: h.roster,
+}))
 vi.mock('#lib/server/subs/listings.ts', () => ({
   loadAvailability: async () => null,
   loadAvailableSubs: h.list,
@@ -62,10 +67,10 @@ beforeEach(() => {
   h.side = PICKUP
   h.upsert.mockReset().mockResolvedValue({ error: null })
   h.removed.mockReset().mockResolvedValue({ error: null })
-  h.list.mockReset().mockResolvedValue({
-    subs: [{ profileId: 'me' }, { profileId: 'p-1', discord: 'subby' }],
-    ratingsReleased: false,
-  })
+  h.list
+    .mockReset()
+    .mockResolvedValue([{ profileId: 'me' }, { profileId: 'p-1', discord: 'subby' }])
+  h.roster.mockReset().mockResolvedValue([{ id: '1' }])
   h.matches.mockReset().mockResolvedValue([{ id: 'm-1' }])
   h.asked.mockReset().mockResolvedValue(['m-1:p-1'])
   h.ask.mockReset().mockResolvedValue({ ok: true })
@@ -75,7 +80,12 @@ describe('who gets the list', () => {
   it('gives a captain everyone but themselves, and their matches', async () => {
     h.side = TEAM
     const data = await open()
-    expect(data.list.subs).toEqual([{ profileId: 'p-1', discord: 'subby' }])
+    expect(data.subs).toEqual([{ profileId: 'p-1', discord: 'subby' }])
+    expect(data).toMatchObject({
+      teamId: 'team-a',
+      roster: [{ id: '1' }],
+      limits: { maxTotal: 99 },
+    })
     expect(data.matches).toEqual([{ id: 'm-1' }])
     expect(data.asked).toEqual(['m-1:p-1'])
     expect(h.asked).toHaveBeenCalledWith('team-a', ['m-1'])
@@ -83,7 +93,14 @@ describe('who gets the list', () => {
 
   it('never loads it for a player without a team to run', async () => {
     const data = await open()
-    expect(data).toMatchObject({ viewer: 'player', list: null, matches: [], isCaptain: false })
+    expect(data).toMatchObject({
+      viewer: 'player',
+      subs: null,
+      limits: null,
+      roster: [],
+      matches: [],
+      teamId: null,
+    })
     expect(h.list).not.toHaveBeenCalled()
     expect(h.asked).not.toHaveBeenCalled()
   })
@@ -91,8 +108,8 @@ describe('who gets the list', () => {
   it('gives it to an admin without a team, with no matches to ask for', async () => {
     h.profile.role = 'admin'
     const data = await open()
-    expect(data.list.subs).toHaveLength(1)
-    expect(data).toMatchObject({ isCaptain: false, matches: [] })
+    expect(data.subs).toHaveLength(1)
+    expect(data).toMatchObject({ teamId: null, matches: [], roster: [] })
   })
 
   it('gives nothing to signed-out and banned visitors', async () => {
@@ -136,9 +153,15 @@ describe('actions', () => {
     const fields: [string, string][] = [
       ['profile_id', 'p-1'],
       ['match_id', 'm-1'],
+      ['out', '5'],
+      ['playing', '1'],
+      ['playing', '2'],
     ]
     expect(await submit('ask', fields)).toEqual({ asked: 'p-1', matchId: 'm-1' })
-    expect(h.ask.mock.calls[0].slice(0, 2)).toEqual([TEAM, { profileId: 'p-1', matchId: 'm-1' }])
+    expect(h.ask.mock.calls[0].slice(0, 2)).toEqual([
+      TEAM,
+      { profileId: 'p-1', matchId: 'm-1', outId: '5', playingIds: ['1', '2'] },
+    ])
     h.ask.mockResolvedValue({ ok: false, status: 409, error: 'No.' })
     expect(await submit('ask', fields)).toMatchObject({
       status: 409,

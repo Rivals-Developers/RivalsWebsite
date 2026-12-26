@@ -71,6 +71,64 @@ export function highCapReason(
 export const MIN_TEAM_PLAYERS = 5
 export const MAX_TEAM_PLAYERS = 8
 
+/** The limits a five on the field is held to. Sent by the server, as they go public with the calculator. */
+export type TeamLimits = {
+  minTotal: number
+  maxTotal: number
+  maxHighTotal: number
+  maxImmortals: number
+}
+
+export type LineupPlayer = {
+  rating: number
+  /** Counts toward `maxHighTotal` (see `highCapReason`). */
+  high: boolean
+  /** Counts toward `maxImmortals` (see `isImmortalPeak`). */
+  immortal: boolean
+}
+
+/**
+ * A lineup's totals, and each limit it breaks with the exact numbers. Fewer
+ * than five can't be under the minimum yet; the other limits always apply.
+ */
+export function checkLineup(players: LineupPlayer[], limits: TeamLimits) {
+  // In hundredths, like the stored scores, so float noise never breaks a limit.
+  const sum = (list: LineupPlayer[]) =>
+    Math.round(list.reduce((total, p) => total + p.rating, 0) * 100) / 100
+  const total = sum(players)
+  const highTotal = sum(players.filter((p) => p.high))
+  const immortals = players.filter((p) => p.immortal).length
+  const { minTotal, maxTotal, maxHighTotal, maxImmortals } = limits
+
+  /** `heading` names the limit, for when it is the only one broken. */
+  const problems: { heading: string; text: string }[] = []
+  if (immortals > maxImmortals) {
+    problems.push({
+      heading: 'Too many Immortals.',
+      text: `${immortals} players peaked Immortal; no more than ${maxImmortals} can play at once.`,
+    })
+  }
+  if (total > maxTotal) {
+    problems.push({
+      heading: 'Over the cap.',
+      text: `Total rating ${total.toFixed(2)} is over ${maxTotal} by ${(total - maxTotal).toFixed(2)}.`,
+    })
+  }
+  if (players.length >= MIN_TEAM_PLAYERS && total < minTotal) {
+    problems.push({
+      heading: 'Under the minimum.',
+      text: `Total rating ${total.toFixed(2)} is ${(minTotal - total).toFixed(2)} short of the ${minTotal} minimum.`,
+    })
+  }
+  if (highTotal > maxHighTotal) {
+    problems.push({
+      heading: 'Over the Immortal-level limit.',
+      text: `Players who count toward it total ${highTotal.toFixed(2)}, over the ${maxHighTotal} limit by ${(highTotal - maxHighTotal).toFixed(2)}.`,
+    })
+  }
+  return { total, highTotal, immortals, problems }
+}
+
 export const TEAM_BALANCE_RANKS = [
   { name: 'Iron 1', value: 1 },
   { name: 'Iron 2', value: 2 },

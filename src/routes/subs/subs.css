@@ -152,7 +152,9 @@
   /* Rows share the list's columns, so they line up whatever the button says. */
   .subs {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.25fr) auto;
+    grid-template-columns:
+      minmax(0, 1.5fr) minmax(0, 0.9fr) minmax(0, 1.35fr) minmax(0, 1fr)
+      auto;
     column-gap: 1.25rem;
   }
 
@@ -172,6 +174,7 @@
 
   .who,
   .facts,
+  .stats,
   .when {
     display: flex;
     flex-direction: column;
@@ -189,6 +192,99 @@
 
   .name:hover {
     text-decoration: underline;
+  }
+
+  .rating {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--heading);
+  }
+
+  .agents {
+    display: flex;
+    gap: 0.25rem;
+    margin-bottom: 0.125rem;
+  }
+
+  .agents img {
+    border-radius: 0.25rem;
+  }
+
+  .sub.out {
+    padding-inline: 0.75rem;
+    margin-inline: -0.75rem;
+    border-radius: 0.5rem;
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .fit {
+    font-size: 0.8125rem;
+  }
+
+  .fit.yes {
+    color: var(--good-text);
+  }
+
+  .fit.unsure {
+    color: var(--gold-text);
+  }
+
+  .fit.no {
+    color: var(--bad-text);
+  }
+
+  .lineup {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .limits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem 2rem;
+  }
+
+  .limits dt {
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.64);
+  }
+
+  .limits dd {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--heading);
+  }
+
+  .limits dd span {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: rgba(255, 255, 255, 0.64);
+  }
+
+  .limits .over dd {
+    color: var(--bad-text);
+  }
+
+  .only-fits {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    margin-bottom: 0.5rem;
+    font-size: 0.8125rem;
+    cursor: pointer;
+  }
+
+  .only-fits:has(input:disabled) {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .only-fits input {
+    border-radius: 0.25rem;
+    color: var(--hover);
   }
 
   .rank {
@@ -247,6 +343,7 @@
     }
 
     .who,
+    .when,
     .sub form {
       grid-column: 1 / -1;
     }
