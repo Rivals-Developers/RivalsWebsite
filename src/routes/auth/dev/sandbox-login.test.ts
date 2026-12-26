@@ -42,7 +42,7 @@ afterEach(() => cookies.set.mockClear())
 describe('sandbox sign-in', () => {
   it('signs in as the profile in the sandbox', async () => {
     await expect(signIn('/admin')).rejects.toMatchObject({ status: 303, location: '/admin' })
-    expect(cookies.set).toHaveBeenCalledOnce()
+    expect(cookies.set.mock.calls.map(([name]) => name)).toEqual(['app_session', 'signed_in'])
   })
 
   it.each(['https://evil.example', '//evil.example', '/\\evil.example', 'javascript:alert(1)'])(

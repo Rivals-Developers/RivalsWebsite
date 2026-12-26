@@ -20,6 +20,8 @@ declare global {
         role?: string
         profileId?: string | null
       }
+      /** Set by a page load whose result the CDN must not keep (see edge-cache.ts). */
+      skipEdgeCache?: boolean
     }
   }
 }

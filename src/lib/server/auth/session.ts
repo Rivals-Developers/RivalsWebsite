@@ -2,6 +2,7 @@ import { SignJWT, jwtVerify, type JWTPayload } from 'jose'
 import type { Cookies } from '@sveltejs/kit'
 import { dev } from '$app/env'
 import { env } from '$env/dynamic/private'
+import { VIEWER_HINT_COOKIE } from '#lib/viewer-hint.ts'
 
 const COOKIE_NAME = 'app_session'
 
@@ -44,14 +45,15 @@ export async function setSessionCookie(cookies: Cookies, payload: SessionPayload
     .setExpirationTime(clean.exp)
     .sign(secretKey())
 
-  cookies.set(COOKIE_NAME, jwt, {
-    httpOnly: true,
+  const options = {
     sameSite: 'lax',
     secure: !dev,
     path: '/',
     // Without maxAge the browser drops the cookie when it closes.
     maxAge: Math.max(0, clean.exp - Math.floor(Date.now() / 1000)),
-  })
+  } as const
+  cookies.set(COOKIE_NAME, jwt, { ...options, httpOnly: true })
+  cookies.set(VIEWER_HINT_COOKIE, '1', { ...options, httpOnly: false })
 }
 
 /** Extend an active session so regular visitors never get logged out. */
@@ -63,6 +65,7 @@ export async function renewSessionCookieIfStale(cookies: Cookies, session: Sessi
 
 export async function clearSessionCookie(cookies: Cookies) {
   cookies.delete(COOKIE_NAME, { path: '/' })
+  cookies.delete(VIEWER_HINT_COOKIE, { path: '/' })
 }
 
 export async function readSessionCookie(cookies: Cookies): Promise<SessionPayload | null> {

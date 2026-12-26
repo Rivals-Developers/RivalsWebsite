@@ -1,3 +1,5 @@
+import { clearEdgePages } from '#lib/server/edge-cache.ts'
+
 type Entry<T> = {
   value: T
   /** Epoch ms after which the entry is stale. */
@@ -133,8 +135,7 @@ const guestPageCache = new TtlCache<unknown>({
 
 /**
  * Load page data, reusing it for a minute between signed-out visitors.
- * Signed-in visitors always load their own and never fill the cache, so
- * viewer-specific fields stay correct and admins see their edits at once.
+ * Signed-in visitors always load their own and never fill the cache.
  *
  * `key` must name everything the data depends on. A load that throws is not
  * stored; pass `keep` to also skip results that should not stick, such as an
@@ -175,13 +176,14 @@ export async function cacheForNonAdmins<T>(
 
 /**
  * Drop every shared page after an admin changes something, so a deleted match or
- * a corrected score doesn't linger. Other server instances keep theirs for up to
- * a minute.
+ * a corrected score doesn't linger, here and on the CDN. Other server instances keep
+ * theirs for up to a minute, and the CDN can store such a copy again.
  */
 export function clearPageCaches() {
   guestPageCache.clear()
   publicDataCache.clear()
   adminCountsCache.clear()
+  clearEdgePages()
 }
 
 /** Drop a cached profile role — call after any role or ban change. */

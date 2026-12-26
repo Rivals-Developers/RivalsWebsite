@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
 
 export const COMMENT_MAX_LENGTH = 2000
 export const ENTITY_TYPES = ['match', 'player', 'season', 'article'] as const
@@ -217,6 +218,28 @@ export async function loadCommentThread(
 
   // Drop tombstones that have nothing hanging off them.
   return roots.filter((node) => !node.is_deleted || node.replies.length > 0)
+}
+
+/**
+ * A signed-in viewer's own copy of a thread, with their votes. Return it without awaiting it, so
+ * the page doesn't wait. It never rejects: nothing would be there to catch it.
+ */
+export function loadViewerThread(
+  entityType: CommentEntityType,
+  entityId: string,
+  user: NonNullable<App.Locals['user']>
+): Promise<CommentNode[]> {
+  return getViewerProfileId(user)
+    .then((viewerProfileId) =>
+      loadCommentThread(entityType, entityId, {
+        includeReportCounts: user.role === 'admin',
+        viewerProfileId,
+      })
+    )
+    .catch((err) => {
+      console.error('Failed to load comments:', err)
+      return []
+    })
 }
 
 /** Total comment count for an entity, excluding deleted rows. */

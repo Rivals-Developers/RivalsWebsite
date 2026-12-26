@@ -46,6 +46,8 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
   // Only the shared standings are cached — myTeam is per-viewer and must not
   // be served from a shared cache.
   const standings = await loadCurrentStandings()
+  // Between seasons, or an outage.
+  if (standings.rows.length === 0) locals.skipEdgeCache = true
 
   // A past season's final table has no "your team": memberships carry across seasons.
   // Before a season's teams are in, an old membership would name last season's team.

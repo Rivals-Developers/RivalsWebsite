@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { TtlCache } from '#lib/server/cache.ts'
+import { clearEdgePages } from '#lib/server/edge-cache.ts'
 import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
 import {
   normalizeArticleInput,
@@ -96,6 +97,7 @@ export async function hasPublishedArticles(): Promise<boolean> {
 
 export function invalidateArticleCaches(): void {
   publishedCache.clear()
+  clearEdgePages()
 }
 
 export async function loadArticleBySlug(slug: string): Promise<Article | null> {

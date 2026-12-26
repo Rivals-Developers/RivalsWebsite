@@ -63,15 +63,16 @@ function normalizeMatch(match: RawMatch) {
  * The landing page: one hero chosen from the season's state, plus short
  * a preview of the schedule. The full feed lives at /matches.
  */
-export const load = () =>
-  // Kept in memory for a minute rather than on the CDN: Vercel's cache ignores
-  // cookies, so a cached page would show signed-in visitors a signed-out header.
-  publicDataCache.wrap(
+export const load = async ({ locals }: { locals: App.Locals }) => {
+  const home = (await publicDataCache.wrap(
     HOME_CACHE_KEY,
     loadHome,
     // An outage must not stick around after the database is back.
     (home) => !(home as Home).unreachable
-  ) as Promise<Home>
+  )) as Home
+  if (home.unreachable) locals.skipEdgeCache = true
+  return home
+}
 
 type Home = Awaited<ReturnType<typeof loadHome>>
 

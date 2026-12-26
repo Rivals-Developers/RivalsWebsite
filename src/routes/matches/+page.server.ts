@@ -13,6 +13,7 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
     cacheForNonAdmins(locals.user, 'matches', loadFeed, (page) => !page.loadFailed),
     loadRecentComments(8),
   ])
+  if (feed.loadFailed) locals.skipEdgeCache = true
   return { ...feed, recentComments, viewer: { isAdmin: locals.user?.role === 'admin' } }
 }
 

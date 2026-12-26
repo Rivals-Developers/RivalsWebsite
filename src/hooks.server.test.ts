@@ -48,12 +48,13 @@ const PAGES = [
 ]
 
 describe('page caching', () => {
-  // Vercel's CDN ignores cookies: a stored signed-out page would be served to
-  // signed-in visitors as well.
-  it.each(PAGES)('does not let the CDN store %s', async (pathname) => {
-    const response = await guestGet(pathname)
-    expect(response.headers.get('cache-control') ?? '').not.toMatch(/public|s-maxage/)
-  })
+  it.each(PAGES)(
+    'does not let the CDN store %s without a zone it can tell apart',
+    async (pathname) => {
+      const response = await guestGet(pathname)
+      expect(response.headers.get('cache-control') ?? '').not.toMatch(/public|s-maxage/)
+    }
+  )
 
   it('leaves client navigations uncacheable', async () => {
     const response = await guestGet('/leaderboard', true)
@@ -62,6 +63,71 @@ describe('page caching', () => {
 
   it("renders signed-out pages in the reader's own time zone", async () => {
     expect(await (await guestGet('/events')).text()).toBe('15')
+  })
+})
+
+describe('pages the CDN may store', () => {
+  type Options = {
+    route?: string
+    method?: string
+    zone?: string | null
+    data?: boolean
+    sub?: string
+    status?: number
+    headers?: Record<string, string>
+    skip?: boolean
+  }
+  async function get(options: Options = {}) {
+    const { route = '/players/[id]', method = 'GET', zone = 'America/Los_Angeles' } = options
+    const url = new URL('https://rivals.test/players/1')
+    if (options.sub) profileRoleCache.set(options.sub, { id: 'p1', role: 'user' })
+    session.current = options.sub ? { sub: options.sub } : null
+    const event = {
+      url,
+      route: { id: route },
+      request: new Request(url, {
+        method,
+        headers: zone ? { 'x-vercel-ip-timezone': zone } : {},
+      }),
+      cookies: { get: (name: string) => (name === 'tz' ? 'America/New_York' : undefined) },
+      locals: {} as App.Locals,
+      isDataRequest: options.data ?? false,
+    }
+    const response = await handle({
+      event: event as unknown as RequestEvent,
+      resolve: async () => {
+        if (options.skip) event.locals.skipEdgeCache = true
+        const hour = new Date('2026-12-13T20:00:00Z').toLocaleString('en-US', {
+          hour: 'numeric',
+          hour12: false,
+        })
+        return new Response(hour, { status: options.status ?? 200, headers: options.headers })
+      },
+    })
+    session.current = null
+    return response
+  }
+  const stored = (response: Response) =>
+    /s-maxage/.test(response.headers.get('cache-control') ?? '')
+
+  it('stores a signed-out page per time zone, rendered in that zone', async () => {
+    const response = await get()
+    expect(stored(response)).toBe(true)
+    expect(response.headers.get('vary')).toContain('x-vercel-ip-timezone')
+    expect(await response.text()).toBe('12')
+  })
+
+  it.each<[string, Options]>([
+    ['a signed-in page', { sub: 'member' }],
+    ['a client navigation', { data: true }],
+    ['a form post', { method: 'POST' }],
+    ['a page not on the list', { route: '/scrims' }],
+    ['a missing page', { status: 404 }],
+    ['a page that sets a cookie', { headers: { 'set-cookie': 'a=b' } }],
+    ['a page its load held back', { skip: true }],
+    ['a page with no known zone', { zone: null }],
+  ])('never stores %s', async (_name, options) => {
+    expect(stored(await get(options))).toBe(false)
   })
 })
 
@@ -94,6 +160,8 @@ describe('shared pages after a change', () => {
     ['admin', 'GET', '/api/admin/matches', true],
     ['user', 'DELETE', '/api/admin/matches/m1', true],
     ['user', 'POST', '/api/comments', true],
+    ['admin', 'DELETE', '/api/comments', false],
+    ['admin', 'POST', '/api/commentsx', true],
   ])('%s %s %s keeps them: %s', async (role, method, pathname, kept) => {
     expect(await survives(role, method, pathname)).toBe(kept)
   })

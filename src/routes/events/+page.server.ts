@@ -14,14 +14,17 @@ function firstRel<T>(value: T | T[] | null | undefined): T | null {
   return Array.isArray(value) ? (value[0] ?? null) : value
 }
 
-export const load = ({ locals }: { locals: App.Locals }) =>
-  cacheForNonAdmins(
+export const load = async ({ locals }: { locals: App.Locals }) => {
+  const page = await cacheForNonAdmins(
     locals.user,
     'events',
     () => loadEvents(locals),
     // A failed read gives an empty list, which must not outlast the outage.
     (page) => page.seasons.length > 0
   )
+  if (page.seasons.length === 0) locals.skipEdgeCache = true
+  return page
+}
 
 async function loadEvents(locals: App.Locals) {
   const isAdmin = locals.user?.role === 'admin'

@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit'
 import { cardVersion, joinDescription, type PageMeta } from '#lib/meta.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { cacheForGuests } from '#lib/server/cache.ts'
+import { cacheForNonAdmins } from '#lib/server/cache.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { loadTeamsById, type TeamSummary } from '#lib/server/teams/lookup.ts'
 import {
@@ -10,7 +10,7 @@ import {
   getPublishedPickemContextBySeasonId,
 } from '#lib/server/pickems.ts'
 import { safeNumber } from '#lib/server/parse.ts'
-import { loadCommentThread } from '#lib/server/comments/index.ts'
+import { loadCommentThread, loadViewerThread } from '#lib/server/comments/index.ts'
 import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
 import { getSeasonLogoUrl } from '#lib/server/seasons/logo.ts'
 import { loadLegacyBracket } from '#lib/server/seasons/legacyBracket.ts'
@@ -39,8 +39,31 @@ function firstRel<T>(value: T | T[] | null | undefined): T | null {
 
 type LoadInput = { params: { seasonCode: string }; locals: App.Locals }
 
-export const load = (input: LoadInput) =>
-  cacheForGuests(input.locals.user, `event:${input.params.seasonCode}`, () => loadEvent(input))
+export const load = async ({ params, locals }: LoadInput) => {
+  const { user } = locals
+  const isAdmin = user?.role === 'admin'
+  const [{ page, complete }, profileId] = await Promise.all([
+    // The shared copy is loaded without knowing who asked.
+    cacheForNonAdmins(
+      user,
+      `event:${params.seasonCode}`,
+      () => loadEvent(params.seasonCode, isAdmin),
+      // A failed read leaves gaps, which must not outlast the outage.
+      (result) => result.complete
+    ),
+    getViewerProfileId(user),
+  ])
+  if (!complete) locals.skipEdgeCache = true
+
+  return {
+    ...page,
+    comments:
+      user && page.profile.sections.comments
+        ? loadViewerThread('season', page.season.id, user)
+        : page.comments,
+    viewer: { isAdmin, profileId },
+  }
+}
 
 /**
  * Final standings: the pinned batch when set, otherwise the newest leaderboard
@@ -107,10 +130,9 @@ async function loadFinalTable(seasonId: string, pinnedBatchId: string | null) {
   return { leaderboard, leaderboardLabel }
 }
 
-async function loadEvent({ params, locals }: LoadInput) {
-  const isAdmin = locals.user?.role === 'admin'
-
-  const seasonRequest = supabaseAdmin
+/** The public page. Admins also see what isn't announced yet, and never share theirs. */
+async function loadEvent(seasonCode: string, isAdmin: boolean) {
+  const { data: season, error: seasonError } = await supabaseAdmin
     .from('seasons')
     .select(
       `
@@ -136,12 +158,8 @@ async function loadEvent({ params, locals }: LoadInput) {
       mvp:profiles!seasons_mvp_profile_id_fkey (id, display_name)
     `
     )
-    .eq('code', params.seasonCode)
+    .eq('code', seasonCode)
     .maybeSingle()
-  const [{ data: season, error: seasonError }, viewerProfileId] = await Promise.all([
-    seasonRequest,
-    getViewerProfileId(locals.user),
-  ])
 
   // A transport failure is not a missing season — reporting 404 for an outage
   // tells the visitor the event was deleted.
@@ -158,8 +176,8 @@ async function loadEvent({ params, locals }: LoadInput) {
 
   // Everything that needs only the season goes out together.
   const [
-    { data: teamRows },
-    { data: matchRows },
+    { data: teamRows, error: teamsError },
+    { data: matchRows, error: matchesError },
     pickemCtx,
     { leaderboard, leaderboardLabel },
     comments,
@@ -198,9 +216,8 @@ async function loadEvent({ params, locals }: LoadInput) {
     loadFinalTable(season.id, season.final_leaderboard_batch_id as string | null),
     // Skip the comment thread entirely when the event hides it (e.g. an external
     // event where visitors aren't expected to log in to post).
-    profile.sections.comments
-      ? loadCommentThread('season', season.id, { includeReportCounts: isAdmin, viewerProfileId })
-      : null,
+    // Signed-in viewers load their own thread.
+    profile.sections.comments && !isAdmin ? loadCommentThread('season', season.id) : null,
     loadSeasonGuide(season, { isAdmin }),
     // The map art is only needed when a pool is actually set.
     mapPoolNames.length > 0 ? getValorantMapLookup() : null,
@@ -414,7 +431,7 @@ async function loadEvent({ params, locals }: LoadInput) {
     largeImage: true,
   }
 
-  return {
+  const page = {
     meta,
     season: {
       id: season.id,
@@ -476,6 +493,6 @@ async function loadEvent({ params, locals }: LoadInput) {
     comments,
     profile,
     guide,
-    viewer: { isAdmin, profileId: viewerProfileId },
   }
+  return { page, complete: !teamsError && !matchesError }
 }

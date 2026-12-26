@@ -6,6 +6,7 @@ const ID = '00000001-0000-4000-8000-000000000001'
 const http = vi.hoisted(() => ({
   requests: [] as URL[],
   tables: {} as Record<string, unknown[]>,
+  failing: null as string | null,
 }))
 
 // The real query builder over a stubbed fetch, so reads can be counted.
@@ -15,6 +16,8 @@ vi.mock('#lib/supabase/admin.ts', () => ({
       fetch: async (input) => {
         const url = new URL(String(input))
         http.requests.push(url)
+        if (url.pathname.endsWith(`/${http.failing}`))
+          return Response.json({ message: 'down' }, { status: 400 })
         // Rows matched by name have no owner; the seeded ones all do.
         const byName = url.searchParams.get('profile_id') === 'is.null'
         const rows = byName ? [] : (http.tables[url.pathname.split('/').at(-1)!] ?? [])
@@ -105,7 +108,7 @@ describe('/players/[id] load', () => {
     expect(matchReads.map((url) => url.searchParams.get('id'))).toContain('in.(m1)')
   })
 
-  it('shares the page between guests, per stats table, and never with a member', async () => {
+  it('shares the page per stats table, and keeps edit rights out of the shared copy', async () => {
     await load(input())
     const reads = http.requests.length
     await load(input())
@@ -142,6 +145,46 @@ describe('/players/[id] load', () => {
     expect(page.roleStats.mapStats).toHaveLength(2)
     expect(page.roleStatsNoExternal?.mapStats).toEqual([])
     expect(page.roleStatsNoExternal?.rosterSplit).toEqual({ subGames: 0, mainGames: 0 })
+  })
+
+  it('gives members the shared page with their own comment votes', async () => {
+    const other = '00000002-0000-4000-8000-000000000002'
+    http.tables.comments = [
+      { id: 'c1', entity_type: 'player', entity_id: ID, profile_id: ID, body: 'gg' },
+    ]
+    http.tables.comment_votes = [{ comment_id: 'c1', profile_id: other, value: 1 }]
+    const member = { sub: 'other', role: 'user', profileId: other }
+
+    const own = await load(input(member))
+    expect(own.comments).toBeInstanceOf(Promise)
+    expect(await own.comments).toMatchObject([{ viewer_vote: 1, score: 1 }])
+    expect(own.viewer).toEqual({ canEditRiotIdBase: false, profileId: other, isAdmin: false })
+
+    // The guest reuses the member's load: no reads, and none of the member in it.
+    const reads = http.requests.length
+    const guest = await load(input())
+    expect(http.requests).toHaveLength(reads)
+    expect(guest.comments).toMatchObject([{ viewer_vote: 0, score: 1 }])
+    expect(guest.viewer).toEqual({ canEditRiotIdBase: false, profileId: null, isAdmin: false })
+
+    await (
+      await load(input(member))
+    ).comments
+    const repeat = http.requests.slice(reads).map((url) => url.pathname.split('/').at(-1))
+    expect([...new Set(repeat)].sort()).toEqual(['comment_votes', 'comments', 'profiles'])
+  })
+
+  it('does not keep a page with a failed read', async () => {
+    http.failing = 'accolade_assignments'
+    const first = input()
+    await load(first)
+    expect(first.locals.skipEdgeCache).toBe(true)
+    http.failing = null
+    const reads = http.requests.length
+    const second = input()
+    await load(second)
+    expect(http.requests.length).toBeGreaterThan(reads)
+    expect(second.locals.skipEdgeCache).toBeUndefined()
   })
 
   it('answers 404 for a player who does not exist', async () => {

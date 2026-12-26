@@ -2,7 +2,7 @@ import { membershipRoles } from '#lib/teams/roles.ts'
 import { error, redirect } from '@sveltejs/kit'
 import { cardVersion, joinDescription, statText, type PageMeta } from '#lib/meta.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { cacheForGuests } from '#lib/server/cache.ts'
+import { cacheForNonAdmins } from '#lib/server/cache.ts'
 import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
 import { claimRelinkAfterProfileUpdate } from '#lib/server/players/claim-relink.ts'
 import { normalizeRiotBase, isValidRiotBase } from '#lib/server/riot-id.ts'
@@ -14,7 +14,7 @@ import {
 } from '#lib/server/stats/season-batches.ts'
 import { getValorantMapLookup, mapThumbFor } from '#lib/server/valorant/maps.ts'
 import { rematchPlayerMatchMapStatsForBase } from '#lib/server/imports/matching.ts'
-import { loadCommentThread } from '#lib/server/comments/index.ts'
+import { loadCommentThread, loadViewerThread } from '#lib/server/comments/index.ts'
 import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
 import { loadProfileSeasonRating } from '#lib/server/signups/profile-rating.ts'
 import {
@@ -86,29 +86,47 @@ type MapStatsRow = WithMatch<RawMapStatsRow>
 
 type LoadInput = { params: { id: string }; url: URL; locals: App.Locals }
 
-export const load = ({ params, url, locals }: LoadInput) => {
+export const load = async ({ params, url, locals }: LoadInput) => {
   if (!UUID_RE.test(params.id)) throw error(404, 'Player not found')
   const batchId = url.searchParams.get('batchId')
-  return cacheForGuests(locals.user, `player:${params.id}:${batchId ?? ''}`, () =>
-    loadPlayer(params.id, batchId, locals)
-  )
+  const { user } = locals
+  const profileId = await getViewerProfileId(user)
+  const comments = user && loadViewerThread('player', params.id, user)
+
+  // Admins and the player themselves get edit tools and see their changes at once. Everyone else
+  // shares one copy, loaded without knowing who asked, so nothing personal can end up in it.
+  const editor = user && (user.role === 'admin' || profileId === params.id) ? user : null
+  const { page, complete } = editor
+    ? await loadPlayer(params.id, batchId, editor)
+    : await cacheForNonAdmins(
+        null,
+        `player:${params.id}:${batchId ?? ''}`,
+        () => loadPlayer(params.id, batchId, null),
+        // A failed read leaves gaps, which must not outlast the outage.
+        (result) => result.complete
+      )
+  if (!complete) locals.skipEdgeCache = true
+
+  return {
+    ...page,
+    comments: comments ?? page.comments,
+    viewer: { ...page.viewer, profileId, isAdmin: user?.role === 'admin' },
+  }
 }
 
-async function loadPlayer(profileId: string, selectedBatchId: string | null, locals: App.Locals) {
-  const viewerRequest = getViewerProfileId(locals.user)
-
+/** The page as `editor` sees it, or with null, as the public does. */
+async function loadPlayer(
+  profileId: string,
+  selectedBatchId: string | null,
+  editor: App.Locals['user']
+) {
   // Slower reads that nothing below waits on; they are collected at the end.
   const lateReads = Promise.all([
     loadTeamHistory(profileId),
     // The upcoming season's rating; it never throws.
     loadProfileSeasonRating(profileId),
-    // The thread needs the viewer's profile id to mark the comments they voted on.
-    viewerRequest.then((viewerProfileId) =>
-      loadCommentThread('player', profileId, {
-        includeReportCounts: locals.user?.role === 'admin',
-        viewerProfileId,
-      })
-    ),
+    // Signed-in viewers load their own thread.
+    editor ? [] : loadCommentThread('player', profileId),
   ])
   // If the page fails first (no such player), a later failure has nobody waiting for it.
   lateReads.catch(() => {})
@@ -122,15 +140,14 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
     riotNames,
     statsAlias,
     riotAccounts,
-    { data: membershipRows },
-    { data: activeSeason },
-    { data: latestSignup },
-    { data: statsRows },
-    { data: allSeasonsRaw },
-    { data: accoladeAssignments },
-    { data: claimedRows },
+    { data: membershipRows, error: membershipError },
+    { data: activeSeason, error: activeSeasonError },
+    { data: latestSignup, error: signupError },
+    { data: statsRows, error: statsError },
+    { data: allSeasonsRaw, error: seasonsError },
+    { data: accoladeAssignments, error: accoladesError },
+    { data: claimedRows, error: claimedError },
     reassignedToProfile,
-    viewerProfileId,
   ] = await Promise.all([
     supabaseAdmin
       .from('profiles')
@@ -198,7 +215,6 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
         .order('id')
     ),
     loadReassignmentsToProfile(profileId).catch(() => [] as MatchStatReassignment[]),
-    viewerRequest,
   ])
 
   if (profileError) {
@@ -211,10 +227,19 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
   const directoryEntry = directory.get(profileId) ?? null
   const knownNames = [profileRel.display_name, ...(riotNames.get(profileId) ?? [])]
 
+  const complete = ![
+    membershipError,
+    activeSeasonError,
+    signupError,
+    statsError,
+    seasonsError,
+    accoladesError,
+    claimedError,
+  ].some(Boolean)
+
   // Viewer permissions for inline Riot ID setup; the actions check them again.
-  const isAdmin = locals.user?.role === 'admin'
   const canEditRiotIdBase = Boolean(
-    locals.user && (isAdmin || profileRel.auth0_sub === locals.user.sub)
+    editor && (editor.role === 'admin' || profileRel.auth0_sub === editor.sub)
   )
 
   const allSeasons = (allSeasonsRaw ?? []) as ProfileSeasonRow[]
@@ -678,7 +703,7 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
     type: 'profile',
   }
 
-  return {
+  const page = {
     meta,
     seasonRating,
     player: {
@@ -711,11 +736,7 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
     externalSeasonIds: allSeasons.filter((s) => s.kind === 'external').map((s) => s.id),
     accolades: playerAccolades,
     riotAccounts,
-    viewer: {
-      canEditRiotIdBase,
-      profileId: viewerProfileId,
-      isAdmin,
-    },
+    viewer: { canEditRiotIdBase },
     comments: playerComments,
     stats: {
       selected,
@@ -738,6 +759,7 @@ async function loadPlayer(profileId: string, selectedBatchId: string | null, loc
     // recorded map.
     mapStatsScope,
   }
+  return { page, complete }
 }
 
 export const actions = {

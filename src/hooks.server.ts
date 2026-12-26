@@ -3,6 +3,7 @@ import type { Handle, HandleServerError } from '@sveltejs/kit/hooks'
 import { readSessionCookie, renewSessionCookieIfStale } from '#lib/server/auth/session.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { clearPageCaches, profileRoleCache } from '#lib/server/cache.ts'
+import { edgeTimeZone, storeAtEdge } from '#lib/server/edge-cache.ts'
 import { watchSync } from '#lib/server/discord-events/heartbeat.ts'
 import { installErrorAlerts } from '#lib/server/error-alerts.ts'
 import { enforceLocalRateLimit } from '#lib/server/rate-limit.ts'
@@ -135,16 +136,16 @@ export const handle: Handle = async ({ event, resolve }) => {
     }
   }
 
-  // Pages carry no shared-cache header on purpose. Vercel's CDN ignores cookies,
-  // so a stored signed-out page would also reach signed-in visitors. Cache the
-  // data instead: `cacheForGuests` in src/lib/server/cache.ts.
-  const timeZone = requestTimeZone(event.cookies.get(TIME_ZONE_COOKIE))
+  // Signed-out copies of public pages may be stored by the CDN; see edge-cache.ts.
+  const edgeZone = edgeTimeZone(event)
+  const timeZone = edgeZone ?? requestTimeZone(event.cookies.get(TIME_ZONE_COOKIE))
   const response = await withTimeZone(timeZone, () => resolve(event))
+  if (edgeZone) storeAtEdge(event, response)
   // Even a refused or failed admin write may have saved part of its work.
   if (
     event.locals.user?.role === 'admin' &&
     WRITE_METHODS.has(event.request.method) &&
-    /^\/(api\/)?admin\//.test(pathname)
+    /^\/(admin|api\/admin|api\/comments)(\/|$)/.test(pathname)
   )
     clearPageCaches()
   return response

@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit'
 import { canEditArticle, loadArticleBySlug } from '#lib/server/articles/index.ts'
-import { loadCommentThread } from '#lib/server/comments/index.ts'
+import { loadCommentThread, loadViewerThread } from '#lib/server/comments/index.ts'
 import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
 import { contentPlainText } from '#lib/content/format.ts'
 import { joinDescription, type PageMeta } from '#lib/meta.ts'
@@ -23,10 +23,9 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const isAdmin = role === 'admin'
   const comments =
     article.status === 'published'
-      ? await loadCommentThread('article', article.id, {
-          includeReportCounts: isAdmin,
-          viewerProfileId,
-        })
+      ? locals.user
+        ? loadViewerThread('article', article.id, locals.user)
+        : await loadCommentThread('article', article.id)
       : []
 
   const meta: PageMeta = {

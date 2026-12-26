@@ -11,6 +11,7 @@
   import { compareTray } from '#lib/stores/search.svelte.ts'
   import { onMount } from 'svelte'
   import { rememberTimeZone } from '#lib/time-zone.ts'
+  import { restoreViewer } from '#lib/restore-viewer.ts'
   import { trackVercelObservability } from '#lib/vercel-observability.svelte.ts'
 
   trackVercelObservability()
@@ -23,6 +24,7 @@
     compareTray.load()
     // So the next server render shows dates in this browser's time zone.
     rememberTimeZone()
+    restoreViewer(() => Boolean(data.user))
   })
 
   // Initialize user store from server session data

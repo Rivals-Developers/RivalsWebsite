@@ -3,6 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      // A stored signed-out page may reach someone signed in: hide Sign in until their data loads.
+      if (/(^|; )signed_in=1(;|$)/.test(document.cookie))
+        document.documentElement.dataset.viewer = 'pending'
+    </script>
     %sveltekit.head%
   </head>
   <!-- Hover fetches only the code, a press the data: moving the mouse across a list of links

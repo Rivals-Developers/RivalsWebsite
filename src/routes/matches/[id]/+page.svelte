@@ -12,6 +12,7 @@
   import TeamSeed from '#lib/components/TeamSeed.svelte'
   import { ChevronRight, RadioTower, Video, AlertTriangle, UserPlus } from '@lucide/svelte'
   import { resolve } from '$app/paths'
+  import { latest } from '#lib/latest.svelte.ts'
   import { displayPlayerName } from '#lib/stats/ui.ts'
   import { agentIconUrl } from '#lib/icons.ts'
   import { wrapPoints } from '#lib/format/wrap-points.ts'
@@ -20,6 +21,11 @@
 
   const match = $derived(data.match)
   const isAdmin = $derived(data.viewer?.isAdmin ?? false)
+  /** Streams in after the rest of the page. */
+  const preview = latest(
+    () => data.preview,
+    () => data.match.id
+  )
   const hasRealStats = $derived(data.match?.has_real_stats ?? false)
   /** Captains of either team, while the match is still ahead and has a time. */
   const canFindSub = $derived(
@@ -716,9 +722,9 @@
         />
       {/if}
 
-      {#if data.preview}
+      {#if preview.value}
         <MatchPreview
-          preview={data.preview}
+          preview={preview.value}
           teamAName={teamName(match.team_a)}
           teamBName={teamName(match.team_b)}
           teamALogo={teamLogo(match.team_a)}

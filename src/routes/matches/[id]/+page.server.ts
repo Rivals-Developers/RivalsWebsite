@@ -1,11 +1,11 @@
 import { error, isHttpError } from '@sveltejs/kit'
 import { joinDescription, leagueTime, type PageMeta } from '#lib/meta.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { cacheForGuests } from '#lib/server/cache.ts'
+import { cacheForNonAdmins } from '#lib/server/cache.ts'
 import { average, sum, weightedAverage } from '#lib/server/math.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { resolveMatchStageKey } from '#lib/stats/sections.ts'
-import { loadCommentThread } from '#lib/server/comments/index.ts'
+import { loadCommentThread, loadViewerThread } from '#lib/server/comments/index.ts'
 import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
 import { getSeasonStandingsRanks } from '#lib/server/leaderboard/ranks.ts'
 import { getMatchReportState } from '#lib/server/matches/reports.ts'
@@ -40,20 +40,70 @@ function normalizePlayerKey(
 
 type LoadInput = { params: { id: string }; locals: App.Locals }
 
-export const load = ({ params, locals }: LoadInput) => {
+export const load = async ({ params, locals }: LoadInput) => {
   if (!params.id) throw error(400, 'Missing match id')
-  return cacheForGuests(
-    locals.user,
-    `match:${params.id}`,
-    () => loadMatch(params.id, locals),
-    // Until a match is over its veto and score can change at any moment.
-    (page) => page.match.status === 'completed'
-  )
+  const { user } = locals
+  const isAdmin = user?.role === 'admin'
+  const comments = user && loadViewerThread('match', params.id, user)
+
+  // The shared copy is loaded without knowing who asked. What belongs to the viewer, such as a
+  // captain's stand-in roster, is read beside it and never cached.
+  const [page, viewer] = await Promise.all([
+    cacheForNonAdmins(
+      user,
+      `match:${params.id}`,
+      () => loadMatch(params.id, isAdmin),
+      // Until a match is over its veto and score can change at any moment.
+      (page) => page.match.status === 'completed'
+    ),
+    loadMatchViewer(params.id, user),
+  ])
+  if (page.match.status !== 'completed') locals.skipEdgeCache = true
+
+  return { ...page, ...viewer, comments: comments ?? page.comments }
 }
 
-async function loadMatch(matchId: string, locals: App.Locals) {
-  const isAdmin = locals.user?.role === 'admin'
-  const matchRequest = supabaseAdmin
+/** What only this viewer may see: their team, its stand-in rosters, and their report. */
+async function loadMatchViewer(matchId: string, user: App.Locals['user']) {
+  const isAdmin = user?.role === 'admin'
+  const profileId = await getViewerProfileId(user)
+  const vetoMatch = profileId
+    ? await loadVetoMatch(matchId).catch((err) => {
+        // `loadMatch` answers a missing match, and shows the page without a veto.
+        if (!isHttpError(err, 404) && !isHttpError(err, 503))
+          console.error('Failed to load the veto viewer:', err)
+        return null
+      })
+    : null
+
+  const veto = async () => {
+    const actor = profileId && vetoMatch ? await vetoActorFor(profileId, vetoMatch) : null
+    const rosters =
+      vetoMatch && (isAdmin || actor?.captainTeamId) ? await loadVetoRosters(vetoMatch) : {}
+    return {
+      vetoTeamId: actor?.teamId ?? null,
+      vetoCaptainTeamId: actor?.captainTeamId ?? null,
+      vetoRosters: rosters,
+    }
+  }
+  const [vetoViewer, report] = await Promise.all([
+    veto().catch((err) => {
+      console.error('Failed to load veto viewer:', err)
+      return { vetoTeamId: null, vetoCaptainTeamId: null, vetoRosters: {} }
+    }),
+    vetoMatch
+      ? getMatchReportState(profileId, vetoMatch).catch((err) => {
+          console.error('Failed to load match report state:', err)
+          return null
+        })
+      : null,
+  ])
+  return { viewer: { isAdmin, profileId }, report, ...vetoViewer }
+}
+
+/** The public page. Admins get a few extra fields, and never share theirs. */
+async function loadMatch(matchId: string, isAdmin: boolean) {
+  const { data: match, error: matchError } = await supabaseAdmin
     .from('matches')
     .select(
       `
@@ -78,47 +128,21 @@ async function loadMatch(matchId: string, locals: App.Locals) {
     )
     .eq('id', matchId)
     .maybeSingle()
-  const [{ data: match, error: matchError }, viewerProfileId] = await Promise.all([
-    matchRequest,
-    getViewerProfileId(locals.user),
-  ])
 
   if (matchError) throw error(500, 'Failed to load match')
   if (match?.approval_status !== 'approved') throw error(404, 'Match not found')
 
-  // The veto, and for captains (or stand-ins) and admins their team and the stand-in rosters.
   const vetoRequest = loadVetoMatch(matchId)
-    .then(async (vetoMatch) => {
-      const viewer = async () => {
-        const actor = viewerProfileId ? await vetoActorFor(viewerProfileId, vetoMatch) : null
-        const rosters = isAdmin || actor?.captainTeamId ? await loadVetoRosters(vetoMatch) : {}
-        return { ...actor, rosters }
-      }
-      const actor = await viewer().catch((err) => {
-        console.error('Failed to load veto viewer:', err)
-        return { teamId: null, captainTeamId: null, rosters: {} }
-      })
-      return {
-        ...loadVeto(vetoMatch),
-        viewer: actor,
-        hasRun: vetoMatch.veto_run !== null,
-      }
-    })
+    .then((vetoMatch) => ({ ...loadVeto(vetoMatch), hasRun: vetoMatch.veto_run !== null }))
     .catch((err) => {
       if (!isHttpError(err, 503)) console.error('Failed to load the veto:', err)
       return null
     })
   const upcoming = match.status !== 'completed' && match.status !== 'cancelled'
   // None of this needs the scorecard, so it loads alongside it.
-  const commentsRequest = loadCommentThread('match', matchId, {
-    includeReportCounts: isAdmin,
-    viewerProfileId,
-  })
+  // Signed-in viewers load their own thread.
+  const commentsRequest = isAdmin ? [] : loadCommentThread('match', matchId)
   const seedsRequest = getSeasonStandingsRanks(match.season_id)
-  const reportRequest = getMatchReportState(viewerProfileId, match).catch((err) => {
-    console.error('Failed to load match report state:', err)
-    return null
-  })
   const previewRequest = upcoming
     ? loadMatchPreview(match).catch((err) => {
         console.error('Failed to load the match preview:', err)
@@ -410,11 +434,10 @@ async function loadMatch(matchId: string, locals: App.Locals) {
   const hasRealStats = totalStats.length > 0
 
   const legacyFallback = importedVetoLines(matchMeta)
-  const [comments, seeds, vetoRead, report, mapLookup, preview] = await Promise.all([
+  const [comments, seeds, vetoRead, mapLookup] = await Promise.all([
     commentsRequest,
     seedsRequest,
     vetoRequest,
-    reportRequest,
     vetoRequest.then((state) =>
       state?.veto ||
       state?.completed ||
@@ -423,7 +446,6 @@ async function loadMatch(matchId: string, locals: App.Locals) {
         ? getValorantMapLookup()
         : new Map()
     ),
-    hasRealStats ? null : previewRequest,
   ])
 
   const vetoState = vetoRead && { revision: vetoRead.revision, veto: vetoRead.veto }
@@ -488,8 +510,6 @@ async function loadMatch(matchId: string, locals: App.Locals) {
 
   return {
     meta,
-    viewer: { isAdmin, profileId: viewerProfileId },
-    report,
     siteVeto: vetoRead?.completed
       ? ('complete' as const)
       : vetoRead?.hasRun
@@ -498,11 +518,9 @@ async function loadMatch(matchId: string, locals: App.Locals) {
     comments,
     seeds,
     vetoState,
-    vetoTeamId: vetoRead?.viewer.teamId ?? null,
-    vetoCaptainTeamId: vetoRead?.viewer.captainTeamId ?? null,
-    vetoRosters: vetoRead?.viewer.rosters ?? {},
     vetoArt,
-    preview,
+    // Not awaited: it streams in after the page. Only unfinished matches have one.
+    preview: hasRealStats ? null : previewRequest,
     match: {
       ...matchFields,
       team_a: match.team_a
