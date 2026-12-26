@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { notifyMany } from '#lib/server/notifications/index.ts'
+import { fetchAllRowsByKeyResult, fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
 import {
   inBackground,
   postMatchCancelled,
@@ -221,17 +222,16 @@ type PickemSeason = { id: string; code: string; name: string }
 /** Announce a newly opened pick'em to every member who can take part. */
 export async function notifyPickemOpened(season: PickemSeason, lockAt: string | null) {
   try {
-    const { data, error } = await supabaseAdmin
-      .from('profiles')
-      .select('id')
-      .or('role.is.null,role.not.in.(restricted,banned)')
+    const { data, error } = await fetchAllRowsByKeyResult<{ id: string }>(() =>
+      supabaseAdmin.from('profiles').select('id').or('role.is.null,role.not.in.(restricted,banned)')
+    )
     if (error) {
       console.error('Failed to load profiles for pick’em announcement:', error)
       return
     }
     const lock = lockAt ? formatUtc(lockAt) : ''
     await notifyMany({
-      recipientProfileIds: (data ?? []).map((p) => p.id as string),
+      recipientProfileIds: data.map((p) => p.id),
       type: 'pickem_opened',
       title: `${season.name} Pick’em is open`,
       body: lock ? `Get your picks in before ${lock}.` : 'Get your picks in before it locks.',
@@ -247,16 +247,19 @@ export async function notifyPickemOpened(season: PickemSeason, lockAt: string | 
 /** Tell everyone who submitted picks that their score is in. */
 export async function notifyPickemScored(season: PickemSeason, eventId: string) {
   try {
-    const { data, error } = await supabaseAdmin
-      .from('pickem_submissions')
-      .select('profile_id')
-      .eq('event_id', eventId)
+    const { data, error } = await fetchAllRowsResult(() =>
+      supabaseAdmin
+        .from('pickem_submissions')
+        .select('profile_id')
+        .eq('event_id', eventId)
+        .order('id')
+    )
     if (error) {
       console.error('Failed to load pick’em submitters:', error)
       return
     }
     await notifyMany({
-      recipientProfileIds: (data ?? []).map((s) => s.profile_id as string),
+      recipientProfileIds: data.map((s) => s.profile_id as string),
       type: 'pickem_scored',
       title: `${season.name} Pick’em results are in`,
       body: 'See how your picks scored on the leaderboard.',
