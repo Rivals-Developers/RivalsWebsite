@@ -50,12 +50,17 @@ describe('lineupOf', () => {
 
 describe('fitOf', () => {
   it.each([
-    [18, 'yes', 'Total rating 94.00 fits.'],
-    [23, 'yes', 'Total rating 99.00 fits.'],
-    [24.4, 'no', 'Over the cap. Total rating 100.40 is over 99 by 1.40.'],
-    [17.5, 'no', 'Under the minimum. Total rating 93.50 is 0.50 short of the 94 minimum.'],
-  ])('rates a %d sub "%s"', (rating, kind, text) => {
-    expect(fit(sub(rating))).toEqual({ kind, text })
+    [18, 'yes', 'Fits, 94.00', 'Total rating 94.00 fits.'],
+    [23, 'yes', 'Fits, 99.00', 'Total rating 99.00 fits.'],
+    [24.4, 'no', 'Over, 100.40', 'Over the cap. Total rating 100.40 is over 99 by 1.40.'],
+    [
+      17.5,
+      'no',
+      'Under, 93.50',
+      'Under the minimum. Total rating 93.50 is 0.50 short of the 94 minimum.',
+    ],
+  ])('rates a %d sub "%s"', (rating, kind, tag, text) => {
+    expect(fit(sub(rating))).toEqual({ kind, tag, text })
   })
 
   it('names the Immortal limits, and every limit broken at once', () => {
@@ -68,6 +73,7 @@ describe('fitOf', () => {
     )
     expect(fit(sub(20, { immortal: true }), high)).toEqual({
       kind: 'no',
+      tag: 'Over a limit',
       text: 'Too many Immortals. 4 players peaked Immortal; no more than 3 can play at once.',
     })
     const text = fit(sub(24, { high: true }), high)!.text
@@ -80,16 +86,22 @@ describe('fitOf', () => {
   it('only warns when the rating is an estimate or missing', () => {
     expect(fit(sub(24.4, { estimated: true }))).toEqual({
       kind: 'unsure',
+      tag: 'Estimate, 100.40',
       text: 'Over the cap. Total rating 100.40 is over 99 by 1.40. Their rating is an estimate, so check with an admin.',
     })
     expect(fit(sub(20, { estimated: true }))!.text).toContain('Total rating 96.00 fits.')
-    expect(fit(sub(null))).toEqual({ kind: 'unsure', text: 'No rating. Check with an admin.' })
+    expect(fit(sub(null))).toEqual({
+      kind: 'unsure',
+      tag: 'No rating',
+      text: 'No rating. Check with an admin.',
+    })
   })
 
   it('says who on the roster has no rating', () => {
     const lineup = lineupOf([...five.slice(1), player('new', null)], 'b', [])
     expect(fit(sub(20), lineup)).toEqual({
       kind: 'unsure',
+      tag: 'Can’t check',
       text: 'Can’t check the fit: NEW has no rating. Tell an admin.',
     })
   })
@@ -115,12 +127,13 @@ describe('fitOf', () => {
     const text = 'Their team plays Harbor Lights at 7:00 PM CT.'
     expect(fitOf(sub(20, { teamMatches }), match, lineupOf(five, '', []), null)).toEqual({
       kind: 'no',
+      tag: 'Busy',
       text,
     })
     expect(fit(sub(24.4, { teamMatches }))!.text).toBe(
       `${text} Over the cap. Total rating 100.40 is over 99 by 1.40.`
     )
-    expect(fit(sub(null, { teamMatches }))).toEqual({ kind: 'no', text })
+    expect(fit(sub(null, { teamMatches }))).toEqual({ kind: 'no', tag: 'Busy', text })
   })
 })
 
@@ -134,7 +147,7 @@ it('missingPick only asks for a lineup once ratings are released', () => {
 
 it('byFit puts subs who fit first, then unsure ones, highest rating first', () => {
   const row = (name: string, kind: 'yes' | 'unsure' | 'no', rating: number | null) => ({
-    fit: { kind, text: '' },
+    fit: { kind, text: '', tag: '' },
     sub: { name, rating },
   })
   const rows = [

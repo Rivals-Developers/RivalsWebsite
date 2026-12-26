@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { agentPortrait } from './agent-portraits.ts'
 import { agentIconUrl, rankIconUrlByKey } from './icons.ts'
 import { parseRank } from './ranks/ranks.ts'
 
@@ -24,6 +25,18 @@ describe('icons', () => {
     expect(agentIconUrl(null)).toBeNull()
     expect(rankIconUrlByKey('Wood_1_Rank')).toBeNull()
     expect(rankIconUrlByKey(null)).toBeNull()
+  })
+
+  it('has a portrait for every agent with an icon', () => {
+    for (const { key } of files('agents')) {
+      expect(agentPortrait(key)?.large, key).toMatch(/portraits\/.*\.webp/)
+      expect(agentPortrait(key)?.small, key).toMatch(/portraits-small\/.*\.webp/)
+    }
+    for (const { key, bytes } of files('portraits')) expect(bytes, key).toBeLessThan(60_000)
+    for (const { key, bytes } of files('portraits-small')) expect(bytes, key).toBeLessThan(25_000)
+    expect(agentPortrait('KAY/O')?.large).toMatch(/kayo/)
+    expect(agentPortrait('Nobody')).toBeNull()
+    expect(agentPortrait(null)).toBeNull()
   })
 
   it('has an icon for every rank', () => {

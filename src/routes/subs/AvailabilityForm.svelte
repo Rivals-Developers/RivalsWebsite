@@ -58,16 +58,16 @@
   }
 </script>
 
-<section class="sheet" aria-labelledby="availability-title">
-  <div class="sheet-head">
-    <h2 class="sheet-title" id="availability-title">Can you sub?</h2>
-    <span class="sheet-note">
+<section class="me" aria-labelledby="availability-title">
+  <div class="bench-head">
+    <h2 id="availability-title">Can you sub?</h2>
+    <span class="dim">
       {mine
         ? `You’re available until ${leagueTime(mine.availableUntil)}.`
         : 'You’re not available right now.'}
     </span>
   </div>
-  <form method="POST" action="?/save" class="sheet-body form" use:enhance={submit}>
+  <form method="POST" action="?/save" class="form" use:enhance={submit}>
     <p class="hint">
       Captains and managers will see your name, rank, roles, times and Discord name, and can have
       the bot DM you about a match.
@@ -81,11 +81,11 @@
 
     <fieldset>
       <legend>Roles you’re comfortable playing</legend>
-      <div class="days">
+      <div class="tiles">
         {#each ROLES as role (role)}
-          <label class="day">
+          <label class="toggle tile">
             <input type="checkbox" name="roles" value={role} bind:group={roles} />
-            <RoleIcon {role} />
+            <RoleIcon {role} size={30} />
             {role}
           </label>
         {/each}
@@ -95,9 +95,9 @@
 
     <fieldset>
       <legend>Days you can play (Central time)</legend>
-      <div class="days">
+      <div class="toggles week">
         {#each WEEKDAYS as label, day (day)}
-          <label class="day">
+          <label class="toggle">
             <input type="checkbox" name="days" value={String(day)} bind:group={days} />
             {label}
           </label>
@@ -135,7 +135,7 @@
     </div>
 
     <div class="actions">
-      <button type="submit" class="primary" disabled={busy || !days.length || !roles.length}>
+      <button type="submit" class="primary go" disabled={busy || !days.length || !roles.length}>
         {mine ? 'Update' : 'I can sub'}
       </button>
       {#if mine}

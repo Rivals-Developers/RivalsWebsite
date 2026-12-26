@@ -15,6 +15,15 @@ import { parseAvailability } from '#lib/subs.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import type { PageServerLoad } from './$types'
 
+async function loadMatchesAndAsked(teamId: string, now: Date) {
+  const matches = await loadUpcomingMatches(teamId, now)
+  const asked = await loadAsked(
+    teamId,
+    matches.map((m) => m.id)
+  )
+  return { matches, asked }
+}
+
 export const load: PageServerLoad = async ({ locals }) => {
   if (!locals.user) return { viewer: 'signed-out' as const }
   const profile = await requireProfile(locals.user)
@@ -29,18 +38,12 @@ export const load: PageServerLoad = async ({ locals }) => {
     loadPlayerDirectory([profile.id]),
   ])
   const teamId = side?.column === 'team_id' ? side.id : null
-  const [subs, roster, matches] = await Promise.all([
+  const [subs, roster, { matches, asked }] = await Promise.all([
     // Discord names are in here, so only people who can use them get the list.
     teamId || isAdmin ? loadAvailableSubs(now, rules) : null,
     teamId ? loadRoster(teamId, rules, { withStats: true }) : [],
-    teamId ? loadUpcomingMatches(teamId, now) : [],
+    teamId ? loadMatchesAndAsked(teamId, now) : { matches: [], asked: [] },
   ])
-  const asked = teamId
-    ? await loadAsked(
-        teamId,
-        matches.map((m) => m.id)
-      )
-    : []
   return {
     viewer: 'player' as const,
     mine,

@@ -24,6 +24,8 @@ export type PlayerFacts = {
   allTime: PlayerStats | null
   /** Most played this season first. */
   agents: string[]
+  /** Most played this season, or ever if they haven't played this season; their portrait. */
+  mainAgent: string | null
 }
 
 /** A roster spot that can play. `id` is the spot's own, as some have no profile. */
@@ -56,7 +58,12 @@ export function lineupOf<P extends { id: string }>(
 }
 
 /** `no` can't be asked; `unsure` can, once an admin has looked. */
-export type Fit = { kind: 'yes' | 'unsure' | 'no'; text: string }
+export type Fit = {
+  kind: 'yes' | 'unsure' | 'no'
+  text: string
+  /** The reason in a word or two, for tight spots. */
+  tag: string
+}
 
 /** Allow an hour a map: a best of 3 blocks three hours. */
 const endOf = (match: Pick<TeamMatch, 'scheduledAt' | 'bestOf'>) =>
@@ -78,6 +85,12 @@ function clash(
   return `Their team plays ${own.opponent} at ${time} CT.`
 }
 
+function overTag(total: number, { minTotal, maxTotal }: TeamLimits): string {
+  if (total > maxTotal) return `Over, ${total.toFixed(2)}`
+  if (total < minTotal) return `Under, ${total.toFixed(2)}`
+  return 'Over a limit'
+}
+
 function ratingFit(
   sub: Rated & Pick<PlayerFacts, 'estimated'>,
   others: Rated[],
@@ -88,10 +101,13 @@ function ratingFit(
     const who = new Intl.ListFormat('en-US').format(unrated)
     return {
       kind: 'unsure',
+      tag: 'Can’t check',
       text: `Can’t check the fit: ${who} ${unrated.length === 1 ? 'has' : 'have'} no rating. Tell an admin.`,
     }
   }
-  if (sub.rating === null) return { kind: 'unsure', text: 'No rating. Check with an admin.' }
+  if (sub.rating === null) {
+    return { kind: 'unsure', tag: 'No rating', text: 'No rating. Check with an admin.' }
+  }
 
   const five = [...others, sub].map((p) => ({ ...p, rating: p.rating! }))
   const { total, problems } = checkLineup(five, limits)
@@ -99,12 +115,17 @@ function ratingFit(
   if (sub.estimated) {
     return {
       kind: 'unsure',
+      tag: `Estimate, ${total.toFixed(2)}`,
       text: `${reasons || `Total rating ${total.toFixed(2)} fits.`} Their rating is an estimate, so check with an admin.`,
     }
   }
   return reasons
-    ? { kind: 'no', text: reasons }
-    : { kind: 'yes', text: `Total rating ${total.toFixed(2)} fits.` }
+    ? { kind: 'no', tag: overTag(total, limits), text: reasons }
+    : {
+        kind: 'yes',
+        tag: `Fits, ${total.toFixed(2)}`,
+        text: `Total rating ${total.toFixed(2)} fits.`,
+      }
 }
 
 /**
@@ -123,12 +144,13 @@ export function fitOf(
   else if (limits && lineup.status === 'short') {
     fit = {
       kind: 'unsure',
+      tag: 'Can’t check',
       text: `Can’t check the fit: your roster has fewer than ${MIN_TEAM_PLAYERS} players. Tell an admin.`,
     }
   }
   const busy = clash(sub.teamMatches, match)
   if (!busy) return fit
-  return { kind: 'no', text: fit?.kind === 'no' ? `${busy} ${fit.text}` : busy }
+  return { kind: 'no', tag: 'Busy', text: fit?.kind === 'no' ? `${busy} ${fit.text}` : busy }
 }
 
 /** What the captain still has to pick before asking anyone, or null. */

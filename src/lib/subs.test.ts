@@ -24,6 +24,7 @@ const sub = (name: string, extra: Partial<AvailableSub> = {}): AvailableSub => (
   season: null,
   allTime: null,
   agents: [],
+  mainAgent: null,
   teamMatches: [],
   team: null,
   days: [0, 3],

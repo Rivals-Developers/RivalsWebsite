@@ -15,8 +15,8 @@ import type { PlayerFacts, PlayerStats, RosterPlayer } from '#lib/subs-fit.ts'
 import { highCapReason, isImmortalPeak, type TeamLimits } from '#lib/team-balance.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
-type Stats = Pick<PlayerFacts, 'season' | 'allTime' | 'agents'>
-const NO_STATS: Stats = { season: null, allTime: null, agents: [] }
+type Stats = Pick<PlayerFacts, 'season' | 'allTime' | 'agents' | 'mainAgent'>
+const NO_STATS: Stats = { season: null, allTime: null, agents: [], mainAgent: null }
 
 export type SeasonRules = {
   season: SignupSeason | null
@@ -175,6 +175,7 @@ async function loadStats(ids: string[], seasonId: string | null): Promise<Map<st
   const rows = graph.rows.filter((r) => inSeason.has(r.match_id))
   const maps = new Set(rows.map((r) => r.match_map_id))
   const agents = topAgents(agentRows.filter((r) => maps.has(r.match_map_id)))
+  const everPlayed = topAgents(agentRows)
   return new Map(
     ids.map((id) => {
       const line = aggregateRows(rows.filter((r) => r.profile_id === id))
@@ -184,6 +185,7 @@ async function loadStats(ids: string[], seasonId: string | null): Promise<Map<st
           season: line && { acs: line.acs, kd: line.kd, maps: line.maps },
           allTime: allTime.get(id) ?? null,
           agents: agents.get(id) ?? [],
+          mainAgent: (agents.get(id) ?? everPlayed.get(id))?.[0] ?? null,
         },
       ]
     })

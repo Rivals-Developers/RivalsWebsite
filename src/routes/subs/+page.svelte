@@ -2,6 +2,7 @@
 <script lang="ts">
   import { UserPlus } from '@lucide/svelte'
   import { page } from '$app/state'
+  import mapArt from '#lib/assets/img/ascent.webp'
   import PageContainer from '#lib/components/PageContainer.svelte'
   import PageHeading from '#lib/components/PageHeading.svelte'
   import EmptyState from '#lib/components/EmptyState.svelte'
@@ -18,7 +19,7 @@
 <svelte:head><title>Sub finder</title></svelte:head>
 
 <PageContainer>
-  <div class="feed-page subs-page">
+  <div class="feed-page subs-page" style:--map-art="url({mapArt})">
     <PageHeading
       title="Sub finder"
       subtitle="Say when you can sub, or find a sub for your next match."

@@ -115,6 +115,7 @@ it('counts this season’s maps apart from the all-time totals', async () => {
       mapRow(2, 'map-2', 'Omen'),
       mapRow(3, 'map-3', 'Omen'),
       mapRow(4, 'map-old', 'Sage'),
+      { ...mapRow(5, 'map-old', 'Viper'), profile_id: 'old' },
     ],
   })
   const row = (match: string, map: string, acs: number) => ({
@@ -143,8 +144,15 @@ it('counts this season’s maps apart from the all-time totals', async () => {
     season: { acs: 220, kd: 1.5, maps: 3 },
     allTime: { acs: 201, kd: 1.05, maps: 40 },
     agents: ['Omen', 'Jett'],
+    mainAgent: 'Omen',
   })
-  expect(by.get('old')).toMatchObject({ season: null, allTime: null, agents: [] })
+  expect(by.get('old')).toMatchObject({
+    season: null,
+    allTime: null,
+    agents: [],
+    mainAgent: 'Viper',
+  })
+  expect(by.get('pending')).toMatchObject({ agents: [], mainAgent: null })
 })
 
 it('loadRoster lists who can play, captain first, and never estimates a rating', async () => {

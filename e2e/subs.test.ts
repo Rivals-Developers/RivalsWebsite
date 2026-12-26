@@ -29,14 +29,24 @@ test('a captain asks an available player to sub, and the page remembers it', asy
 
   const captain = await signIn(browser, north.players[0]!.name)
   await open(captain, `/subs?match=${matchId}`)
-  const row = captain.getByRole('listitem').filter({ hasText: newcomer })
-  await expect(row.getByRole('button')).toBeDisabled()
-  await captain.getByLabel('Who’s out').selectOption({ index: 2 })
-  await row.getByRole('button').click()
-  await expect(row.getByRole('button')).toHaveText('Asked')
+  const pick = captain
+    .getByRole('button', { name: newcomer })
+    .and(captain.locator('[aria-pressed]'))
+  await pick.click()
+  const ask = captain.getByRole('button', { name: /^Ask/ })
+  await expect(ask).toBeDisabled()
+  await captain
+    .getByRole('button', { name: / is out$/ })
+    .nth(1)
+    .click()
+  await ask.click()
+  await expect(ask).toHaveText(/^Asked E2E ?Newcomer$/)
 
   await captain.reload({ waitUntil: 'networkidle' })
-  await expect(row.getByRole('button')).toHaveText('Asked')
-  await expect(row.getByRole('button')).toBeDisabled()
-  await expect(row).toContainText(/Your team already asked E2E ?Newcomer about this match\./)
+  await pick.click()
+  await expect(ask).toHaveText(/^Asked/)
+  await expect(ask).toBeDisabled()
+  await expect(
+    captain.getByText(/Your team already asked E2E ?Newcomer about this match\./)
+  ).toBeVisible()
 })
