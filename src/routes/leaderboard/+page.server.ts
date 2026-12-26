@@ -42,7 +42,14 @@ async function loadMyTeam(user: App.Locals['user']) {
   }
 }
 
-export const load = async ({ locals }: { locals: App.Locals }) => {
+export const load = async ({
+  locals,
+  depends,
+}: {
+  locals: App.Locals
+  depends?: (dep: string) => void
+}) => {
+  depends?.('app:viewer')
   // Only the shared standings are cached — myTeam is per-viewer and must not
   // be served from a shared cache.
   const standings = await loadCurrentStandings()

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import '#lib/styles/admin.css'
   import { untrack } from 'svelte'
   import { refreshAll } from '$app/navigation'
   import { ClipboardList, ChevronDown, Loader2 } from '@lucide/svelte'

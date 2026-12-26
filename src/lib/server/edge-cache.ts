@@ -8,22 +8,63 @@ import { readTimeZone } from '#lib/server/time-zone.ts'
  * own data over it (src/lib/restore-viewer.ts). Client navigations are never stored.
  */
 
-/** Public pages. A load sets `locals.skipEdgeCache` when its result shouldn't be stored. */
+/**
+ * Public pages. Not /stats: it reopens each visitor's last table from a cookie, which the CDN
+ * can't tell apart. A load sets `locals.skipEdgeCache` when its result shouldn't be stored.
+ */
 const EDGE_PAGES = new Set([
   '/',
   '/articles',
   '/articles/[slug]',
+  '/compare',
   '/events',
   '/events/[seasonCode]',
+  '/faq',
   '/hall-of-fame',
   '/leaderboard',
   '/matches',
   '/matches/[id]',
+  '/pickems',
+  '/pickems/[seasonCode]',
   '/players/[id]',
+  '/rulebook',
+  '/team-balance',
   '/teams/[id]',
 ])
 
-const TAG = 'pages'
+export type EdgeTag =
+  | 'pages'
+  | 'articles'
+  | 'matches'
+  | 'leaderboard'
+  | 'players'
+  | 'teams'
+  | 'events'
+  | 'pickems'
+  | 'stats'
+  | 'content'
+  | 'signups'
+
+const ROUTE_TAGS: Record<string, EdgeTag[]> = {
+  '/': ['pages', 'articles', 'matches', 'leaderboard', 'pickems', 'signups'],
+  '/articles': ['pages', 'articles'],
+  '/articles/[slug]': ['pages', 'articles'],
+  '/compare': ['pages', 'players', 'teams', 'stats'],
+  '/events': ['pages', 'events'],
+  '/events/[seasonCode]': ['pages', 'events', 'matches', 'leaderboard'],
+  '/faq': ['pages', 'content'],
+  '/hall-of-fame': ['pages', 'players', 'events'],
+  '/leaderboard': ['pages', 'leaderboard', 'matches'],
+  '/matches': ['pages', 'matches'],
+  '/matches/[id]': ['pages', 'matches'],
+  '/pickems': ['pages', 'pickems'],
+  '/pickems/[seasonCode]': ['pages', 'pickems', 'matches'],
+  '/players/[id]': ['pages', 'players', 'stats', 'matches'],
+  '/rulebook': ['pages', 'content'],
+  '/team-balance': ['pages', 'signups'],
+  '/teams/[id]': ['pages', 'teams', 'matches', 'leaderboard'],
+}
+
 /** Set by Vercel from the visitor's address. */
 const ZONE_HEADER = 'x-vercel-ip-timezone'
 
@@ -55,11 +96,20 @@ export function storeAtEdge(event: EdgeEvent, response: Response) {
     'public, max-age=0, s-maxage=60, stale-while-revalidate=300'
   )
   response.headers.append('vary', ZONE_HEADER)
-  response.headers.set('vercel-cache-tag', TAG)
+  const tags = ROUTE_TAGS[event.route?.id ?? ''] ?? ['pages']
+  response.headers.set('vercel-cache-tag', tags.join(','))
+}
+
+/** Drop stored pages matching one or more tags. Does nothing outside Vercel. */
+export function clearEdgeTags(...tags: EdgeTag[]) {
+  if (tags.length === 0) return
+  // Deleted, not marked stale: a stale page would still be shown to the next visitor.
+  runInBackground('Clearing the edge cache', async () =>
+    Promise.all(tags.map((tag) => dangerouslyDeleteByTag(tag)))
+  )
 }
 
 /** Drop every stored page. Does nothing outside Vercel. */
 export function clearEdgePages() {
-  // Deleted, not marked stale: a stale page would still be shown to the next visitor.
-  runInBackground('Clearing the edge cache', async () => dangerouslyDeleteByTag(TAG))
+  clearEdgeTags('pages')
 }

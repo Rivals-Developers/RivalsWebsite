@@ -4,7 +4,8 @@ import { countUnread } from '#lib/server/notifications/index.ts'
 import { getAdminQueue } from '#lib/server/admin/pending-counts.ts'
 import { loadNavVisibility } from '#lib/server/nav-visibility.ts'
 
-export const load: LayoutServerLoad = async ({ locals }) => {
+export const load: LayoutServerLoad = async ({ locals, depends }) => {
+  depends('app:viewer')
   const viewer = getViewerProfileId(locals.user)
   const [
     {

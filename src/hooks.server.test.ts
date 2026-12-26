@@ -110,18 +110,28 @@ describe('pages the CDN may store', () => {
   const stored = (response: Response) =>
     /s-maxage/.test(response.headers.get('cache-control') ?? '')
 
-  it('stores a signed-out page per time zone, rendered in that zone', async () => {
+  it('stores a signed-out page per time zone, rendered in that zone, with scoped cache tags', async () => {
     const response = await get()
     expect(stored(response)).toBe(true)
     expect(response.headers.get('vary')).toContain('x-vercel-ip-timezone')
+    expect(response.headers.get('vercel-cache-tag')).toBe('pages,players,stats,matches')
     expect(await response.text()).toBe('12')
   })
+
+  it.each(['/compare', '/rulebook', '/faq', '/pickems', '/pickems/[seasonCode]', '/team-balance'])(
+    'stores %s at the edge',
+    async (route) => {
+      const response = await get({ route })
+      expect(stored(response)).toBe(true)
+    }
+  )
 
   it.each<[string, Options]>([
     ['a signed-in page', { sub: 'member' }],
     ['a client navigation', { data: true }],
     ['a form post', { method: 'POST' }],
     ['a page not on the list', { route: '/scrims' }],
+    ['the stats page, which reopens a table from a cookie', { route: '/stats' }],
     ['a missing page', { status: 404 }],
     ['a page that sets a cookie', { headers: { 'set-cookie': 'a=b' } }],
     ['a page its load held back', { skip: true }],
@@ -133,10 +143,10 @@ describe('pages the CDN may store', () => {
 
 describe('shared pages after a change', () => {
   /** Whether a guest page cached before this request is still served after it. */
-  async function survives(role: string, method: string, pathname: string) {
+  async function survives(role: string, method: string, pathname: string, status = 200) {
     const sub = `cache-test|${role}`
     profileRoleCache.set(sub, { role })
-    const key = `${role} ${method} ${pathname}`
+    const key = `${role} ${method} ${pathname} ${status}`
     await cacheForGuests(null, key, async () => 'before')
     session.current = { sub }
     const url = new URL(pathname, 'https://rivals.test')
@@ -148,22 +158,27 @@ describe('shared pages after a change', () => {
         getClientAddress: () => '127.0.0.1',
         locals: {},
       } as unknown as RequestEvent,
-      resolve: async () => new Response(),
+      resolve: async () => new Response(null, { status }),
     })
     session.current = null
     return (await cacheForGuests(null, key, async () => 'after')) === 'before'
   }
 
-  it.each([
+  it.each<[string, string, string, boolean, number?]>([
     ['admin', 'DELETE', '/api/admin/matches/m1', false],
     ['admin', 'POST', '/admin/teams', false],
     ['admin', 'GET', '/api/admin/matches', true],
     ['user', 'DELETE', '/api/admin/matches/m1', true],
     ['user', 'POST', '/api/comments', true],
     ['admin', 'DELETE', '/api/comments', false],
+    ['admin', 'POST', '/api/comments/vote', true],
+    ['admin', 'PATCH', '/api/admin/bug-reports', true],
+    ['admin', 'PATCH', '/api/admin/review-flags', true],
+    ['admin', 'PATCH', '/api/admin/comment-reports', true],
+    ['admin', 'DELETE', '/api/admin/matches/m1', true, 400],
     ['admin', 'POST', '/api/commentsx', true],
-  ])('%s %s %s keeps them: %s', async (role, method, pathname, kept) => {
-    expect(await survives(role, method, pathname)).toBe(kept)
+  ])('%s %s %s keeps them: %s', async (role, method, pathname, kept, status) => {
+    expect(await survives(role, method, pathname, status)).toBe(kept)
   })
 })
 
@@ -190,5 +205,34 @@ describe('error logging', () => {
     ['a bad request', { kind: 'framework', error: { status: 405 } }, { warn: 1, error: 0 }],
   ])('handles %s', async (_name, input, expected) => {
     expect(await logged(input)).toEqual(expected)
+  })
+})
+
+describe('OG route rate limiting', () => {
+  it('throttles bursts against /og/* after 60 requests per minute per caller', async () => {
+    const makeEvent = () =>
+      ({
+        url: new URL('https://rivals.test/og/leaderboard.png?v=burst'),
+        request: new Request('https://rivals.test/og/leaderboard.png?v=burst'),
+        cookies: { get: () => undefined },
+        locals: {},
+        isDataRequest: false,
+        getClientAddress: () => '203.0.113.42',
+      }) as unknown as RequestEvent
+
+    for (let i = 0; i < 60; i++) {
+      const res = await handle({
+        event: makeEvent(),
+        resolve: async () => new Response('ok'),
+      })
+      expect(res.status).toBe(200)
+    }
+
+    await expect(
+      handle({
+        event: makeEvent(),
+        resolve: async () => new Response('ok'),
+      })
+    ).rejects.toMatchObject({ status: 429 })
   })
 })

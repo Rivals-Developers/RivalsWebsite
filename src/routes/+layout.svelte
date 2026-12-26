@@ -1,7 +1,7 @@
 <script lang="ts">
   import './layout.css'
   import { page } from '$app/state'
-  import favicon from '#lib/assets/rivals_logo.webp'
+  import favicon from '#lib/assets/rivals_logo_small.webp'
   import siteFont from '#lib/assets/fonts/Nippo.woff2'
   import Header from '#lib/components/Header.svelte'
   import BugReportButton from '#lib/components/BugReportButton.svelte'
@@ -24,7 +24,10 @@
     compareTray.load()
     // So the next server render shows dates in this browser's time zone.
     rememberTimeZone()
-    restoreViewer(() => Boolean(data.user))
+    restoreViewer(
+      () => Boolean(data.user),
+      () => data.user?.role === 'admin'
+    )
   })
 
   // Initialize user store from server session data

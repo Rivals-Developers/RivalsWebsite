@@ -1,4 +1,4 @@
-import { SignJWT, jwtVerify, type JWTPayload } from 'jose'
+import { SignJWT, jwtVerify } from 'jose'
 import type { Cookies } from '@sveltejs/kit'
 import { dev } from '$app/env'
 import { env } from '$env/dynamic/private'
@@ -12,7 +12,7 @@ export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30 // 30 days
 /** Re-issue the cookie once less than this much lifetime remains (sliding expiry). */
 const RENEW_BELOW_SECONDS = 60 * 60 * 24 * 15 // 15 days
 
-export type SessionPayload = {
+type SessionPayload = {
   sub: string
   name?: string
   picture?: string
@@ -26,23 +26,13 @@ function secretKey() {
   return new TextEncoder().encode(env.AUTH_SESSION_SECRET)
 }
 
-function sanitizeSessionPayload(payload: SessionPayload): SessionPayload {
-  const clean: SessionPayload = {
-    sub: payload.sub,
-    exp: payload.exp,
-  }
-  if (payload.name !== undefined) clean.name = payload.name
-  if (payload.picture !== undefined) clean.picture = payload.picture
-  if (payload.discord_username !== undefined) clean.discord_username = payload.discord_username
-  return clean
-}
-
 export async function setSessionCookie(cookies: Cookies, payload: SessionPayload) {
-  const clean = sanitizeSessionPayload(payload)
-  const jwt = await new SignJWT(clean as unknown as JWTPayload)
+  // Renew only identity claims so older sessions shed their Auth0 tokens.
+  const { sub, name, picture, discord_username, exp } = payload
+  const jwt = await new SignJWT({ sub, name, picture, discord_username })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime(clean.exp)
+    .setExpirationTime(exp)
     .sign(secretKey())
 
   const options = {
@@ -50,7 +40,7 @@ export async function setSessionCookie(cookies: Cookies, payload: SessionPayload
     secure: !dev,
     path: '/',
     // Without maxAge the browser drops the cookie when it closes.
-    maxAge: Math.max(0, clean.exp - Math.floor(Date.now() / 1000)),
+    maxAge: Math.max(0, exp - Math.floor(Date.now() / 1000)),
   } as const
   cookies.set(COOKIE_NAME, jwt, { ...options, httpOnly: true })
   cookies.set(VIEWER_HINT_COOKIE, '1', { ...options, httpOnly: false })

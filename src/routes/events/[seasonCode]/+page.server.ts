@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit'
 import { cardVersion, joinDescription, type PageMeta } from '#lib/meta.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { cacheForNonAdmins } from '#lib/server/cache.ts'
+import { cachePublicPage } from '#lib/server/cache.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { loadTeamsById, type TeamSummary } from '#lib/server/teams/lookup.ts'
 import {
@@ -37,15 +37,20 @@ function firstRel<T>(value: T | T[] | null | undefined): T | null {
   return Array.isArray(value) ? (value[0] ?? null) : value
 }
 
-type LoadInput = { params: { seasonCode: string }; locals: App.Locals }
+type LoadInput = {
+  params: { seasonCode: string }
+  locals: App.Locals
+  depends?: (dep: string) => void
+}
 
-export const load = async ({ params, locals }: LoadInput) => {
+export const load = async ({ params, locals, depends }: LoadInput) => {
+  depends?.('app:viewer')
   const { user } = locals
   const isAdmin = user?.role === 'admin'
-  const [{ page, complete }, profileId] = await Promise.all([
+  const [{ page }, profileId] = await Promise.all([
     // The shared copy is loaded without knowing who asked.
-    cacheForNonAdmins(
-      user,
+    cachePublicPage(
+      locals,
       `event:${params.seasonCode}`,
       () => loadEvent(params.seasonCode, isAdmin),
       // A failed read leaves gaps, which must not outlast the outage.
@@ -53,7 +58,6 @@ export const load = async ({ params, locals }: LoadInput) => {
     ),
     getViewerProfileId(user),
   ])
-  if (!complete) locals.skipEdgeCache = true
 
   return {
     ...page,

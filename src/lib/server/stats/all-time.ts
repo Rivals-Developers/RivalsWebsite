@@ -1,6 +1,7 @@
 import { replaceBatchStats } from '#lib/server/stats/replace-batch.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { eachLimit } from '#lib/server/each-limit.ts'
+import { fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 import { aggregateFullSeasonRows } from '#lib/server/stats/aggregate-full-season.ts'
 import { currentRiotIdsByPuuid } from '#lib/server/players/directory.ts'
 
@@ -56,7 +57,7 @@ const ADVANCED_FIELDS = [
 /** Keeps `.in()` lists well under PostgREST's URL length limit. */
 const IN_CHUNK = 200
 
-type Row = Record<string, unknown>
+type Row = Record<string, unknown> & { id: string | number }
 
 type AllTimeBatchRow = {
   id: string
@@ -128,34 +129,36 @@ async function loadMatchEraMapRows(
     .map((s) => s.id as string)
   if (seasonIds.length === 0) return { rows: [], matchCount: 0 }
 
-  const matches = await fetchAllRows<{ id: string }>(() =>
+  const matches = await fetchAllRowsByKey<{ id: string }>(() =>
     supabaseAdmin
       .from('matches')
       .select('id')
       .eq('approval_status', 'approved')
       .in('season_id', seasonIds)
-      .order('id')
   ).catch((err: Error) => {
     throw new Error(`Failed to load matches: ${err.message}`)
   })
 
   const rows: Row[] = []
-  for (const ids of chunk(
-    matches.map((m) => m.id),
-    IN_CHUNK
-  )) {
-    const page = await fetchAllRows<Row>(() =>
-      supabaseAdmin
-        .from('player_match_map_stats')
-        .select(MAP_ROW_SELECT)
-        .in('match_id', ids)
-        .not('clutches_attempted', 'is', null)
-        .order('id')
-    ).catch((err: Error) => {
-      throw new Error(`Failed to load map stats: ${err.message}`)
-    })
-    rows.push(...page)
-  }
+  await eachLimit(
+    chunk(
+      matches.map((m) => m.id),
+      IN_CHUNK
+    ),
+    4,
+    async (ids) => {
+      const page = await fetchAllRowsByKey<Row>(() =>
+        supabaseAdmin
+          .from('player_match_map_stats')
+          .select(MAP_ROW_SELECT)
+          .in('match_id', ids)
+          .not('clutches_attempted', 'is', null)
+      ).catch((err: Error) => {
+        throw new Error(`Failed to load map stats: ${err.message}`)
+      })
+      rows.push(...page)
+    }
+  )
 
   return { rows, matchCount: new Set(rows.map((r) => r.match_id)).size }
 }
@@ -192,17 +195,17 @@ export async function rebuildAllTimeBatch(options: {
   const configuredCodes = stringList(batch.metadata?.csv_era_season_codes)
   const csvEraCodes = configuredCodes.length > 0 ? configuredCodes : DEFAULT_CSV_ERA_SEASON_CODES
 
-  const csvRows = await fetchAllRows<Row>(() =>
-    supabaseAdmin
-      .from('rivals_group_stats')
-      .select(BATCH_ROW_SELECT)
-      .in('import_batch_id', sourceIds)
-      .order('id')
-  ).catch((err: Error) => {
-    throw new Error(`Failed to load source batches: ${err.message}`)
-  })
-
-  const { rows: mapRows, matchCount } = await loadMatchEraMapRows(csvEraCodes)
+  const [csvRows, { rows: mapRows, matchCount }] = await Promise.all([
+    fetchAllRowsByKey<Row>(() =>
+      supabaseAdmin
+        .from('rivals_group_stats')
+        .select(BATCH_ROW_SELECT)
+        .in('import_batch_id', sourceIds)
+    ).catch((err: Error) => {
+      throw new Error(`Failed to load source batches: ${err.message}`)
+    }),
+    loadMatchEraMapRows(csvEraCodes),
+  ])
 
   // Rows are summed by name when unclaimed, so a player who renamed between
   // maps is put under their current name first; otherwise each name is a line.

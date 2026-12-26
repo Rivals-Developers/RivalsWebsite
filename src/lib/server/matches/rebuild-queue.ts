@@ -17,7 +17,7 @@ import { supabaseAdmin } from '#lib/supabase/admin.ts'
  * time it finishes runs again.
  */
 
-export type MatchRebuild = {
+type MatchRebuild = {
   matchId: string
   adminProfileId: string
   /** Seasons whose accolades may change; empty when results did not. */
@@ -68,11 +68,11 @@ async function rebuild(jobs: MatchRebuild[]): Promise<void> {
 
 async function work(): Promise<void> {
   try {
-    let jobs: MatchRebuild[] = []
+    const jobs: MatchRebuild[] = []
     let repeats = 0
     for (;;) {
       if (waiting.length > 0) {
-        jobs = [...jobs, ...waiting]
+        jobs.push(...waiting)
         waiting = []
         repeats = 0
       }

@@ -2,7 +2,8 @@ import { replaceBatchStats } from '#lib/server/stats/replace-batch.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { rankValue } from '#lib/ranks/ranks.ts'
 import { average, sum } from '#lib/server/math.ts'
-import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { eachLimit } from '#lib/server/each-limit.ts'
+import { fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 import { currentRiotIdsByPuuid } from '#lib/server/players/directory.ts'
 import { normalizeSectionKey, resolveMatchStageKey, type SectionKey } from '#lib/stats/sections.ts'
 import {
@@ -61,6 +62,7 @@ export type GenerateOptions = {
 }
 
 type MapStatRow = {
+  id: number
   match_id: string
   profile_id: string | null
   team_id: string | null
@@ -101,7 +103,8 @@ type MatchRow = {
   id: string
   season_id?: string | null
   stage: string | null
-  metadata: Record<string, unknown> | null
+  designation?: string | null
+  metadata?: Record<string, unknown> | null
 }
 
 export type GenerateResult = {
@@ -132,7 +135,15 @@ function weightedByRounds(rows: MapStatRow[], key: keyof MapStatRow): number | n
  * can be split into sections without editing every match by hand first.
  */
 export function resolveMatchStage(match: MatchRow): SectionKey | null {
-  return resolveMatchStageKey(match.stage, (match.metadata ?? {})?.designation)
+  return resolveMatchStageKey(match.stage, match.designation ?? (match.metadata ?? {})?.designation)
+}
+
+const MATCH_ID_CHUNK = 200
+
+function chunkIds(ids: string[], size = MATCH_ID_CHUNK): string[][] {
+  const out: string[][] = []
+  for (let i = 0; i < ids.length; i += size) out.push(ids.slice(i, i + size))
+  return out
 }
 
 /**
@@ -145,18 +156,28 @@ export function resolveMatchStage(match: MatchRow): SectionKey | null {
 async function filterToAdvancedStatMatches(matchIds: string[]): Promise<Set<string>> {
   if (matchIds.length === 0) return new Set()
 
-  // One row per player per map, so a season passes 1000 quickly — page it.
-  const data = await fetchAllRows<{ match_id: string }>(() =>
-    supabaseAdmin
-      .from('player_match_map_stats')
-      .select('match_id')
-      .in('match_id', matchIds)
-      .not('clutches_attempted', 'is', null)
-      .order('id')
-  ).catch((err: Error) => {
-    throw new Error(`Failed to check advanced stats: ${err.message}`)
+  const { data: rpcRows, error: rpcError } = await supabaseAdmin.rpc('advanced_stat_match_ids', {
+    p_match_ids: matchIds,
   })
-  return new Set(data.map((r) => r.match_id))
+  if (!rpcError && Array.isArray(rpcRows)) {
+    return new Set((rpcRows as Array<{ match_id: string }>).map((r) => r.match_id))
+  }
+
+  // Fallback if the RPC migration hasn't landed yet during a deploy window.
+  const found = new Set<string>()
+  await eachLimit(chunkIds(matchIds), 4, async (ids) => {
+    const data = await fetchAllRowsByKey<{ id: number; match_id: string }>(() =>
+      supabaseAdmin
+        .from('player_match_map_stats')
+        .select('id, match_id')
+        .in('match_id', ids)
+        .not('clutches_attempted', 'is', null)
+    ).catch((err: Error) => {
+      throw new Error(`Failed to check advanced stats: ${err.message}`)
+    })
+    for (const r of data) found.add(r.match_id)
+  })
+  return found
 }
 
 /**
@@ -171,7 +192,7 @@ export async function selectMatchesForStages(options: {
 }): Promise<{ matchIds: string[]; countsByStage: Record<string, number> }> {
   let query = supabaseAdmin
     .from('matches')
-    .select('id, stage, metadata')
+    .select('id, stage, designation:metadata->>designation')
     .eq('approval_status', 'approved')
   if (options.seasonId) query = query.eq('season_id', options.seasonId)
 
@@ -252,19 +273,21 @@ async function buildStatRows(
     return { statRows: [], includedMatchIds: [], now }
   }
 
-  // Paged: a single select stops at 1000 rows without saying so, which once
-  // dropped every map past the 1000th from the season's totals.
-  const rows = await fetchAllRows<MapStatRow>(() =>
-    supabaseAdmin
-      .from('player_match_map_stats')
-      .select(
-        'match_id, profile_id, team_id, player_name, agents, games, games_won, games_lost, rounds, rounds_won, rounds_lost, acs, kd, kast_pct, adr, kills, deaths, assists, fk, fd, hs_pct, econ_rating, plants, defuses, mk_2k, mk_3k, mk_4k, mk_5k, mk_6k, mk_7k, clutches_won, clutches_attempted, puuid'
-      )
-      .in('match_id', matchIds)
-      .not('clutches_attempted', 'is', null)
-      .order('id')
-  ).catch((err: Error) => {
-    throw new Error(`Failed to load map stats: ${err.message}`)
+  // Keyset-paged and chunked so large seasons stay O(N) and within URL limits.
+  const rows: MapStatRow[] = []
+  await eachLimit(chunkIds(matchIds), 4, async (ids) => {
+    const page = await fetchAllRowsByKey<MapStatRow>(() =>
+      supabaseAdmin
+        .from('player_match_map_stats')
+        .select(
+          'id, match_id, profile_id, team_id, player_name, agents, games, games_won, games_lost, rounds, rounds_won, rounds_lost, acs, kd, kast_pct, adr, kills, deaths, assists, fk, fd, hs_pct, econ_rating, plants, defuses, mk_2k, mk_3k, mk_4k, mk_5k, mk_6k, mk_7k, clutches_won, clutches_attempted, puuid'
+        )
+        .in('match_id', ids)
+        .not('clutches_attempted', 'is', null)
+    ).catch((err: Error) => {
+      throw new Error(`Failed to load map stats: ${err.message}`)
+    })
+    rows.push(...page)
   })
   if (rows.length === 0) {
     if (!allowEmpty) {
@@ -642,7 +665,10 @@ export async function refreshLiveBatchesForMatches(options: {
   try {
     const [{ data: matches, error: matchError }, { data: batches, error: batchesError }] =
       await Promise.all([
-        supabaseAdmin.from('matches').select('id, season_id, stage, metadata').in('id', matchIds),
+        supabaseAdmin
+          .from('matches')
+          .select('id, season_id, stage, designation:metadata->>designation')
+          .in('id', matchIds),
         supabaseAdmin
           .from('stat_import_batches')
           .select('id, display_name, season_id, metadata')

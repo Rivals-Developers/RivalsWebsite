@@ -1,3 +1,4 @@
+import { publicDataCache } from '#lib/server/cache.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
 import { effectiveValue } from '#lib/server/signups/index.ts'
@@ -47,9 +48,14 @@ export async function loadSignupRatings(
   return isAdmin ? { rows: approved, preview: true, releaseAt } : null
 }
 
+const SIGNUP_RATING_COLUMNS =
+  'profile_id, discord_handle, current_rank, peak_rank, computed_value, manual_adjustment, manual_value_override, high_cap_override'
+
 async function loadApprovedRows(seasonId: string): Promise<SignupRatingRow[]> {
   try {
-    return await loadApprovedSignupRatings(seasonId)
+    return (await publicDataCache.wrap(`signup-ratings:${seasonId}`, () =>
+      loadApprovedSignupRatings(seasonId)
+    )) as SignupRatingRow[]
   } catch (err) {
     console.error('Failed to load signup ratings:', err)
     return []
@@ -61,23 +67,16 @@ async function loadApprovedRows(seasonId: string): Promise<SignupRatingRow[]> {
  * the signups can't be read, so a failed read is never mistaken for an empty list.
  */
 export async function loadApprovedSignupRatings(seasonId: string): Promise<SignupRatingRow[]> {
-  // Doesn't need the signups, so it loads beside them. If they fail or there are
-  // none, a failure here has nobody waiting for it.
-  const scoringRequest = loadScoringContext(seasonId)
-  scoringRequest.catch(() => {})
   const { data, error } = await supabaseAdmin
     .from('player_signups')
-    // `*`, so a deploy that lands before the high_cap_override migration still loads.
-    .select('*')
+    .select(SIGNUP_RATING_COLUMNS)
     .eq('season_id', seasonId)
     .eq('status', 'approved')
   if (error) throw new Error(`player_signups lookup failed: ${error.message}`)
   if (!data?.length) return []
 
-  const [directory, scoring] = await Promise.all([
-    loadPlayerDirectory(data.map((s) => s.profile_id)),
-    scoringRequest,
-  ])
+  const directory = await loadPlayerDirectory(data.map((s) => s.profile_id))
+  const scoring = await loadScoringContext(seasonId, { directory })
   const rows: SignupRatingRow[] = data.map((signup) => {
     const player = directory.get(signup.profile_id)
     const name = player?.riot_name?.trim()

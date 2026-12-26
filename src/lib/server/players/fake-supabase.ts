@@ -153,7 +153,7 @@ function parseOr(expr: string): Predicate {
   parts.push(current)
 
   const clauses = parts.map((part) => {
-    const m = /^(.+?)\.(eq|neq|ilike)\.(.*)$/s.exec(part)
+    const m = /^(.+?)\.(eq|neq|ilike|like)\.(.*)$/s.exec(part)
     if (!m) throw new Error(`fake-supabase: unsupported or() clause ${part}`)
     const [, col, op, raw] = m as unknown as [string, string, string, string]
     const value =
@@ -169,6 +169,10 @@ function parseOr(expr: string): Predicate {
       if (v == null) return false
       if (op === 'eq') return String(v) === value
       if (op === 'neq') return String(v) !== value
+      if (op === 'like') {
+        const rx = new RegExp(likeRegex(value).source)
+        return rx.test(String(v))
+      }
       return likeRegex(value).test(String(v))
     }
   })
@@ -186,7 +190,7 @@ function compare(a: unknown, b: unknown): number {
   return x < y ? -1 : x > y ? 1 : 0
 }
 
-/** Apply a select list: `col`, `alias:col`, or `*`. */
+/** Apply a select list: `col`, `alias:col`, `alias:col->>key`, or `*`. */
 function project(row: Row, cols: string | null): Row {
   if (!cols || cols.trim() === '*') return { ...row }
   const out: Row = {}
@@ -197,7 +201,13 @@ function project(row: Row, cols: string | null): Row {
     const [alias, col] = token.includes(':')
       ? (token.split(':').map((s) => s.trim()) as [string, string])
       : [token, token]
-    out[alias] = row[col] ?? null
+    if (col.includes('->>')) {
+      const [c, key] = col.split('->>') as [string, string]
+      const obj = row[c]
+      out[alias] = obj && typeof obj === 'object' ? ((obj as Row)[key] ?? null) : null
+    } else {
+      out[alias] = row[col] ?? null
+    }
   }
   return out
 }

@@ -17,7 +17,7 @@ const MATCH_COLUMNS = `
   scheduled_at,
   team_a_score,
   team_b_score,
-  metadata,
+  designation:metadata->>designation,
   team_a:teams!matches_team_a_id_fkey (id, name, tag, logo_path),
   team_b:teams!matches_team_b_id_fkey (id, name, tag, logo_path)
 `
@@ -45,7 +45,7 @@ type RawMatch = {
   scheduled_at: string | null
   team_a_score: number | null
   team_b_score: number | null
-  metadata: unknown
+  designation: string | null
   team_a: unknown
   team_b: unknown
 }
@@ -53,7 +53,7 @@ type RawMatch = {
 function normalizeMatch(match: RawMatch) {
   return {
     ...match,
-    designation: (match.metadata as Record<string, unknown> | null)?.designation ?? null,
+    designation: match.designation ?? null,
     team_a: withLogo(match.team_a as TeamRef | TeamRef[] | null),
     team_b: withLogo(match.team_b as TeamRef | TeamRef[] | null),
   }

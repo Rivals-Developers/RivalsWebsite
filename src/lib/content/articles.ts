@@ -23,6 +23,8 @@ export type ArticleSummary = {
   title: string
   summary: string
   coverUrl: string | null
+  /** A small still copy of the cover, for lists. */
+  coverThumbUrl: string | null
   pinned: boolean
   status: ArticleStatus
   publishedAt: string | null
@@ -52,6 +54,10 @@ function text(value: unknown, max: number): string {
 /** Object paths in the article-media bucket look like `<folder>/<uuid>-<name>`. */
 const MEDIA_PATH = /^[a-z0-9-]+\/[a-z0-9-]+-[\w.-]+$/i
 
+export function isArticleMediaPath(path: string): boolean {
+  return MEDIA_PATH.test(path)
+}
+
 export function normalizeArticleInput(raw: unknown): ArticleInput {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const title = text(r.title, ARTICLE_LIMITS.title).trim()
@@ -62,7 +68,7 @@ export function normalizeArticleInput(raw: unknown): ArticleInput {
     slug: articleSlug(text(r.slug, ARTICLE_LIMITS.slug * 2) || title),
     summary: text(r.summary, ARTICLE_LIMITS.summary).trim(),
     body: text(r.body, ARTICLE_LIMITS.body),
-    coverImagePath: MEDIA_PATH.test(cover) ? cover : null,
+    coverImagePath: isArticleMediaPath(cover) ? cover : null,
   }
 }
 

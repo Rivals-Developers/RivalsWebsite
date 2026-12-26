@@ -114,12 +114,15 @@ describe('/pickems/[seasonCode] load', () => {
     expect(http.requests).toHaveLength(before)
   })
 
-  it('shows a member their entry right after saving, and looks them up once', async () => {
+  it('shows a member their entry right after saving, and shares the published pickem data', async () => {
     http.tables.pickem_submissions[0].payload = { picks: { w1: 'b' } }
     await open('me')
     expect(reads('profiles')).toHaveLength(1)
+    expect(reads('pickem_events')).toHaveLength(1)
     http.tables.pickem_submissions[0].payload = { picks: { w1: 'a' } }
     expect((await open('me')).weekly?.mySubmission?.payload.picks).toEqual({ w1: 'a' })
+    // Shared pick'em events and results were served from cache on the second load.
+    expect(reads('pickem_events')).toHaveLength(1)
   })
 
   it('answers 404 when the season has only a draft, or does not exist', async () => {

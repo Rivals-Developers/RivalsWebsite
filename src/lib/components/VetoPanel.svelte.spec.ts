@@ -15,8 +15,8 @@ const { refreshAll, realtime } = vi.hoisted(() => ({
   realtime: { refresh: async () => {} },
 }))
 vi.mock('$app/navigation', () => ({ refreshAll }))
-vi.mock('#lib/supabase/client.ts', () => ({
-  supabase: {
+vi.mock('#lib/supabase/realtime.ts', () => ({
+  getRealtimeClient: () => ({
     channel: () => {
       const channel = {
         on: (_type: string, _event: unknown, refresh: () => Promise<void>) => {
@@ -28,7 +28,7 @@ vi.mock('#lib/supabase/client.ts', () => ({
       return channel
     },
     removeChannel: vi.fn(),
-  },
+  }),
 }))
 
 afterEach(() => vi.unstubAllGlobals())

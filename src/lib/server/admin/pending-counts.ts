@@ -28,11 +28,11 @@ async function countPending(table: string): Promise<number> {
 }
 
 /**
- * Pending alternate accounts that need reviewing on their own. A player with a
- * pending signup already counts once, and their alts are reviewed inside it.
- * Primary accounts are never reviewed, so they are not in this queue.
+ * Pending signups and standalone alternate accounts in one pass over `player_signups`.
+ * A player with a pending signup already counts once, and their alts are reviewed
+ * inside it. Primary accounts are never reviewed, so they are not in this queue.
  */
-async function countStandaloneAlts(): Promise<number> {
+async function countPendingSignupsAndAlts(): Promise<[number, number]> {
   const [alts, signups] = await Promise.all([
     supabaseAdmin
       .from('riot_accounts')
@@ -41,28 +41,38 @@ async function countStandaloneAlts(): Promise<number> {
       .eq('is_primary', false),
     supabaseAdmin.from('player_signups').select('profile_id').eq('status', 'pending'),
   ])
-  const error = alts.error ?? signups.error
-  if (error) {
-    console.error('Error counting pending alternate accounts:', error)
-    return 0
+  if (signups.error) {
+    console.error('Error counting pending player_signups:', signups.error)
   }
-  const signedUp = new Set((signups.data ?? []).map((s) => s.profile_id))
-  return (alts.data ?? []).filter((a) => !signedUp.has(a.profile_id)).length
+  const signupRows = signups.error ? [] : (signups.data ?? [])
+  if (alts.error || signups.error) {
+    if (alts.error) console.error('Error counting pending alternate accounts:', alts.error)
+    return [signupRows.length, 0]
+  }
+  const signedUp = new Set(signupRows.map((s) => s.profile_id))
+  const standaloneAlts = (alts.data ?? []).filter((a) => !signedUp.has(a.profile_id)).length
+  return [signupRows.length, standaloneAlts]
 }
 
-type AllCounts = [number, number, number, number, number, number]
-
-function countAll(): Promise<AllCounts> {
-  return adminCountsCache.wrap('counts', () =>
-    Promise.all([
-      countPending('player_signups'),
-      countStandaloneAlts(),
-      countPending('comment_reports'),
-      countPending('review_flags'),
-      countPending('bug_reports'),
-      countPending('match_reports'),
-    ])
-  ) as Promise<AllCounts>
+function countAll() {
+  return adminCountsCache.wrap('counts', async () => {
+    const [[signups, riotAccounts], commentReports, reviewFlags, bugReports, captainReports] =
+      await Promise.all([
+        countPendingSignupsAndAlts(),
+        countPending('comment_reports'),
+        countPending('review_flags'),
+        countPending('bug_reports'),
+        countPending('match_reports'),
+      ])
+    return [signups, riotAccounts, commentReports, reviewFlags, bugReports, captainReports] as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ]
+  })
 }
 
 export async function getAdminPendingCounts(): Promise<AdminPendingCounts> {

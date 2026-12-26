@@ -33,7 +33,9 @@ type TeamRow = { id: string; name: string }
 type MatchRow = {
   id: string
   stage: string | null
-  metadata: Record<string, unknown> | null
+  designation?: string | null
+  out_of_group?: string | boolean | null
+  metadata?: Record<string, unknown> | null
   scheduled_at: string | null
   ended_at: string | null
   team_a_id: string
@@ -93,7 +95,7 @@ export async function calculateSeasonStandings(seasonId: string): Promise<Season
     supabaseAdmin
       .from('matches')
       .select(
-        'id, stage, metadata, scheduled_at, ended_at, team_a_id, team_b_id, team_a_score, team_b_score, winner_team_id, match_maps (team_a_rounds, team_b_rounds, is_voided)'
+        'id, stage, designation:metadata->>designation, out_of_group:metadata->>out_of_group, scheduled_at, ended_at, team_a_id, team_b_id, team_a_score, team_b_score, winner_team_id, match_maps (team_a_rounds, team_b_rounds, is_voided)'
       )
       .eq('season_id', seasonId)
       .eq('status', 'completed')
@@ -130,7 +132,11 @@ export async function calculateSeasonStandings(seasonId: string): Promise<Season
     id: m.id,
     // Designation-only matches ("Week 3") count as regular season, the same
     // reading the stat batch generator uses.
-    stage: resolveMatchStage({ stage: m.stage, metadata: m.metadata } as never),
+    stage: resolveMatchStage({
+      stage: m.stage,
+      designation: m.designation,
+      metadata: m.metadata,
+    } as never),
     // The week an out-of-group win is judged in (top 4 or not).
     at: m.scheduled_at ?? m.ended_at,
     team_a_id: m.team_a_id,
@@ -138,7 +144,7 @@ export async function calculateSeasonStandings(seasonId: string): Promise<Season
     team_a_score: m.team_a_score,
     team_b_score: m.team_b_score,
     winner_team_id: m.winner_team_id,
-    out_of_group: isOutOfGroup(m.metadata),
+    out_of_group: m.out_of_group === 'true' || m.out_of_group === true || isOutOfGroup(m.metadata),
     maps: m.match_maps ?? [],
   }))
 

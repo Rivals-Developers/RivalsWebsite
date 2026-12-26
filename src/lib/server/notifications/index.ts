@@ -1,3 +1,4 @@
+import { unreadCountCache } from '#lib/server/cache.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import type { CommentEntityType } from '#lib/server/comments/index.ts'
 
@@ -93,6 +94,7 @@ export async function createNotification(input: CreateNotificationInput): Promis
           .eq('id', existing.id)
 
         if (updateError) console.error('Failed to update notification:', updateError)
+        else unreadCountCache.delete(input.recipientProfileId)
         return
       }
     }
@@ -111,6 +113,7 @@ export async function createNotification(input: CreateNotificationInput): Promis
     })
 
     if (insertError) console.error('Failed to create notification:', insertError)
+    else unreadCountCache.delete(input.recipientProfileId)
   } catch (err) {
     console.error('Unexpected error creating notification:', err)
   }
@@ -163,6 +166,7 @@ export async function notifyMany(input: BroadcastInput): Promise<void> {
         .insert(rows.slice(i, i + 500))
       if (insertError) console.error('Failed to create notifications:', insertError)
     }
+    for (const recipientProfileId of recipients) unreadCountCache.delete(recipientProfileId)
   } catch (err) {
     console.error('Unexpected error creating notifications:', err)
   }
@@ -191,18 +195,27 @@ export async function listNotifications(
 
 /** How many unread notifications a recipient has. */
 export async function countUnread(profileId: string): Promise<number> {
-  const { count, error } = await supabaseAdmin
-    .from('notifications')
-    .select('id', { count: 'exact', head: true })
-    .eq('recipient_profile_id', profileId)
-    .eq('is_read', false)
+  let ok = true
+  const count = await unreadCountCache.wrap(
+    profileId,
+    async () => {
+      const { count, error } = await supabaseAdmin
+        .from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('recipient_profile_id', profileId)
+        .eq('is_read', false)
 
-  if (error) {
-    console.error('Failed to count notifications:', error)
-    return 0
-  }
+      if (error) {
+        ok = false
+        console.error('Failed to count notifications:', error)
+        return 0
+      }
 
-  return count ?? 0
+      return count ?? 0
+    },
+    () => ok
+  )
+  return count
 }
 
 /** Mark specific notifications read. Scoped to the owner so nobody else's rows move. */
@@ -216,6 +229,7 @@ export async function markRead(profileId: string, ids: string[]): Promise<void> 
     .eq('is_read', false)
 
   if (error) console.error('Failed to mark notifications read:', error)
+  else unreadCountCache.delete(profileId)
 }
 
 /** Mark every unread notification for a recipient read. */
@@ -227,6 +241,7 @@ export async function markAllRead(profileId: string): Promise<void> {
     .eq('is_read', false)
 
   if (error) console.error('Failed to mark all notifications read:', error)
+  else unreadCountCache.delete(profileId)
 }
 
 /** Delete specific notifications. Scoped to the owner so nobody else's rows go. */
@@ -239,6 +254,7 @@ export async function clearNotifications(profileId: string, ids: string[]): Prom
     .in('id', ids)
 
   if (error) console.error('Failed to clear notifications:', error)
+  else unreadCountCache.delete(profileId)
 }
 
 /** Delete every notification for a recipient. */
@@ -249,6 +265,7 @@ export async function clearAllNotifications(profileId: string): Promise<void> {
     .eq('recipient_profile_id', profileId)
 
   if (error) console.error('Failed to clear all notifications:', error)
+  else unreadCountCache.delete(profileId)
 }
 
 /**

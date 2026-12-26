@@ -1,6 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { TtlCache } from '#lib/server/cache.ts'
-import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import type { SearchIndex, SearchPlayer, SearchTeam } from '#lib/search.ts'
@@ -23,6 +23,7 @@ type TeamRow = {
 }
 
 type MembershipRow = {
+  id: number
   profile_id: string | null
   teams: TeamRow | TeamRow[] | null
 }
@@ -45,17 +46,16 @@ const TEAM_COLUMNS = `
 async function buildSearchIndex(): Promise<SearchIndex> {
   const [directory, teamRows, membershipRows] = await Promise.all([
     loadPlayerDirectory(),
-    fetchAllRows<TeamRow>(() =>
-      supabaseAdmin.from('teams').select(TEAM_COLUMNS).eq('approval_status', 'approved').order('id')
+    fetchAllRowsByKey<TeamRow>(() =>
+      supabaseAdmin.from('teams').select(TEAM_COLUMNS).eq('approval_status', 'approved')
     ),
-    fetchAllRows<MembershipRow>(() =>
+    fetchAllRowsByKey<MembershipRow>(() =>
       supabaseAdmin
         .from('team_memberships')
         .select(
-          `profile_id, teams (id, name, tag, logo_path, approval_status, seasons!teams_season_id_fkey (code, name, starts_on, kind))`
+          `id, profile_id, teams (id, name, tag, logo_path, approval_status, seasons!teams_season_id_fkey (code, name, starts_on, kind))`
         )
         .not('profile_id', 'is', null)
-        .order('id')
     ),
   ])
 

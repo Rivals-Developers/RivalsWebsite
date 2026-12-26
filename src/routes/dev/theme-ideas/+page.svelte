@@ -1,5 +1,6 @@
 <!-- Dev-only mockups of theme ideas for the public pages. Nothing here is wired to real data. -->
 <script lang="ts">
+  import '#lib/styles/barlow.css'
   let { data } = $props()
 
   const textures = ['none', 'grid', 'dots', 'hatch', 'noise'] as const

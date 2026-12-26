@@ -2,8 +2,8 @@ import { membershipRoles } from '#lib/teams/roles.ts'
 import { error, redirect } from '@sveltejs/kit'
 import { cardVersion, joinDescription, statText, type PageMeta } from '#lib/meta.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { cacheForNonAdmins } from '#lib/server/cache.ts'
-import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
+import { cachePublicPage, invalidateProfileRole } from '#lib/server/cache.ts'
+import { fetchAllRowsByKeyResult } from '#lib/server/supabase/fetch-all.ts'
 import { claimRelinkAfterProfileUpdate } from '#lib/server/players/claim-relink.ts'
 import { normalizeRiotBase, isValidRiotBase } from '#lib/server/riot-id.ts'
 import { average, sum } from '#lib/server/math.ts'
@@ -31,7 +31,8 @@ import {
   setStatsNameAlias,
   statsNameAlias,
 } from '#lib/server/players/riot-accounts.ts'
-import { loadPlayerDirectory, riotNamesByProfile } from '#lib/server/players/directory.ts'
+import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
+import { accountNames } from '#lib/server/players/identity.ts'
 import {
   loadReassignmentsForMatches,
   loadReassignmentsToProfile,
@@ -84,9 +85,15 @@ type RawMapStatsRow = Omit<ParticipatedRow, 'id' | 'metadata' | 'matches'> &
   }
 type MapStatsRow = WithMatch<RawMapStatsRow>
 
-type LoadInput = { params: { id: string }; url: URL; locals: App.Locals }
+type LoadInput = {
+  params: { id: string }
+  url: URL
+  locals: App.Locals
+  depends?: (dep: string) => void
+}
 
-export const load = async ({ params, url, locals }: LoadInput) => {
+export const load = async ({ params, url, locals, depends }: LoadInput) => {
+  depends?.('app:viewer')
   if (!UUID_RE.test(params.id)) throw error(404, 'Player not found')
   const batchId = url.searchParams.get('batchId')
   const { user } = locals
@@ -98,14 +105,14 @@ export const load = async ({ params, url, locals }: LoadInput) => {
   const editor = user && (user.role === 'admin' || profileId === params.id) ? user : null
   const { page, complete } = editor
     ? await loadPlayer(params.id, batchId, editor)
-    : await cacheForNonAdmins(
-        null,
+    : await cachePublicPage(
+        locals,
         `player:${params.id}:${batchId ?? ''}`,
         () => loadPlayer(params.id, batchId, null),
         // A failed read leaves gaps, which must not outlast the outage.
         (result) => result.complete
       )
-  if (!complete) locals.skipEdgeCache = true
+  if (editor && !complete) locals.skipEdgeCache = true
 
   return {
     ...page,
@@ -137,7 +144,6 @@ async function loadPlayer(
     // The player's Riot identity: primary account, every name they are known by
     // (for matching stat rows that predate their claim), and any stats alias.
     directory,
-    riotNames,
     statsAlias,
     riotAccounts,
     { data: membershipRows, error: membershipError },
@@ -157,7 +163,6 @@ async function loadPlayer(
       .eq('id', profileId)
       .maybeSingle(),
     loadPlayerDirectory([profileId]),
-    riotNamesByProfile([profileId]),
     statsNameAlias(profileId),
     listProfileRiotAccounts(profileId),
     // Rosters are exclusive per season, so a player who has been backfilled into
@@ -207,12 +212,11 @@ async function loadPlayer(
       .select('accolade_id, context, season_id, accolades (id, name, logo_path, icon_key)')
       .eq('profile_id', profileId),
     // Every map, not a capped page: these feed career per-map averages.
-    fetchAllRowsResult(() =>
+    fetchAllRowsByKeyResult(() =>
       supabaseAdmin
         .from('player_match_map_stats')
         .select(MAP_STATS_SELECT)
         .eq('profile_id', profileId)
-        .order('id')
     ),
     loadReassignmentsToProfile(profileId).catch(() => [] as MatchStatReassignment[]),
   ])
@@ -225,7 +229,10 @@ async function loadPlayer(
   if (!profileRel) throw error(404, 'Player not found')
 
   const directoryEntry = directory.get(profileId) ?? null
-  const knownNames = [profileRel.display_name, ...(riotNames.get(profileId) ?? [])]
+  const approvedRiotNames = riotAccounts
+    .filter((a) => a.status === 'approved')
+    .flatMap((a) => accountNames(a).reverse())
+  const knownNames = [profileRel.display_name, ...approvedRiotNames]
 
   const complete = ![
     membershipError,
@@ -318,7 +325,7 @@ async function loadPlayer(
     ),
     selectProfileStats((statsRows ?? []) as StatRow[], allSeasons, selectedBatchId),
     importNameFilters.length > 0
-      ? fetchAllRowsResult(() =>
+      ? fetchAllRowsByKeyResult(() =>
           supabaseAdmin
             .from('player_match_map_stats')
             .select(MAP_STATS_SELECT)
@@ -332,7 +339,6 @@ async function loadPlayer(
                 )
                 .join(',')
             )
-            .order('id')
         )
       : { data: [] },
     reassignedMatchIds.length > 0
@@ -817,6 +823,7 @@ export const actions = {
       .update({ display_name: riotIdBase })
       .eq('id', target.id)
       .eq('display_name_is_custom', false)
+    invalidateProfileRole(target.auth0_sub)
 
     try {
       await claimRelinkAfterProfileUpdate(target.id)
@@ -944,6 +951,7 @@ export const actions = {
       .eq('id', target.id)
 
     if (updateError) return { success: false, message: updateError.message }
+    invalidateProfileRole(target.auth0_sub)
 
     throw redirect(303, `/players/${target.id}`)
   },

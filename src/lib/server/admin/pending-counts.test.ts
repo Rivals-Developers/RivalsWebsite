@@ -19,7 +19,11 @@ vi.mock('#lib/supabase/admin.ts', () => {
       eq: () => query,
       then: (resolve: (value: { data: Array<{ profile_id: string }>; error: null }) => void) => {
         db.reads += 1
-        return Promise.resolve({ data: [], error: null }).then(resolve)
+        const rows =
+          table === 'player_signups'
+            ? Array.from({ length: db.signups }, (_, i) => ({ profile_id: `p${i}` }))
+            : []
+        return Promise.resolve({ data: rows, error: null }).then(resolve)
       },
     }
     return query
@@ -46,14 +50,14 @@ describe('admin pending counts cache', () => {
     const [queue, counts] = await Promise.all([getAdminQueue(), getAdminPendingCounts()])
     expect(queue).toHaveLength(1)
     expect(counts.signups).toBe(2)
-    expect(db.reads).toBe(7)
+    expect(db.reads).toBe(6)
 
     await getAdminQueue()
-    expect(db.reads).toBe(7)
+    expect(db.reads).toBe(6)
 
     db.signups = 0
     clearPageCaches()
     expect(await getAdminQueue()).toEqual([])
-    expect(db.reads).toBe(14)
+    expect(db.reads).toBe(12)
   })
 })

@@ -169,10 +169,16 @@
         <img
           src={nextSeasonSignups.logoUrl}
           alt="{nextSeasonSignups.name} logo"
+          fetchpriority="high"
           class="hero-logo hero-logo-season"
         />
       {:else if mode !== 'signups' && season?.logoUrl}
-        <img src={season.logoUrl} alt="{season.name} logo" class="hero-logo hero-logo-season" />
+        <img
+          src={season.logoUrl}
+          alt="{season.name} logo"
+          fetchpriority="high"
+          class="hero-logo hero-logo-season"
+        />
       {:else}
         <img
           src={tcRivalsLogo}

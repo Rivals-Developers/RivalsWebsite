@@ -1,6 +1,10 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { loadSearchIndex } from '#lib/server/search/index.ts'
-import { loadMatchGraph, loadTeamGraph } from '#lib/server/compare/graph.ts'
+import {
+  loadPlayerGraph,
+  loadTeamGraph,
+  seasonHasUntaggedMatches,
+} from '#lib/server/compare/graph.ts'
 import {
   comparePlayers,
   compareTeams,
@@ -8,6 +12,7 @@ import {
   type GraphScope,
   type TeamSummary,
 } from '#lib/server/compare/compute.ts'
+import { loadStatsBatch } from '#lib/server/stats/load-batch.ts'
 import { loadPickerBatches, type PickerBatch } from '#lib/server/stats/picker-batches.ts'
 import { MATCH_STAGES, resolveBatchSection, sectionLabel } from '#lib/stats/sections.ts'
 import { loadTeamHistory } from '#lib/server/players/team-history.ts'
@@ -140,13 +145,12 @@ export async function loadComparison({
   kind,
   requestedIds,
   requestedBatch,
-  fetch,
   details = true,
 }: {
   kind: CompareKind
   requestedIds: string[]
   requestedBatch: string | null
-  fetch: typeof globalThis.fetch
+  fetch?: typeof globalThis.fetch
   /** Honors and the "met in" team names; the card leaves them out. */
   details?: boolean
 }) {
@@ -247,15 +251,16 @@ export async function loadComparison({
   }
 
   const [statsBody, graph] = await Promise.all([
-    fetch(`/api/stats?limit=500${batchId ? `&batchId=${encodeURIComponent(batchId)}` : ''}`)
-      .then((res) => res.json())
-      .catch(() => ({ rows: [] })) as Promise<{ batchId?: string | null; rows?: StatsRow[] }>,
-    loadMatchGraph(),
+    loadStatsBatch({ batchId, limit: 500 }).catch(() => ({
+      batchId: null as string | null,
+      rows: [] as StatsRow[],
+    })),
+    loadPlayerGraph(entities.map((e) => e.id)),
   ])
 
   // Each player's row in the chosen table: by profile, else by any Riot ID
   // they own (rows imported before they claimed their profile carry only the name).
-  const rows = statsBody.rows ?? []
+  const rows = (statsBody.rows ?? []) as StatsRow[]
   // Clutches are only recorded from Season 5's Riot imports. Older tables carry
   // nulls, and a summed Full Season table turns those into zeros, so judge by
   // the whole table: if nobody ever attempted a clutch, it was not tracked.
@@ -281,7 +286,7 @@ export async function loadComparison({
   // then show almost nothing, so widen to the whole season and say so.
   const seasonId = scope.seasonIds?.length === 1 ? scope.seasonIds[0] : null
   if (scope.stage && seasonId) {
-    const untagged = graph.matches.some((m) => m.season_id === seasonId && !m.stage)
+    const untagged = await seasonHasUntaggedMatches(seasonId)
     if (untagged) {
       const seasonName = picker.seasons.find((s) => s.id === seasonId)?.name ?? 'this season'
       scope = { seasonIds: [seasonId] }

@@ -2,7 +2,7 @@
   import { goto } from '$app/navigation'
   import { tick } from 'svelte'
   import { Plus } from '@lucide/svelte'
-  import { prefetchSearchIndex } from '#lib/components/SearchPalette.svelte'
+  import { prefetchSearchIndex } from '#lib/search-index.ts'
   import { searchIndex, type SearchIndex } from '#lib/search.ts'
   import { externalEvents } from '#lib/stores/external-events.svelte.ts'
   import type { CompareKind } from '#lib/compare.ts'

@@ -30,20 +30,23 @@
   let loading = $state(false)
   let hasLoaded = $state(false)
 
-  async function refresh() {
-    loading = true
+  async function refresh(options: { summaryOnly?: boolean } = {}) {
+    const summaryOnly = options.summaryOnly ?? false
+    if (!summaryOnly) loading = true
     try {
-      const res = await fetch('/api/notifications')
+      const res = await fetch(summaryOnly ? '/api/notifications?summary=1' : '/api/notifications')
       if (!res.ok) return
       const data = await res.json()
-      notifications = data.notifications ?? []
+      if (!summaryOnly) {
+        notifications = data.notifications ?? []
+        hasLoaded = true
+      }
       fetchedUnread = data.unread ?? 0
       fetchedAdminQueue = data.adminQueue ?? []
-      hasLoaded = true
     } catch {
       // A failed poll is non-fatal; the badge keeps its last value.
     } finally {
-      loading = false
+      if (!summaryOnly) loading = false
     }
   }
 
@@ -115,7 +118,7 @@
   // badge right away, not on the next poll.
   afterNavigate(({ from, to }) => {
     if (from?.url.pathname.startsWith('/admin') && !to?.url.pathname.startsWith('/admin')) {
-      refresh()
+      refresh({ summaryOnly: !isOpen })
     }
   })
 
@@ -131,7 +134,7 @@
     let lastPoll = Date.now()
     const poll = () => {
       lastPoll = Date.now()
-      refresh()
+      refresh({ summaryOnly: !isOpen })
     }
     const id = setInterval(() => {
       if (!document.hidden) poll()
@@ -146,9 +149,11 @@
     }
   })
 
-  // Ticks so relative times age while the panel is open.
+  // Ticks so relative times age only while the panel is open.
   let now = $state(Date.now())
   $effect(() => {
+    if (!isOpen) return
+    now = Date.now()
     const id = setInterval(() => (now = Date.now()), 60_000)
     return () => clearInterval(id)
   })

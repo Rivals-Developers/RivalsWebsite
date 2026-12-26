@@ -12,15 +12,23 @@ import { TIME_ZONE_COOKIE } from '#lib/time-zone.ts'
  */
 
 const requestZone = new AsyncLocalStorage<string>()
+const validZoneCache = new Map<string, string | null>()
+const MAX_ZONE_CACHE = 500
 
 /** The zone from the cookie, when it is a real IANA zone; otherwise null. */
 export function readTimeZone(value: string | undefined): string | null {
   if (!value || value.length > 64) return null
+  const cached = validZoneCache.get(value)
+  if (cached !== undefined) return cached
+  let resolved: string | null
   try {
-    return new Intl.DateTimeFormat('en-US', { timeZone: value }).resolvedOptions().timeZone
+    resolved = new Intl.DateTimeFormat('en-US', { timeZone: value }).resolvedOptions().timeZone
   } catch {
-    return null
+    resolved = null
   }
+  if (validZoneCache.size >= MAX_ZONE_CACHE) validZoneCache.clear()
+  validZoneCache.set(value, resolved)
+  return resolved
 }
 
 /**

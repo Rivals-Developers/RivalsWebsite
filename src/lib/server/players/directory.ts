@@ -35,33 +35,30 @@ const DIRECTORY_COLUMNS = `
   latest_signup_season_id, latest_signup_status, latest_signup_discord_handle
 `
 
+function idChunks(values: string[]) {
+  const ids = [...new Set(values.filter(Boolean))]
+  const chunks: string[][] = []
+  for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100))
+  return chunks
+}
+
 /** Directory rows for these profiles (or every player), keyed by profile id. */
 export async function loadPlayerDirectory(
   profileIds?: string[]
 ): Promise<Map<string, PlayerDirectoryEntry>> {
-  const rows: PlayerDirectoryEntry[] = []
+  const directory = () => supabaseAdmin.from('player_directory').select(DIRECTORY_COLUMNS)
+  let rows: PlayerDirectoryEntry[]
   if (profileIds) {
-    const ids = [...new Set(profileIds.filter(Boolean))]
-    const chunks: string[][] = []
-    for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100))
     const pages = await Promise.all(
-      chunks.map(async (chunk) => {
-        const { data, error } = await supabaseAdmin
-          .from('player_directory')
-          .select(DIRECTORY_COLUMNS)
-          .in('profile_id', chunk)
+      idChunks(profileIds).map(async (chunk) => {
+        const { data, error } = await directory().in('profile_id', chunk)
         if (error) throw new Error('Failed to load player directory')
         return (data ?? []) as unknown as PlayerDirectoryEntry[]
       })
     )
-    for (const page of pages) rows.push(...page)
+    rows = pages.flat()
   } else {
-    rows.push(
-      ...(await fetchAllRowsByKey<PlayerDirectoryEntry, 'profile_id'>(
-        () => supabaseAdmin.from('player_directory').select(DIRECTORY_COLUMNS),
-        'profile_id'
-      ))
-    )
+    rows = await fetchAllRowsByKey<PlayerDirectoryEntry, 'profile_id'>(directory, 'profile_id')
   }
   return new Map(rows.map((r) => [r.profile_id, r]))
 }
@@ -89,13 +86,26 @@ export async function lookupPlayer(key: PlayerLookup): Promise<PlayerDirectoryEn
 async function resolveProfileId(key: PlayerLookup): Promise<string | null> {
   if ('profileId' in key) return key.profileId.trim() || null
 
-  if ('discordId' in key || 'discordUsername' in key) {
-    const [column, value] =
-      'discordId' in key
-        ? ['discord_id', key.discordId.trim()]
-        : ['discord_username', key.discordUsername.trim()]
+  if ('discordId' in key) {
+    const value = key.discordId.trim()
     if (!value) return null
-    const { data } = await supabaseAdmin.from('profiles').select('id').ilike(column, value).limit(1)
+    // Numeric snowflake — exact match so Postgres uses profiles_discord_id_unique.
+    const { data } = await supabaseAdmin
+      .from('profiles')
+      .select('id')
+      .eq('discord_id', value)
+      .limit(1)
+    return (data?.[0]?.id as string | undefined) ?? null
+  }
+
+  if ('discordUsername' in key) {
+    const value = key.discordUsername.trim()
+    if (!value) return null
+    const { data } = await supabaseAdmin
+      .from('profiles')
+      .select('id')
+      .ilike('discord_username', value)
+      .limit(1)
     return (data?.[0]?.id as string | undefined) ?? null
   }
 
@@ -127,11 +137,8 @@ async function resolveProfileId(key: PlayerLookup): Promise<string | null> {
  */
 export async function currentRiotIdsByPuuid(puuids: string[]): Promise<Map<string, string>> {
   const names = new Map<string, string>()
-  const ids = [...new Set(puuids.filter(Boolean))]
-  const chunks: string[][] = []
-  for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100))
   const pages = await Promise.all(
-    chunks.map(async (chunk) => {
+    idChunks(puuids).map(async (chunk) => {
       const { data, error } = await supabaseAdmin
         .from('riot_accounts')
         .select('puuid, riot_name, riot_tag')

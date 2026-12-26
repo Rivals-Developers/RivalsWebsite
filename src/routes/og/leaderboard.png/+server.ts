@@ -1,8 +1,12 @@
+import type { Config } from '@sveltejs/adapter-vercel'
 import type { RequestHandler } from '@sveltejs/kit'
 import { dev } from '$app/env'
 import { loadCurrentStandings, loadStandings } from '#lib/server/leaderboard/standings.ts'
 import { CACHE_HOURS, cardResponse } from '#lib/server/og/kit.ts'
 import { buildLeaderboardCard, leaderboardCardData } from '#lib/server/og/leaderboard-card.ts'
+
+/** Isolate sharp/satori OG rendering into its own Vercel function group. */
+export const config: Config = { memory: 1024 }
 
 /**
  * The preview card for /leaderboard: the running season's top eight. The CDN

@@ -1,7 +1,7 @@
 import { error, isHttpError } from '@sveltejs/kit'
 import { joinDescription, leagueTime, type PageMeta } from '#lib/meta.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { cacheForNonAdmins } from '#lib/server/cache.ts'
+import { cachePublicPage } from '#lib/server/cache.ts'
 import { average, sum, weightedAverage } from '#lib/server/math.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { resolveMatchStageKey } from '#lib/stats/sections.ts'
@@ -38,9 +38,10 @@ function normalizePlayerKey(
   }`
 }
 
-type LoadInput = { params: { id: string }; locals: App.Locals }
+type LoadInput = { params: { id: string }; locals: App.Locals; depends?: (dep: string) => void }
 
-export const load = async ({ params, locals }: LoadInput) => {
+export const load = async ({ params, locals, depends }: LoadInput) => {
+  depends?.('app:viewer')
   if (!params.id) throw error(400, 'Missing match id')
   const { user } = locals
   const isAdmin = user?.role === 'admin'
@@ -49,8 +50,8 @@ export const load = async ({ params, locals }: LoadInput) => {
   // The shared copy is loaded without knowing who asked. What belongs to the viewer, such as a
   // captain's stand-in roster, is read beside it and never cached.
   const [page, viewer] = await Promise.all([
-    cacheForNonAdmins(
-      user,
+    cachePublicPage(
+      locals,
       `match:${params.id}`,
       () => loadMatch(params.id, isAdmin),
       // Until a match is over its veto and score can change at any moment.
@@ -58,7 +59,6 @@ export const load = async ({ params, locals }: LoadInput) => {
     ),
     loadMatchViewer(params.id, user),
   ])
-  if (page.match.status !== 'completed') locals.skipEdgeCache = true
 
   return { ...page, ...viewer, comments: comments ?? page.comments }
 }

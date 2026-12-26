@@ -1,6 +1,6 @@
 import { requireNavPage } from '#lib/server/nav-visibility.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { cacheForNonAdmins } from '#lib/server/cache.ts'
+import { cachePublicPage } from '#lib/server/cache.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { loadRecordTracks, RIVALS_TRACK } from '#lib/server/records/tracks.ts'
 import {
@@ -27,14 +27,23 @@ function firstRel<T>(value: T | T[] | null | undefined): T | null {
   return Array.isArray(value) ? (value[0] ?? null) : value
 }
 
-export const load = async ({ locals, url }: { locals: App.Locals; url: URL }) => {
+export const load = async ({
+  locals,
+  url,
+  depends,
+}: {
+  locals: App.Locals
+  url: URL
+  depends?: (dep: string) => void
+}) => {
+  depends?.('app:viewer')
   await requireNavPage(locals, 'hall-of-fame')
   const requested = url.searchParams.get('track')
   const { user } = locals
-  const [{ page, trackRecords, complete }, viewer] = await Promise.all([
+  const [{ page, trackRecords }, viewer] = await Promise.all([
     // The shared copy is loaded without knowing who asked.
-    cacheForNonAdmins(
-      user,
+    cachePublicPage(
+      locals,
       `hall-of-fame:${requested ?? ''}`,
       () => loadHallOfFame(requested),
       // A failed read leaves gaps, which must not outlast the outage.
@@ -42,7 +51,6 @@ export const load = async ({ locals, url }: { locals: App.Locals; url: URL }) =>
     ),
     loadRecordViewer(user?.sub),
   ])
-  if (!complete) locals.skipEdgeCache = true
 
   return {
     ...page,

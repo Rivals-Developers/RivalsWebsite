@@ -1,6 +1,6 @@
 import { combinePickemSeasonTotals, isPickemComplete } from '#lib/pickems.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { fetchAllRows, fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 import { createNotification } from '#lib/server/notifications/index.ts'
 import {
   getPickemResults,
@@ -108,12 +108,11 @@ async function loadTeamPlayers(
       .from('team_memberships')
       .select('profile_id, puuid, player_name, is_active, joined_at, left_at')
       .eq('team_id', teamId),
-    fetchAllRows<RosterSource & { id: string; match_map_id: string }>(() =>
+    fetchAllRowsByKey<RosterSource & { id: number; match_map_id: string }>(() =>
       supabaseAdmin
         .from('player_match_map_stats')
         .select('id, match_map_id, profile_id, puuid, player_name')
         .eq('team_id', teamId)
-        .order('id')
     ),
   ])
   if (membershipError) throw new Error(`Failed to load roster for team ${teamId}`)

@@ -1,9 +1,13 @@
+import type { Config } from '@sveltejs/adapter-vercel'
 import { error, type RequestHandler } from '@sveltejs/kit'
 import { dev } from '$app/env'
 import { parseCompareIds, parseCompareKind } from '#lib/compare.ts'
 import { loadComparison } from '#lib/server/compare/load.ts'
 import { buildCompareCard } from '#lib/server/og/compare-card.ts'
 import { CACHE_FINAL, CACHE_HOURS, cardResponse } from '#lib/server/og/kit.ts'
+
+/** Isolate sharp/satori OG rendering into its own Vercel function group. */
+export const config: Config = { memory: 1024 }
 
 /**
  * The preview card for /compare, from the same query string (`type`, `ids`,

@@ -6,7 +6,8 @@ import { contentPlainText } from '#lib/content/format.ts'
 import { joinDescription, type PageMeta } from '#lib/meta.ts'
 import type { PageServerLoad } from './$types'
 
-export const load: PageServerLoad = async ({ locals, params }) => {
+export const load: PageServerLoad = async ({ locals, params, depends }) => {
+  depends('app:viewer')
   const article = await loadArticleBySlug(params.slug)
   if (!article) throw error(404, 'Article not found')
 

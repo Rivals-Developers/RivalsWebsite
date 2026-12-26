@@ -1,6 +1,7 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 
 import { assertCanParticipate, requireProfile } from '#lib/server/auth/profile.ts'
+import { clearPickemCaches } from '#lib/server/cache.ts'
 import { upsertPickemSubmission } from '#lib/server/pickems.ts'
 
 export const POST: RequestHandler = async ({ locals, params, request }) => {
@@ -18,6 +19,7 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
     format,
     payload,
   })
+  clearPickemCaches()
 
   return json({ success: true, submission })
 }

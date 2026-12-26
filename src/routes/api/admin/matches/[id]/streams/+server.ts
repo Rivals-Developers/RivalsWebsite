@@ -49,7 +49,7 @@ export const POST: RequestHandler = async ({ locals, params, request, url }) => 
 
   if (createError || !created) throw error(500, createError?.message || 'Failed to add stream')
   // The event's location is the match's Twitch link.
-  await syncMatchToDiscord(matchId, url.origin)
+  inBackground('event sync', () => syncMatchToDiscord(matchId, url.origin))
   inBackground('stream added', () => postStreamSaved(created.id as string))
   return json({ success: true, stream: created })
 }
@@ -66,7 +66,10 @@ export const DELETE: RequestHandler = async ({ locals, params, request, url }) =
     .delete()
     .eq('id', streamId)
   if (deleteError) throw error(500, 'Failed to delete stream')
-  if (params.id) await syncMatchToDiscord(params.id, url.origin)
+  if (params.id) {
+    const matchId = params.id
+    inBackground('event sync', () => syncMatchToDiscord(matchId, url.origin))
+  }
   inBackground('stream deleted', () => postStreamDeleted(streamId))
 
   return json({ success: true })
@@ -120,7 +123,7 @@ export const PATCH: RequestHandler = async ({ locals, params, request, url }) =>
     .single()
 
   if (updateError || !updated) throw error(500, updateError?.message || 'Failed to update stream')
-  await syncMatchToDiscord(matchId, url.origin)
+  inBackground('event sync', () => syncMatchToDiscord(matchId, url.origin))
   inBackground('stream updated', () => postStreamSaved(streamId))
   return json({ success: true, stream: updated })
 }

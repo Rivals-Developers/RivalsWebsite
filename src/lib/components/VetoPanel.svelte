@@ -4,6 +4,7 @@
   refetches it whenever Realtime reports a step.
 -->
 <script lang="ts">
+  import '#lib/styles/admin.css'
   import { tick } from 'svelte'
   import { refreshAll } from '$app/navigation'
   import { VETO_CONFLICT, vetoView, type VetoSnapshot, type VetoState } from '#lib/matches/veto.ts'

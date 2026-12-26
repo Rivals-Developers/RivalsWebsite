@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte'
+  import { onDestroy, tick, untrack } from 'svelte'
+  import { goto } from '$app/navigation'
   import type { PageProps } from './$types'
   import PageContainer from '#lib/components/PageContainer.svelte'
   import EmptyState from '#lib/components/EmptyState.svelte'
@@ -70,13 +71,23 @@
   }
 
   const rows = $derived(
-    (data.rows ?? []).map((row: Record<string, unknown>) => ({
-      ...row,
-      win_pct: ratePct(row.games_won, row.games, row.games_won, row.games_lost),
-      round_win_pct: ratePct(row.rounds_won, row.rounds, row.rounds_won, row.rounds_lost),
-      clutch_win_pct: ratePct(row.clutches_won, row.clutches_attempted),
-      slr: isExternal ? slr(row) : null,
-    }))
+    (data.rows ?? []).map(
+      (row) =>
+        ({
+          ...row,
+          win_pct: ratePct(row.games_won, row.games, row.games_won, row.games_lost),
+          round_win_pct: ratePct(row.rounds_won, row.rounds, row.rounds_won, row.rounds_lost),
+          clutch_win_pct: ratePct(row.clutches_won, row.clutches_attempted),
+          slr: isExternal ? slr(row) : null,
+          agentList: parseAgents(row.agents),
+        }) as typeof row & {
+          win_pct: number | null
+          round_win_pct: number | null
+          clutch_win_pct: number | null
+          slr: number | null
+          agentList: string[]
+        }
+    )
   )
   const viewer = $derived(
     (data.viewer ?? null) as {
@@ -143,6 +154,13 @@
 
   let urlSyncTimer: number | null = null
 
+  /** A sync left over from this table must not rewrite the next page's URL. */
+  function cancelUrlSync() {
+    if (urlSyncTimer !== null) window.clearTimeout(urlSyncTimer)
+    urlSyncTimer = null
+  }
+  onDestroy(cancelUrlSync)
+
   function syncUrlNow() {
     if (typeof window === 'undefined') return
     const u = new URL(window.location.href)
@@ -162,7 +180,7 @@
     if (sortDir) params.set('dir', sortDir)
     else params.delete('dir')
 
-    // Toggles survive the full navigation that changing batch performs.
+    // Toggles survive changing batch and reloading.
 
     if (rankSort) params.set('rankSort', '1')
     else params.delete('rankSort')
@@ -177,7 +195,8 @@
     const next = u.pathname + (params.toString() ? `?${params.toString()}` : '')
     const current = window.location.pathname + window.location.search
     if (next !== current) {
-      window.history.replaceState({}, '', next)
+      // Keep SvelteKit's own entry state, or the back button stops loading this page.
+      window.history.replaceState(window.history.state, '', next)
     }
   }
 
@@ -321,6 +340,7 @@
     'hs_pct',
   ]
   let visibleColumns = $state<string[]>([...defaultVisible])
+  const shownColumns = $derived(allColumns.filter((c) => visibleColumns.includes(c.key)))
 
   /** Agent icons shown per row before the rest fold into "+N". */
   const MAX_AGENT_ICONS = 4
@@ -330,15 +350,17 @@
     return displayPlayerName(r?.profile_name ?? r?.player_name)
   }
 
-  function compareValues(a: Record<string, unknown>, b: Record<string, unknown>, key: string) {
-    const av = a?.[key]
-    const bv = b?.[key]
+  type Row = (typeof rows)[number]
+
+  function compareValues(a: Row, b: Row, key: string) {
     if (key === 'player_name') {
       return rowName(a).localeCompare(rowName(b), undefined, { sensitivity: 'base' })
     }
     if (key === 'agents') {
-      return parseAgents(av).length - parseAgents(bv).length
+      return a.agentList.length - b.agentList.length
     }
+    const av = (a as Record<string, unknown>)[key]
+    const bv = (b as Record<string, unknown>)[key]
     const an = Number(av)
     const bn = Number(bv)
     const aNumOk = Number.isFinite(an)
@@ -532,8 +554,17 @@
     graphFound ? (scatterPoints.find((p) => p.isViewer)?.key ?? null) : null
   )
 
-  function goToBatch(id: string) {
-    window.location.href = qp({ batchId: id })
+  let changingBatch = $state(false)
+
+  async function goToBatch(id: string) {
+    cancelUrlSync()
+    changingBatch = true
+    try {
+      // qp() returns a site path with a query string
+      await goto(qp({ batchId: id }))
+    } finally {
+      changingBatch = false
+    }
   }
 </script>
 
@@ -637,7 +668,7 @@
           />
         </div>
       {:else}
-        <div class="stats-table-wrap">
+        <div class="stats-table-wrap" class:loading={changingBatch} aria-busy={changingBatch}>
           <table class="stats-table">
             <thead>
               <tr>
@@ -658,31 +689,29 @@
                     </span>
                   </button>
                 </th>
-                {#each allColumns as col (col.key)}
-                  {#if visibleColumns.includes(col.key)}
-                    <th
-                      class="col-stat"
-                      class:col-agents={col.key === 'agents'}
-                      class:sorted={sortKey === col.key}
-                      aria-sort={sortKey === col.key
-                        ? sortDir === 'asc'
-                          ? 'ascending'
-                          : 'descending'
-                        : undefined}
+                {#each shownColumns as col (col.key)}
+                  <th
+                    class="col-stat"
+                    class:col-agents={col.key === 'agents'}
+                    class:sorted={sortKey === col.key}
+                    aria-sort={sortKey === col.key
+                      ? sortDir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : undefined}
+                  >
+                    <button
+                      type="button"
+                      class="sort-btn"
+                      onclick={() => toggleSort(col.key)}
+                      title={`Sort by ${col.label}`}
                     >
-                      <button
-                        type="button"
-                        class="sort-btn"
-                        onclick={() => toggleSort(col.key)}
-                        title={`Sort by ${col.label}`}
-                      >
-                        {col.label}
-                        <span class="sort-caret">
-                          {sortKey === col.key ? (sortDir === 'asc' ? '▲' : '▼') : ''}
-                        </span>
-                      </button>
-                    </th>
-                  {/if}
+                      {col.label}
+                      <span class="sort-caret">
+                        {sortKey === col.key ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                      </span>
+                    </button>
+                  </th>
                 {/each}
               </tr>
             </thead>
@@ -703,6 +732,10 @@
                           alt={rankLabel(row.league_rank as string | null) ?? ''}
                           title={rankLabel(row.league_rank as string | null) ?? ''}
                           class="rank-icon"
+                          width="22"
+                          height="22"
+                          loading="lazy"
+                          decoding="async"
                         />
                       {:else}
                         <span class="dash">—</span>
@@ -725,52 +758,53 @@
                       </a>
                     {/if}
                   </td>
-                  {#each allColumns as col (col.key)}
-                    {#if visibleColumns.includes(col.key)}
-                      <td
-                        class="col-stat"
-                        class:col-agents={col.key === 'agents'}
-                        class:tabular={col.key !== 'agents'}
-                        class:sorted={sortKey === col.key}
-                      >
-                        {#if col.key === 'agents'}
-                          {@const agents = parseAgents(row.agents)}
-                          {#if agents.length === 0}
-                            <span class="dash">—</span>
-                          {:else}
-                            <div class="agents-icons" title={agents.join(', ')}>
-                              <!-- Phones show the top agent and a count; wider screens show up to four. -->
-                              {#each agents.slice(0, MAX_AGENT_ICONS) as agent, i (agent)}
-                                {@const url = agentIconUrl(agent)}
-                                {#if url}
-                                  <img
-                                    src={url}
-                                    alt={agent}
-                                    class="agent-icon"
-                                    class:agent-extra={i > 0}
-                                  />
-                                {:else}
-                                  <span class="agent-fallback" class:agent-extra={i > 0}>
-                                    {agent.slice(0, 3).toUpperCase()}
-                                  </span>
-                                {/if}
-                              {/each}
-                              {#if agents.length > MAX_AGENT_ICONS}
-                                <span class="agent-more agent-more-wide"
-                                  >+{agents.length - MAX_AGENT_ICONS}</span
-                                >
-                              {/if}
-                              {#if agents.length > 1}
-                                <span class="agent-more agent-more-phone">+{agents.length - 1}</span
-                                >
-                              {/if}
-                            </div>
-                          {/if}
+                  {#each shownColumns as col (col.key)}
+                    <td
+                      class="col-stat"
+                      class:col-agents={col.key === 'agents'}
+                      class:tabular={col.key !== 'agents'}
+                      class:sorted={sortKey === col.key}
+                    >
+                      {#if col.key === 'agents'}
+                        {@const agents = row.agentList}
+                        {#if agents.length === 0}
+                          <span class="dash">—</span>
                         {:else}
-                          {fmt(row[col.key], col.digits)}
+                          <div class="agents-icons" title={agents.join(', ')}>
+                            <!-- Phones show the top agent and a count; wider screens show up to four. -->
+                            {#each agents.slice(0, MAX_AGENT_ICONS) as agent, i (agent)}
+                              {@const url = agentIconUrl(agent)}
+                              {#if url}
+                                <img
+                                  src={url}
+                                  alt={agent}
+                                  class="agent-icon"
+                                  class:agent-extra={i > 0}
+                                  width="18"
+                                  height="18"
+                                  loading="lazy"
+                                  decoding="async"
+                                />
+                              {:else}
+                                <span class="agent-fallback" class:agent-extra={i > 0}>
+                                  {agent.slice(0, 3).toUpperCase()}
+                                </span>
+                              {/if}
+                            {/each}
+                            {#if agents.length > MAX_AGENT_ICONS}
+                              <span class="agent-more agent-more-wide"
+                                >+{agents.length - MAX_AGENT_ICONS}</span
+                              >
+                            {/if}
+                            {#if agents.length > 1}
+                              <span class="agent-more agent-more-phone">+{agents.length - 1}</span>
+                            {/if}
+                          </div>
                         {/if}
-                      </td>
-                    {/if}
+                      {:else}
+                        {fmt(row[col.key], col.digits)}
+                      {/if}
+                    </td>
                   {/each}
                 </tr>
               {/each}

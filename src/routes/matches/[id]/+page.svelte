@@ -6,9 +6,6 @@
   import ReviewFlagButton from '#lib/components/ReviewFlagButton.svelte'
   import MatchPerformance from '#lib/components/MatchPerformance.svelte'
   import MatchPreview from '#lib/components/MatchPreview.svelte'
-  import MatchReassignPanel from '#lib/components/MatchReassignPanel.svelte'
-  import MatchSubPanel from '#lib/components/MatchSubPanel.svelte'
-  import MatchReportPanel from '#lib/components/MatchReportPanel.svelte'
   import TeamSeed from '#lib/components/TeamSeed.svelte'
   import { ChevronRight, RadioTower, Video, AlertTriangle, UserPlus } from '@lucide/svelte'
   import { resolve } from '$app/paths'
@@ -18,6 +15,9 @@
   import { wrapPoints } from '#lib/format/wrap-points.ts'
 
   let { data }: PageProps = $props()
+
+  /** Stays true once opened, so closing the section keeps unsaved edits. */
+  let adminToolsLoaded = $state(false)
 
   const match = $derived(data.match)
   const isAdmin = $derived(data.viewer?.isAdmin ?? false)
@@ -712,14 +712,18 @@
       <!-- Captains of either team paste the veto and tracker links here once
            the match has been played. -->
       {#if data.report && match.team_a && match.team_b}
-        <MatchReportPanel
-          matchId={match.id}
-          teamA={{ id: String(match.team_a.id), name: teamName(match.team_a) }}
-          teamB={{ id: String(match.team_b.id), name: teamName(match.team_b) }}
-          hasStats={hasRealStats}
-          siteVeto={data.siteVeto}
-          report={data.report}
-        />
+        {#await import('#lib/components/MatchReportPanel.svelte') then { default: MatchReportPanel }}
+          <MatchReportPanel
+            matchId={match.id}
+            teamA={{ id: String(match.team_a.id), name: teamName(match.team_a) }}
+            teamB={{ id: String(match.team_b.id), name: teamName(match.team_b) }}
+            hasStats={hasRealStats}
+            siteVeto={data.siteVeto}
+            report={data.report}
+          />
+        {:catch}
+          <p>Couldn't load the match report form. Refresh the page to try again.</p>
+        {/await}
       {/if}
 
       {#if preview.value}
@@ -796,19 +800,28 @@
       />
 
       {#if isAdmin && hasRealStats && reassignRoster.length > 0}
-        <details class="sheet-section admin-tools">
+        <details class="sheet-section admin-tools" ontoggle={() => (adminToolsLoaded = true)}>
           <summary class="admin-tools-summary">
             <ChevronRight size={14} class="admin-tools-chevron" />
             <span class="admin-tools-title">Admin tools</span>
             <span class="admin-tools-note">Reassign stat rows · Sub overrides</span>
           </summary>
           <div class="sheet-body">
-            <MatchReassignPanel matchId={match.id} players={reassignRoster} />
-            <MatchSubPanel
-              matchId={match.id}
-              players={reassignRoster}
-              overrideByKey={subOverrideByKey}
-            />
+            <!-- Admin only, so the code loads when the section is first opened. -->
+            {#if adminToolsLoaded}
+              {#await Promise.all( [import('#lib/components/MatchReassignPanel.svelte'), import('#lib/components/MatchSubPanel.svelte')] )}
+                <p>Loading…</p>
+              {:then [{ default: MatchReassignPanel }, { default: MatchSubPanel }]}
+                <MatchReassignPanel matchId={match.id} players={reassignRoster} />
+                <MatchSubPanel
+                  matchId={match.id}
+                  players={reassignRoster}
+                  overrideByKey={subOverrideByKey}
+                />
+              {:catch}
+                <p>Couldn't load these tools. Refresh to try again.</p>
+              {/await}
+            {/if}
           </div>
         </details>
       {/if}

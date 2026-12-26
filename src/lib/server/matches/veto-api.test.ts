@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { profileRoleCache } from '#lib/server/cache.ts'
 import { GET as demoGet, POST as demoPost } from '../../../routes/api/matches/demo/veto/+server'
 import { GET as liveGet, POST as livePost } from '../../../routes/api/matches/[id]/veto/+server'
 
@@ -41,7 +42,10 @@ function rejects(status: number, message: string) {
   return { status, body: { message } }
 }
 
-beforeEach(() => from.mockReset())
+beforeEach(() => {
+  from.mockReset()
+  profileRoleCache.clear()
+})
 afterEach(() => {
   environment.dev = true
 })

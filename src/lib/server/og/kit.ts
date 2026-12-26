@@ -1,6 +1,7 @@
 import satori from 'satori'
 import sharp from 'sharp'
 import { read } from '$app/server'
+import { TtlCache } from '#lib/server/cache.ts'
 import boldFontUrl from './fonts/Nippo-Bold.ttf'
 import regularFontUrl from './fonts/Nippo-Regular.ttf'
 
@@ -112,6 +113,9 @@ function loadFonts() {
   return fontCache
 }
 
+/** Decoded remote logos & avatars as PNG data URIs; avoids re-fetching and re-encoding on every card. */
+const logoUriCache = new TtlCache<string | null>({ ttlMs: 30 * 60_000, maxEntries: 200 })
+
 /**
  * A remote image (team logo, avatar) as a PNG data URI satori can draw, or
  * null if it cannot be fetched or decoded. `cover` crops to fill the square
@@ -123,13 +127,20 @@ export async function logoDataUri(
   cover = false
 ): Promise<string | null> {
   if (!url) return null
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(4000) })
-    if (!res.ok) return null
-    return await toPngDataUri(await res.arrayBuffer(), size, cover)
-  } catch {
-    return null
-  }
+  const key = `${cover ? 'c' : 'f'}:${size}:${url}`
+  return logoUriCache.wrap(
+    key,
+    async () => {
+      try {
+        const res = await fetch(url, { signal: AbortSignal.timeout(4000) })
+        if (!res.ok) return null
+        return await toPngDataUri(await res.arrayBuffer(), size, cover)
+      } catch {
+        return null
+      }
+    },
+    (uri) => uri !== null
+  )
 }
 
 /** An image's bytes as a PNG data URI of `size`², or null if sharp cannot read it. */

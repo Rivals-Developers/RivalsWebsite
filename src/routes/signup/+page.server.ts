@@ -1,6 +1,7 @@
 import { requireNavPage } from '#lib/server/nav-visibility.ts'
 import { redirect, fail } from '@sveltejs/kit'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { invalidateProfileRole } from '#lib/server/cache.ts'
 import { requireProfile } from '#lib/server/auth/profile.ts'
 import { normalizeRiotBase, isValidRiotBase, normalizeRiotTag } from '#lib/server/riot-id.ts'
 import {
@@ -242,6 +243,7 @@ export const actions = {
       .update({ display_name: riotId })
       .eq('id', profile.id)
       .eq('display_name_is_custom', false)
+    invalidateProfileRole(locals.user?.sub)
 
     const failedAlts = await addAltsFromTrackerLinks(
       { profileId: profile.id, seasonId: signupSeason.id },

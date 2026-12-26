@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit'
 
-import { cacheForGuests } from '#lib/server/cache.ts'
-import { requireProfile } from '#lib/server/auth/profile.ts'
+import { publicDataCache } from '#lib/server/cache.ts'
+import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
 import {
   getPickemContextsBySeasonCode,
   getPickemResults,
@@ -21,10 +21,12 @@ import {
 } from '#lib/pickems.ts'
 import type { PageServerLoad } from './$types'
 
-type Profile = Awaited<ReturnType<typeof requireProfile>> | null
+type SharedDisplay = NonNullable<Awaited<ReturnType<typeof loadSharedDisplay>>>
+type SharedPickemPage = Awaited<ReturnType<typeof loadSharedPage>>
+type MySubmission = Awaited<ReturnType<typeof getPickemSubmissionForProfile>>
 
-/** Everything one pick'em (the bracket or the weekly matchups) needs to render. */
-async function loadDisplay(context: PickemContext, profile: Profile) {
+/** Everything one pick'em (the bracket or the weekly matchups) needs to render, without viewer data. */
+async function loadSharedDisplay(context: PickemContext) {
   const { event, matches } = context
   if (!event) return null
   const preview = event.status === 'draft'
@@ -33,19 +35,15 @@ async function loadDisplay(context: PickemContext, profile: Profile) {
   // detected from the two teams that met. (The real bracket itself is drawn on
   // the leaderboard page.)
   const results = getPickemResults(event, matches)
-  const [{ actualWinners, linkedResults }, submissions, mySubmission, standingsRanks] =
-    await Promise.all([
-      results,
-      listPickemPublicSubmissions(
-        event.id,
-        matches,
-        results.then((r) => r.actualWinners)
-      ),
-      profile ? getPickemSubmissionForProfile(event.id, profile.id) : null,
-      event.format === 'bracket'
-        ? getSeasonStandingsRanks(context.season.id).catch(() => ({}))
-        : {},
-    ])
+  const [{ actualWinners, linkedResults }, submissions, standingsRanks] = await Promise.all([
+    results,
+    listPickemPublicSubmissions(
+      event.id,
+      matches,
+      results.then((r) => r.actualWinners)
+    ),
+    event.format === 'bracket' ? getSeasonStandingsRanks(context.season.id).catch(() => ({})) : {},
+  ])
   const leaderboard = rankPickemLeaderboardEntries(submissions)
   const locked = isPickemLocked(event)
   const complete = isPickemComplete(matches, actualWinners)
@@ -95,43 +93,29 @@ async function loadDisplay(context: PickemContext, profile: Profile) {
     teams: [...context.teams, ...extraTeams],
     seeds,
     resolvedSlotKeys: matches.filter((m) => m.actualWinnerId).map((m) => m.slotKey),
-    mySubmission,
     submissions,
     leaderboard,
     actualWinners,
     complete,
-    viewer: {
-      isLoggedIn: Boolean(profile),
-      canEdit: Boolean(profile) && event.status === 'open' && !locked,
-    },
     locked,
     preview,
   }
 }
 
-// Only signed-out visitors share a copy: a member must see their own picks right after saving.
-export const load: PageServerLoad = ({ locals, params }) =>
-  cacheForGuests(locals.user, `pickem:${params.seasonCode}`, () =>
-    loadPage(params.seasonCode, locals.user)
-  )
-
-async function loadPage(seasonCode: string, user: App.Locals['user']) {
-  const [{ bracket: bracketCtx, matchups: matchupsCtx }, profile] = await Promise.all([
-    // A season can run a playoff bracket and weekly matchups side by side.
-    getPickemContextsBySeasonCode(seasonCode),
-    user ? requireProfile(user).catch(() => null) : null,
-  ])
+async function loadSharedPage(seasonCode: string, includeDrafts: boolean) {
+  // A season can run a playoff bracket and weekly matchups side by side.
+  const { bracket: bracketCtx, matchups: matchupsCtx } =
+    await getPickemContextsBySeasonCode(seasonCode)
 
   // A draft is hidden from the public; admins can open it as a read-only preview.
-  const isAdmin = profile?.role === 'admin'
   const visible = (ctx: PickemContext) =>
-    ctx.event && (ctx.event.status !== 'draft' || isAdmin) ? ctx : null
+    ctx.event && (ctx.event.status !== 'draft' || includeDrafts) ? ctx : null
   const contexts = { bracket: visible(bracketCtx), matchups: visible(matchupsCtx) }
   if (!contexts.bracket && !contexts.matchups) throw error(404, 'Pickem not available')
 
   const [playoffs, weekly] = await Promise.all([
-    contexts.bracket ? loadDisplay(contexts.bracket, profile) : null,
-    contexts.matchups ? loadDisplay(contexts.matchups, profile) : null,
+    contexts.bracket ? loadSharedDisplay(contexts.bracket) : null,
+    contexts.matchups ? loadSharedDisplay(contexts.matchups) : null,
   ])
 
   // One season total across both pick'ems, counting only published ones.
@@ -148,6 +132,58 @@ async function loadPage(seasonCode: string, user: App.Locals['user']) {
   const seasonChampionId =
     seasonComplete && leaders.length === 1 && leaders[0]!.score > 0 ? leaders[0]!.user.id : null
 
+  return {
+    season: bracketCtx.season,
+    playoffs,
+    weekly,
+    seasonBoard,
+    seasonChampionId,
+  }
+}
+
+function attachViewer(
+  display: SharedDisplay | null,
+  mySubmission: MySubmission,
+  isLoggedIn: boolean
+) {
+  if (!display) return null
+  const locked = isPickemLocked(display.event)
+  return {
+    ...display,
+    locked,
+    mySubmission,
+    viewer: {
+      isLoggedIn,
+      canEdit: isLoggedIn && display.event.status === 'open' && !locked,
+    },
+  }
+}
+
+// Guests and signed-in members share one cached copy of the published pick'ems;
+// each member's own submission is read live so edits appear immediately.
+export const load: PageServerLoad = async ({ locals, params, depends }) => {
+  depends?.('app:viewer')
+  const isAdmin = locals.user?.role === 'admin'
+  const [shared, profileId] = await Promise.all([
+    isAdmin
+      ? loadSharedPage(params.seasonCode, true)
+      : (publicDataCache.wrap(`pickem-shared:${params.seasonCode}`, () =>
+          loadSharedPage(params.seasonCode, false)
+        ) as Promise<SharedPickemPage>),
+    getViewerProfileId(locals.user),
+  ])
+
+  const [myPlayoffs, myWeekly] = profileId
+    ? await Promise.all([
+        shared.playoffs ? getPickemSubmissionForProfile(shared.playoffs.event.id, profileId) : null,
+        shared.weekly ? getPickemSubmissionForProfile(shared.weekly.event.id, profileId) : null,
+      ])
+    : [null, null]
+
+  const isLoggedIn = Boolean(profileId)
+  const playoffs = attachViewer(shared.playoffs, myPlayoffs, isLoggedIn)
+  const weekly = attachViewer(shared.weekly, myWeekly, isLoggedIn)
+
   // Open the one still taking picks, else the bracket.
   const defaultView: PickemFormat =
     weekly && (!playoffs || (weekly.viewer.canEdit && !playoffs.viewer.canEdit))
@@ -155,12 +191,12 @@ async function loadPage(seasonCode: string, user: App.Locals['user']) {
       : 'bracket'
 
   return {
-    season: bracketCtx.season,
+    season: shared.season,
     playoffs,
     weekly,
-    seasonBoard,
-    seasonChampionId,
-    me: profile ? { id: profile.id } : null,
+    seasonBoard: shared.seasonBoard,
+    seasonChampionId: shared.seasonChampionId,
+    me: profileId ? { id: profileId } : null,
     defaultView,
   }
 }

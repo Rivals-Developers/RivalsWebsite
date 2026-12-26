@@ -11,18 +11,20 @@ import {
 } from '#lib/server/notifications/index.ts'
 import { getAdminQueue } from '#lib/server/admin/pending-counts.ts'
 
-export const GET: RequestHandler = async ({ locals }) => {
+export const GET: RequestHandler = async ({ locals, url }) => {
   const profileId = await getViewerProfileId(locals.user)
   if (!profileId) return json({ notifications: [], unread: 0, adminQueue: [] })
 
-  // Admins also get the live review queues (see getAdminQueue).
+  const summaryOnly = url.searchParams.get('summary') === '1'
+
+  // Closed-bell polls only need the cached badge counts, not 20 full rows.
   const [notifications, unread, adminQueue] = await Promise.all([
-    listNotifications(profileId),
+    summaryOnly ? Promise.resolve(undefined) : listNotifications(profileId),
     countUnread(profileId),
     locals.user?.role === 'admin' ? getAdminQueue() : Promise.resolve([]),
   ])
 
-  return json({ notifications, unread, adminQueue })
+  return json(summaryOnly ? { unread, adminQueue } : { notifications, unread, adminQueue })
 }
 
 export const POST: RequestHandler = async ({ request, locals }) => {

@@ -166,6 +166,10 @@
 }
 
 /* Table */
+.stats-table-wrap.loading {
+  opacity: 0.55;
+}
+
 .stats-table-wrap {
   --head: #2c184c;
   max-height: min(72vh, 46rem);

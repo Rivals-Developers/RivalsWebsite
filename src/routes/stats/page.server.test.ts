@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createClient } from '@supabase/supabase-js'
 
-const http = vi.hoisted(() => ({ paths: [] as string[] }))
+const http = vi.hoisted(() => ({
+  paths: [] as string[],
+  batchPayload: { batchId: null, batch: null, rows: [] } as {
+    batchId: string | null
+    batch: { id: string } | null
+    rows: Record<string, unknown>[]
+  },
+}))
 vi.mock('#lib/supabase/admin.ts', () => ({
   supabaseAdmin: createClient('http://db.test', 'key', {
     global: {
@@ -13,6 +20,9 @@ vi.mock('#lib/supabase/admin.ts', () => ({
     },
   }),
 }))
+vi.mock('#lib/server/stats/load-batch.ts', () => ({
+  loadStatsBatch: async () => http.batchPayload,
+}))
 vi.mock('#lib/server/stats/picker-batches.ts', () => ({
   loadPickerBatches: async () => ({ batches: [], events: [] }),
 }))
@@ -22,13 +32,12 @@ import { load } from './+page.server'
 describe('/stats load', () => {
   it('leaves out columns the table never shows, and reuses the known profile id', async () => {
     const row = { id: 1, player_name: 'Ace', profile_id: 'p1', acs: 250 }
+    http.batchPayload = {
+      batchId: 'b1',
+      batch: { id: 'b1' },
+      rows: [{ ...row, econ_rating: 60, import_batch_id: 'b1', imported_at: '2026-12-01' }],
+    }
     const page = await load({
-      fetch: async () =>
-        Response.json({
-          batchId: 'b1',
-          batch: { id: 'b1' },
-          rows: [{ ...row, econ_rating: 60, import_batch_id: 'b1', imported_at: '2026-12-01' }],
-        }),
       url: new URL('http://site.test/stats'),
       locals: { session: null, user: { sub: 'me', role: 'user', profileId: 'p1' } },
       cookies: { get: () => undefined, set: () => {}, delete: () => {} },

@@ -1,6 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { publicDataCache } from '#lib/server/cache.ts'
-import { fetchAllRows } from '#lib/server/supabase/fetch-all.ts'
+import { fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { currentRiotIdsByPuuid, loadPlayerDirectory } from '#lib/server/players/directory.ts'
 import { leagueDayEnd, leagueWeekday } from '#lib/server/discord/embeds.ts'
@@ -125,35 +125,61 @@ async function loadWeeklyPerformers(seasonId: string, now: Date): Promise<Weekly
   })
   const empty: WeeklyPerformers = { ...week, weekOf, players: [] }
 
-  const { data: matches, error } = await supabaseAdmin
-    .from('matches')
-    .select('id, scheduled_at, ended_at')
-    .eq('season_id', seasonId)
-    .eq('status', 'completed')
-    .eq('approval_status', 'approved')
-  if (error) throw new Error(`Failed to load the season's matches: ${error.message}`)
-  if (!matches?.length) return empty
+  type RankedRow = {
+    playerKey: string
+    row: WeeklyStatRow & { acs: number; map_name: string | null }
+  }
+  let ranked: RankedRow[]
 
-  const timed = matches
-    .map((m) => ({ id: m.id as string, at: Date.parse(m.scheduled_at ?? m.ended_at ?? '') }))
-    .filter((m) => Number.isFinite(m.at))
-  const matchIds = timed.filter((m) => m.at >= week.from && m.at < week.to).map((m) => m.id)
-  if (matchIds.length === 0) return empty
+  const { data: rpcRows, error: rpcError } = await supabaseAdmin.rpc('weekly_top_performers', {
+    p_season_id: seasonId,
+    p_from: new Date(week.from).toISOString(),
+    p_to: new Date(week.to).toISOString(),
+    p_limit: TOP_N,
+  })
 
-  // A to-one join: an object at runtime, typed as either.
-  type MapRel = { map_name: string | null }
-  type Row = WeeklyStatRow & { match_maps: MapRel | MapRel[] | null }
-  const rows = await fetchAllRows<Row>(() =>
-    supabaseAdmin
-      .from('player_match_map_stats')
-      .select(
-        'match_id, match_map_id, profile_id, team_id, player_name, puuid, rounds, acs, adr, kast_pct, kills, deaths, assists, fk, match_maps!inner (map_name, is_voided)'
-      )
-      .in('match_id', matchIds)
-      .eq('match_maps.is_voided', false)
-      .order('id')
-  )
-  const ranked = rankWeeklyPerformers(rows)
+  if (!rpcError && Array.isArray(rpcRows)) {
+    ranked = (
+      rpcRows as Array<WeeklyStatRow & { player_key: string; acs: number; map_name: string | null }>
+    ).map(({ player_key, ...row }) => ({ playerKey: player_key, row }))
+  } else {
+    // Fallback if the RPC migration hasn't landed yet during a deploy window.
+    const { data: matches, error } = await supabaseAdmin
+      .from('matches')
+      .select('id, scheduled_at, ended_at')
+      .eq('season_id', seasonId)
+      .eq('status', 'completed')
+      .eq('approval_status', 'approved')
+    if (error) throw new Error(`Failed to load the season's matches: ${error.message}`)
+    if (!matches?.length) return empty
+
+    const timed = matches
+      .map((m) => ({ id: m.id as string, at: Date.parse(m.scheduled_at ?? m.ended_at ?? '') }))
+      .filter((m) => Number.isFinite(m.at))
+    const matchIds = timed.filter((m) => m.at >= week.from && m.at < week.to).map((m) => m.id)
+    if (matchIds.length === 0) return empty
+
+    // A to-one join: an object at runtime, typed as either.
+    type MapRel = { map_name: string | null }
+    type Row = WeeklyStatRow & { id: number; match_maps: MapRel | MapRel[] | null }
+    const rows = await fetchAllRowsByKey<Row>(() =>
+      supabaseAdmin
+        .from('player_match_map_stats')
+        .select(
+          'id, match_id, match_map_id, profile_id, team_id, player_name, puuid, rounds, acs, adr, kast_pct, kills, deaths, assists, fk, match_maps!inner (map_name, is_voided)'
+        )
+        .in('match_id', matchIds)
+        .eq('match_maps.is_voided', false)
+    )
+    ranked = rankWeeklyPerformers(rows).map(({ playerKey, row }) => ({
+      playerKey,
+      row: {
+        ...row,
+        map_name:
+          (Array.isArray(row.match_maps) ? row.match_maps[0] : row.match_maps)?.map_name ?? null,
+      },
+    }))
+  }
   if (ranked.length === 0) return empty
 
   const profileIds = ranked.map((r) => r.row.profile_id).filter((id): id is string => !!id)
@@ -205,8 +231,7 @@ async function loadWeeklyPerformers(seasonId: string, now: Date): Promise<Weekly
       avatarUrl: entry?.avatar_url ?? null,
       team: row.team_id ? (teams.get(row.team_id) ?? null) : null,
       matchId: row.match_id,
-      mapName:
-        (Array.isArray(row.match_maps) ? row.match_maps[0] : row.match_maps)?.map_name ?? null,
+      mapName: row.map_name ?? null,
       rounds: Number(row.rounds ?? 0),
       acs: row.acs,
       kills: Number(row.kills ?? 0),

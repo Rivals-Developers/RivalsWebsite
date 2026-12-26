@@ -30,10 +30,10 @@
   } from '@lucide/svelte'
   import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
   import NotificationBell from '#lib/components/NotificationBell.svelte'
-  import SearchPalette, { prefetchSearchIndex } from '#lib/components/SearchPalette.svelte'
+  import { prefetchSearchIndex } from '#lib/search-index.ts'
   import { searchPalette } from '#lib/stores/search.svelte.ts'
   import { bugReport } from '#lib/stores/bug-report.svelte.ts'
-  import rivalsLogo from '#lib/assets/rivals_logo.webp'
+  import rivalsLogo from '#lib/assets/rivals_logo_small.webp'
 
   const DISCORD_URL = 'https://discord.gg/JpTYg2662C'
 
@@ -47,8 +47,43 @@
     searchPalette.open = true
   }
 
+  // Most visits never search, so the palette loads on first use (or on hover, ahead of it).
+  let SearchPalette = $state.raw<
+    (typeof import('#lib/components/SearchPalette.svelte'))['default'] | null
+  >(null)
+
+  function loadSearchPalette() {
+    if (SearchPalette) return
+    import('#lib/components/SearchPalette.svelte').then(
+      (module) => (SearchPalette = module.default),
+      // Closed again, so the next click retries.
+      () => (searchPalette.open = false)
+    )
+  }
+
   function warmSearch() {
+    loadSearchPalette()
     prefetchSearchIndex().catch(() => {})
+  }
+
+  $effect(() => {
+    if (searchPalette.open) loadSearchPalette()
+  })
+
+  function isTypingTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) return false
+    return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+  }
+
+  function onSearchShortcut(event: KeyboardEvent) {
+    if (searchPalette.open) return
+    const isShortcut =
+      ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') ||
+      (event.key === '/' && !isTypingTarget(event.target))
+    if (isShortcut) {
+      event.preventDefault()
+      searchPalette.open = true
+    }
   }
 
   const user = $derived(page.data.user)
@@ -209,12 +244,18 @@
   })
 </script>
 
-<svelte:window onclick={onWindowClick} onkeydown={onWindowKeydown} />
+<svelte:window
+  onclick={onWindowClick}
+  onkeydown={(event) => {
+    onWindowKeydown(event)
+    onSearchShortcut(event)
+  }}
+/>
 
 <nav class="site-nav" bind:this={navEl}>
   <div class="nav-inner">
     <a href={resolve('/')} class="brand">
-      <img src={rivalsLogo} alt="Rivals logo" class="brand-logo" />
+      <img src={rivalsLogo} alt="Rivals logo" class="brand-logo" width="32" height="32" />
       <span class="brand-name">Rivals</span>
     </a>
 
@@ -491,6 +532,8 @@
   </div>
 {/if}
 
-<SearchPalette bind:open={searchPalette.open} />
+{#if SearchPalette}
+  <SearchPalette bind:open={searchPalette.open} />
+{/if}
 
 <style src="./Header.css"></style>

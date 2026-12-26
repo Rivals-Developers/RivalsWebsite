@@ -8,7 +8,7 @@ vi.mock('$app/state', () => ({
   page: { url: new URL('http://localhost/dev/veto-demo?a=Same&b=Same') },
 }))
 vi.mock('$app/navigation', () => ({ refreshAll: vi.fn(), goto: vi.fn() }))
-vi.mock('#lib/supabase/client.ts', () => ({ supabase: { channel: vi.fn() } }))
+vi.mock('#lib/supabase/realtime.ts', () => ({ getRealtimeClient: vi.fn() }))
 
 const DEMO_POOL = ['Ascent', 'Bind', 'Haven', 'Icebox', 'Lotus', 'Pearl', 'Split']
 

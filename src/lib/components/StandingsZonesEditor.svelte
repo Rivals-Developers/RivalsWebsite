@@ -1,4 +1,5 @@
 <script lang="ts">
+  import '#lib/styles/admin.css'
   import CustomSelect from '#lib/components/CustomSelect.svelte'
   import { Plus, X, Loader2 } from '@lucide/svelte'
   import { refreshAll } from '$app/navigation'

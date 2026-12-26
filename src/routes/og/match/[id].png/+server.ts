@@ -1,3 +1,4 @@
+import type { Config } from '@sveltejs/adapter-vercel'
 import { error, type RequestHandler } from '@sveltejs/kit'
 import { dev } from '$app/env'
 import {
@@ -6,6 +7,9 @@ import {
   renderMatchCardSvg,
   type MatchCardData,
 } from '#lib/server/og/match-card.ts'
+
+/** Isolate sharp/satori OG rendering into its own Vercel function group. */
+export const config: Config = { memory: 1024 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

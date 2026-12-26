@@ -1,3 +1,4 @@
+import { publicDataCache } from '#lib/server/cache.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { resolveMatchStage } from '#lib/server/stats/from-matches.ts'
 import {
@@ -26,22 +27,26 @@ async function loadDatedBracket(
   seasonId: string,
   matchDates: Map<string, string | null>
 ): Promise<DatedBracket | null> {
-  const ctx = await getPublishedPickemContextBySeasonId(seasonId)
-  if (ctx.event?.format !== 'bracket' || ctx.matches.length === 0) return null
-  const { linkedResults, sourceMatchIds } = await getPickemResults(ctx.event, ctx.matches)
-  const playedAt: Record<string, number> = {}
-  for (const [slot, matchId] of Object.entries(sourceMatchIds)) {
-    const at = matchDates.get(matchId)
-    const ms = at ? Date.parse(at) : NaN
-    if (Number.isFinite(ms)) playedAt[slot] = ms
-  }
-  return { event: ctx.event, matches: ctx.matches, linkedResults, playedAt }
+  return publicDataCache.wrap(`dated-bracket:${seasonId}`, async () => {
+    const ctx = await getPublishedPickemContextBySeasonId(seasonId)
+    if (ctx.event?.format !== 'bracket' || ctx.matches.length === 0) return null
+    const { linkedResults, sourceMatchIds } = await getPickemResults(ctx.event, ctx.matches)
+    const playedAt: Record<string, number> = {}
+    for (const [slot, matchId] of Object.entries(sourceMatchIds)) {
+      const at = matchDates.get(matchId)
+      const ms = at ? Date.parse(at) : NaN
+      if (Number.isFinite(ms)) playedAt[slot] = ms
+    }
+    return { event: ctx.event, matches: ctx.matches, linkedResults, playedAt }
+  }) as Promise<DatedBracket | null>
 }
 
 type MatchRow = {
   id: string
   stage: string | null
-  metadata: Record<string, unknown> | null
+  designation?: string | null
+  out_of_group?: string | boolean | null
+  metadata?: Record<string, unknown> | null
   scheduled_at: string | null
   ended_at: string | null
   team_a_id: string
@@ -65,6 +70,14 @@ export type SeasonReplay = {
  * Null when the teams or matches fail to load.
  */
 export async function loadSeasonReplay(seasonId: string): Promise<SeasonReplay | null> {
+  return publicDataCache.wrap(
+    `season-replay:${seasonId}`,
+    () => fetchSeasonReplay(seasonId),
+    (value) => value !== null
+  ) as Promise<SeasonReplay | null>
+}
+
+async function fetchSeasonReplay(seasonId: string): Promise<SeasonReplay | null> {
   const [seasonRes, teamsRes, matchesRes, adjRes] = await Promise.all([
     supabaseAdmin.from('seasons').select('kind, metadata').eq('id', seasonId).maybeSingle(),
     supabaseAdmin
@@ -75,7 +88,7 @@ export async function loadSeasonReplay(seasonId: string): Promise<SeasonReplay |
     supabaseAdmin
       .from('matches')
       .select(
-        'id, stage, metadata, scheduled_at, ended_at, team_a_id, team_b_id, team_a_score, team_b_score, winner_team_id, match_maps (team_a_rounds, team_b_rounds, is_voided)'
+        'id, stage, designation:metadata->>designation, out_of_group:metadata->>out_of_group, scheduled_at, ended_at, team_a_id, team_b_id, team_a_score, team_b_score, winner_team_id, match_maps (team_a_rounds, team_b_rounds, is_voided)'
       )
       .eq('season_id', seasonId)
       .eq('status', 'completed')
@@ -101,14 +114,18 @@ export async function loadSeasonReplay(seasonId: string): Promise<SeasonReplay |
     .map((t) => ({ id: t.id, name: t.name, group: teamGroup(t.metadata, groups) }))
   const matches: DatedStandingsMatch[] = ((matchesRes.data ?? []) as MatchRow[]).map((m) => ({
     id: m.id,
-    stage: resolveMatchStage({ stage: m.stage, metadata: m.metadata } as never),
+    stage: resolveMatchStage({
+      stage: m.stage,
+      designation: m.designation,
+      metadata: m.metadata,
+    } as never),
     at: m.scheduled_at ?? m.ended_at,
     team_a_id: m.team_a_id,
     team_b_id: m.team_b_id,
     team_a_score: m.team_a_score,
     team_b_score: m.team_b_score,
     winner_team_id: m.winner_team_id,
-    out_of_group: isOutOfGroup(m.metadata),
+    out_of_group: m.out_of_group === 'true' || m.out_of_group === true || isOutOfGroup(m.metadata),
     maps: m.match_maps ?? [],
   }))
   const adjustments = (adjRes.error ? [] : (adjRes.data ?? [])) as StandingsAdjustment[]

@@ -1,6 +1,7 @@
 import { error, fail, redirect, type Actions } from '@sveltejs/kit'
 import type { PageServerLoad } from './$types'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { invalidateProfileRole } from '#lib/server/cache.ts'
 import { normalizeRiotTag } from '#lib/server/riot-id.ts'
 import { claimRelinkAfterProfileUpdate } from '#lib/server/players/claim-relink.ts'
 import {
@@ -110,6 +111,7 @@ export const actions: Actions = {
         .update({ display_name: linked.riotName, display_name_is_custom: false })
         .eq('id', profile.id)
     }
+    invalidateProfileRole(locals.user.sub)
 
     try {
       await claimRelinkAfterProfileUpdate(profile.id)

@@ -4,7 +4,6 @@
   import { Search, Lock, ListOrdered } from '@lucide/svelte'
   import EmptyState from '#lib/components/EmptyState.svelte'
   import ArchiveBracket from '#lib/components/ArchiveBracket.svelte'
-  import StandingsZonesEditor from '#lib/components/StandingsZonesEditor.svelte'
   import { resolve } from '$app/paths'
   import {
     EMPTY_STANDINGS_CONFIG,
@@ -261,12 +260,21 @@
 
         {#if isAdmin && editingZones}
           <div class="sheet-section sheet-body">
-            <StandingsZonesEditor
-              seasonId={season.id}
-              config={zones}
-              teams={allRanked.map((r) => ({ id: r.id, name: r.name, rank: r.stats.rank ?? null }))}
-              onClose={() => (editingZones = false)}
-            />
+            <!-- Admin only, so it loads when opened. -->
+            {#await import('#lib/components/StandingsZonesEditor.svelte') then { default: StandingsZonesEditor }}
+              <StandingsZonesEditor
+                seasonId={season.id}
+                config={zones}
+                teams={allRanked.map((r) => ({
+                  id: r.id,
+                  name: r.name,
+                  rank: r.stats.rank ?? null,
+                }))}
+                onClose={() => (editingZones = false)}
+              />
+            {:catch}
+              <p>Couldn't load the editor. Refresh the page to try again.</p>
+            {/await}
           </div>
         {/if}
 

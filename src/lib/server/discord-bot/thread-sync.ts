@@ -2,6 +2,7 @@ import { env } from '$env/dynamic/private'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { resolveTargetSeasonId } from '#lib/server/seasons/resolve.ts'
 import { loadVetoImportState, updateImportedVeto } from '#lib/server/matches/veto.ts'
+import { importedVetoLines, type VetoRun } from '#lib/matches/veto.ts'
 import {
   discordConfig,
   editMessage,
@@ -59,6 +60,12 @@ const POSTS = 'discord_posts'
 const CURSORS = 'discord_thread_vetoes'
 /** Linked threads read at the same time. */
 const THREADS_AT_ONCE = 4
+/**
+ * When a thread has no new messages (`last_message_id` unchanged), wait this
+ * long before re-reading its messages to catch in-place edits. New messages
+ * are still picked up immediately on the next minute sync.
+ */
+const UNCHANGED_EDIT_RECHECK_MS = 5 * 60_000
 
 /** The forum channel teams schedule in, or null when thread sync is off. */
 export function schedulingForumId(): string | null {
@@ -81,6 +88,9 @@ type MatchRow = {
   team_a: TeamRel
   team_b: TeamRel
   season?: SeasonRel | SeasonRel[] | null
+  metadata?: Record<string, unknown> | null
+  veto_run?: VetoRun | null
+  veto_revision?: number | null
 }
 
 const MATCH_COLUMNS = `id, status, scheduled_at, best_of, ended_at, updated_at,
@@ -97,9 +107,17 @@ type LoadedMatch = NewThreadMatch & {
   team_b: ThreadTeam | null
   /** The season's veto maps: rotated-out ones stay on the season but aren't vetoed. */
   vetoPool: string[]
+  /** Batch-loaded veto import state, avoiding an N+1 query per linked thread. */
+  vetoState?: {
+    source: 'site' | 'legacy'
+    lines: string[]
+    metadata: Record<string, unknown> | null
+    revision: number | null
+  }
 }
 
 function toMatch(row: MatchRow): LoadedMatch {
+  const hasVetoFields = 'veto_revision' in row && row.veto_revision !== undefined
   return {
     id: row.id,
     status: row.status,
@@ -112,6 +130,16 @@ function toMatch(row: MatchRow): LoadedMatch {
     team_a: one(row.team_a),
     team_b: one(row.team_b),
     vetoPool: resolveVetoPool(one(row.season)?.metadata),
+    ...(hasVetoFields
+      ? {
+          vetoState: {
+            source: row.veto_run ? 'site' : 'legacy',
+            lines: importedVetoLines(row.metadata ?? null),
+            metadata: row.metadata ?? null,
+            revision: row.veto_revision ?? null,
+          },
+        }
+      : {}),
   }
 }
 
@@ -140,7 +168,9 @@ async function loadMatchesById(ids: string[]): Promise<Map<string, LoadedMatch>>
   if (ids.length === 0) return new Map()
   const { data, error } = await supabaseAdmin
     .from('matches')
-    .select(`${MATCH_COLUMNS}, season:seasons!matches_season_id_fkey (metadata)`)
+    .select(
+      `${MATCH_COLUMNS}, metadata, veto_run, veto_revision, season:seasons!matches_season_id_fkey (metadata)`
+    )
     .in('id', ids)
   if (error) throw new Error(`Failed to load matches: ${error.message}`)
   return new Map(((data ?? []) as unknown as MatchRow[]).map((row) => [row.id, toMatch(row)]))
@@ -204,10 +234,11 @@ export type CursorRow = {
   created_by_bot: boolean
   orphaned_at: string | null
   closed_at: string | null
+  updated_at?: string | null
 }
 
 const CURSOR_COLUMNS =
-  'thread_id, match_id, last_message_id, imported_lines, pending_lines, pending_hash, pending_message_id, pending_author_id, dismissed_lines, team_ids, since_message_id, created_by_bot, orphaned_at, closed_at'
+  'thread_id, match_id, last_message_id, imported_lines, pending_lines, pending_hash, pending_message_id, pending_author_id, dismissed_lines, team_ids, since_message_id, created_by_bot, orphaned_at, closed_at, updated_at'
 
 /** Cursor columns cleared when a prompt is answered or withdrawn. */
 export const NO_PROMPT = {
@@ -545,9 +576,22 @@ async function syncThreadVeto(
   const matchId = match.id
   // State kept for another match (the thread was re-linked) doesn't apply.
   const cursor = stored?.match_id === matchId ? stored : undefined
+
+  // Skip Discord message fetches for idle threads whose last_message_id has not
+  // moved, rechecking periodically to still catch in-place message edits.
+  const checkedAt = cursor?.updated_at ? Date.parse(cursor.updated_at) : NaN
+  const unchangedRecently =
+    cursor != null &&
+    lastMessageId != null &&
+    cursor.last_message_id === lastMessageId &&
+    Number.isFinite(checkedAt) &&
+    Date.now() - checkedAt < UNCHANGED_EDIT_RECHECK_MS
+  if (unchangedRecently) return
+
   // Saving compares against `current`, so a veto changed meanwhile is never overwritten.
+  // Use the batch-loaded veto state from `loadMatchesById` when available to avoid N+1 DB reads.
   const [current, messages] = await Promise.all([
-    loadVetoImportState(matchId),
+    match.vetoState !== undefined ? Promise.resolve(match.vetoState) : loadVetoImportState(matchId),
     listMessages(config, threadId),
   ])
   if (current == null) return // The match is gone.
@@ -617,8 +661,16 @@ async function syncThreadVeto(
     return
   }
 
-  // Nothing to do; keep the state current (a first sync of this thread, or a re-link).
-  if (!stored || stored.match_id !== matchId || stored.last_message_id !== lastMessageId) {
+  // Nothing to do; keep the state current (a first sync of this thread, a re-link,
+  // or a periodic edit-recheck so `updated_at` resets the cooldown window).
+  const isPeriodicRecheck =
+    cursor != null && lastMessageId != null && cursor.last_message_id === lastMessageId
+  if (
+    !stored ||
+    stored.match_id !== matchId ||
+    stored.last_message_id !== lastMessageId ||
+    isPeriodicRecheck
+  ) {
     await saveCursor({
       ...base,
       pending_lines: cursor?.pending_lines ?? null,

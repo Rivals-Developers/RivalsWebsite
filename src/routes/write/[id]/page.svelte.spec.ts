@@ -16,6 +16,7 @@ const article = {
   summary: '',
   body: '',
   coverUrl: null,
+  coverThumbUrl: null,
   coverImagePath: null,
   pinned: false,
   status: 'draft',
