@@ -5,6 +5,7 @@
   import siteFont from '#lib/assets/fonts/Nippo.woff2'
   import Header from '#lib/components/Header.svelte'
   import BugReportButton from '#lib/components/BugReportButton.svelte'
+  import PageLoading from '#lib/components/PageLoading.svelte'
   import SocialMeta from '#lib/components/SocialMeta.svelte'
   import { user, isLoading } from '#lib/stores/auth.ts'
   import { externalEvents } from '#lib/stores/external-events.svelte.ts'
@@ -48,7 +49,9 @@
 <div class="flex min-h-screen flex-col">
   <Header />
   <main class="site-main flex-1">
-    {@render children()}
+    <PageLoading>
+      {@render children()}
+    </PageLoading>
   </main>
 </div>
 
