@@ -15,6 +15,9 @@ const mapFiles = import.meta.glob<string>('./assets/maps/*.avif', {
 
 const mapArt = byFileName(mapFiles)
 
+/** Every map with art, as its file name: "haven". */
+export const mapArtNames = [...mapArt.keys()]
+
 /** Url of a map's art, or null if there is no map or no file for it. */
 export function mapArtUrl(name: string | null | undefined): string | null {
   return (name && mapArt.get(name.toLowerCase().replace(/[^a-z0-9]/g, ''))) || null
