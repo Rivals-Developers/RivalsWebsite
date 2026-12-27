@@ -39,17 +39,22 @@
     return match.scheduled_at != null && Date.parse(match.scheduled_at) <= now
   }
 
+  /** Longer than any series runs, late start included. */
+  const LONGEST_SERIES_MS = 12 * 60 * 60 * 1000
+
   /**
    * Admins don't always mark a match live or finished, so one from days ago can
    * still look underway. Prefer a match marked live with a stream, then any marked
-   * live, then the latest to pass its start time.
+   * live, then the latest to pass its start time, unless that was too long ago.
    */
   const liveMatch = $derived.by(() => {
     const marked = upcoming.filter((m) => m.status === 'live')
     return (
       marked.find((m) => m.streams.some((s) => s.stream_url)) ??
       marked[0] ??
-      upcoming.findLast(isLive) ??
+      upcoming.findLast(
+        (m) => isLive(m) && now - Date.parse(m.scheduled_at!) < LONGEST_SERIES_MS
+      ) ??
       null
     )
   })

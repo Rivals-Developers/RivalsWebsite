@@ -76,6 +76,12 @@ it('shows a match past its start time over the next one, without a 0–0 score',
   expect(title()).toContain('vs')
 })
 
+it('leads with the next match, not one left unfinished days ago', async () => {
+  await show({ upcoming: [match('Stale', -48), match('Next', 24)] })
+  expect(title()).toContain('Next')
+  expect(listed()).toEqual(['Stale'])
+})
+
 it('keeps the signup hero while the next season takes signups', async () => {
   await show({
     upcoming: [match('Next', 24)],

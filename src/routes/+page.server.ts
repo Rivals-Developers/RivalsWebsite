@@ -10,8 +10,8 @@ import { loadSignupSeason } from '#lib/server/signups/season.ts'
 import { getSeasonLogoUrl } from '#lib/server/seasons/logo.ts'
 import { resolveSeasonSchedule } from '#lib/seasons/schedule.ts'
 import { currentMap } from '#lib/matches/current-map.ts'
-import { finishedVetoActions, type VetoRun } from '#lib/matches/veto.ts'
-import { getValorantMapLookup, parseVetoLine } from '#lib/server/valorant/maps.ts'
+import type { VetoRun } from '#lib/matches/veto.ts'
+import { pickedMaps } from '#lib/server/matches/picked-maps.ts'
 
 const MATCH_COLUMNS = `
   id,
@@ -61,20 +61,7 @@ type RawMatch = {
   match_maps: Array<{ map_order: number; map_name: string | null; is_voided: boolean | null }>
 }
 
-/** The picked maps and decider, in play order. */
-async function pickedMaps(match: RawMatch): Promise<string[]> {
-  const actions = finishedVetoActions(match.veto_run)
-  if (actions)
-    return actions.filter((a) => a.kind === 'pick' || a.kind === 'decider').map((a) => a.map)
-  if (!match.map_vetoes?.length) return []
-  const lookup = await getValorantMapLookup()
-  return match.map_vetoes
-    .map((line) => parseVetoLine(line, lookup))
-    .filter((step) => step.action === 'pick' || step.action === 'decider')
-    .flatMap((step) => step.mapName ?? [])
-}
-
-async function normalizeMatch(raw: RawMatch) {
+function normalizeMatch(raw: RawMatch) {
   const { veto_run: _run, map_vetoes: _log, match_maps: maps, ...match } = raw
   const played = maps
     .filter((map) => !map.is_voided)
@@ -84,7 +71,7 @@ async function normalizeMatch(raw: RawMatch) {
     ...match,
     map: currentMap({
       completed: match.status === 'completed',
-      picks: match.status === 'completed' ? [] : await pickedMaps(raw),
+      picks: match.status === 'completed' ? [] : pickedMaps(raw),
       played,
     }),
     designation: match.designation ?? null,
@@ -228,13 +215,13 @@ async function loadHome() {
   if (openRes.error) console.error('Failed to load upcoming matches:', openRes.error)
   if (recentRes.error) console.error('Failed to load recent results:', recentRes.error)
 
-  const normalizeAll = (rows: RawMatch[] | null) => Promise.all((rows ?? []).map(normalizeMatch))
-  const [upcoming, recentResults, upcomingAll, recentResultsAll] = await Promise.all([
-    normalizeAll(openRes.data as RawMatch[] | null),
-    normalizeAll(recentRes.data as RawMatch[] | null),
-    splitExternal ? normalizeAll(openAllRes.data as RawMatch[] | null) : null,
-    splitExternal ? normalizeAll(recentAllRes.data as RawMatch[] | null) : null,
-  ])
+  const normalizeAll = (rows: RawMatch[] | null) => (rows ?? []).map(normalizeMatch)
+  const upcoming = normalizeAll(openRes.data as RawMatch[] | null)
+  const recentResults = normalizeAll(recentRes.data as RawMatch[] | null)
+  const upcomingAll = splitExternal ? normalizeAll(openAllRes.data as RawMatch[] | null) : null
+  const recentResultsAll = splitExternal
+    ? normalizeAll(recentAllRes.data as RawMatch[] | null)
+    : null
 
   // Streams only matter for a match that might be live right now.
   const liveCandidateIds = [...upcoming, ...(upcomingAll ?? [])]

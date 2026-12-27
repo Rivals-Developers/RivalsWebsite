@@ -744,7 +744,6 @@
             teamA={{ id: String(match.team_a.id), name: teamName(match.team_a) }}
             teamB={{ id: String(match.team_b.id), name: teamName(match.team_b) }}
             hasStats={hasRealStats}
-            played={isComplete}
             siteVeto={data.siteVeto}
             report={data.report}
           />
