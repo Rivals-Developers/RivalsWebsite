@@ -1,6 +1,7 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 import { requireAdmin } from '#lib/server/auth/profile.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { logAdminAction } from '#lib/server/audit/admin-actions.ts'
 import { uploadLogo } from '#lib/server/logo-upload.ts'
 import { invalidateFinalPlacements } from '#lib/server/seasons/finalPlacementsCache.ts'
 import { inBackground, postTeamLogo } from '#lib/server/discord/announce.ts'
@@ -12,7 +13,7 @@ function normalizeOptional(value: unknown): string | null {
 }
 
 export const PATCH: RequestHandler = async ({ locals, request, params }) => {
-  await requireAdmin(locals.user)
+  const adminProfile = await requireAdmin(locals.user)
 
   const teamId = normalizeOptional(params.id)
   if (!teamId) throw error(400, 'Missing team id')
@@ -81,6 +82,21 @@ export const PATCH: RequestHandler = async ({ locals, request, params }) => {
       throw error(409, 'Team name or tag conflicts with another approved team')
     }
     throw error(500, 'Failed to update team')
+  }
+
+  // The database keeps the public history of names, tags and logos; this records who did it.
+  const fields = ['name', 'tag', 'status', 'logo_path'] as const
+  const changed = fields.filter((field) => updated[field] !== existing[field])
+  if (changed.length > 0) {
+    const pick = (row: typeof existing | typeof updated) =>
+      Object.fromEntries(changed.map((field) => [field, row[field]]))
+    await logAdminAction({
+      adminProfileId: adminProfile.id,
+      actionType: 'team_updated',
+      targetTable: 'teams',
+      targetId: teamId,
+      details: { previous: pick(existing), next: pick(updated) },
+    })
   }
 
   // A status change moves the team in or out of its season's finishes.

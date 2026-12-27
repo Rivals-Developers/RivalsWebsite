@@ -7,6 +7,7 @@
   import TeamSeed from '#lib/components/TeamSeed.svelte'
   import EmptyState from '#lib/components/EmptyState.svelte'
   import RankHistoryChart from '#lib/components/RankHistoryChart.svelte'
+  import TeamHistory from './TeamHistory.svelte'
   import { resolve } from '$app/paths'
   import { formatLeftDay } from '#lib/players/roster-dates.ts'
   import { refreshAll } from '$app/navigation'
@@ -17,6 +18,7 @@
   const isAdmin = $derived(data.viewer?.isAdmin ?? false)
   const roster = $derived(data.roster ?? [])
   const formerPlayers = $derived(data.formerPlayers ?? [])
+  const history = $derived(data.history)
   const upcomingMatches = $derived(data.upcomingMatches ?? [])
   const matchHistory = $derived(data.matchHistory ?? [])
   const leaderboard = $derived(data.leaderboard ?? null)
@@ -146,6 +148,7 @@
       })
       parts.push(`Formed ${formed}`)
     }
+    if (history?.formerNames.length) parts.push(`Formerly ${history.formerNames.join(', ')}`)
     return parts
   })
 
@@ -373,6 +376,16 @@
                 <RankHistoryChart points={rankHistory} />
               </div>
             </section>
+          {/if}
+
+          <!-- Name, tag and logo changes, and the team's other seasons -->
+          {#if history && (isAdmin || history.changes.length > 0 || history.seasons.length > 0)}
+            <TeamHistory
+              teamId={team.id}
+              {history}
+              {isAdmin}
+              continuesOptions={data.continuesOptions}
+            />
           {/if}
         </div>
 
