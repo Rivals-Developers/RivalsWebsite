@@ -12,33 +12,29 @@
 
 /* ---------- Header / scoreboard ---------- */
 .sb {
-  background: linear-gradient(135deg, rgba(120, 67, 145, 0.3), rgba(0, 0, 0, 0.1));
+  background: #140e22;
 }
 
 .sb-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.625rem;
+  gap: var(--sp-sm);
   padding: 1rem 1.5rem 0;
 }
 
 .sb-designation {
-  font-size: 0.6875rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
   color: var(--gold);
 }
 
 .sb-status,
 .sb-no-stage {
-  font-size: 0.625rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  padding: 0.1875rem 0.5rem;
-  border-radius: 999px;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--r-sm);
   background: rgba(255, 255, 255, 0.09);
   color: rgba(255, 255, 255, 0.7);
 }
@@ -50,8 +46,10 @@
 }
 
 .sb-status-live {
-  background: rgba(74, 222, 128, 0.16);
+  background: #12301f;
   color: var(--good);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .sb-status-cancelled {
@@ -64,37 +62,53 @@
   color: var(--bad);
 }
 
-.sb-actions {
+/* Map art behind the teams, score and watch buttons only: the small text above
+   and the map strip below stay on the solid panel. */
+.sb-stage {
+  position: relative;
+  isolation: isolate;
+  margin-top: var(--sp-xs);
+}
+
+/* Straight under the score: who is ahead, then where to watch it. */
+.watch {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-left: auto;
+  justify-content: center;
+  gap: var(--sp-sm);
+  padding: 0 1.5rem var(--sp-lg);
 }
 
 .watch-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 2.25rem;
+  gap: var(--sp-sm);
+  min-height: 2.75rem;
   max-width: 100%;
-  padding: 0 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(0, 0, 0, 0.22);
+  padding: 0 1rem;
+  border-radius: var(--r-lg);
+  background: #2b2142;
   color: var(--text);
-  font-size: 0.75rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   text-decoration: none;
-  transition:
-    background 0.15s,
-    border-color 0.15s;
+  transition: background 0.15s;
 }
 
 .watch-btn:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.24);
+  background: #3a2e55;
+}
+
+.watch-live .watch-btn {
+  background: var(--main);
+  color: var(--main-ink);
+  clip-path: var(--clip);
+  outline-color: var(--main-ink);
+  outline-offset: -5px;
+}
+
+.watch-live .watch-btn:hover {
+  background: var(--main-hover);
 }
 
 :global(.watch-icon) {
@@ -102,25 +116,29 @@
   color: var(--accent-text);
 }
 
+.watch-live :global(.watch-icon),
+.watch-live .watch-meta {
+  color: var(--main-ink);
+}
+
 .watch-name {
   white-space: nowrap;
 }
 
 .watch-meta {
-  font-size: 0.625rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: rgba(255, 255, 255, 0.6);
+  color: #d9d0e6;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 :global(.sb-admin) {
-  border-radius: 0.375rem;
+  margin-left: auto;
+  border-radius: var(--r-md);
   padding: 0.3125rem 0.6875rem;
-  font-size: 0.6875rem;
+  font-size: var(--fs-micro);
   font-weight: 600;
 }
 
@@ -128,14 +146,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 1.25rem;
-  padding: 1.125rem 1.5rem 0.5rem;
+  gap: var(--sp-lg);
+  padding: var(--sp-md) 1.5rem;
 }
 
 .sb-team {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--sp-lg);
   min-width: 0;
   text-decoration: none;
   color: var(--text);
@@ -148,7 +166,7 @@
 
 /* The losing side recedes so the result reads at a glance. */
 .sb-loser .sb-name {
-  color: rgba(255, 255, 255, 0.78);
+  color: #d9d0e6;
 }
 
 .sb-loser .sb-logo {
@@ -160,9 +178,9 @@
 }
 
 .sb-logo {
-  width: clamp(3.5rem, 5.5vw, 5.5rem);
-  height: clamp(3.5rem, 5.5vw, 5.5rem);
-  border-radius: 0.625rem;
+  width: clamp(4rem, 7.5vw, 7rem);
+  height: clamp(4rem, 7.5vw, 7rem);
+  border-radius: var(--r-lg);
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -179,7 +197,7 @@
 .sb-name-block {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   min-width: 0;
 }
 
@@ -189,7 +207,7 @@
 }
 
 .sb-name {
-  font-size: clamp(1.125rem, 2vw, 1.875rem);
+  font-size: clamp(1.25rem, 2.2vw, 2rem);
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -202,59 +220,62 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--sp-2xs);
   flex-shrink: 0;
 }
 
 .sb-score {
   display: flex;
-  align-items: baseline;
-  gap: 0.875rem;
-  line-height: 1;
+  align-items: center;
+  gap: var(--sp-md);
+  line-height: 0.85;
 }
 
 .sb-num {
-  font-size: 4rem;
+  font-size: clamp(4rem, 8vw, 7rem);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: rgba(255, 255, 255, 0.7);
+  color: #d9d0e6;
 }
 
+/* The winner, or both sides while there is no winner yet. */
 .sb-num-win {
   color: var(--text);
 }
 
+/* Solid, so the number reads on any map. */
+.sb-stage :global(.seed-chip) {
+  background: #2b2142;
+  color: #fff;
+}
+
 .sb-dash {
-  font-size: 2rem;
-  color: rgba(255, 255, 255, 0.5);
+  font-size: var(--fs-figure);
+  color: #d9d0e6;
 }
 
 .sb-vs {
-  font-size: 1.25rem;
+  font-size: var(--fs-title);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: rgba(255, 255, 255, 0.5);
+  letter-spacing: 0.04em;
+  color: #d9d0e6;
 }
 
 .sb-format {
-  font-size: 0.6875rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: rgba(255, 255, 255, 0.6);
+  color: #d9d0e6;
 }
 
 .sb-when {
-  padding: 0 1.5rem 1.125rem;
-  text-align: center;
-  font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.62);
+  font-size: var(--fs-small);
+  color: rgba(255, 255, 255, 0.75);
 }
 
 .sb-when-sep {
   margin: 0 0.25rem;
-  color: rgba(255, 255, 255, 0.35);
+  color: rgba(255, 255, 255, 0.5);
 }
 
 /* ---------- Map strip ---------- */
@@ -268,12 +289,10 @@
   position: relative;
   flex: 1 1 7rem;
   min-width: 0;
-  min-height: 4.75rem;
+  min-height: 5.5rem;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.1875rem;
+  display: grid;
+  gap: var(--sp-3xs) var(--sp-lg);
   padding: 0.75rem 1rem;
   border: 0;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
@@ -281,6 +300,8 @@
   color: var(--text);
   font: inherit;
   text-align: left;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
 }
 
 .seg:last-child {
@@ -298,8 +319,7 @@ button.seg:hover {
 
 .seg-on,
 button.seg-on:hover {
-  background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 -3px 0 var(--accent-text);
+  background: var(--accent);
 }
 
 .seg-off {
@@ -312,22 +332,22 @@ button.seg-on:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.28;
+  opacity: 0.85;
   pointer-events: none;
 }
 
-/* Darkens the art toward the text side so labels stay readable. */
+/* A flat wash over the art, so the text reads on any map. */
 .seg::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    rgba(30, 14, 52, 0.92) 0%,
-    rgba(30, 14, 52, 0.55) 70%,
-    rgba(30, 14, 52, 0.35) 100%
-  );
+  background: rgba(20, 8, 42, 0.7);
   pointer-events: none;
+}
+
+/* The open map: the same purple as a selected tab, with its art showing through. */
+.seg-on::after {
+  background: color-mix(in srgb, var(--accent) 82%, transparent);
 }
 
 .seg > span {
@@ -336,19 +356,18 @@ button.seg-on:hover {
 }
 
 .seg-label {
-  font-size: 0.625rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: rgba(255, 255, 255, 0.62);
+  color: #efe9f8;
+  white-space: nowrap;
 }
 
 .seg-name {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   min-width: 0;
-  font-size: 0.9375rem;
+  font-size: 1.25rem;
   font-weight: 700;
 }
 
@@ -364,25 +383,29 @@ button.seg-on:hover {
 }
 
 .seg-ff {
-  font-size: 0.625rem;
-  font-weight: 800;
+  font-size: var(--fs-micro);
+  font-weight: 700;
   padding: 0.0625rem 0.3125rem;
-  border-radius: 0.25rem;
+  border-radius: var(--r-sm);
   background: rgba(248, 113, 113, 0.18);
   color: var(--bad-text);
 }
 
 .seg-score {
-  font-size: 0.8125rem;
+  font-size: var(--fs-figure);
   font-variant-numeric: tabular-nums;
-  color: rgba(255, 255, 255, 0.82);
+  color: var(--text);
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 /* ---------- Veto ---------- */
 .veto {
   display: flex;
   align-items: center;
-  gap: 0.875rem;
+  gap: var(--sp-md);
   padding: 0.75rem 1.5rem;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
   background: rgba(0, 0, 0, 0.14);
@@ -391,28 +414,26 @@ button.seg-on:hover {
 
 .veto-title {
   flex-shrink: 0;
-  font-size: 0.65625rem;
+  font-size: var(--fs-small);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   color: rgba(255, 255, 255, 0.6);
 }
 
 .veto-list {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   list-style: none;
 }
 
 .veto-step {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   padding: 0.25rem 0.625rem 0.25rem 0.25rem;
-  border-radius: 0.5rem;
+  border-radius: var(--r-lg);
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(0, 0, 0, 0.18);
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   white-space: nowrap;
   /* Keep each chip its natural width; the row scrolls instead of squashing. */
   flex-shrink: 0;
@@ -421,7 +442,7 @@ button.seg-on:hover {
 .veto-img {
   width: 2.75rem;
   height: 1.5rem;
-  border-radius: 0.3125rem;
+  border-radius: var(--r-sm);
   object-fit: cover;
 }
 
@@ -438,7 +459,7 @@ button.seg-on:hover {
 
 .veto-n {
   align-self: flex-start;
-  font-size: 0.625rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: rgba(255, 255, 255, 0.5);
@@ -454,18 +475,16 @@ button.seg-on:hover {
 .veto-side {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  font-size: 0.625rem;
+  gap: var(--sp-2xs);
+  font-size: var(--fs-micro);
   color: var(--text);
 }
 
 .veto-action {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  font-size: 0.625rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  gap: var(--sp-2xs);
+  font-size: var(--fs-micro);
   color: rgba(255, 255, 255, 0.62);
 }
 
@@ -490,7 +509,7 @@ button.seg-on:hover {
 .notice {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: var(--sp-md);
   padding: 0.875rem 1.5rem;
   border-top: 1px solid rgba(251, 191, 36, 0.3);
   background: rgba(251, 191, 36, 0.07);
@@ -501,18 +520,18 @@ button.seg-on:hover {
   margin-bottom: 0.75rem;
   padding: 0.625rem 0.875rem;
   border: 1px solid rgba(251, 191, 36, 0.3);
-  border-radius: 0.5rem;
+  border-radius: var(--r-lg);
 }
 
 .notice-title {
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 700;
   color: var(--gold);
 }
 
 .notice-body {
   margin-top: 0.1875rem;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   line-height: 1.55;
   color: rgba(255, 255, 255, 0.8);
 }
@@ -524,7 +543,7 @@ button.seg-on:hover {
 
 .notice-sub {
   margin-top: 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.6);
 }
 
@@ -540,10 +559,8 @@ button.seg-on:hover {
 .team-result {
   margin-left: auto;
   flex-shrink: 0;
-  font-size: 0.6875rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--bad-text);
 }
 
@@ -560,16 +577,16 @@ button.seg-on:hover {
   width: max-content;
   min-width: 100%;
   border-collapse: collapse;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
 }
 
 .stat-table th {
   padding: 0.5rem 0.625rem;
   text-align: right;
-  font-size: 0.65625rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   color: rgba(255, 255, 255, 0.6);
   white-space: nowrap;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -621,12 +638,12 @@ button.seg-on:hover {
   display: inline-block;
   margin-left: 0.375rem;
   padding: 0 0.3125rem;
-  border-radius: 0.25rem;
+  border-radius: var(--r-sm);
   background: rgba(251, 191, 36, 0.16);
   color: #fbbf24;
   border: 1px solid rgba(251, 191, 36, 0.35);
-  font-size: 0.5625rem;
-  font-weight: 800;
+  font-size: var(--fs-micro);
+  font-weight: 700;
   letter-spacing: 0.06em;
   vertical-align: middle;
   line-height: 1.4;
@@ -634,21 +651,21 @@ button.seg-on:hover {
 
 .agents {
   display: flex;
-  gap: 0.1875rem;
+  gap: var(--sp-3xs);
 }
 
 .agent-icon {
   flex: none;
   width: 1.375rem;
   height: 1.375rem;
-  border-radius: 0.3125rem;
+  border-radius: var(--r-sm);
   object-fit: contain;
   background: rgba(255, 255, 255, 0.06);
 }
 
 .agent-text {
   flex: none;
-  font-size: 0.6875rem;
+  font-size: var(--fs-micro);
   color: rgba(255, 255, 255, 0.6);
 }
 
@@ -660,12 +677,12 @@ button.seg-on:hover {
 .admin-tools-summary {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: var(--sp-sm);
   min-height: 3rem;
   padding: 0 1.5rem;
   cursor: pointer;
   list-style: none;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.75);
 }
 
@@ -684,8 +701,6 @@ button.seg-on:hover {
 
 .admin-tools-title {
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 
 .admin-tools-note {
@@ -697,8 +712,8 @@ button.seg-on:hover {
  * name has no room beside its logo and rank below ~800px. */
 @media (max-width: 900px) {
   .sb-row {
-    gap: 0.625rem;
-    padding: 1rem 0.875rem 0.5rem;
+    gap: var(--sp-sm);
+    padding: var(--sp-2xs) 0.875rem var(--sp-sm);
     /* A name that wraps to two lines must not shove its logo out of line. */
     align-items: start;
   }
@@ -706,7 +721,7 @@ button.seg-on:hover {
   .sb-team,
   .sb-team-b {
     flex-direction: column;
-    gap: 0.4375rem;
+    gap: var(--sp-xs);
     text-align: center;
   }
 
@@ -724,12 +739,12 @@ button.seg-on:hover {
   }
 
   .sb-logo {
-    width: 3.25rem;
-    height: 3.25rem;
+    width: 3.5rem;
+    height: 3.5rem;
   }
 
   .sb-name {
-    font-size: 1rem;
+    font-size: var(--fs-lead);
     white-space: normal;
     /*
      * As a flex item the name would otherwise refuse to shrink below its
@@ -741,34 +756,58 @@ button.seg-on:hover {
   }
 
   .sb-num {
-    font-size: 2.5rem;
+    font-size: 3.75rem;
+  }
+
+  .sb-score {
+    gap: var(--sp-2xs);
+  }
+
+  .sb-dash {
+    font-size: 1.25rem;
   }
 }
 
 @media (max-width: 640px) {
   .match-page {
-    padding: 1rem 0.75rem 2rem;
+    padding: 0 0.75rem 2rem;
   }
 
   .sb-top {
-    padding: 0.875rem 0.875rem 0;
+    padding: 0.375rem 0.875rem 0;
   }
 
-  .sb-actions {
-    margin-left: 0;
-    justify-content: flex-start;
-    width: 100%;
+  /* A long name may run a little under the score, which ends above it. */
+  .sb-name-block,
+  .sb-team-b .sb-name-block {
+    max-width: none;
+    margin-inline: -0.5rem;
   }
 
-  .sb-when {
-    padding: 0 0.875rem 0.875rem;
+  .watch {
+    padding: 0 0.875rem var(--sp-md);
+  }
+
+  .watch-live .watch-btn {
+    flex: 1 1 100%;
+    justify-content: center;
   }
 
   /* Two maps per row on a phone instead of one squeezed strip. */
   .seg {
     flex-basis: 50%;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    padding: 0.625rem 0.875rem;
+    column-gap: var(--sp-2xs);
+    min-height: 4.75rem;
+    padding: 0.5rem 0.625rem;
+  }
+
+  .seg-name {
+    font-size: var(--fs-lead);
+  }
+
+  .seg-score {
+    font-size: var(--fs-lead);
   }
 
   .veto,
@@ -789,6 +828,6 @@ button.seg-on:hover {
 /* Long single-word names would split mid-word at 1rem on the narrowest phones. */
 @media (max-width: 350px) {
   .sb-name {
-    font-size: 0.875rem;
+    font-size: var(--fs-body);
   }
 }

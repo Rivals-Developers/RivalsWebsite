@@ -120,7 +120,7 @@
     min-height: 3.125rem;
     padding: 0.625rem 1rem;
     border: 1.5px solid rgb(236 228 248 / 38%);
-    border-radius: 0.5rem;
+    border-radius: var(--r-lg);
     background: var(--background);
     color: var(--text);
     font: 500 1rem/1.35 var(--font-body);
@@ -148,14 +148,14 @@
     overflow: auto;
     overscroll-behavior: contain;
     border: 1px solid rgb(255 255 255 / 18%);
-    border-radius: 0.75rem;
+    border-radius: var(--surface-radius);
     background: var(--background);
     box-shadow: 0 16px 38px rgb(0 0 0 / 54%);
     list-style: none;
   }
   li {
     padding: 0.625rem 0.6875rem;
-    border-radius: 0.4375rem;
+    border-radius: var(--r-md);
     color: var(--text);
     font: 500 0.9375rem/1.3 var(--font-body);
     cursor: pointer;

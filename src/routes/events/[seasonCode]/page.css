@@ -8,8 +8,8 @@
 .back-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  font-size: 0.75rem;
+  gap: var(--sp-xs);
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.64);
   text-decoration: none;
   transition: color 0.15s;
@@ -23,14 +23,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 1rem;
+  gap: var(--sp-lg);
   margin-top: 0.875rem;
 }
 
 .season-logo {
   width: 4rem;
   height: 4rem;
-  border-radius: 0.625rem;
+  border-radius: var(--r-lg);
   object-fit: contain;
   flex-shrink: 0;
   background: rgba(255, 255, 255, 0.04);
@@ -42,14 +42,14 @@
 }
 
 .season-name {
-  font-size: 1.625rem;
+  font-size: var(--fs-heading);
   font-weight: 700;
   color: var(--title);
   line-height: 1.2;
 }
 
 .season-dates {
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   color: rgba(255, 255, 255, 0.64);
   margin-top: 0.25rem;
 }
@@ -57,14 +57,14 @@
 .event-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
 }
 
 .event-link {
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   font-weight: 600;
   padding: 0.375rem 0.75rem;
-  border-radius: 8px;
+  border-radius: var(--r-lg);
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: rgba(255, 255, 255, 0.86);
@@ -82,7 +82,7 @@
 .summary {
   margin-top: 0.875rem;
   max-width: 76ch;
-  font-size: 0.875rem;
+  font-size: var(--fs-body);
   line-height: 1.55;
   color: rgba(255, 255, 255, 0.82);
 }
@@ -91,9 +91,9 @@
 .counts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.375rem 1rem;
+  gap: var(--sp-xs) var(--sp-lg);
   margin-top: 0.75rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.6);
 }
 
@@ -131,10 +131,8 @@ a.podium-cell:hover {
 }
 
 .podium-label {
-  font-size: 0.625rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
 }
 
 .podium-gold {
@@ -156,9 +154,9 @@ a.podium-cell:hover {
 .podium-value {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   margin-top: 0.3125rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.9);
   min-width: 0;
@@ -174,15 +172,15 @@ a.podium-cell:hover {
 .podium-logo {
   width: 1.25rem;
   height: 1.25rem;
-  border-radius: 0.25rem;
+  border-radius: var(--r-sm);
   object-fit: contain;
   flex-shrink: 0;
 }
 
-/* Tabs: underline tabs on the header's bottom hairline. */
+/* Tabs on the header's bottom hairline; the open one is filled. */
 .tab-bar {
   display: flex;
-  gap: 0.25rem;
+  gap: var(--sp-2xs);
   /* Same breathing room as the podium when the header has no podium. */
   margin: 1.5rem -1.5rem 0;
   padding: 0 0.875rem;
@@ -198,18 +196,17 @@ a.podium-cell:hover {
 
 .tab-item {
   min-height: 2.75rem;
-  padding: 0.75rem 0.625rem 0.6875rem;
-  font-size: 0.8125rem;
-  font-weight: 500;
+  padding: 0.75rem 0.625rem;
+  font-size: var(--fs-small);
+  font-weight: 600;
   color: rgba(255, 255, 255, 0.6);
   background: none;
   border: 0;
-  border-bottom: 2px solid transparent;
   cursor: pointer;
   white-space: nowrap;
   transition:
     color 0.15s,
-    border-color 0.15s;
+    background 0.15s;
 }
 
 .tab-item:hover {
@@ -218,13 +215,17 @@ a.podium-cell:hover {
 
 .tab-active {
   color: var(--text);
-  border-bottom-color: var(--accent-text);
+  background: var(--accent);
 }
 
 .tab-count {
   margin-left: 0.25rem;
   color: rgba(255, 255, 255, 0.42);
   font-variant-numeric: tabular-nums;
+}
+
+.tab-active .tab-count {
+  color: rgba(255, 255, 255, 0.8);
 }
 
 .head-note {
@@ -263,7 +264,7 @@ a.podium-cell:hover {
 /* Map pool: a compact strip of list thumbnails, scrolling sideways when narrow. */
 .map-strip {
   display: flex;
-  gap: 0.625rem;
+  gap: var(--sp-sm);
   overflow-x: auto;
   padding-bottom: 0.125rem;
   -webkit-overflow-scrolling: touch;
@@ -279,7 +280,7 @@ a.podium-cell:hover {
   width: 100%;
   height: 1.875rem;
   object-fit: cover;
-  border-radius: 0.375rem;
+  border-radius: var(--r-md);
   opacity: 0.9;
 }
 
@@ -290,7 +291,7 @@ a.podium-cell:hover {
 .map-name {
   display: block;
   margin-top: 0.375rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.82);
 }
 
@@ -306,9 +307,7 @@ a.podium-cell:hover {
 
 .map-note {
   display: block;
-  font-size: 0.625rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: var(--fs-micro);
   color: rgba(255, 255, 255, 0.45);
 }
 
@@ -323,7 +322,7 @@ a.podium-cell:hover {
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
 }
 
 .data-table td {
@@ -332,10 +331,10 @@ a.podium-cell:hover {
 
 .data-table th {
   text-align: left;
-  font-size: 0.625rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   color: rgba(255, 255, 255, 0.5);
   padding: 0 0.5rem 0.4375rem;
   white-space: nowrap;
@@ -373,14 +372,14 @@ th.col-num {
 .team-cell-wrap {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   min-width: 0;
 }
 
 .team-cell {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   min-width: 0;
   color: rgba(255, 255, 255, 0.82);
   font-weight: 600;
@@ -400,7 +399,7 @@ th.col-num {
 .cell-logo {
   width: 1.25rem;
   height: 1.25rem;
-  border-radius: 0.25rem;
+  border-radius: var(--r-sm);
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -413,15 +412,13 @@ th.col-num {
    than hiding it keeps their results on record. */
 .disbanded-chip {
   display: inline-block;
-  font-size: 0.5625rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--bad-text);
   background: rgba(248, 113, 113, 0.12);
   border: 1px solid rgba(248, 113, 113, 0.25);
   padding: 0.0625rem 0.3125rem;
-  border-radius: 0.25rem;
+  border-radius: var(--r-sm);
   white-space: nowrap;
   vertical-align: middle;
 }
@@ -440,13 +437,13 @@ th.col-num {
 .team-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
-  gap: 0.125rem 1.125rem;
+  gap: var(--sp-3xs) var(--sp-lg);
 }
 
 .team-item {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: var(--sp-sm);
   min-width: 0;
   padding: 0.375rem 0;
   text-decoration: none;
@@ -460,7 +457,7 @@ th.col-num {
 .team-item-logo {
   width: 1.75rem;
   height: 1.75rem;
-  border-radius: 0.375rem;
+  border-radius: var(--r-md);
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -474,7 +471,7 @@ th.col-num {
 }
 
 .team-item-name {
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.82);
   overflow: hidden;
@@ -487,9 +484,9 @@ th.col-num {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--sp-xs);
   margin-top: 0.125rem;
-  font-size: 0.6875rem;
+  font-size: var(--fs-micro);
   color: rgba(255, 255, 255, 0.5);
 }
 
@@ -507,7 +504,7 @@ th.col-num {
 /* Match list: hairline-split rows inside one frame. */
 .match-frame {
   border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 0.625rem;
+  border-radius: var(--r-lg);
   overflow: hidden;
 }
 
@@ -548,7 +545,7 @@ th.col-num {
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--sp-md);
   min-height: 2.375rem;
   padding: 0.375rem 0.875rem;
   text-decoration: none;
@@ -571,13 +568,13 @@ th.col-num {
 
 .designation-chip {
   display: inline-block;
-  font-size: 0.625rem;
+  font-size: var(--fs-micro);
   font-weight: 600;
   /* Gold, matching the designation on the match page header. */
   color: var(--gold-text);
   background: var(--gold-soft);
   padding: 0.125rem 0.4375rem;
-  border-radius: 0.3125rem;
+  border-radius: var(--r-sm);
   white-space: nowrap;
 }
 
@@ -586,15 +583,15 @@ th.col-num {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 3.25rem minmax(0, 1fr);
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   min-width: 0;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
 }
 
 .match-team {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--sp-xs);
   min-width: 0;
   color: rgba(255, 255, 255, 0.6);
   white-space: nowrap;
@@ -655,12 +652,12 @@ th.col-num {
 }
 
 .match-vs {
-  font-size: 0.6875rem;
+  font-size: var(--fs-micro);
   color: rgba(255, 255, 255, 0.56);
 }
 
 .match-date {
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.5);
   white-space: nowrap;
   text-align: right;
@@ -697,7 +694,7 @@ th.col-num {
   }
 
   .season-name {
-    font-size: 1.25rem;
+    font-size: var(--fs-title);
   }
 
   .season-logo {
@@ -717,7 +714,7 @@ th.col-num {
     grid-template-areas:
       'body'
       'date';
-    gap: 0.125rem;
+    gap: var(--sp-3xs);
     padding: 0.5rem 0.625rem;
   }
 
@@ -732,7 +729,7 @@ th.col-num {
   .match-date {
     grid-area: date;
     text-align: center;
-    font-size: 0.6875rem;
+    font-size: var(--fs-micro);
   }
 }
 
@@ -763,15 +760,15 @@ th.col-num {
 .guide-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 0.75rem;
+  gap: var(--sp-md);
 }
 
 .guide-card {
   padding: 0.875rem 1rem;
-  border-radius: 0.75rem;
+  border-radius: var(--surface-radius);
   border: 1px solid rgba(255, 255, 255, 0.07);
   background: rgba(255, 255, 255, 0.025);
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   line-height: 1.55;
   color: rgba(255, 255, 255, 0.75);
 }
@@ -787,22 +784,20 @@ th.col-num {
 
 .guide-card-title {
   margin: 0 0 0.5rem;
-  font-size: 0.6875rem;
+  font-size: var(--fs-small);
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: rgba(255, 255, 255, 0.55);
 }
 
 .guide-dates {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   margin: 0;
 }
 
 .guide-dates dt {
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.55);
 }
 
@@ -816,7 +811,7 @@ th.col-num {
 .guide-cap {
   display: flex;
   flex-direction: column;
-  gap: 0.4375rem;
+  gap: var(--sp-xs);
   margin: 0;
   padding-left: 1.125rem;
 }
@@ -842,7 +837,7 @@ th.col-num {
 .guide-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.625rem 0.5rem;
+  gap: var(--sp-sm);
   /* Clear space above, so the buttons don't sit on the cards. */
   margin-top: 0.75rem;
   padding: 0 1.5rem 1.25rem;
@@ -851,12 +846,12 @@ th.col-num {
 .guide-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--sp-xs);
   min-height: 2.25rem;
   padding: 0 0.875rem;
-  border-radius: 0.5rem;
+  border-radius: var(--r-lg);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.85);
   transition: background-color 0.15s;

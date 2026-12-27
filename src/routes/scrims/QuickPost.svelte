@@ -668,7 +668,7 @@
     --row-h: 36px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--sp-md);
     padding: 16px 18px;
     border: 1px solid var(--scrim-border);
     border-radius: var(--scrim-radius);
@@ -680,27 +680,27 @@
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 4px 12px;
+    gap: var(--sp-2xs) var(--sp-md);
   }
   .title-main {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 2px 12px;
+    gap: var(--sp-3xs) var(--sp-md);
   }
   .title b {
     font-family: var(--font-display);
-    font-size: 17px;
+    font-size: var(--fs-title);
     color: var(--heading);
   }
   .title span,
   .hint,
   .tray-hint {
-    font-size: 13px;
+    font-size: var(--fs-small);
     color: var(--text-muted);
   }
   .tz {
-    font-size: 13px;
+    font-size: var(--fs-small);
     color: var(--text-muted);
   }
 
@@ -708,10 +708,10 @@
   .picker {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--sp-sm);
     padding: 10px 12px;
     border: 1px solid rgba(236, 228, 248, 0.1);
-    border-radius: 8px;
+    border-radius: var(--r-lg);
     background: var(--scrim-surface);
     transition: border-color 180ms ease;
   }
@@ -719,7 +719,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-xs);
   }
   .sep {
     width: 1px;
@@ -730,15 +730,15 @@
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: var(--sp-2xs);
     min-height: 34px;
     padding: 5px 11px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--r-md);
     background: var(--scrim-surface);
     color: var(--text-muted);
     font-family: var(--font-display);
-    font-size: 13.5px;
+    font-size: var(--fs-body);
     font-weight: 700;
     cursor: pointer;
     transition:
@@ -773,16 +773,14 @@
   }
   .full-actions {
     display: inline-flex;
-    gap: 0.25rem;
+    gap: var(--sp-2xs);
   }
   /* Starts its own row, so the out-of-pool maps read as a separate group. */
   .off-pool-label {
     flex-basis: 100%;
     margin-top: 0.25rem;
-    font-size: 0.72rem;
+    font-size: var(--fs-label);
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: var(--text-muted);
   }
   .chip-off-pool {
@@ -817,12 +815,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 8px;
+    gap: var(--sp-xs) var(--sp-sm);
     min-height: 26px;
   }
   .tray-label {
     min-width: 7.5ch;
-    font-size: 13px;
+    font-size: var(--fs-small);
     font-weight: 700;
     color: var(--heading);
     text-align: center;
@@ -831,10 +829,10 @@
   .stepper {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--sp-2xs);
     padding: 2px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--r-md);
     background: var(--scrim-surface-deep);
   }
   .step {
@@ -843,7 +841,7 @@
     width: 28px;
     height: 28px;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--r-sm);
     background: transparent;
     color: var(--heading);
     cursor: pointer;
@@ -853,14 +851,14 @@
   }
   .minutes-label {
     padding-left: 6px;
-    font-size: 13px;
+    font-size: var(--fs-small);
     color: var(--text-muted);
     white-space: nowrap;
   }
   .step.minute {
     width: 34px;
     color: var(--text-muted);
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
   .step.minute[aria-pressed='true'] {
     background: var(--pick-bg);
@@ -877,19 +875,19 @@
   .tray-pills {
     display: flex;
     flex-wrap: wrap;
-    gap: 5px;
+    gap: var(--sp-2xs);
   }
   .pill {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--sp-2xs);
     padding: 2px 8px;
     border: 1px solid rgba(114, 235, 212, 0.273);
-    border-radius: 999px;
+    border-radius: var(--r-sm);
     background: rgba(114, 235, 212, 0.078);
     color: var(--teal-text);
     font-family: var(--font-display);
-    font-size: 13px;
+    font-size: var(--fs-small);
     font-weight: 600;
     cursor: pointer;
   }
@@ -902,7 +900,7 @@
     border: 0;
     background: none;
     color: var(--text-muted);
-    font-size: 13px;
+    font-size: var(--fs-small);
     text-decoration: underline;
     text-underline-offset: 3px;
     cursor: pointer;
@@ -914,7 +912,7 @@
   /* 7-day calendar, 6 AM to 6 AM */
   .tray-end {
     display: inline-flex;
-    gap: 10px;
+    gap: var(--sp-sm);
     margin-left: auto;
   }
   /* Scrolls both ways: sideways through the week on narrow screens, and up and down through
@@ -923,7 +921,7 @@
     overflow: auto;
     max-height: min(70vh, calc(var(--row-h) * 10 + 34px));
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--r-lg);
     background: var(--scrim-surface-deep);
     scrollbar-color: var(--line-strong) var(--scrim-surface-deep);
   }
@@ -952,7 +950,7 @@
     background: #1a1030;
     border-right: 1px solid var(--line);
     font-family: var(--font-display);
-    font-size: 12px;
+    font-size: var(--fs-label);
     font-weight: 700;
     color: var(--text-muted);
   }
@@ -960,11 +958,11 @@
     display: flex;
     align-items: baseline;
     justify-content: center;
-    gap: 5px;
+    gap: var(--sp-2xs);
     padding: 7px 4px;
     border-right: 1px solid rgba(236, 228, 248, 0.07);
     font-family: var(--font-display);
-    font-size: 13px;
+    font-size: var(--fs-small);
     color: var(--text-muted);
   }
   .day-head:last-child {
@@ -974,7 +972,7 @@
     font-weight: 700;
   }
   .day-head .dom {
-    font-size: 12.5px;
+    font-size: var(--fs-small);
     color: var(--text-muted);
   }
   .day-head.is-today {
@@ -1001,7 +999,7 @@
     justify-content: flex-end;
     padding: 3px 6px 0 2px;
     border-bottom: 1px solid rgba(236, 228, 248, 0.06);
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--text-muted);
     line-height: 1;
     white-space: nowrap;
@@ -1087,7 +1085,7 @@
     justify-content: flex-start;
     gap: 1px;
     padding: 3px 6px;
-    border-radius: 6px;
+    border-radius: var(--r-md);
     overflow: hidden;
     line-height: 1.2;
   }
@@ -1107,10 +1105,8 @@
   }
   .block-tag {
     font-family: var(--font-display);
-    font-size: 11.5px;
+    font-size: var(--fs-label);
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     opacity: 0.9;
   }
 
@@ -1142,17 +1138,17 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 4px;
+    gap: var(--sp-2xs);
     min-width: 0;
   }
   .block-time {
-    font-size: 12px;
+    font-size: var(--fs-label);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .block-maps {
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--teal-text);
     white-space: nowrap;
     overflow: hidden;
@@ -1166,7 +1162,7 @@
   }
   .block-inline-map {
     font-family: inherit;
-    font-weight: 500;
+    font-weight: 600;
     color: var(--teal-text);
   }
   .block-ghost.blocked .block-inline-map {
@@ -1181,7 +1177,7 @@
     height: 18px;
     padding: 0;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--r-sm);
     background: rgba(255, 255, 255, 0.12);
     color: var(--teal-text);
     cursor: pointer;
@@ -1195,18 +1191,18 @@
   .placed-strip {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--sp-xs);
   }
   .placed-chip {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-xs);
     padding: 4px 8px 4px 10px;
     border: 1px solid rgba(114, 235, 212, 0.293);
-    border-radius: 6px;
+    border-radius: var(--r-md);
     background: rgba(114, 235, 212, 0.078);
     color: var(--teal-text);
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
   .placed-chip-maps {
     color: var(--teal-text);
@@ -1219,7 +1215,7 @@
     height: 20px;
     padding: 0;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--r-sm);
     background: rgba(255, 255, 255, 0.08);
     color: var(--teal-text);
     cursor: pointer;
@@ -1233,13 +1229,13 @@
   .extras {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 10px;
+    gap: var(--sp-sm);
   }
   .extra-field {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    font-size: 13px;
+    gap: var(--sp-2xs);
+    font-size: var(--fs-small);
     font-weight: 600;
     color: var(--text-muted);
   }
@@ -1253,25 +1249,25 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 12px;
+    gap: var(--sp-sm) var(--sp-md);
   }
   .extra-toggles {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-xs);
     margin-left: auto;
   }
   .toggle-btn {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: var(--sp-2xs);
     min-height: 34px;
     padding: 4px 10px;
     border: 1px solid rgba(236, 228, 248, 0.14);
-    border-radius: 6px;
+    border-radius: var(--r-md);
     background: transparent;
     color: var(--text-muted);
-    font-size: 13px;
+    font-size: var(--fs-small);
     font-weight: 600;
     cursor: pointer;
   }
@@ -1294,12 +1290,12 @@
   .full-wrap {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--sp-sm);
   }
   .full-list {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--sp-xs);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -1309,27 +1305,27 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px 12px;
+    gap: var(--sp-sm) var(--sp-md);
     padding: 10px 12px;
     border: 1px solid rgba(236, 228, 248, 0.1);
-    border-radius: 8px;
+    border-radius: var(--r-lg);
     background: var(--scrim-surface);
   }
   .full-list li > div {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    font-size: 13.5px;
+    gap: var(--sp-3xs);
+    font-size: var(--fs-body);
     color: var(--heading);
   }
   .full-list li span {
-    font-size: 13px;
+    font-size: var(--fs-small);
     color: var(--text-muted);
   }
   .full,
   .err {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--fs-body);
     color: var(--gold-text, var(--gold));
   }
 

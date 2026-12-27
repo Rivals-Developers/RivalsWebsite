@@ -1,6 +1,6 @@
 .panel {
   border: 1px solid rgba(168, 85, 247, 0.22);
-  border-radius: 0.625rem;
+  border-radius: var(--r-lg);
   background: rgba(168, 85, 247, 0.06);
   padding: 0.875rem 1rem;
   margin-top: 1rem;
@@ -8,7 +8,7 @@
 .panel-head {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--sp-xs);
   color: #d8b4fe;
   width: 100%;
   background: none;
@@ -18,10 +18,8 @@
   text-align: left;
 }
 .panel-title {
-  font-size: 0.6875rem;
+  font-size: var(--fs-small);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 .badge {
   display: inline-flex;
@@ -30,10 +28,10 @@
   min-width: 1.125rem;
   height: 1.125rem;
   padding: 0 0.3125rem;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: rgba(168, 85, 247, 0.25);
   color: #e9d5ff;
-  font-size: 0.625rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
 }
 .panel-head :global(.chevron) {
@@ -44,7 +42,7 @@
   transform: rotate(180deg);
 }
 .intro {
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.6);
   line-height: 1.5;
   margin: 0.375rem 0 0.75rem;
@@ -52,13 +50,13 @@
 .rows {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: var(--sp-2xs);
 }
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--sp-md);
   padding: 0.4375rem 0;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
   flex-wrap: wrap;
@@ -69,35 +67,35 @@
 .row-main {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   flex-wrap: wrap;
   min-width: 0;
 }
 .name {
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--text);
 }
 .current {
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.5);
 }
 .arrow {
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: #c4b5fd;
 }
 .picker {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--sp-xs);
 }
 .reassign-btn,
 .clear-btn,
 .cancel-btn {
   padding: 0.3125rem 0.625rem;
-  border-radius: 0.375rem;
+  border-radius: var(--r-md);
   border: none;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   font-weight: 600;
   cursor: pointer;
 }
@@ -120,6 +118,6 @@
 }
 .error {
   margin-bottom: 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: var(--bad-text);
 }

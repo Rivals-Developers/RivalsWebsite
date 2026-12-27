@@ -276,6 +276,7 @@ export type AdminTeamLite = {
   id: string
   name: string
   tag: string | null
+  logo_url?: string | null
 }
 
 export type AdminMatch = {

@@ -443,7 +443,7 @@
                             {#each group.rows as row (row.id)}
                               <tr class={{ 'row-mine': myTeam?.id === row.id }}>
                                 <!-- No rank until the season's first import. -->
-                                <td class={['col-rank', { zoned: group.zone != null }]}>
+                                <td class="col-rank">
                                   {row.stats.rank ?? '—'}
                                 </td>
                                 <td class="col-team">

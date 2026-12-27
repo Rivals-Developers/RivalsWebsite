@@ -112,8 +112,6 @@
 .cb-note {
   margin-bottom: 0.875rem;
   padding: 0.625rem 0.875rem;
-  border-left: 3px solid var(--hover);
-  border-radius: 0 0.5rem 0.5rem 0;
   background: rgba(120, 67, 145, 0.14);
   color: rgba(255, 255, 255, 0.85);
 }
@@ -123,7 +121,7 @@
   margin-bottom: 0.875rem;
   overflow-x: auto;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 0.5rem;
+  border-radius: var(--r-lg);
 }
 
 .cb-table {
@@ -148,7 +146,7 @@
 .cb-table thead th {
   font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--accent-text);
   background: rgba(255, 255, 255, 0.04);
@@ -163,7 +161,6 @@
   font-weight: 700;
   color: var(--title);
   background: rgba(120, 67, 145, 0.22);
-  border-left: 3px solid var(--hover);
 }
 
 /*
@@ -188,7 +185,6 @@
   font-weight: 700;
   color: var(--title);
   background: rgba(120, 67, 145, 0.22);
-  border-left: 3px solid var(--hover);
 }
 
 /* Equal columns so neighbouring cards line up; long cells wrap instead of scrolling. */
@@ -230,7 +226,7 @@
   display: block;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 0.5rem;
+  border-radius: var(--r-lg);
   background: rgba(255, 255, 255, 0.03);
 }
 

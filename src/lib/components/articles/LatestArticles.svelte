@@ -11,7 +11,6 @@
 <!-- The home sidebar; same panel look as Recent Discussion on /matches. -->
 <section class={['latest', { 'latest-fill': fill }]}>
   <div class="latest-head">
-    <Newspaper size={16} />
     <h2 class="latest-title">Articles</h2>
     <a href={resolve('/articles')} class="latest-all">All <ArrowRight size={12} /></a>
   </div>

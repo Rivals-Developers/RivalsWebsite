@@ -38,13 +38,13 @@
 <style>
   .vp-lineup-slot {
     color: var(--text-muted);
-    font-size: 0.8125rem;
+    font-size: var(--fs-small);
   }
 
   .vp-lineup {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
-    gap: 0.625rem;
+    gap: var(--sp-sm);
     margin-bottom: 0.75rem;
     padding: 0;
     list-style: none;
@@ -54,7 +54,7 @@
     isolation: isolate;
     display: grid;
     align-content: center;
-    gap: 0.25rem;
+    gap: var(--sp-2xs);
     min-height: 6rem;
     padding: 0.75rem 1rem;
     overflow: hidden;
@@ -62,7 +62,7 @@
     border: 1px solid var(--vp-line-strong);
     border-radius: var(--vp-radius);
     background: var(--background);
-    font-size: 0.875rem;
+    font-size: var(--fs-body);
   }
   .vp-lineup-map img {
     position: absolute;
@@ -82,11 +82,9 @@
   /* Map names as the compare page's map tiles set them */
   .vp-lineup-map strong {
     color: var(--vp-ink);
-    font-size: 1.25rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
+    font-size: var(--fs-title);
+    font-weight: 700;
     line-height: 1.1;
-    text-transform: uppercase;
   }
   .vp-lineup-decider {
     border-color: var(--gold);

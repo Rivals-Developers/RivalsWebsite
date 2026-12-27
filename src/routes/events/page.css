@@ -5,7 +5,7 @@
 
 .ev-title {
   margin: 0;
-  font-size: 1.625rem;
+  font-size: var(--fs-heading);
   font-weight: 700;
   line-height: 1.2;
   color: var(--title);
@@ -13,7 +13,7 @@
 
 .ev-sub {
   margin-top: 0.25rem;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   color: rgba(255, 255, 255, 0.64);
 }
 
@@ -22,7 +22,7 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--sp-md);
   min-height: 3.25rem;
   padding: 0.25rem 1.5rem;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -30,7 +30,7 @@
 }
 
 .ev-bar-note {
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.6);
 }
 
@@ -50,16 +50,16 @@
   grid-template-columns:
     40px minmax(170px, 1.25fr) repeat(4, minmax(0, 1fr))
     48px 64px 56px 14px;
-  column-gap: 0.875rem;
+  column-gap: var(--sp-md);
   align-items: center;
 }
 
 .ev-th {
   height: 2.25rem;
-  font-size: 0.625rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   color: rgba(255, 255, 255, 0.5);
 }
 
@@ -70,7 +70,7 @@
 .ev-th-lab {
   display: flex;
   align-items: center;
-  gap: 0.4375rem;
+  gap: var(--sp-xs);
 }
 
 .ev-r {
@@ -80,26 +80,24 @@
 .ev-legend {
   display: none;
   flex-wrap: wrap;
-  gap: 0.375rem 0.875rem;
+  gap: var(--sp-xs) var(--sp-md);
   padding: 0.75rem 0 0.25rem;
-  font-size: 0.625rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: rgba(255, 255, 255, 0.5);
 }
 
 .ev-legend > span {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--sp-xs);
 }
 
 /* One colour per placing, used the same way across the site. */
 .ev-dot {
   width: 6px;
   height: 6px;
-  border-radius: 9999px;
+  border-radius: var(--r-pill);
   flex-shrink: 0;
 }
 
@@ -122,10 +120,8 @@
 .ev-glabel {
   padding: 1rem 0 0.375rem;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 0.625rem;
+  font-size: var(--fs-small);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   color: rgba(255, 255, 255, 0.5);
 }
 
@@ -134,7 +130,7 @@
   min-height: 3.75rem;
   padding: 0.625rem 0.75rem;
   margin: 0 -0.75rem;
-  border-radius: 0.625rem;
+  border-radius: var(--r-lg);
   transition: background 0.15s;
 }
 
@@ -150,7 +146,7 @@
 .ev-logo {
   width: 40px;
   height: 40px;
-  border-radius: 0.5rem;
+  border-radius: var(--r-lg);
   object-fit: contain;
   background: rgba(255, 255, 255, 0.04);
 }
@@ -159,7 +155,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.6875rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
   letter-spacing: 0.04em;
   color: rgba(255, 255, 255, 0.52);
@@ -172,7 +168,7 @@
 
 .ev-name {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.82);
   text-decoration: none;
@@ -197,14 +193,14 @@
 }
 
 .ev-name:focus-visible::after {
-  border-radius: 0.625rem;
+  border-radius: var(--r-lg);
   outline: 2px solid #c084fc;
   outline-offset: -2px;
 }
 
 .ev-meta {
   margin-top: 0.1875rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.6);
   /* Wraps rather than clipping the External marker on long date ranges. */
   overflow-wrap: anywhere;
@@ -214,10 +210,8 @@
 
 .ev-ext {
   margin-left: 0.375rem;
-  font-size: 0.625rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   color: rgba(255, 255, 255, 0.56);
 }
 
@@ -232,9 +226,9 @@
 .ev-pc {
   display: flex;
   align-items: center;
-  gap: 0.4375rem;
+  gap: var(--sp-xs);
   min-width: 0;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.82);
 }
@@ -242,7 +236,7 @@
 .ev-pc img {
   width: 18px;
   height: 18px;
-  border-radius: 0.25rem;
+  border-radius: var(--r-sm);
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -260,7 +254,7 @@
 
 .ev-status {
   grid-column: 3 / span 4;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   /* Season played, results pending. */
   color: var(--gold-text);
   opacity: 0.8;
@@ -272,7 +266,7 @@
 
 .ev-num {
   text-align: right;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   color: rgba(255, 255, 255, 0.82);
   font-variant-numeric: tabular-nums;
 }
@@ -335,14 +329,14 @@
 
   .ev-row {
     grid-template-columns: 40px minmax(0, 1fr) 14px;
-    row-gap: 0.625rem;
+    row-gap: var(--sp-sm);
   }
 
   .ev-pod {
     display: grid;
     grid-column: 2 / span 2;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem 0.875rem;
+    gap: var(--sp-sm) var(--sp-md);
   }
 
   .ev-status {
@@ -373,7 +367,7 @@
   }
 
   .ev-title {
-    font-size: 1.375rem;
+    font-size: var(--fs-heading);
   }
 
   .ev-bar {
@@ -390,10 +384,10 @@
   }
 
   .ev-pod {
-    gap: 0.5rem 0.75rem;
+    gap: var(--sp-sm) var(--sp-md);
   }
 
   .ev-pc {
-    font-size: 0.75rem;
+    font-size: var(--fs-label);
   }
 }

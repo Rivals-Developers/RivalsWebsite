@@ -51,7 +51,7 @@
             </a>
             <a
               href={resolve(`write/${article.id}`)}
-              class="admin-btn admin-btn-sm admin-btn-primary"
+              class="admin-btn admin-btn-sm admin-btn-neutral"
             >
               <PenLine size={14} /> Edit
             </a>
@@ -69,10 +69,9 @@
       subtitle={data.isAdmin
         ? 'Every article on the site. As an admin you can edit, pin and remove any of them.'
         : 'Your articles. Drafts stay private until you publish them.'}
-      icon={PenLine}
     >
       {#snippet actions()}
-        <a href={resolve('write/new')} class="admin-btn admin-btn-accent wr-new">
+        <a href={resolve('write/new')} class="admin-btn admin-btn-primary wr-new">
           <Plus size={16} /> New article
         </a>
       {/snippet}

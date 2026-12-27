@@ -1,24 +1,12 @@
-.record-row {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 0.375rem;
-  background: rgba(0, 0, 0, 0.18);
-}
-
-.record-row > button {
-  cursor: pointer;
-}
-
 .entry-row {
   padding: 0.5rem 0.625rem;
-  border-radius: 0.375rem;
+  border-radius: var(--r-md);
   background: rgba(255, 255, 255, 0.03);
 }
 
 .sub-heading {
-  font-size: 0.6875rem;
+  font-size: var(--fs-small);
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: rgba(255, 255, 255, 0.5);
 }
 
@@ -30,11 +18,10 @@
 }
 
 .badge {
-  border-radius: 0.25rem;
+  border-radius: var(--r-sm);
   padding: 0.125rem 0.375rem;
-  font-size: 0.625rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
-  text-transform: uppercase;
 }
 
 .badge-green {

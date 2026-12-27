@@ -384,12 +384,6 @@
             </nav>
           </details>
         {/if}
-        {#if showMaps}
-          <section class="sheet-section">
-            <div class="sheet-head"><h2 class="sheet-title">Map Pool</h2></div>
-            <div class="sheet-body">{@render mapStrip()}</div>
-          </section>
-        {/if}
 
         {#if showStandings || showTeams}
           <div class={['ev-pair sheet-section', { 'ev-pair-both': showStandings && showTeams }]}>
@@ -436,6 +430,13 @@
                    scrolls within a fixed frame instead. -->
               <div class="match-frame match-scroll">{@render matchList()}</div>
             </div>
+          </section>
+        {/if}
+
+        {#if showMaps}
+          <section class="sheet-section">
+            <div class="sheet-head"><h2 class="sheet-title">Map Pool</h2></div>
+            <div class="sheet-body">{@render mapStrip()}</div>
           </section>
         {/if}
 

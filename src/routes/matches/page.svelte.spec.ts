@@ -2,6 +2,8 @@ import { page } from 'vitest/browser'
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import Page from './+page.svelte'
+// The feed's layout, and so how far it scrolls, depends on the shared tokens.
+import '../layout.css'
 
 // The matches feed reads its load data eagerly, so the props have to be real.
 const emptyData = {

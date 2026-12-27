@@ -11,7 +11,7 @@
   justify-content: center;
   width: 2.125rem;
   height: 2.125rem;
-  border-radius: 0.375rem;
+  border-radius: var(--r-md);
   border: none;
   background: transparent;
   color: rgba(255, 255, 255, 0.72);
@@ -46,10 +46,10 @@
   min-width: 1.05rem;
   height: 1.05rem;
   padding: 0 0.25rem;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background-color: var(--accent, #ef4444);
   color: #fff;
-  font-size: 0.625rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
   line-height: 1.05rem;
   text-align: center;
@@ -66,7 +66,7 @@
   flex-direction: column;
   background-color: var(--secondary-background, #1a1a1a);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 0.625rem;
+  border-radius: var(--r-lg);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   overflow: hidden;
   z-index: 60;
@@ -81,7 +81,7 @@
 }
 
 .panel-title {
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 700;
   color: var(--title, #fff);
 }
@@ -89,20 +89,20 @@
 .panel-actions {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--sp-2xs);
 }
 
 .mark-all {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--sp-2xs);
   border: none;
   background: transparent;
   color: rgba(255, 255, 255, 0.6);
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   cursor: pointer;
   padding: 0.125rem 0.25rem;
-  border-radius: 0.25rem;
+  border-radius: var(--r-sm);
 }
 
 .mark-all:hover {
@@ -118,7 +118,7 @@
   margin: 0;
   padding: 1.5rem 0.75rem;
   text-align: center;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   color: rgba(255, 255, 255, 0.55);
 }
 
@@ -136,17 +136,15 @@
 .queue-title {
   display: block;
   padding: 0.5rem 0.75rem 0.25rem;
-  font-size: 0.6875rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: rgba(255, 255, 255, 0.5);
 }
 
 .queue-item {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   width: 100%;
   text-align: left;
   padding: 0.4375rem 0.75rem;
@@ -162,7 +160,7 @@
 }
 
 .queue-label {
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--text, #fff);
 }
@@ -183,7 +181,7 @@
   width: 1.5rem;
   height: 1.5rem;
   border: none;
-  border-radius: 0.25rem;
+  border-radius: var(--r-sm);
   background: transparent;
   color: rgba(255, 255, 255, 0.45);
   cursor: pointer;
@@ -209,7 +207,7 @@
 .notif-item {
   display: flex;
   align-items: flex-start;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   width: 100%;
   text-align: left;
   padding: 0.625rem 2.25rem 0.625rem 0.75rem;
@@ -233,25 +231,25 @@
   width: 0.5rem;
   height: 0.5rem;
   margin-top: 0.3125rem;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background-color: var(--accent, #ef4444);
 }
 
 .notif-text {
   display: flex;
   flex-direction: column;
-  gap: 0.125rem;
+  gap: var(--sp-3xs);
   min-width: 0;
 }
 
 .notif-title {
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--text, #fff);
 }
 
 .notif-body {
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.65);
   overflow: hidden;
   display: -webkit-box;
@@ -261,7 +259,7 @@
 }
 
 .notif-time {
-  font-size: 0.6875rem;
+  font-size: var(--fs-micro);
   color: rgba(255, 255, 255, 0.4);
 }
 

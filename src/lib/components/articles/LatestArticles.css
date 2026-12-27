@@ -1,5 +1,5 @@
 .latest {
-  border-radius: 0.625rem;
+  border-radius: var(--r-lg);
   border: 1px solid rgba(255, 255, 255, 0.07);
   background: rgba(0, 0, 0, 0.2);
   overflow: hidden;
@@ -22,26 +22,25 @@
 .latest-head {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   padding: 0.75rem 1rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   color: var(--accent-text);
 }
 
 .latest-title {
-  font-size: 0.75rem;
+  font-size: var(--fs-title);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  line-height: 1;
   color: var(--title);
 }
 
 .latest-all {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--sp-2xs);
   margin-left: auto;
-  font-size: 0.6875rem;
+  font-size: var(--fs-micro);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.55);
   text-decoration: none;
@@ -64,7 +63,7 @@
 
 .latest-item {
   display: flex;
-  gap: 0.75rem;
+  gap: var(--sp-md);
   align-items: center;
   padding: 0.625rem 1rem;
   text-decoration: none;
@@ -80,7 +79,7 @@
   flex-shrink: 0;
   width: 3.5rem;
   height: 2.5rem;
-  border-radius: 0.375rem;
+  border-radius: var(--r-md);
   object-fit: cover;
   background: rgba(255, 255, 255, 0.05);
 }
@@ -99,7 +98,7 @@
 }
 
 .latest-name {
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 600;
   line-height: 1.35;
   color: rgba(255, 255, 255, 0.88);
@@ -120,9 +119,9 @@
 .latest-byline {
   display: flex;
   align-items: center;
-  gap: 0.3125rem;
+  gap: var(--sp-2xs);
   margin-top: 0.25rem;
-  font-size: 0.6875rem;
+  font-size: var(--fs-micro);
   color: rgba(255, 255, 255, 0.5);
 }
 

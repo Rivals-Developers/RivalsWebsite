@@ -48,9 +48,9 @@
   </CoinFlip>
 {:else}
   <ul class="vp-ready" aria-label="Ready check">
-    {#each teams as t, i (t.id)}
+    {#each teams as t (t.id)}
       {const isReady = $derived(prep.ready.includes(t.id))}
-      <li style:--team="var(--vp-t{i})">
+      <li>
         {#if t.logo}<img class="crest" src={t.logo} alt="" />{/if}
         <span class="vp-key-name">{t.name}</span>
         <span class={['vp-ready-state', { 'vp-ready-on': isReady }]}>
@@ -86,7 +86,7 @@
   @import './vetoControls.css';
   .vp-ready {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--sp-sm);
     margin: 0.75rem 0;
     padding: 0;
     list-style: none;
@@ -94,9 +94,7 @@
   .vp-ready li {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    border-left: 3px solid var(--team);
-    padding-left: 0.6rem;
+    gap: var(--sp-sm);
   }
   .vp-ready .crest {
     width: 2rem;

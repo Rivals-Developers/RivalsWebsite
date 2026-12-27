@@ -429,19 +429,18 @@
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
-    gap: 0.75rem;
+    gap: var(--sp-md);
     padding: 0.75rem;
-    border-radius: 0.5rem;
+    border-radius: var(--r-lg);
     border: 1px solid rgba(255, 255, 255, 0.08);
     background: rgba(255, 255, 255, 0.02);
   }
   .pill {
     display: inline-block;
-    border-radius: 9999px;
+    border-radius: var(--r-sm);
     padding: 0.1rem 0.5rem;
-    font-size: 10px;
+    font-size: var(--fs-micro);
     font-weight: 600;
-    text-transform: uppercase;
   }
   .pill-good {
     background: rgba(74, 222, 128, 0.12);

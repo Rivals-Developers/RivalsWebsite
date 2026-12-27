@@ -17,6 +17,9 @@
 .empty-state-box.is-sm {
   gap: 0.375rem;
   padding: 1.5rem 1.25rem;
+  /* Small ones sit inside a panel that already has a frame. */
+  border: 0;
+  background: none;
 }
 .empty-state-box.is-fill {
   flex: 1;
@@ -65,7 +68,7 @@
   justify-content: center;
   padding: 0.5rem 1rem;
   border: 1px solid rgba(236, 228, 248, 0.16);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: rgba(236, 228, 248, 0.08);
   color: var(--heading);
   font-size: 0.8125rem;
@@ -77,15 +80,18 @@
 }
 .empty-state-actions :global(:is(a, button).is-primary) {
   border-color: transparent;
-  background: var(--hover);
-  color: #fff;
+  background: var(--main);
+  color: var(--main-ink);
+  clip-path: var(--clip);
+  outline-color: var(--main-ink);
+  outline-offset: -5px;
 }
 @media (hover: hover) {
   .empty-state-actions :global(:is(a, button):hover) {
     background: rgba(236, 228, 248, 0.15);
   }
   .empty-state-actions :global(:is(a, button).is-primary:hover) {
-    background: color-mix(in oklab, var(--hover) 82%, white);
+    background: var(--main-hover);
   }
 }
 

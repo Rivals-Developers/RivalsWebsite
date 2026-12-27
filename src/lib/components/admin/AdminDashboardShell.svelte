@@ -1,24 +1,9 @@
 <script lang="ts">
-  import {
-    RefreshCw,
-    UserCog,
-    ShieldCheck,
-    CalendarDays,
-    Upload,
-    Layers3,
-    Swords,
-    Shield,
-    Award,
-    Flag,
-    ClipboardList,
-    Bell,
-    FileText,
-    Calculator,
-  } from '@lucide/svelte'
+  import { ArrowRight, Calculator, FileText, RefreshCw } from '@lucide/svelte'
   import { resolve } from '$app/paths'
 
   import type { AdminTabId } from '#lib/admin/types.ts'
-  import type { Component, Snippet } from 'svelte'
+  import type { Snippet } from 'svelte'
 
   interface Props {
     activeTab: AdminTabId
@@ -33,8 +18,6 @@
       moderation: number
       signups: number
     }
-    /** Total pending-approval items across every tab; drives the masthead cue. */
-    pendingTotal: number
     isLoading: boolean
     errorMessage: string | null
     successMessage: string | null
@@ -46,7 +29,6 @@
   let {
     activeTab,
     counts,
-    pendingTotal,
     isLoading,
     errorMessage,
     successMessage,
@@ -63,59 +45,53 @@
   type Tab = {
     id: AdminTabId
     label: string
-    icon: Component
     count: number
     /** Counts that mean "needs attention" are hidden when they are zero. */
     hideZero?: boolean
   }
 
   const tabs = $derived<Tab[]>([
-    { id: 'users', label: 'Users', icon: UserCog, count: counts.users },
-    { id: 'teams', label: 'Teams', icon: ShieldCheck, count: counts.teams },
-    { id: 'matches', label: 'Matches', icon: CalendarDays, count: counts.matches },
-    { id: 'seasons', label: 'Seasons', icon: Layers3, count: counts.seasons },
-    { id: 'pickems', label: "Pick'em", icon: Swords, count: counts.pickems },
-    { id: 'accolades', label: 'Accolades', icon: Shield, count: counts.accolades },
-    { id: 'hall-of-fame', label: 'HOF', icon: Award, count: counts.hallOfFame },
-    { id: 'moderation', label: 'Moderation', icon: Flag, count: counts.moderation, hideZero: true },
-    { id: 'signups', label: 'Signups', icon: ClipboardList, count: counts.signups, hideZero: true },
+    { id: 'users', label: 'Users', count: counts.users },
+    { id: 'teams', label: 'Teams', count: counts.teams },
+    { id: 'matches', label: 'Matches', count: counts.matches },
+    { id: 'seasons', label: 'Seasons', count: counts.seasons },
+    { id: 'pickems', label: "Pick'em", count: counts.pickems },
+    { id: 'accolades', label: 'Accolades', count: counts.accolades },
+    { id: 'hall-of-fame', label: 'HOF', count: counts.hallOfFame },
+    { id: 'moderation', label: 'Moderation', count: counts.moderation, hideZero: true },
+    { id: 'signups', label: 'Signups', count: counts.signups, hideZero: true },
   ])
 
+  /** Queues waiting on an admin, each opening its own tab. */
+  const waiting = $derived(
+    tabs
+      .filter((tab) => tab.hideZero && tab.count > 0)
+      .map((tab) => ({
+        ...tab,
+        label: tab.id === 'signups' ? 'to review in Signups' : 'to review in Moderation',
+      }))
+  )
+
   const imports = [
-    { href: '/admin/standings', label: 'Standings', variant: 'admin-btn-warn' },
-    { href: '/admin/matches-import', label: 'Matches', variant: 'admin-btn-accent' },
-    { href: '/admin/stats-import', label: 'Stats', variant: 'admin-btn-info' },
-    { href: '/admin/riot-identities', label: 'Identities', variant: 'admin-btn-neutral' },
-    { href: '/admin/stat-aliases', label: 'Stat Aliases', variant: 'admin-btn-neutral' },
+    { href: '/admin/standings', label: 'Standings' },
+    { href: '/admin/matches-import', label: 'Matches' },
+    { href: '/admin/stats-import', label: 'Stats' },
+    { href: '/admin/riot-identities', label: 'Identities' },
+    { href: '/admin/stat-aliases', label: 'Stat Aliases' },
   ] as const
 </script>
 
 <div class="admin-page">
   <div class="page-content">
     <header class="admin-masthead">
-      <div class="min-w-0">
-        <p class="admin-eyebrow">Control panel</p>
-        <h1 class="admin-title">Admin Dashboard</h1>
-        {#if pendingTotal > 0}
-          <!-- Jumps to whichever tab is waiting (Moderation takes precedence). -->
-          <button
-            type="button"
-            class="admin-pending-pill"
-            onclick={() => onTabChange(counts.moderation > 0 ? 'moderation' : 'signups')}
-            title="Items awaiting your review"
-          >
-            <Bell size={13} />
-            {pendingTotal} pending {pendingTotal === 1 ? 'item' : 'items'}
-          </button>
-        {/if}
-      </div>
+      <h1 class="admin-title">Admin Dashboard</h1>
 
       <div class="admin-masthead-actions">
         <!-- Import links read as one group so they are not mistaken for tabs. -->
         <div class="admin-import-group">
-          <span class="admin-import-label"><Upload size={14} /> Import</span>
+          <span class="admin-import-label">Import</span>
           {#each imports as item (item.href)}
-            <a href={resolve(item.href)} class="admin-btn admin-btn-sm {item.variant}">
+            <a href={resolve(item.href)} class="admin-btn admin-btn-sm admin-btn-neutral">
               {item.label}
             </a>
           {/each}
@@ -152,11 +128,21 @@
       </div>
     </header>
 
+    {#if waiting.length > 0}
+      <section class="admin-waiting" aria-label="Waiting for you">
+        {#each waiting as queue (queue.id)}
+          <button type="button" class="admin-waiting-item" onclick={() => onTabChange(queue.id)}>
+            <span><strong>{queue.count}</strong> {queue.label}</span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        {/each}
+      </section>
+    {/if}
+
     <div class="admin-panel">
       <!-- Tabs stay on one line and scroll horizontally rather than wrapping. -->
       <div class="admin-tabs" role="tablist">
         {#each tabs as tab (tab.id)}
-          {const Icon = $derived(tab.icon)}
           <button
             type="button"
             role="tab"
@@ -164,7 +150,6 @@
             class={['admin-tab', { 'admin-tab-active': activeTab === tab.id }]}
             onclick={() => onTabChange(tab.id)}
           >
-            <Icon size={17} />
             <span>{tab.label}</span>
             {#if !tab.hideZero || tab.count > 0}
               <span class="admin-tab-count">{tab.count}</span>

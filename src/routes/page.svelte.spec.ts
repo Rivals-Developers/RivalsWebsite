@@ -1,0 +1,86 @@
+import { expect, it } from 'vitest'
+import { render } from 'vitest-browser-svelte'
+import { resolveSeasonSchedule } from '#lib/seasons/schedule.ts'
+import './layout.css'
+import Home from './+page.svelte'
+
+const HOUR = 3600_000
+const at = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString()
+const team = (name: string) => ({ id: name, name, tag: null, logo_url: null })
+const match = (name: string, hours: number, extra: object = {}) => ({
+  id: name,
+  status: 'scheduled',
+  best_of: 3,
+  scheduled_at: at(hours),
+  team_a_score: 0,
+  team_b_score: 0,
+  designation: null,
+  team_a: team(name),
+  team_b: team(`${name} opponent`),
+  streams: [] as { stream_url: string }[],
+  ...extra,
+})
+
+const season = {
+  id: 's1',
+  code: 's1',
+  name: 'Season One',
+  startsOn: null,
+  endsOn: null,
+  logoUrl: null,
+  schedule: resolveSeasonSchedule(null),
+}
+const show = (data: object) =>
+  render(Home, {
+    data: {
+      season,
+      upcomingSignup: null,
+      upcoming: [],
+      recentResults: [],
+      upcomingAll: null,
+      recentResultsAll: null,
+      seeds: {},
+      heroLogos: [],
+      stats: { teams: 4, players: 20, matchesPlayed: 3 },
+      latestArticles: [],
+      unreachable: false,
+      ...data,
+    },
+  } as never)
+
+const title = () => document.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()
+const listed = () =>
+  [...document.querySelectorAll('a.match-card')].map((a) =>
+    a.getAttribute('href')!.replace('/matches/', '')
+  )
+
+it('leads with the streamed live match and lists the rest once', async () => {
+  const stream = [{ stream_url: 'https://example.com/live' }]
+  await show({
+    upcoming: [
+      match('Stale', -48),
+      match('Marked', -2, { status: 'live' }),
+      match('Streamed', -1, { status: 'live', streams: stream, team_a_score: 1 }),
+      match('Next', 24),
+    ],
+  })
+  expect(title()).toContain('Streamed')
+  expect(title()).toContain('1–0')
+  expect(document.querySelector('a[href="https://example.com/live"]')).not.toBeNull()
+  expect(listed()).toEqual(['Stale', 'Marked', 'Next'])
+})
+
+it('shows a match past its start time over the next one, without a 0–0 score', async () => {
+  await show({ upcoming: [match('Stale', -48), match('Tonight', -1), match('Next', 24)] })
+  expect(title()).toContain('Tonight')
+  expect(title()).toContain('vs')
+})
+
+it('keeps the signup hero while the next season takes signups', async () => {
+  await show({
+    upcoming: [match('Next', 24)],
+    upcomingSignup: { id: 's2', code: 's2', name: 'Season Two', startsOn: null, logoUrl: null },
+  })
+  expect(title()).toBe('Season Two signups are open')
+  expect(document.querySelector('a.feature-card')?.getAttribute('href')).toBe('/matches/Next')
+})

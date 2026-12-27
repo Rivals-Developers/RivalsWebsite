@@ -2,7 +2,7 @@
   import PageContainer from '#lib/components/PageContainer.svelte'
   import PageHeading from '#lib/components/PageHeading.svelte'
   import ContentBody from '#lib/components/content/ContentBody.svelte'
-  import { BookOpen, ArrowUp, Check, Link } from '@lucide/svelte'
+  import { ArrowUp, Check, Link } from '@lucide/svelte'
   import { claimPageHeadingIds, contentPlainText } from '#lib/content/format.ts'
   import type { PageProps } from './$types'
 
@@ -190,7 +190,7 @@
     <!-- Content -->
     <div class="rulebook-body">
       <div class="rulebook-header">
-        <PageHeading title="Rulebook" subtitle="Last updated {updatedLabel}" icon={BookOpen} />
+        <PageHeading title="Rulebook" subtitle="Last updated {updatedLabel}" />
         <p class="rulebook-changelog">
           Every change is posted in
           <a

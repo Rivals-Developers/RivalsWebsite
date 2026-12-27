@@ -1,17 +1,15 @@
 .bracket {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--sp-md);
   --conn: rgba(255, 255, 255, 0.1);
   --conn-w: 1.125rem;
 }
 
 .half-label,
 .round-label {
-  font-size: 0.625rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
 }
 
 .half-label {
@@ -99,7 +97,7 @@
 /* Series: a faint box, no border */
 .series {
   display: block;
-  border-radius: 0.5rem;
+  border-radius: var(--r-lg);
   background: rgba(255, 255, 255, 0.025);
   padding: 0.3125rem 0.3125rem 0.375rem;
   color: inherit;
@@ -122,9 +120,9 @@ a.series:focus-visible {
 .series-head {
   display: flex;
   justify-content: space-between;
-  gap: 0.375rem;
+  gap: var(--sp-xs);
   padding: 0 0.3125rem 0.1875rem;
-  font-size: 0.625rem;
+  font-size: var(--fs-micro);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.5);
   white-space: nowrap;
@@ -138,10 +136,10 @@ a.series:focus-visible {
 .team {
   display: flex;
   align-items: center;
-  gap: 0.4375rem;
+  gap: var(--sp-xs);
   height: 1.875rem;
   padding: 0 0.4375rem;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.82);
   transition: opacity 0.15s ease;
@@ -155,7 +153,7 @@ a.series:focus-visible {
   width: 0.75rem;
   flex-shrink: 0;
   text-align: center;
-  font-size: 0.625rem;
+  font-size: var(--fs-micro);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.5);
   font-variant-numeric: tabular-nums;
@@ -164,7 +162,7 @@ a.series:focus-visible {
 .logo {
   width: 1.125rem;
   height: 1.125rem;
-  border-radius: 0.25rem;
+  border-radius: var(--r-sm);
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -202,7 +200,7 @@ a.series:focus-visible {
 
 .team.lose {
   color: rgba(255, 255, 255, 0.5);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .team.lose .logo {
@@ -216,7 +214,7 @@ a.series:focus-visible {
 .team.tbd {
   color: rgba(255, 255, 255, 0.45);
   font-style: italic;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .team.mine .name {

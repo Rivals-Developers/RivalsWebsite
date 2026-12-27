@@ -1,28 +1,28 @@
 .editor {
   margin-bottom: 0.75rem;
   padding: 1rem;
-  border-radius: 0.75rem;
+  border-radius: var(--surface-radius);
   border: 1px solid rgba(255, 255, 255, 0.07);
   background: rgba(0, 0, 0, 0.2);
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--sp-lg);
 }
 
 .editor-head {
   display: flex;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--sp-lg);
 }
 
 .editor-title {
-  font-size: 0.875rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.85);
 }
 
 .editor-hint {
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.5);
   margin-top: 0.25rem;
 }
@@ -30,18 +30,16 @@
 .block-label {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  font-size: 0.6875rem;
+  gap: var(--sp-md);
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: rgba(255, 255, 255, 0.55);
   margin-bottom: 0.5rem;
 }
 
 .link-btn {
-  font-size: 0.75rem;
-  font-weight: 500;
+  font-size: var(--fs-label);
+  font-weight: 600;
   text-transform: none;
   letter-spacing: 0;
   color: rgba(255, 255, 255, 0.55);
@@ -54,14 +52,14 @@
 
 .stage-toggle {
   display: inline-flex;
-  border-radius: 0.5rem;
+  border-radius: var(--r-lg);
   border: 1px solid rgba(255, 255, 255, 0.08);
   overflow: hidden;
 }
 
 .stage-toggle button {
   padding: 0.375rem 0.875rem;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   color: rgba(255, 255, 255, 0.5);
   cursor: pointer;
 }
@@ -69,7 +67,7 @@
 .stage-toggle button.on {
   background: rgba(255, 255, 255, 0.07);
   color: rgba(255, 255, 255, 0.88);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* Quieter fields than the admin dashboard's; this sits on a public page. */
@@ -87,20 +85,20 @@
 .zone-list {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
 }
 
 .zone-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
 }
 
 .swatch {
   width: 0.75rem;
   height: 0.75rem;
-  border-radius: 9999px;
+  border-radius: var(--r-pill);
   flex-shrink: 0;
   opacity: 0.75;
 }
@@ -117,8 +115,8 @@
 .rank-field {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  font-size: 0.75rem;
+  gap: var(--sp-xs);
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.5);
 }
 
@@ -131,7 +129,7 @@
   align-items: center;
   justify-content: center;
   padding: 0.25rem;
-  border-radius: 0.375rem;
+  border-radius: var(--r-md);
   color: rgba(255, 255, 255, 0.6);
   cursor: pointer;
   flex-shrink: 0;
@@ -145,15 +143,15 @@
 .lock-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-  gap: 0.375rem 1rem;
+  gap: var(--sp-xs) var(--sp-lg);
   margin-top: 0.5rem;
 }
 
 .lock-row {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.8125rem;
+  gap: var(--sp-sm);
+  font-size: var(--fs-small);
   color: rgba(255, 255, 255, 0.78);
 }
 
@@ -179,12 +177,12 @@
 }
 
 .editor-error {
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   color: var(--bad-text);
 }
 
 .editor-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
 }

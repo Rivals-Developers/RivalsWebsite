@@ -292,7 +292,7 @@
     <div class="sheet-body sheet-pair">
       {#each [{ name: teamAName, logo: teamALogo, side: 'a', list: teamARows }, { name: teamBName, logo: teamBLogo, side: 'b', list: teamBRows }] as group (group.side)}
         <div class="perf-team">
-          <div class="team-bar team-bar-{group.side}">
+          <div class="team-bar">
             {#if group.logo}<img src={group.logo} alt="" />{/if}
             <span class="team-bar-name">{group.name}</span>
           </div>

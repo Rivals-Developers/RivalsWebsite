@@ -37,7 +37,7 @@
     padding: 0;
     overscroll-behavior: contain;
     border: 1px solid rgb(255 255 255 / 14%);
-    border-radius: 0.875rem;
+    border-radius: var(--surface-radius);
     background: var(--background);
     box-shadow: 0 20px 56px rgb(0 0 0 / 55%);
     color: var(--text-muted);
@@ -45,7 +45,6 @@
   }
   dialog::backdrop {
     background: rgb(20 8 38 / 74%);
-    backdrop-filter: blur(3px);
   }
   .content {
     padding: 0.75rem 1.25rem 1.375rem;
@@ -66,7 +65,7 @@
     width: 2.75rem;
     height: 2.75rem;
     margin-right: -0.625rem;
-    border-radius: 0.5rem;
+    border-radius: var(--r-lg);
     color: var(--text);
     cursor: pointer;
     transition: background-color 150ms ease;

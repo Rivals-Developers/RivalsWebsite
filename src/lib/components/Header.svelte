@@ -141,14 +141,18 @@
    * A group with one item renders as a plain link, and an empty one is dropped.
    */
   const navGroups = $derived.by<NavGroup[]>(() => {
-    const compete: NavItem[] = [
+    // Things a member does: find a scrim, find a sub, make picks.
+    const play: NavItem[] = [
       ...(scrimsEnabled() ? [{ href: '/scrims' as NavHref, label: 'Scrims', icon: Swords }] : []),
+      { href: '/subs', label: 'Subs', icon: UserPlus },
       ...(hasActivePickem
         ? [{ href: '/pickems' as NavHref, label: "Pick'ems", icon: Target }]
         : []),
+    ]
+    // Things anyone looks up.
+    const standings: NavItem[] = [
       { href: '/leaderboard', label: 'Leaderboard', icon: Trophy },
       { href: '/stats', label: 'Stats', icon: BarChart3 },
-      { href: '/subs', label: 'Subs', icon: UserPlus },
     ]
     const community: NavItem[] = [
       { href: '/events', label: 'Events', icon: CalendarClock },
@@ -176,7 +180,8 @@
     ]
     const groups: NavGroup[] = [
       { label: 'Matches', items: [{ href: '/matches', label: 'Matches', icon: Calendar }] },
-      { label: 'Compete', items: compete },
+      { label: 'Standings', items: standings },
+      { label: 'Play', items: play },
       { label: 'Community', items: community },
       { label: 'Info', items: info },
     ]

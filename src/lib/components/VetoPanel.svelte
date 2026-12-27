@@ -497,13 +497,13 @@
     --vp-scrim: color-mix(in srgb, var(--background) 94%, transparent);
     --vp-scrim-mid: color-mix(in srgb, var(--background) 60%, transparent);
     /* Tile radius of the compare page's map tiles and the site's buttons */
-    --vp-radius: 0.5rem;
+    --vp-radius: var(--r-lg);
     container-type: inline-size;
   }
 
   .vp-you {
     margin-inline-start: auto;
-    font-size: 0.75rem;
+    font-size: var(--fs-label);
     font-weight: 600;
     color: var(--text-muted);
   }
@@ -514,17 +514,17 @@
   .vp-key {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 1.25rem;
+    gap: var(--sp-2xs) var(--sp-lg);
     margin: 0 0 0.875rem;
     padding: 0;
     list-style: none;
-    font-size: 0.8125rem;
+    font-size: var(--fs-small);
     color: var(--text);
   }
   .vp-key li {
     display: flex;
     align-items: center;
-    gap: 0.4375rem;
+    gap: var(--sp-xs);
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -543,7 +543,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--sp-sm);
   }
   /* The base form reset makes every select white. */
   .vp-standin select {
@@ -579,20 +579,20 @@
   .vp-now-meta {
     margin-top: 0.125rem;
     color: var(--text-muted);
-    font-size: 0.8125rem;
+    font-size: var(--fs-small);
     font-variant-numeric: tabular-nums;
   }
   .vp-now .vp-turn-text {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.125rem 0.625rem;
-    font-size: 1.25rem;
+    gap: var(--sp-3xs) var(--sp-sm);
+    font-size: var(--fs-title);
   }
   .vp-now-team {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--sp-sm);
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
@@ -613,7 +613,7 @@
   }
   @container (max-width: 32rem) {
     .vp-now .vp-turn-text {
-      font-size: 1.125rem;
+      font-size: var(--fs-title);
     }
   }
   .vp-focus-heading {
@@ -623,14 +623,14 @@
     margin-bottom: 0.875rem;
   }
   .vp-turn-text {
-    font-size: 1.25rem;
+    font-size: var(--fs-title);
     color: var(--vp-ink);
     line-height: 1.25;
     overflow-wrap: anywhere;
   }
   .vp-flash {
     margin: 0 0 0.75rem;
-    font-size: 0.8125rem;
+    font-size: var(--fs-small);
     color: var(--bad-text);
   }
 

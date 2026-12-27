@@ -316,16 +316,18 @@
                     >{group.items.length} {group.items.length === 1 ? 'match' : 'matches'}</span
                   >
                 </h2>
-                {#each group.items.slice(0, cardLimit - group.start) as { match, index } (match.id)}
-                  <div class={['match-slot', { 'over-limit': index >= MOBILE_MATCH_LIMIT }]}>
-                    <MatchCard
-                      {match}
-                      {seeds}
-                      live={isLive(match)}
-                      timeOnly={!group.byWeek && !group.live}
-                    />
-                  </div>
-                {/each}
+                <div class="ruled">
+                  {#each group.items.slice(0, cardLimit - group.start) as { match, index } (match.id)}
+                    <div class={['match-slot', { 'over-limit': index >= MOBILE_MATCH_LIMIT }]}>
+                      <MatchCard
+                        {match}
+                        {seeds}
+                        live={isLive(match)}
+                        timeOnly={!group.byWeek && !group.live}
+                      />
+                    </div>
+                  {/each}
+                </div>
               </section>
             {/each}
             {#if filteredMatches.length > cardLimit}

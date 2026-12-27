@@ -450,10 +450,7 @@
           class="admin-card mt-6 mb-6 grid grid-cols-1 gap-3 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-3"
         >
           <div>
-            <div
-              class="mb-1 text-xs font-semibold tracking-wide uppercase"
-              style="color: rgba(255,255,255,0.7);"
-            >
+            <div class="mb-1 text-xs font-semibold" style="color: rgba(255,255,255,0.7);">
               Display Name
             </div>
             <input
@@ -514,13 +511,13 @@
                   <td class="px-3 py-2">
                     {#if row.matched_profile_id}
                       <span
-                        class="rounded-full px-2 py-1 text-xs font-semibold"
+                        class="rounded px-2 py-1 text-xs font-semibold"
                         style="background: rgba(74,222,128,0.18); color: var(--good-text);"
                         >Yes</span
                       >
                     {:else}
                       <span
-                        class="rounded-full px-2 py-1 text-xs font-semibold"
+                        class="rounded px-2 py-1 text-xs font-semibold"
                         style="background: rgba(250,204,21,0.18); color: var(--gold-text);">No</span
                       >
                     {/if}

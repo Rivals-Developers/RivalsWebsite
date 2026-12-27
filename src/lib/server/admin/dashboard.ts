@@ -164,8 +164,8 @@ export async function listAdminMatches(seasonId?: string | null) {
       winner_team_id,
       team_a_score,
       team_b_score,
-      team_a:teams!matches_team_a_id_fkey (id, name, tag),
-      team_b:teams!matches_team_b_id_fkey (id, name, tag),
+      team_a:teams!matches_team_a_id_fkey (id, name, tag, logo_path),
+      team_b:teams!matches_team_b_id_fkey (id, name, tag, logo_path),
       match_streams (id, match_id, platform, stream_url, is_primary, status, metadata, created_at)
     `
     )
@@ -179,8 +179,15 @@ export async function listAdminMatches(seasonId?: string | null) {
   })
   if (loadError) fail('matches', loadError)
 
+  const withLogo = <T extends { logo_path: string | null }>(value: T | T[] | null) => {
+    const team = Array.isArray(value) ? value[0] : value
+    return team ? { ...team, logo_url: getTeamLogoUrl(team) } : null
+  }
+
   return data.map(({ match_streams, ...match }) => ({
     ...match,
+    team_a: withLogo(match.team_a),
+    team_b: withLogo(match.team_b),
     // The primary stream first, then the order they were added in.
     streams: ((match_streams ?? []) as StreamRow[])
       .toSorted(
