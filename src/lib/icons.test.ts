@@ -2,11 +2,12 @@ import { existsSync, readdirSync, statSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { agentPortrait } from './agent-portraits.ts'
 import { agentIconUrl, rankIconUrlByKey } from './icons.ts'
+import { mapArtUrl } from './map-art.ts'
 import { parseRank } from './ranks/ranks.ts'
 
 const files = (folder: string) =>
   readdirSync(`src/lib/assets/${folder}`).map((name) => ({
-    key: name.replace('.webp', ''),
+    key: name.replace(/\.\w+$/, ''),
     bytes: statSync(`src/lib/assets/${folder}/${name}`).size,
   }))
 
@@ -29,14 +30,22 @@ describe('icons', () => {
 
   it('has a portrait for every agent with an icon', () => {
     for (const { key } of files('agents')) {
-      expect(agentPortrait(key)?.large, key).toMatch(/portraits\/.*\.webp/)
-      expect(agentPortrait(key)?.small, key).toMatch(/portraits-small\/.*\.webp/)
+      expect(agentPortrait(key)?.large, key).toMatch(/portraits\/.*\.avif/)
+      expect(agentPortrait(key)?.small, key).toMatch(/portraits-small\/.*\.avif/)
     }
-    for (const { key, bytes } of files('portraits')) expect(bytes, key).toBeLessThan(60_000)
-    for (const { key, bytes } of files('portraits-small')) expect(bytes, key).toBeLessThan(25_000)
+    for (const { key, bytes } of files('portraits')) expect(bytes, key).toBeLessThan(45_000)
+    for (const { key, bytes } of files('portraits-small')) expect(bytes, key).toBeLessThan(20_000)
     expect(agentPortrait('KAY/O')?.large).toMatch(/kayo/)
     expect(agentPortrait('Nobody')).toBeNull()
     expect(agentPortrait(null)).toBeNull()
+  })
+
+  it('serves compressed art for every map', () => {
+    for (const { key, bytes } of files('maps')) {
+      expect(mapArtUrl(key), key).toMatch(/maps\/.*\.avif/)
+      expect(bytes, key).toBeLessThan(100_000)
+    }
+    expect(mapArtUrl('Nowhere')).toBeNull()
   })
 
   it('has an icon for every rank', () => {
