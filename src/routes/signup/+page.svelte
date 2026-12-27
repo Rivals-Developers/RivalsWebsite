@@ -145,7 +145,9 @@
           </p>
         </div>
         {#if signupSeason && signup}
-          <span class="su-pill su-pill-{signup.status}">{signup.status}</span>
+          <span class="su-pill su-pill-{signup.status}"
+            >{signup.status[0].toUpperCase() + signup.status.slice(1)}</span
+          >
         {/if}
       </header>
 
@@ -236,7 +238,7 @@
             {@attach fromAction(enhance, () => () => {
               submitting = true
               return async ({ update }) => {
-                await update()
+                await update({ reset: false })
                 submitting = false
               }
             })}
