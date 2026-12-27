@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const h = vi.hoisted(() => ({
   claimRelink: vi.fn(),
   hasLinked: vi.fn(),
+  saveUsername: vi.fn(async () => {}),
   results: [] as Array<{ data: unknown; error: unknown }>,
   ops: [] as string[],
 }))
@@ -16,6 +17,7 @@ vi.mock('#lib/server/players/claim-relink.ts', () => ({
   claimRelinkAfterProfileUpdate: h.claimRelink,
 }))
 vi.mock('#lib/server/players/riot-accounts.ts', () => ({ hasLinkedRiotAccount: h.hasLinked }))
+vi.mock('#lib/server/players/discord-names.ts', () => ({ saveLoginUsername: h.saveUsername }))
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     from: () => {
@@ -84,6 +86,14 @@ describe('login callback', () => {
     await login()
     expect(h.ops).toEqual(['update', 'insert'])
     expect(h.claimRelink).toHaveBeenCalledWith('new')
+  })
+
+  it('saves the current Discord username of a returning player', async () => {
+    vi.mocked(fetch).mockImplementation(async () =>
+      Response.json({ sub: 'oauth2|discord|1', nickname: 'newname' })
+    )
+    await login()
+    expect(h.saveUsername).toHaveBeenCalledExactlyOnceWith('p1', 'newname')
   })
 
   it('finds the existing profile when refreshing it fails', async () => {
