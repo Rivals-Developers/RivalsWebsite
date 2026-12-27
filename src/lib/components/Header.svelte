@@ -140,20 +140,20 @@
   const navGroups = $derived.by<NavGroup[]>(() => {
     const compete: NavItem[] = [
       ...(scrimsEnabled() ? [{ href: '/scrims' as NavHref, label: 'Scrims', icon: Swords }] : []),
-      { href: '/subs', label: 'Subs', icon: UserPlus },
       ...(hasActivePickem
         ? [{ href: '/pickems' as NavHref, label: "Pick'ems", icon: Target }]
         : []),
       { href: '/leaderboard', label: 'Leaderboard', icon: Trophy },
       { href: '/stats', label: 'Stats', icon: BarChart3 },
+      { href: '/subs', label: 'Subs', icon: UserPlus },
     ]
     const community: NavItem[] = [
-      { href: '/rivalsdle', label: 'Rivalsdle', icon: Puzzle },
       { href: '/events', label: 'Events', icon: CalendarClock },
       { href: '/hall-of-fame', label: 'Hall of Fame', icon: Award },
       ...(articlesPublished
         ? [{ href: '/articles' as NavHref, label: 'Articles', icon: Newspaper }]
         : []),
+      { href: '/rivalsdle', label: 'Rivalsdle', icon: Puzzle },
     ]
     const info: NavItem[] = [
       ...(!isExternalSeason && rulebookPublished
