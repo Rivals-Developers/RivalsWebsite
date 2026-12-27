@@ -1,12 +1,13 @@
-// Map art for the big match headers: 1600px WebP copies of the valorant-api.com splash images,
+// Map art for the big match headers: 1600px AVIF copies of the valorant-api.com splash images,
 // which are about 3 MB each.
 //
-// To add a map, save its splash as assets/maps/<name>.webp: lowercase, letters and digits only.
+// To add a map, save its splash as assets/maps/<name>.avif (1600 x 900, quality 40 to 45):
+// lowercase, letters and digits only.
 // Until then a match on that map shows a plain header.
 
 import { byFileName } from '#lib/icons.ts'
 
-const mapFiles = import.meta.glob<string>('./assets/maps/*.webp', {
+const mapFiles = import.meta.glob<string>('./assets/maps/*.avif', {
   eager: true,
   import: 'default',
   query: '?no-inline',

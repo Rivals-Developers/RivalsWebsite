@@ -19,7 +19,7 @@ const rankFiles = import.meta.glob<string>('./assets/ranks/*.webp', {
 export const byFileName = (files: Record<string, string>) =>
   new Map(
     Object.entries(files).map(([path, url]) => [
-      path.slice(path.lastIndexOf('/') + 1, -'.webp'.length),
+      path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.')),
       url,
     ])
   )
