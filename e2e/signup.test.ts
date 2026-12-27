@@ -12,7 +12,13 @@ test('a player signs up, an admin sees it, and the player withdraws', async ({ b
     .getByLabel('Tracker link 1')
     .fill('https://tracker.gg/valorant/profile/riot/E2ENewcomer%23E2E/overview')
   await player.getByRole('button', { name: 'Submit signup' }).click()
-  await expect(player.getByText('pending', { exact: true })).toBeVisible()
+  await expect(player.getByText('Pending', { exact: true })).toBeVisible()
+  // Saving keeps the details in the form, ready to edit.
+  await expect(player.getByLabel('Riot ID name')).toHaveValue('E2ENewcomer')
+  await expect(player.getByLabel('Riot ID tagline')).toHaveValue('E2E')
+  await expect(player.locator('[name=discordHandle]')).toHaveValue('e2e_newcomer')
+  await expect(player.getByLabel('Tracker link 1')).toHaveValue(/E2ENewcomer%23E2E/)
+  await expect(player.getByRole('button', { name: 'Update signup' })).toBeEnabled()
 
   const boss = await signIn(browser, admin.name)
   await open(boss, '/admin?tab=signups')
