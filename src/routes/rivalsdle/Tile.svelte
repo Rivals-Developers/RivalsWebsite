@@ -130,7 +130,7 @@
     aspect-ratio: 1;
     min-width: 0;
     border: 1.5px solid var(--tile-border);
-    border-radius: 0.375rem;
+    border-radius: var(--r-md);
     background: var(--tile-bg);
     box-shadow:
       inset 0 1px 0 var(--tile-sheen),
@@ -173,7 +173,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.25rem;
+    gap: var(--sp-2xs);
     padding: 0.25rem;
     font: 600 0.8125rem/1.1 var(--font-body);
   }
@@ -239,7 +239,7 @@
     max-width: 100%;
     padding: 0 2px;
     overflow: hidden;
-    font-size: 0.78125rem;
+    font-size: var(--fs-small);
     line-height: 1.08;
     text-align: center;
     text-wrap: balance;
@@ -250,9 +250,9 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.125rem;
+    gap: var(--sp-3xs);
     padding: 0.125rem 0.375rem;
-    border-radius: 999px;
+    border-radius: var(--r-sm);
     background: var(--badge-bg);
     font: 700 0.6875rem/1.15 var(--font-body);
     letter-spacing: 0.01em;
@@ -290,7 +290,7 @@
   .approx {
     width: 1rem;
     height: 1rem;
-    border-radius: 0.25rem;
+    border-radius: var(--r-sm);
     background: var(--badge-bg);
     font: 700 0.75rem/1 var(--font-body);
   }
@@ -298,13 +298,13 @@
     width: 1.125rem;
     height: 1.125rem;
     padding: 0.125rem;
-    border-radius: 0.25rem;
+    border-radius: var(--r-sm);
     background: var(--badge-bg);
   }
   .na-badge {
     width: 1rem;
     height: 1rem;
-    border-radius: 0.25rem;
+    border-radius: var(--r-sm);
     background: var(--badge-bg);
     font: 700 0.6875rem/1 var(--font-body);
   }
@@ -312,20 +312,20 @@
   /* Compact sizing for phones and small dialog example tiles. */
   @container (max-width: 72px) {
     .face {
-      gap: 0.125rem;
+      gap: var(--sp-3xs);
       padding: 0.125rem;
     }
     b {
-      font-size: 1.0625rem;
+      font-size: var(--fs-title);
     }
     .picture {
       height: 46%;
     }
     .crest {
-      font-size: 0.8125rem;
+      font-size: var(--fs-small);
     }
     .label {
-      font-size: 0.65625rem;
+      font-size: var(--fs-micro);
       line-height: 1.04;
     }
     .hint {
@@ -336,7 +336,7 @@
     }
     .hint-short {
       display: inline;
-      font-size: 0.6875rem;
+      font-size: var(--fs-micro);
     }
     .arrow-icon {
       width: 0.8125rem;
@@ -354,7 +354,7 @@
     .na-badge {
       width: 0.8125rem;
       height: 0.8125rem;
-      font-size: 0.625rem;
+      font-size: var(--fs-micro);
     }
     .dir-badge {
       width: 0.9375rem;

@@ -90,13 +90,13 @@
   .vp-order {
     margin-top: 0.75rem;
     color: var(--text-muted);
-    font-size: 0.875rem;
+    font-size: var(--fs-body);
   }
   summary {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.25rem 0.75rem;
+    gap: var(--sp-2xs) var(--sp-md);
     min-height: 2.75rem;
     padding-block: 0.5rem;
     cursor: pointer;
@@ -125,7 +125,7 @@
   .vp-phases {
     display: flex;
     flex-wrap: wrap;
-    gap: 1rem 0.75rem;
+    gap: var(--sp-lg) var(--sp-md);
   }
   .vp-phase {
     flex: 1 1 9.5rem;
@@ -137,8 +137,8 @@
     padding: 0.5rem 0.375rem;
     overflow-wrap: anywhere;
     color: var(--vp-ink);
-    font-size: 0.875rem;
-    font-weight: 650;
+    font-size: var(--fs-body);
+    font-weight: 600;
   }
   ol {
     list-style: none;
@@ -149,9 +149,9 @@
     position: relative;
     display: flex;
     align-items: baseline;
-    gap: 0.5rem;
+    gap: var(--sp-sm);
     padding: 0.4rem 0.5rem;
-    font-size: 0.8125rem;
+    font-size: var(--fs-small);
     line-height: 1.3;
   }
   .vp-step-n {
@@ -162,7 +162,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.125rem 0.375rem;
+    gap: var(--sp-3xs) var(--sp-xs);
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -175,7 +175,7 @@
   }
   .vp-step-done .vp-step-what {
     color: var(--text-muted);
-    font-weight: 500;
+    font-weight: 600;
   }
   .vp-step-ban.vp-step-done .vp-step-what {
     text-decoration: line-through;
@@ -183,11 +183,11 @@
   .vp-step-now {
     outline: 1px solid var(--team);
     outline-offset: -1px;
-    border-radius: 0.375rem;
+    border-radius: var(--r-md);
     background: color-mix(in srgb, var(--team) 14%, var(--background));
   }
   .vp-now-label {
     color: var(--vp-ink);
-    font-weight: 750;
+    font-weight: 700;
   }
 </style>

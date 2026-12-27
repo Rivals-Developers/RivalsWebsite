@@ -81,13 +81,13 @@
   }
   .bars {
     display: grid;
-    gap: 0.375rem;
+    gap: var(--sp-xs);
     font-variant-numeric: tabular-nums;
   }
   li {
     display: grid;
     grid-template-columns: 0.875rem 1fr;
-    gap: 0.5rem;
+    gap: var(--sp-sm);
     align-items: center;
     color: var(--text);
     font-weight: 600;
@@ -95,7 +95,7 @@
   .bar {
     min-width: 1.75rem;
     padding: 0.125rem 0.5rem;
-    border-radius: 4px;
+    border-radius: var(--r-sm);
     background: var(--accent);
     text-align: right;
   }

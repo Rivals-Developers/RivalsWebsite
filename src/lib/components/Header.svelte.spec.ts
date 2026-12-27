@@ -39,3 +39,13 @@ it('opens on / and Ctrl K, closes on Escape', async () => {
     await expect.poll(() => dialog().query()).toBeNull()
   }
 })
+
+it('groups what members do apart from what anyone looks up', async () => {
+  render(Header)
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  const groups = [...document.querySelectorAll('#mobile-menu .mobile-group')].map((group) =>
+    [...group.querySelectorAll('.mobile-link')].map((link) => link.textContent?.trim())
+  )
+  expect(groups).toContainEqual(['Leaderboard', 'Stats'])
+  expect(groups).toContainEqual(['Subs'])
+})

@@ -36,7 +36,7 @@
   .coin-flip {
     display: grid;
     justify-items: center;
-    gap: 0.75rem;
+    gap: var(--sp-md);
     padding: 1rem 0;
     perspective: 40rem;
   }
@@ -56,8 +56,8 @@
     border: 3px solid var(--accent-text, #e7c46b);
     background: radial-gradient(circle at 35% 30%, #f3d98a, #b8902f);
     color: #2a1f05;
-    font-weight: 800;
-    font-size: 1.25rem;
+    font-weight: 700;
+    font-size: var(--fs-title);
     backface-visibility: hidden;
   }
   .face img {

@@ -87,20 +87,19 @@
     padding: 1.5rem;
     border-radius: 0;
     border: 1px solid var(--line-strong);
-    background: var(--scrim-surface-deep);
+    background: #1d1233;
     color: var(--text-muted);
     font-size: var(--scrim-text-sm);
     box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
   }
   .guide-dialog::backdrop {
     background: rgb(6 5 12 / 72%);
-    backdrop-filter: blur(4px);
   }
   .guide-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: var(--sp-sm);
     margin-bottom: 1rem;
   }
   h2 {
@@ -111,7 +110,7 @@
   }
   ol {
     display: grid;
-    gap: 0.875rem;
+    gap: var(--sp-md);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -119,7 +118,7 @@
   li {
     display: grid;
     grid-template-columns: 1.5rem minmax(0, 1fr);
-    gap: 0.75rem;
+    gap: var(--sp-md);
     align-items: start;
   }
   .guide-num {
@@ -128,7 +127,7 @@
     width: 1.5rem;
     height: 1.5rem;
     border: 1px solid var(--line-strong);
-    border-radius: 4px;
+    border-radius: var(--r-sm);
     background: var(--scrim-surface-deep);
     color: var(--teal-text);
     font-family: var(--font-display);

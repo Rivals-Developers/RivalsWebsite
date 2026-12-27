@@ -1,15 +1,5 @@
 <script lang="ts">
-  import {
-    MessageSquare,
-    Reply,
-    Flag,
-    Trash2,
-    Pencil,
-    X,
-    Check,
-    ChevronUp,
-    ChevronDown,
-  } from '@lucide/svelte'
+  import { Reply, Flag, Trash2, Pencil, X, Check, ChevronUp, ChevronDown } from '@lucide/svelte'
   import { resolve } from '$app/paths'
   import { tick, type Snippet } from 'svelte'
   import { latest } from '#lib/latest.svelte.ts'
@@ -222,7 +212,6 @@
 <section class="comments" class:comments-flush={variant === 'flush'}>
   <header class="comments-header">
     <h2 class="comments-title">
-      <MessageSquare size={16} />
       Discussion
       {#if totalCount > 0}
         <span class="comment-count">{totalCount}</span>

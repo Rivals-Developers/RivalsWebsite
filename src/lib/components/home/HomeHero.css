@@ -3,48 +3,8 @@
   isolation: isolate;
   overflow: hidden;
   width: 100%;
-  border-radius: 1.25rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background:
-    radial-gradient(ellipse 70% 90% at 0% 0%, rgba(81, 47, 138, 0.75), transparent 70%),
-    radial-gradient(ellipse 60% 80% at 100% 100%, rgba(232, 17, 67, 0.16), transparent 70%),
-    linear-gradient(160deg, #241a3a 0%, var(--background) 100%);
+  background: #140e22;
   padding: clamp(1.5rem, 4vw, 3.25rem);
-}
-
-/* Drifting strip of this season's team logos along the bottom edge. */
-.hero-marquee {
-  margin: 1.5rem calc(-1 * clamp(1.5rem, 4vw, 3.25rem)) calc(-0.5 * clamp(1.5rem, 4vw, 3.25rem));
-  overflow: hidden;
-  opacity: 0.45;
-  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-}
-
-.hero-marquee-track {
-  display: flex;
-  gap: 1.5rem;
-  width: max-content;
-  animation: marquee 60s linear infinite;
-}
-
-.hero-marquee-logo {
-  width: 3rem;
-  height: 3rem;
-  object-fit: contain;
-  border-radius: 0.5rem;
-  filter: grayscale(0.85);
-}
-
-@keyframes marquee {
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-marquee-track {
-    animation: none;
-  }
 }
 
 .hero-inner {
@@ -73,11 +33,9 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  font-size: 0.75rem;
+  gap: var(--sp-sm);
+  font-size: var(--fs-small);
   font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--accent-text);
   margin-bottom: 0.75rem;
 }
@@ -86,21 +44,13 @@
   opacity: 0.5;
 }
 
-.hero-logo-season {
-  border-radius: 1rem;
-  border: 2px solid rgba(255, 255, 255, 0.14);
-}
-
 .phase-chip {
-  padding: 0.0625rem 0.4375rem;
-  border-radius: 0.25rem;
-  background: rgba(192, 132, 252, 0.16);
   color: var(--heading);
 }
 
 .week-placeholder {
   padding: 0.0625rem 0.4375rem;
-  border-radius: 0.25rem;
+  border-radius: var(--r-sm);
   border: 1px dashed rgba(252, 211, 77, 0.55);
   color: var(--gold);
 }
@@ -115,12 +65,6 @@
   overflow-wrap: anywhere;
 }
 
-.title-vs {
-  font-size: 0.5em;
-  color: rgba(255, 255, 255, 0.5);
-  vertical-align: middle;
-}
-
 .hero-lede {
   margin-top: 1rem;
   max-width: 34rem;
@@ -132,55 +76,47 @@
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--sp-md);
   margin-top: 1.75rem;
 }
 
 .btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   padding: 0.75rem 1.25rem;
-  border-radius: 0.625rem;
-  font-size: 0.9375rem;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-lead);
   font-weight: 700;
   text-decoration: none;
-  transition:
-    background 0.15s,
-    border-color 0.15s,
-    transform 0.15s;
-}
-
-.btn:hover {
-  transform: translateY(-1px);
+  transition: background 0.15s;
 }
 
 .btn-primary {
-  background: var(--accent);
-  color: var(--text);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  box-shadow: 0 6px 24px rgba(94, 52, 114, 0.55);
+  background: var(--main);
+  color: var(--main-ink);
+  clip-path: var(--clip);
+  outline-color: var(--main-ink);
+  outline-offset: -5px;
 }
 
 .btn-primary:hover {
-  background: var(--hover);
+  background: var(--main-hover);
 }
 
 .btn-ghost {
   color: var(--text);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(0, 0, 0, 0.2);
+  background: #1f1733;
 }
 
 .btn-ghost:hover {
-  border-color: rgba(255, 255, 255, 0.32);
-  background: rgba(255, 255, 255, 0.05);
+  background: #3a2e55;
 }
 
 .hero-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   margin-top: 1rem;
 }
 
@@ -191,37 +127,35 @@
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--sp-xs);
   padding: 0.3125rem 0.75rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-label);
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(0, 0, 0, 0.2);
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(0, 0, 0, 0.28);
   text-decoration: none;
 }
 
 .chip:hover {
   color: var(--text);
-  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .chip-pickem {
   color: var(--gold);
-  border-color: rgba(252, 211, 77, 0.35);
 }
 
 .live-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--sp-xs);
   padding: 0.125rem 0.5rem;
-  border-radius: 999px;
-  background: rgba(74, 222, 128, 0.14);
+  border-radius: var(--r-sm);
+  background: #12301f;
   color: var(--good);
-  letter-spacing: 0.1em;
-  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  font-size: var(--fs-micro);
   font-weight: 700;
   text-transform: uppercase;
 }
@@ -244,25 +178,16 @@
 .feature-card {
   display: block;
   padding: 1.25rem 1.5rem 1.5rem;
-  border-radius: 1rem;
-  border: 1px solid rgba(192, 132, 252, 0.35);
-  background:
-    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(192, 132, 252, 0.22), transparent 70%),
-    linear-gradient(160deg, rgba(120, 67, 145, 0.7), rgba(57, 32, 97, 0.75));
-  backdrop-filter: blur(6px);
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  background: #241a3a;
   color: var(--text);
   text-decoration: none;
-  box-shadow:
-    0 20px 50px rgba(94, 52, 114, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  transition:
-    border-color 0.15s,
-    transform 0.15s;
+  transition: background 0.15s;
 }
 
 .feature-card:hover {
-  border-color: rgba(192, 132, 252, 0.65);
-  transform: translateY(-2px);
+  background: #2f2348;
 }
 
 .feature-live {
@@ -277,15 +202,13 @@
 }
 
 .feature-label {
-  font-size: 0.6875rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--accent-text);
 }
 
 .feature-countdown {
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 700;
   color: var(--accent-text);
   font-variant-numeric: tabular-nums;
@@ -295,14 +218,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--sp-md);
 }
 
 .feature-team {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   min-width: 0;
   text-align: center;
 }
@@ -311,7 +234,7 @@
   width: clamp(3.5rem, 7vw, 5rem);
   height: clamp(3.5rem, 7vw, 5rem);
   object-fit: contain;
-  border-radius: 0.5rem;
+  border-radius: var(--r-lg);
 }
 
 .feature-logo-blank {
@@ -320,14 +243,14 @@
 
 .feature-name {
   max-width: 100%;
-  font-size: 1rem;
+  font-size: var(--fs-lead);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .feature-vs {
-  font-size: 0.875rem;
+  font-size: var(--fs-body);
   font-weight: 700;
   color: rgba(255, 255, 255, 0.5);
   text-transform: uppercase;
@@ -335,7 +258,7 @@
 }
 
 .feature-score {
-  font-size: 1.75rem;
+  font-size: var(--fs-heading);
   color: rgba(255, 255, 255, 0.6);
 }
 
@@ -352,40 +275,121 @@
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   margin-top: 1.25rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.55);
 }
 
-/* Stats strip */
-.hero-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 2.5rem;
+.hero-numbers {
   margin-top: clamp(1.75rem, 4vw, 2.75rem);
-  padding-top: 1.25rem;
+  padding-top: var(--sp-lg);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.hero-stats div {
+/* ---------- The match is the hero ---------- */
+/* The cut corner marks the featured match. */
+.poster {
+  --pad: var(--sp-xl);
+
+  padding: var(--pad);
+  text-align: center;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1.5rem), calc(100% - 1.5rem) 100%, 0 100%);
+}
+
+.poster-top {
+  text-align: left;
   display: flex;
-  flex-direction: column-reverse;
+  align-items: center;
+  gap: var(--sp-md);
+  margin-bottom: var(--sp-md);
 }
 
-.hero-stats dt {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.5);
+.poster-top .hero-eyebrow {
+  margin: 0;
 }
 
-.hero-stats dd {
-  color: var(--heading);
-  font-size: 1.625rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+.poster-top .hero-chips {
+  justify-content: flex-end;
+  margin: 0 0 0 auto;
+}
+
+.poster-logo {
+  width: 3rem;
+  height: auto;
+  border-radius: var(--r-lg);
+}
+
+.poster-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2xs) var(--sp-md);
+  font-size: var(--fs-small);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.poster .feature-teams {
+  gap: var(--sp-lg);
+  margin: 0 0 var(--sp-2xs);
+  color: var(--title);
+  padding-top: var(--sp-md);
+}
+
+.poster .feature-name {
+  font-size: clamp(1.375rem, 4vw, 3rem);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.poster .feature-vs,
+.poster .feature-score {
+  font-size: clamp(1.5rem, 4vw, 3rem);
+  color: #d9d0e6;
+}
+
+.poster .feature-score {
+  font-size: clamp(4rem, 11vw, 9.5rem);
+  line-height: 0.85;
+  white-space: nowrap;
+}
+
+.poster .feature-score-sep {
+  margin: 0 0.06em;
+  font-size: 0.5em;
+  vertical-align: 0.25em;
+  opacity: 1;
+}
+
+.poster .feature-logo {
+  width: clamp(5rem, 10vw, 9rem);
+  height: clamp(5rem, 10vw, 9rem);
+}
+
+/* Solid, so the number reads on any map. */
+.poster :global(.seed-chip) {
+  background: #2b2142;
+  color: #fff;
+}
+
+.poster .feature-score-win {
+  color: var(--title);
+}
+
+/* Map art runs to the edges of the hero, under the teams and buttons only: the
+   small text above it stays on the solid panel. */
+.poster-stage {
+  position: relative;
+  isolation: isolate;
+  margin: var(--sp-xs) calc(-1 * var(--pad)) calc(-1 * var(--pad));
+  padding: 0 var(--pad) var(--pad);
+}
+
+.poster .hero-actions {
+  justify-content: center;
+  margin-top: 0;
 }
 
 @media (max-width: 900px) {
@@ -395,11 +399,8 @@
 }
 
 @media (max-width: 480px) {
-  .hero {
-    border-radius: 1rem;
-  }
-
   .hero-actions {
+    gap: var(--sp-sm);
     width: 100%;
   }
 
@@ -407,8 +408,27 @@
     flex: 1 1 100%;
     justify-content: center;
   }
+}
 
-  .hero-stats {
-    gap: 0.75rem 1.5rem;
+@media (max-width: 640px) {
+  .poster {
+    --pad: var(--sp-lg);
+  }
+
+  .poster-top {
+    margin-bottom: var(--sp-sm);
+  }
+
+  .poster-logo {
+    width: 2.25rem;
+  }
+
+  .poster-when {
+    font-size: var(--fs-label);
+  }
+
+  .poster .feature-teams {
+    gap: var(--sp-sm);
+    margin-bottom: var(--sp-lg);
   }
 }

@@ -207,7 +207,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.5rem 1rem;
+    gap: var(--sp-sm) var(--sp-lg);
     margin-top: 0.75rem;
     padding: 0.625rem 0.75rem;
     border: 1px solid var(--vp-line);
@@ -233,7 +233,7 @@
   }
   .vp-actions p {
     color: var(--text-muted);
-    font-size: 0.8125rem;
+    font-size: var(--fs-small);
   }
   .vp-actions > p {
     flex: 1 1 16rem;
@@ -249,7 +249,7 @@
     display: flex;
     flex: 1 1 100%;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--sp-sm);
   }
   .vp-actions-row button {
     flex: 1 1 auto;
@@ -262,7 +262,7 @@
   .vp-actions-side .vp-btn {
     min-height: 3rem;
     padding: 0.375rem;
-    font-size: 0.875rem;
+    font-size: var(--fs-body);
     line-height: 1.15;
   }
   .vp-actions-primary + button {
@@ -272,7 +272,7 @@
     min-height: 3rem;
     background: var(--team);
     color: var(--background);
-    font-size: 1rem;
+    font-size: var(--fs-lead);
     font-weight: 700;
   }
   /* outline, not a dimmed fill: a faded fill reads as a broken live button */
@@ -295,7 +295,7 @@
     border-radius: var(--vp-radius);
     background: var(--background);
     color: var(--heading) !important;
-    font-size: 0.875rem !important;
+    font-size: var(--fs-body) !important;
   }
 
   @keyframes arm-confirm {

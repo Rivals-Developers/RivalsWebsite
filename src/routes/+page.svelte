@@ -5,6 +5,7 @@
   import { AlertTriangle, ArrowRight } from '@lucide/svelte'
   import PageContainer from '#lib/components/PageContainer.svelte'
   import HomeHero from '#lib/components/home/HomeHero.svelte'
+  import SeasonNumbers from '#lib/components/home/SeasonNumbers.svelte'
   import MatchCard from '#lib/components/MatchCard.svelte'
   import LatestArticles from '#lib/components/articles/LatestArticles.svelte'
   import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
@@ -38,16 +39,42 @@
     return match.scheduled_at != null && Date.parse(match.scheduled_at) <= now
   }
 
-  const liveMatch = $derived(upcoming.find(isLive) ?? null)
+  /**
+   * Admins don't always mark a match live or finished, so one from days ago can
+   * still look underway. Prefer a match marked live with a stream, then any marked
+   * live, then the latest to pass its start time.
+   */
+  const liveMatch = $derived.by(() => {
+    const marked = upcoming.filter((m) => m.status === 'live')
+    return (
+      marked.find((m) => m.streams.some((s) => s.stream_url)) ??
+      marked[0] ??
+      upcoming.findLast(isLive) ??
+      null
+    )
+  })
   const nextMatch = $derived(upcoming.find((m) => !isLive(m)) ?? null)
+
+  const featured = $derived(liveMatch ?? nextMatch ?? recentResults[0] ?? null)
+  const featuredKind = $derived(liveMatch ? 'live' : nextMatch ? 'next' : 'result')
+  /** During signups the hero is about the next season, unless there is a match to watch. */
+  const leadWithMatch = $derived(
+    Boolean(
+      liveMatch?.streams.some((s) => s.stream_url) ||
+      (featured && data.season && !data.upcomingSignup)
+    )
+  )
 
   /** Below this many upcoming matches, recent results fill out the column. */
   const MIN_UPCOMING = 3
 
-  /** Live first, then the soonest few. The hero already features one of them. */
+  /** Live first, then the soonest few, without the match already in the hero. */
   const upNext = $derived(
-    [...upcoming.filter(isLive), ...upcoming.filter((m) => !isLive(m))].slice(0, 5)
+    [...upcoming.filter(isLive), ...upcoming.filter((m) => !isLive(m))]
+      .filter((m) => !leadWithMatch || m.id !== featured?.id)
+      .slice(0, 5)
   )
+  const results = $derived(recentResults.filter((m) => !leadWithMatch || m.id !== featured?.id))
   const showResults = $derived(upNext.length < MIN_UPCOMING)
 </script>
 
@@ -72,9 +99,9 @@
       faqPublished={data.faqPublished ?? false}
       calculatorOpen={data.calculatorOpen ?? false}
       hasActivePickem={data.hasActivePickem ?? false}
-      {liveMatch}
-      {nextMatch}
-      latestResult={recentResults[0] ?? null}
+      {featured}
+      {featuredKind}
+      {leadWithMatch}
       {seeds}
       logos={data.heroLogos}
       stats={data.stats}
@@ -84,26 +111,32 @@
     <div class="home-grid" class:home-grid-solo={data.latestArticles.length === 0}>
       <section class="home-section home-schedule">
         <header class="section-head">
-          <h2>{upNext.length > 0 ? 'Up next' : 'Latest results'}</h2>
+          <h2>
+            {upNext.length === 0
+              ? 'Latest results'
+              : upNext.some((m) => isLive(m))
+                ? 'Live and next'
+                : 'Next matches'}
+          </h2>
           <a href={resolve('/matches')} class="section-link">
             Full schedule <ArrowRight size={14} />
           </a>
         </header>
 
         {#if upNext.length > 0}
-          <div class="match-list">
+          <div class="ruled">
             {#each upNext as match (match.id)}
               <MatchCard {match} {seeds} live={isLive(match)} />
             {/each}
           </div>
         {/if}
 
-        {#if showResults && recentResults.length > 0}
+        {#if showResults && results.length > 0}
           {#if upNext.length > 0}
             <h3 class="section-subhead">Latest results</h3>
           {/if}
-          <div class="match-list">
-            {#each recentResults as match (match.id)}
+          <div class="ruled">
+            {#each results as match (match.id)}
               <MatchCard {match} {seeds} />
             {/each}
           </div>
@@ -116,12 +149,28 @@
         {/if}
       </section>
 
-      <!-- Recent Discussion lives on /matches; the home sidebar is for articles. -->
-      {#if data.latestArticles.length > 0}
+      <!-- Recent Discussion lives on /matches; the home sidebar is for the season and articles. -->
+      {#if data.latestArticles.length > 0 || (leadWithMatch && data.season && !data.upcomingSignup)}
         <aside class="home-side">
-          <div class="home-side-fill">
-            <LatestArticles articles={data.latestArticles} fill />
-          </div>
+          {#if leadWithMatch && data.season && !data.upcomingSignup}
+            <section>
+              <header class="section-head">
+                <h2>The race for {data.season.name} is on</h2>
+                <a href={resolve('/leaderboard')} class="section-link">
+                  Standings <ArrowRight size={14} />
+                </a>
+              </header>
+              <p class="season-lede">Matches, live stats, and standings all season long.</p>
+              <SeasonNumbers stats={data.stats} logos={data.heroLogos} />
+            </section>
+          {/if}
+          {#if data.latestArticles.length > 0}
+            <div class="home-side-articles">
+              <div class="home-side-fill">
+                <LatestArticles articles={data.latestArticles} fill />
+              </div>
+            </div>
+          {/if}
         </aside>
       {/if}
     </div>

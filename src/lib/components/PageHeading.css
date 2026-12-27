@@ -1,5 +1,5 @@
 .heading-title {
-  font-size: 1.75rem;
+  font-size: var(--fs-heading);
   font-weight: 700;
   color: var(--title);
   line-height: 1.2;
@@ -8,22 +8,18 @@
 .heading-title-row {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--sp-xs);
 }
 
 .heading-subtitle {
   max-width: 70ch;
-  font-size: 0.875rem;
+  font-size: var(--fs-body);
   color: rgba(255, 255, 255, 0.6);
   margin-top: 0.125rem;
 }
 
 @media (max-width: 640px) {
-  .heading-title {
-    font-size: 1.375rem;
-  }
-
   .heading-subtitle {
-    font-size: 0.8125rem;
+    font-size: var(--fs-small);
   }
 }

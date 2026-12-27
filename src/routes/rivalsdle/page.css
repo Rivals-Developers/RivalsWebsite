@@ -8,18 +8,18 @@ header {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
 }
 h1 {
   color: var(--title);
-  font-size: 2.125rem;
+  font-size: var(--fs-figure);
   font-weight: 700;
   line-height: 1.1;
 }
 .tools {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--sp-2xs);
 }
 .tools.left {
   justify-self: start;
@@ -31,11 +31,11 @@ h1 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4375rem;
+  gap: var(--sp-xs);
   min-width: 2.5rem;
   height: 2.5rem;
   padding: 0 0.5rem;
-  border-radius: 0.5rem;
+  border-radius: var(--r-lg);
   color: var(--heading);
   font-weight: 600;
   white-space: nowrap;
@@ -53,7 +53,7 @@ h1 {
 .streak {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--sp-2xs);
   color: var(--title);
   font: 700 0.875rem/1 var(--font-body);
   font-variant-numeric: tabular-nums;
@@ -90,7 +90,7 @@ h1 {
 .six {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.4375rem;
+  gap: var(--sp-xs);
 }
 .columns {
   align-items: end;
@@ -103,11 +103,11 @@ h1 {
 }
 .board {
   display: grid;
-  gap: 0.4375rem;
+  gap: var(--sp-xs);
 }
 .guess {
   display: grid;
-  gap: 0.375rem;
+  gap: var(--sp-xs);
 }
 .guess + .guess,
 .guess + .empty {
@@ -121,7 +121,7 @@ h1 {
 .row-head {
   display: flex;
   align-items: baseline;
-  gap: 0.4375rem;
+  gap: var(--sp-xs);
   min-width: 0;
 }
 .guess-num {
@@ -130,7 +130,7 @@ h1 {
   min-width: 1.25rem;
   height: 1.25rem;
   padding: 0 0.25rem;
-  border-radius: 0.25rem;
+  border-radius: var(--r-sm);
   background: rgb(236 228 248 / 10%);
   color: var(--text-muted);
   font: 700 0.75rem/1 var(--font-body);
@@ -150,7 +150,7 @@ h1 {
 .empty span {
   aspect-ratio: 1;
   border: 1.5px solid rgb(236 228 248 / 26%);
-  border-radius: 0.375rem;
+  border-radius: var(--r-md);
   background: var(--surface);
 }
 .next span {
@@ -160,21 +160,21 @@ h1 {
 
 @media (max-width: 480px) {
   h1 {
-    font-size: 1.75rem;
+    font-size: var(--fs-heading);
   }
   .six,
   .board {
-    gap: 0.3125rem;
+    gap: var(--sp-2xs);
   }
   .columns {
-    font-size: 0.75rem;
+    font-size: var(--fs-label);
     padding-bottom: 0.375rem;
     margin-bottom: 0.625rem;
   }
   .guess {
-    gap: 0.3125rem;
+    gap: var(--sp-2xs);
   }
   .name {
-    font-size: 0.875rem;
+    font-size: var(--fs-body);
   }
 }

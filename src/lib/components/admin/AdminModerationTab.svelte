@@ -100,12 +100,9 @@
   }
 </script>
 
-<section class="admin-bordered mb-3 p-3">
+<section class="admin-section mb-3">
   <div class="mb-3">
-    <div
-      class="text-sm font-semibold tracking-wide uppercase"
-      style="color: rgba(255,255,255,0.8);"
-    >
+    <div class="text-base font-semibold" style="color: rgba(255,255,255,0.8);">
       Bug Reports ({bugReports.length})
     </div>
     <p class="mt-1 text-xs" style="color: rgba(255,255,255,0.55);">
@@ -125,15 +122,12 @@
         : 'No bug reports match this filter.'}
     </div>
   {:else}
-    <div class="grid grid-cols-1 gap-2">
+    <div class="admin-list">
       {#each bugReports as report (report.id)}
-        <article
-          class="rounded-md border p-3"
-          style="border-color: rgba(255,255,255,0.10); background: rgba(0,0,0,0.2);"
-        >
+        <article>
           <div class="mb-2 flex flex-wrap items-center gap-2">
             <span
-              class="rounded px-2 py-0.5 text-[10px] font-bold uppercase"
+              class="rounded px-2 py-0.5 text-[11px] font-bold capitalize"
               style={statusStyle(report.status)}
             >
               {report.status}
@@ -191,12 +185,9 @@
   {/if}
 </section>
 
-<section class="admin-bordered mb-3 p-3">
+<section class="admin-section mb-3">
   <div class="mb-3">
-    <div
-      class="text-sm font-semibold tracking-wide uppercase"
-      style="color: rgba(255,255,255,0.8);"
-    >
+    <div class="text-base font-semibold" style="color: rgba(255,255,255,0.8);">
       Data Flags ({flags.length})
     </div>
     <p class="mt-1 text-xs" style="color: rgba(255,255,255,0.55);">
@@ -216,21 +207,18 @@
         : 'No flags match this filter.'}
     </div>
   {:else}
-    <div class="grid grid-cols-1 gap-2">
+    <div class="admin-list">
       {#each flags as flag (flag.id)}
-        <article
-          class="rounded-md border p-3"
-          style="border-color: rgba(255,255,255,0.10); background: rgba(0,0,0,0.2);"
-        >
+        <article>
           <div class="mb-2 flex flex-wrap items-center gap-2">
             <span
-              class="rounded px-2 py-0.5 text-[10px] font-bold uppercase"
+              class="rounded px-2 py-0.5 text-[11px] font-bold capitalize"
               style={statusStyle(flag.status)}
             >
               {flag.status}
             </span>
             <span
-              class="rounded px-2 py-0.5 text-[10px] font-bold uppercase"
+              class="rounded px-2 py-0.5 text-[11px] font-bold capitalize"
               style="background: rgba(147,197,253,0.14); color: var(--info);"
             >
               {flag.entity_type}
@@ -286,12 +274,9 @@
   {/if}
 </section>
 
-<section class="admin-bordered p-3">
+<section class="admin-section">
   <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-    <div
-      class="text-sm font-semibold tracking-wide uppercase"
-      style="color: rgba(255,255,255,0.8);"
-    >
+    <div class="text-base font-semibold" style="color: rgba(255,255,255,0.8);">
       Reported Comments ({reports.length})
     </div>
     <div class="w-full md:w-48">
@@ -316,17 +301,14 @@
         : 'No reports match this filter.'}
     </div>
   {:else}
-    <div class="grid grid-cols-1 gap-2">
+    <div class="admin-list">
       {#each reports as report (report.id)}
         {@const href = entityHref(report)}
         {@const banned = isBanned(report.comment?.author?.banned_until)}
-        <article
-          class="rounded-md border p-3"
-          style="border-color: rgba(255,255,255,0.10); background: rgba(0,0,0,0.2);"
-        >
+        <article>
           <div class="mb-2 flex flex-wrap items-center gap-2">
             <span
-              class="rounded px-2 py-0.5 text-[10px] font-bold uppercase"
+              class="rounded px-2 py-0.5 text-[11px] font-bold capitalize"
               style={statusStyle(report.status)}
             >
               {report.status}
@@ -371,7 +353,7 @@
                 </span>
                 {#if banned}
                   <span
-                    class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase"
+                    class="rounded px-1.5 py-0.5 text-[11px] font-bold"
                     style="background: rgba(248,113,113,0.18); color: var(--bad-text);"
                   >
                     Banned
@@ -382,7 +364,7 @@
                 </span>
                 {#if report.comment.is_deleted}
                   <span
-                    class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase"
+                    class="rounded px-1.5 py-0.5 text-[11px] font-bold"
                     style="background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.55);"
                   >
                     Deleted

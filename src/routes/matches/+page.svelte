@@ -82,16 +82,15 @@
         return playedTime(b) - playedTime(a)
       }
 
-      // All tab: live, then upcoming, then finished, each newest first, so the
-      // whole list reads as one timeline going back in time. Upcoming must not
-      // flip to soonest first here. Undated matches sit below the dated ones.
+      // All tab: live, then upcoming, then finished. Upcoming runs soonest
+      // first, so the next match is at the top; the rest run newest first.
       if (activeTab === 'all') {
         const rankDiff = statusRank(a) - statusRank(b)
         if (rankDiff !== 0) return rankDiff
-        return playedTime(b) - playedTime(a)
+        if (statusRank(a) !== 1) return playedTime(b) - playedTime(a)
       }
 
-      // Live and upcoming: soonest first.
+      // Upcoming, and the Live tab: soonest first, undated last.
       // Two undated matches are Infinity - Infinity, so compare before subtracting.
       const [at, bt] = [scheduledTime(a), scheduledTime(b)]
       return at === bt ? 0 : at - bt
@@ -326,11 +325,13 @@
                     >{group.items.length} {group.items.length === 1 ? 'match' : 'matches'}</span
                   >
                 </h2>
-                {#each group.items.slice(0, cardLimit - group.start) as { match, index } (match.id)}
-                  <div class="match-slot" class:over-limit={index >= MOBILE_MATCH_LIMIT}>
-                    <MatchCard {match} {seeds} live={isLive(match)} timeOnly={!group.byWeek} />
-                  </div>
-                {/each}
+                <div class="ruled">
+                  {#each group.items.slice(0, cardLimit - group.start) as { match, index } (match.id)}
+                    <div class="match-slot" class:over-limit={index >= MOBILE_MATCH_LIMIT}>
+                      <MatchCard {match} {seeds} live={isLive(match)} timeOnly={!group.byWeek} />
+                    </div>
+                  {/each}
+                </div>
               </section>
             {/each}
             {#if filteredMatches.length > cardLimit}

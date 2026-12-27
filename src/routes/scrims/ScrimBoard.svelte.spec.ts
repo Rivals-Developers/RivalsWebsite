@@ -77,6 +77,20 @@ describe('ScrimBoard view separation', () => {
     expect(container.querySelector('aside[aria-label="Filters"]')).not.toBeNull()
   })
 
+  it('keeps search in view on a phone and opens the other filters from one button', async () => {
+    await page.viewport(390, 800)
+    await render(ScrimBoard, { b: makeBoard(), art: {} })
+    const live = page.getByRole('checkbox', { name: 'Happening now' })
+
+    await expect.element(page.getByRole('searchbox', { name: 'Search' })).toBeVisible()
+    await expect.element(live).not.toBeInTheDocument()
+
+    await page.getByRole('button', { name: 'Filters', exact: true }).click()
+    await live.click()
+    await expect.element(page.getByRole('button', { name: 'Filters · 1 on' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Reset filters' })).toBeVisible()
+  })
+
   it('shows offers and bookings in their own My scrims tab, not beside the board', async () => {
     const { container } = await render(ScrimBoard, { b: makeBoard(), art: {} })
     const mineTab = page.getByRole('tab', { name: /My scrims/ })

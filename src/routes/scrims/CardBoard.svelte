@@ -168,6 +168,11 @@
       onlyLive ||
       fitsOn
   )
+  /** Phones only: everything but search sits behind one button, so the board starts higher. */
+  let filtersOpen = $state(false)
+  const activeFilters = $derived(
+    [day, time, map, format].filter((v) => v !== 'all').length + +onlyLive + +fitsOn
+  )
   const openCount = $derived(rows.filter((x) => !x.own).length)
   const liveCount = $derived(rows.filter((x) => x.live).length)
   const todayCount = $derived(rows.filter((x) => fmtDay(x.r.window_start) === today).length)
@@ -298,67 +303,78 @@
         {#if filtered}<button type="button" class="reset" onclick={reset}>Reset filters</button
           >{/if}
         <input type="search" aria-label="Search" placeholder="Team or map" bind:value={query} />
-        <!-- The site's own dropdown, as on the admin and player pages. -->
-        <div class="filter-field" aria-label="Day">
-          <CustomSelect
-            compact
-            bind:value={day}
-            options={[
-              { value: 'all', label: 'All days' },
-              ...days.map((d) => ({ value: d, label: d === today ? `Today (${d})` : d })),
-            ]}
-          />
-        </div>
-        <div class="filter-field" aria-label="Start time (CT)">
-          <CustomSelect
-            compact
-            bind:value={time}
-            options={[
-              { value: 'all', label: 'Any start time' },
-              ...hours.map((h) => ({ value: String(h), label: hourLabel(h) })),
-            ]}
-          />
-        </div>
-        <div class="filter-field" aria-label="Map">
-          <CustomSelect
-            compact
-            searchable={false}
-            bind:value={map}
-            options={[
-              { value: 'all', label: 'Any map' },
-              ...mapNames.map((m) => ({ value: m, label: m })),
-            ]}
-          />
-        </div>
-        <div class="filter-field" aria-label="Format">
-          <CustomSelect
-            compact
-            bind:value={format}
-            options={[
-              { value: 'all', label: 'Any length' },
-              ...formats.map((n) => ({
-                value: String(n),
-                label: `${n} ${n === 1 ? 'map' : 'maps'}`,
-              })),
-            ]}
-          />
-        </div>
-        <label class="check"><input type="checkbox" bind:checked={onlyLive} />Happening now</label>
-        {#if board}
-          <label class="check" class:off={!myWindows.length}
-            ><input
-              type="checkbox"
-              bind:checked={onlyFits}
-              disabled={!myWindows.length}
-              aria-describedby="fits-hint"
-            />Overlaps your posted times</label
+        <button
+          type="button"
+          class="filters-toggle"
+          aria-expanded={filtersOpen}
+          aria-controls="scrim-filters"
+          onclick={() => (filtersOpen = !filtersOpen)}
+          >Filters{activeFilters ? ` · ${activeFilters} on` : ''}</button
+        >
+        <div id="scrim-filters" class="filter-fields" class:open={filtersOpen}>
+          <!-- The site's own dropdown, as on the admin and player pages. -->
+          <div class="filter-field" aria-label="Day">
+            <CustomSelect
+              compact
+              bind:value={day}
+              options={[
+                { value: 'all', label: 'All days' },
+                ...days.map((d) => ({ value: d, label: d === today ? `Today (${d})` : d })),
+              ]}
+            />
+          </div>
+          <div class="filter-field" aria-label="Start time (CT)">
+            <CustomSelect
+              compact
+              bind:value={time}
+              options={[
+                { value: 'all', label: 'Any start time' },
+                ...hours.map((h) => ({ value: String(h), label: hourLabel(h) })),
+              ]}
+            />
+          </div>
+          <div class="filter-field" aria-label="Map">
+            <CustomSelect
+              compact
+              searchable={false}
+              bind:value={map}
+              options={[
+                { value: 'all', label: 'Any map' },
+                ...mapNames.map((m) => ({ value: m, label: m })),
+              ]}
+            />
+          </div>
+          <div class="filter-field" aria-label="Format">
+            <CustomSelect
+              compact
+              bind:value={format}
+              options={[
+                { value: 'all', label: 'Any length' },
+                ...formats.map((n) => ({
+                  value: String(n),
+                  label: `${n} ${n === 1 ? 'map' : 'maps'}`,
+                })),
+              ]}
+            />
+          </div>
+          <label class="check"><input type="checkbox" bind:checked={onlyLive} />Happening now</label
           >
-          <p id="fits-hint" class="check-hint">
-            {myWindows.length
-              ? 'Only posts that overlap a time you’ve posted.'
-              : 'Post a time first to compare against it.'}
-          </p>
-        {/if}
+          {#if board}
+            <label class="check" class:off={!myWindows.length}
+              ><input
+                type="checkbox"
+                bind:checked={onlyFits}
+                disabled={!myWindows.length}
+                aria-describedby="fits-hint"
+              />Overlaps your posted times</label
+            >
+            <p id="fits-hint" class="check-hint">
+              {myWindows.length
+                ? 'Only posts that overlap a time you’ve posted.'
+                : 'Post a time first to compare against it.'}
+            </p>
+          {/if}
+        </div>
       </aside>
 
       <main class="list">
@@ -492,7 +508,7 @@
   .layout {
     display: grid;
     grid-template-columns: 220px minmax(0, 1fr);
-    gap: 16px;
+    gap: var(--sp-lg);
     align-items: start;
   }
   /* My scrims: the desk's boxes share the page width, side by side when there's room and stacked
@@ -529,11 +545,26 @@
     top: 4.5rem;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--sp-md);
     padding: 14px;
     border: 1px solid var(--scrim-border);
     border-radius: var(--scrim-radius);
     background: var(--scrim-panel);
+  }
+  .filter-fields {
+    display: contents;
+  }
+  .filters-toggle {
+    display: none;
+    min-height: 44px;
+    padding: 0 var(--sp-lg);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    background: none;
+    color: var(--heading);
+    font-size: var(--fs-body);
+    font-weight: 600;
+    cursor: pointer;
   }
   .reset {
     align-self: flex-start;
@@ -541,7 +572,7 @@
     border: 0;
     background: none;
     color: var(--scrim-muted);
-    font-size: 13px;
+    font-size: var(--fs-small);
     text-decoration: underline;
     text-underline-offset: 3px;
     cursor: pointer;
@@ -553,7 +584,7 @@
     width: 100%;
     min-height: 40px;
     font-size: max(0.9375rem, 1em);
-    font-weight: 500;
+    font-weight: 600;
     color: var(--heading);
   }
   .filters input::placeholder {
@@ -562,8 +593,8 @@
   .check {
     display: flex;
     align-items: center;
-    gap: 8px;
-    font-size: 14px;
+    gap: var(--sp-sm);
+    font-size: var(--fs-body);
     font-weight: 600;
     color: var(--text-muted);
     cursor: pointer;
@@ -574,7 +605,7 @@
   }
   .check-hint {
     margin: -4px 0 0 24px;
-    font-size: 13px;
+    font-size: var(--fs-small);
     color: var(--text-muted);
   }
   .check input {
@@ -592,20 +623,20 @@
   }
   .count {
     margin: 0 2px 6px;
-    font-size: 14px;
+    font-size: var(--fs-body);
     color: var(--scrim-muted);
   }
   .group {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--sp-sm);
     margin-bottom: 22px;
   }
   .quiet-day {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 6px 16px;
+    gap: var(--sp-xs) var(--sp-lg);
     margin: 0;
     padding: 12px 16px;
     border: 1px dashed var(--line-strong);
@@ -621,12 +652,13 @@
   @media (max-width: 900px) {
     .view-tabs {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+      grid-auto-columns: auto;
       grid-auto-flow: column;
       width: 100%;
     }
     .view-tab {
       justify-content: center;
+      padding-inline: var(--sp-sm);
     }
     .layout {
       grid-template-columns: minmax(0, 1fr);
@@ -634,11 +666,33 @@
     .filters {
       position: static;
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--sp-sm);
+      padding: 0;
+      border: 0;
+      background: none;
     }
-    .reset,
-    .filters input[type='search'],
-    .check {
+    .filters-toggle {
+      display: block;
+    }
+    .filter-fields {
+      display: none;
+      grid-column: 1 / -1;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--sp-md);
+    }
+    .filter-fields.open {
+      display: grid;
+    }
+    .filters input[type='search'] {
+      min-height: 44px;
+    }
+    .reset {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    .filter-fields .check,
+    .check-hint {
       grid-column: 1 / -1;
     }
   }

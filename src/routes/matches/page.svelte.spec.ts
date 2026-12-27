@@ -2,6 +2,8 @@ import { page } from 'vitest/browser'
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import Page from './+page.svelte'
+// The feed's layout, and so how far it scrolls, depends on the shared tokens.
+import '../layout.css'
 
 // The matches feed reads its load data eagerly, so the props have to be real.
 const emptyData = {
@@ -71,7 +73,7 @@ describe('/matches/+page.svelte', () => {
     await expect.element(upcomingMeta).toMatchTextContent(/8:00/)
   })
 
-  it('runs the All tab newest to oldest, with undated matches between upcoming and results', async () => {
+  it('starts the All tab with the next match, then undated matches, then newest results', async () => {
     const team = (name: string) => ({ id: name, name, tag: null, logo_url: null })
     const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()
     const match = (name: string, status: string, scheduled_at: string | null) => ({
@@ -102,7 +104,7 @@ describe('/matches/+page.svelte', () => {
     const hrefs = [...document.querySelectorAll('a[href^="/matches/"]')].map((a) =>
       a.getAttribute('href')!.replace('/matches/', '')
     )
-    expect(hrefs).toEqual(['Later', 'Next', 'Undated', 'Newer', 'Older'])
+    expect(hrefs).toEqual(['Next', 'Later', 'Undated', 'Newer', 'Older'])
   })
 
   it('draws a long feed in steps as the reader scrolls, with complete counts', async () => {

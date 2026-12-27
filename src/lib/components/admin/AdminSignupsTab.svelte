@@ -237,12 +237,9 @@
   />
 {/if}
 
-<section class="admin-bordered p-3">
+<section class="admin-section">
   <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-    <div
-      class="text-sm font-semibold tracking-wide uppercase"
-      style="color: rgba(255,255,255,0.8);"
-    >
+    <div class="text-base font-semibold" style="color: rgba(255,255,255,0.8);">
       Player Signups ({signups.length})
     </div>
     <div class="flex w-full flex-wrap gap-2 md:w-auto">
@@ -273,12 +270,7 @@
     style="background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.10);"
   >
     <div class="flex flex-wrap items-center gap-2">
-      <span
-        class="text-[10px] font-bold tracking-wide uppercase"
-        style="color: rgba(255,255,255,0.6);"
-      >
-        Bulk fill
-      </span>
+      <span class="text-xs font-bold" style="color: rgba(255,255,255,0.6);"> Bulk fill </span>
       <button
         type="button"
         class="admin-btn admin-btn-sm admin-btn-info"
@@ -405,7 +397,7 @@
           {#each bulkImportReport.rows as row (row.id)}
             <li class="flex flex-wrap items-baseline gap-2 py-0.5">
               <span
-                class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase"
+                class="rounded px-1.5 py-0.5 text-[11px] font-bold capitalize"
                 style={outcomeStyle(row.outcome)}
               >
                 {row.outcome}
@@ -428,7 +420,7 @@
       No signups match this filter.
     </div>
   {:else}
-    <div class="grid grid-cols-1 gap-2">
+    <div class="admin-list">
       {#each sortedSignups as signup (signup.id)}
         {@const state = stateFor(signup)}
         {@const score = scoreFor(signup, state)}
@@ -437,10 +429,7 @@
         {@const higherAlt = higherAltFor(signup)}
         {@const usedAlt = usedAltFor(signup)}
         {@const pendingAlts = alts.filter((alt) => alt.status === 'pending').length}
-        <article
-          class="rounded-md border"
-          style="border-color: rgba(255,255,255,0.10); background: rgba(0,0,0,0.2);"
-        >
+        <article class="!p-0">
           <button
             type="button"
             class="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 p-3 text-left sm:flex-nowrap"
@@ -454,7 +443,7 @@
                 : '0deg'});">▶</span
             >
             <span
-              class="rounded px-2 py-0.5 text-[10px] font-bold whitespace-nowrap uppercase"
+              class="rounded px-2 py-0.5 text-[11px] font-bold whitespace-nowrap capitalize"
               style={statusStyle(signup.status)}
             >
               {signup.status}
@@ -470,7 +459,7 @@
             </span>
             {#if pendingAlts > 0}
               <span
-                class="rounded px-2 py-0.5 text-[10px] font-bold whitespace-nowrap uppercase"
+                class="rounded px-2 py-0.5 text-[11px] font-bold whitespace-nowrap"
                 style="background: rgba(147,197,253,0.16); color: var(--info);"
                 title="Expand this signup to approve or reject"
               >
@@ -479,7 +468,7 @@
             {/if}
             {#if usedAlt}
               <span
-                class="rounded px-2 py-0.5 text-[10px] font-bold whitespace-nowrap uppercase"
+                class="rounded px-2 py-0.5 text-[11px] font-bold whitespace-nowrap"
                 style="background: rgba(134,239,172,0.14); color: var(--good-text);"
                 title="Ranks come from the alt {usedAlt}{usedAlt === higherAlt
                   ? ', which ranks higher than the main'
@@ -489,7 +478,7 @@
               </span>
             {:else if higherAlt}
               <span
-                class="rounded px-2 py-0.5 text-[10px] font-bold whitespace-nowrap uppercase"
+                class="rounded px-2 py-0.5 text-[11px] font-bold whitespace-nowrap"
                 style="background: rgba(251,191,36,0.16); color: var(--gold);"
                 title="{higherAlt} has a higher base score than the main account"
               >
@@ -500,7 +489,7 @@
               <!-- On an alt, the main's V26 games no longer matter. -->
             {:else if signup.v26_comp_games == null}
               <span
-                class="rounded px-2 py-0.5 text-[10px] font-bold whitespace-nowrap uppercase"
+                class="rounded px-2 py-0.5 text-[11px] font-bold whitespace-nowrap"
                 style="background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.6);"
                 title="V26 games not checked yet. Run Ranks from Riot, or Fetch rank from Riot on this signup."
               >
@@ -508,7 +497,7 @@
               </span>
             {:else if !meetsGamesMinimum(signup.v26_comp_games)}
               <span
-                class="rounded px-2 py-0.5 text-[10px] font-bold whitespace-nowrap uppercase"
+                class="rounded px-2 py-0.5 text-[11px] font-bold whitespace-nowrap"
                 style="background: rgba(248,113,113,0.16); color: var(--bad-text); font-variant-numeric: tabular-nums;"
                 title="Needs {MIN_V26_COMP_GAMES} V26 competitive games on the main account"
               >

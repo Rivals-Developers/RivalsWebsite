@@ -80,12 +80,9 @@
   <AdminMomentForm {teamOptions} {playerOptions} {seasonOptions} {onCreated} />
 
   <!-- List -->
-  <section class="admin-bordered p-3">
+  <section class="admin-section">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-      <div
-        class="text-sm font-semibold tracking-wide uppercase"
-        style="color: rgba(255,255,255,0.8);"
-      >
+      <div class="text-base font-semibold" style="color: rgba(255,255,255,0.8);">
         Entries ({visibleEntries.length})
       </div>
       <div class="w-full md:w-48">
@@ -108,14 +105,11 @@
         No entries yet.
       </div>
     {:else}
-      <div class="grid grid-cols-1 gap-2">
+      <div class="admin-list">
         {#each visibleEntries as entry (entry.id)}
           {@const state = stateFor(entry)}
           {@const isExpanded = expandedEntryId === entry.id}
-          <article
-            class="rounded-md border"
-            style="border-color: rgba(255,255,255,0.10); background: rgba(0,0,0,0.18);"
-          >
+          <article class="!p-0">
             <button
               type="button"
               class="flex w-full items-center gap-3 p-3 text-left"
@@ -129,7 +123,7 @@
                   : '0deg'});">▶</span
               >
               <span
-                class="rounded px-2 py-0.5 text-[10px] font-bold uppercase"
+                class="rounded px-2 py-0.5 text-[11px] font-bold capitalize"
                 style={typeColor(entry.entry_type)}
               >
                 {entry.entry_type}
@@ -142,7 +136,7 @@
               </span>
               {#if !entry.is_published}
                 <span
-                  class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
+                  class="rounded px-2 py-0.5 text-[11px] font-bold"
                   style="background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.6);"
                 >
                   Draft

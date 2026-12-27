@@ -5,12 +5,14 @@
   import CommentThread from '#lib/components/CommentThread.svelte'
   import ReviewFlagButton from '#lib/components/ReviewFlagButton.svelte'
   import MatchPerformance from '#lib/components/MatchPerformance.svelte'
+  import MapBackdrop from '#lib/components/MapBackdrop.svelte'
   import MatchPreview from '#lib/components/MatchPreview.svelte'
   import TeamSeed from '#lib/components/TeamSeed.svelte'
   import { ChevronRight, RadioTower, Video, AlertTriangle } from '@lucide/svelte'
   import { resolve } from '$app/paths'
   import { latest } from '#lib/latest.svelte.ts'
   import { displayPlayerName } from '#lib/stats/ui.ts'
+  import { currentMap } from '#lib/matches/current-map.ts'
   import { agentIconUrl } from '#lib/icons.ts'
   import { wrapPoints } from '#lib/format/wrap-points.ts'
 
@@ -144,6 +146,12 @@
   }
 
   const isComplete = $derived(match.status === 'completed')
+  /** A live score is only as fresh as the last admin edit, so 0–0 stays "vs". */
+  const showScore = $derived(
+    isComplete || (match.status === 'live' && Boolean(match.team_a_score || match.team_b_score))
+  )
+  /** Whoever runs the veto gets it before the preview; for everyone else it follows. */
+  const vetoFirst = $derived(!isComplete && (isAdmin || Boolean(data.vetoTeamId)))
 
   /**
    * Which side the series is credited to. A forfeit can hand the series to the
@@ -329,9 +337,9 @@
       const roundsB = counted.reduce((s, tab) => s + Number(tab.team_b_rounds ?? 0), 0)
       out.push({
         key: 'total',
-        label: 'Series',
-        name: 'Total',
-        score: `${roundsA} – ${roundsB} rounds`,
+        label: 'Series total',
+        name: 'Rounds',
+        score: `${roundsA} – ${roundsB}`,
         art: null,
         winnerLogo: null,
         winnerName: '',
@@ -342,6 +350,19 @@
     }
     return out
   })
+
+  /** The map behind the scoreboard. */
+  const headerMap = $derived(
+    currentMap({
+      completed: isComplete,
+      picks: (match.map_vetoes ?? [])
+        .filter((step) => step.action === 'pick' || step.action === 'decider')
+        .flatMap((step) => step.mapName ?? []),
+      played: (match.maps ?? [])
+        .filter((map) => !map.is_voided)
+        .flatMap((map) => map.map_name ?? []),
+    })
+  )
 
   const teamAStats = $derived(
     sortByKillsDesc((activeStats?.rows ?? []).filter((row) => row.team_id === match.team_a_id))
@@ -401,7 +422,7 @@
   {@const label = teamName(team)}
   {@const id = teamId(team)}
   <div class="stat-block">
-    <div class="team-bar" class:team-bar-a={side === 'a'} class:team-bar-b={side === 'b'}>
+    <div class="team-bar">
       {#if teamLogo(team)}<img src={teamLogo(team)} alt="" />{/if}
       <span class="team-bar-name">{label}</span>
       {#if isComplete && winnerId && activeStats?.isTotal}
@@ -468,6 +489,39 @@
   </div>
 {/snippet}
 
+{#snippet mapVeto()}
+  <!-- Live veto pulls in Supabase Realtime; only load it while a veto can run. -->
+  {#if data.vetoState?.veto}
+    {#key match.id}
+      {#await import('#lib/components/VetoPanel.svelte')}
+        <section id="veto" class="sheet-section" aria-busy="true">
+          <div class="sheet-head">
+            <h2 class="sheet-title">Map veto</h2>
+          </div>
+        </section>
+      {:then { default: VetoPanel }}
+        <VetoPanel
+          transport={{ url: `/api/matches/${match.id}/veto`, channel: `veto:${match.id}` }}
+          teams={[match.team_a, match.team_b]
+            .filter((team) => team != null)
+            .map((team) => ({
+              id: String(team.id),
+              name: teamName(team),
+              logo: teamLogo(team),
+              tag: team.tag ?? null,
+            }))}
+          initial={data.vetoState}
+          teamId={data.vetoTeamId}
+          captainTeamId={data.vetoCaptainTeamId}
+          rosters={data.vetoRosters}
+          {isAdmin}
+          art={data.vetoArt}
+        />
+      {/await}
+    {/key}
+  {/if}
+{/snippet}
+
 <PageContainer>
   <div class="match-page">
     <article class="sheet">
@@ -495,76 +549,82 @@
             </span>
           {/if}
 
-          <div class="sb-actions">
-            {#each match.streams ?? [] as stream (stream.stream_url)}
-              <!-- stream_url is an external URL; resolve() only accepts internal paths -->
-              <a
-                href={stream.stream_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="watch-btn"
-                title={stream.stream_url}
-              >
-                <RadioTower size={15} class="watch-icon" />
-                <span class="watch-name">{stream.metadata?.display_name || stream.platform}</span>
-                <span class="watch-meta">
-                  {hostName(stream.stream_url)}{stream.status ? ` · ${stream.status}` : ''}
-                </span>
-              </a>
-            {/each}
-            {#if match.vod_url}
-              <!-- vod_url is an external URL; resolve() only accepts internal paths -->
-              <a
-                href={match.vod_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="watch-btn"
-                title={match.vod_url}
-              >
-                <Video size={15} class="watch-icon" />
-                <span class="watch-name">VOD</span>
-                <span class="watch-meta">{hostName(match.vod_url)}</span>
-              </a>
+          <p class="sb-when">
+            {formatWhen(match.scheduled_at)}
+            {#if match.started_at}
+              <span class="sb-when-sep">·</span> Started {formatTime(match.started_at)}
             {/if}
-            {#if isAdmin}
-              <AdminEditLink
-                href="/admin?tab=matches&match={match.id}"
-                label="Edit Match"
-                class="sb-admin"
-              />
-            {/if}
-          </div>
-        </div>
+          </p>
 
-        <div class="sb-row">
-          {@render teamSide(match.team_a, 'a')}
-
-          <div class="sb-center">
-            {#if isComplete}
-              <div class="sb-score">
-                <span class="sb-num" class:sb-num-win={match.team_a_id === winnerId}>
-                  {match.team_a_score}
-                </span>
-                <span class="sb-dash">–</span>
-                <span class="sb-num" class:sb-num-win={match.team_b_id === winnerId}>
-                  {match.team_b_score}
-                </span>
-              </div>
-            {:else}
-              <div class="sb-vs">vs</div>
-            {/if}
-            <div class="sb-format">BO{match.best_of}{isComplete ? ' · Final' : ''}</div>
-          </div>
-
-          {@render teamSide(match.team_b, 'b')}
-        </div>
-
-        <p class="sb-when">
-          {formatWhen(match.scheduled_at)}
-          {#if match.started_at}
-            <span class="sb-when-sep">·</span> Started {formatTime(match.started_at)}
+          {#if isAdmin}
+            <AdminEditLink
+              href="/admin?tab=matches&match={match.id}"
+              label="Edit Match"
+              class="sb-admin"
+            />
           {/if}
-        </p>
+        </div>
+
+        <div class="sb-stage">
+          <MapBackdrop map={headerMap} />
+          <div class="sb-row">
+            {@render teamSide(match.team_a, 'a')}
+
+            <div class="sb-center">
+              {#if showScore}
+                <div class="sb-score">
+                  <span class="sb-num" class:sb-num-win={!winnerId || match.team_a_id === winnerId}>
+                    {match.team_a_score}
+                  </span>
+                  <span class="sb-dash">–</span>
+                  <span class="sb-num" class:sb-num-win={!winnerId || match.team_b_id === winnerId}>
+                    {match.team_b_score}
+                  </span>
+                </div>
+              {:else}
+                <div class="sb-vs">vs</div>
+              {/if}
+              <div class="sb-format">BO{match.best_of}{isComplete ? ' · Final' : ''}</div>
+            </div>
+
+            {@render teamSide(match.team_b, 'b')}
+          </div>
+
+          {#if (match.streams?.length ?? 0) > 0 || match.vod_url}
+            <div class="watch" class:watch-live={match.status === 'live'}>
+              {#each match.streams ?? [] as stream (stream.stream_url)}
+                <!-- stream_url is an external URL; resolve() only accepts internal paths -->
+                <a
+                  href={stream.stream_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="watch-btn"
+                  title={stream.stream_url}
+                >
+                  <RadioTower size={15} class="watch-icon" />
+                  <span class="watch-name">{stream.metadata?.display_name || stream.platform}</span>
+                  <span class="watch-meta">
+                    {hostName(stream.stream_url)}{stream.status ? ` · ${stream.status}` : ''}
+                  </span>
+                </a>
+              {/each}
+              {#if match.vod_url}
+                <!-- vod_url is an external URL; resolve() only accepts internal paths -->
+                <a
+                  href={match.vod_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="watch-btn"
+                  title={match.vod_url}
+                >
+                  <Video size={15} class="watch-icon" />
+                  <span class="watch-name">VOD</span>
+                  <span class="watch-meta">{hostName(match.vod_url)}</span>
+                </a>
+              {/if}
+            </div>
+          {/if}
+        </div>
 
         <!-- Map strip: each map's result, and the stats scope picker once stats exist -->
         {#if mapStrip.length > 0}
@@ -666,36 +726,8 @@
           </div>
         {/if}
       </header>
-      <!-- Live veto pulls in Supabase Realtime; only load it while a veto can run. -->
-      {#if data.vetoState?.veto}
-        {#key match.id}
-          {#await import('#lib/components/VetoPanel.svelte')}
-            <section id="veto" class="sheet-section" aria-busy="true">
-              <div class="sheet-head">
-                <h2 class="sheet-title">Map veto</h2>
-              </div>
-            </section>
-          {:then { default: VetoPanel }}
-            <VetoPanel
-              transport={{ url: `/api/matches/${match.id}/veto`, channel: `veto:${match.id}` }}
-              teams={[match.team_a, match.team_b]
-                .filter((team) => team != null)
-                .map((team) => ({
-                  id: String(team.id),
-                  name: teamName(team),
-                  logo: teamLogo(team),
-                  tag: team.tag ?? null,
-                }))}
-              initial={data.vetoState}
-              teamId={data.vetoTeamId}
-              captainTeamId={data.vetoCaptainTeamId}
-              rosters={data.vetoRosters}
-              {isAdmin}
-              art={data.vetoArt}
-            />
-          {/await}
-        {/key}
-      {/if}
+      {#if vetoFirst}{@render mapVeto()}{/if}
+
       <!-- Captains of either team paste the veto and tracker links here once
            the match has been played. -->
       {#if data.report && match.team_a && match.team_b}
@@ -705,6 +737,7 @@
             teamA={{ id: String(match.team_a.id), name: teamName(match.team_a) }}
             teamB={{ id: String(match.team_b.id), name: teamName(match.team_b) }}
             hasStats={hasRealStats}
+            played={isComplete}
             siteVeto={data.siteVeto}
             report={data.report}
           />
@@ -722,6 +755,8 @@
           teamBLogo={teamLogo(match.team_b)}
         />
       {/if}
+
+      {#if !vetoFirst}{@render mapVeto()}{/if}
 
       <!-- Stats: only shown once a real import exists; until then the preview
            above stands in for them. -->

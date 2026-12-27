@@ -416,7 +416,7 @@
 
   const moderationBadge = $derived(pendingCounts.moderation)
   const signupsBadge = $derived(pendingCounts.signups)
-  /** Drives the masthead pill and the browser-tab title. */
+  /** Drives the browser-tab title. */
   const pendingTotal = $derived(moderationBadge + signupsBadge)
 
   function updateHallOfFameEditForm(entryId: string, patch: Partial<HallOfFameFormState>) {
@@ -1799,7 +1799,6 @@
       moderation: moderationBadge,
       signups: signupsBadge,
     }}
-    {pendingTotal}
     {isLoading}
     {errorMessage}
     {successMessage}
@@ -2144,8 +2143,8 @@
           </button>
           <button
             type="button"
-            class="rounded-md px-4 py-2 font-semibold"
-            style="background: var(--accent); color: var(--text);"
+            class=" px-4 py-2 font-semibold [clip-path:var(--clip)] focus-visible:-outline-offset-4 focus-visible:outline-(--main-ink)"
+            style="background: var(--main); color: var(--main-ink);"
             onclick={confirmRoleChange}
             disabled={isUpdatingRole}
           >

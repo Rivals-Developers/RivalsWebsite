@@ -211,7 +211,7 @@
   .scouting-board {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.75rem;
+    gap: var(--sp-md);
     align-items: stretch;
   }
 
@@ -224,7 +224,7 @@
   .scouting-maps {
     display: grid;
     grid-template-columns: repeat(var(--map-columns), minmax(0, 1fr));
-    gap: 0.5rem;
+    gap: var(--sp-sm);
     list-style: none;
   }
   .scouting-map {
@@ -251,22 +251,20 @@
   /* Map names as the compare page's map tiles set them */
   .scouting-map-name {
     font-family: 'Nippo', sans-serif;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-weight: 700;
     /* a map name never splits mid-word; narrow cards shrink it instead */
     overflow-wrap: normal;
   }
   .scouting-map small {
     color: var(--heading);
-    font-size: 0.75rem;
-    font-weight: 500;
+    font-size: var(--fs-label);
+    font-weight: 600;
   }
   .scouting-map-result {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.125rem 0.375rem;
+    gap: var(--sp-3xs) var(--sp-xs);
   }
   .scouting-map .scouting-map-side {
     flex-direction: column;
@@ -388,10 +386,10 @@
 
   @container (max-width: 24rem) {
     .scouting-map {
-      font-size: 0.75rem;
+      font-size: var(--fs-label);
     }
     .scouting-map-name {
-      font-size: 0.68rem;
+      font-size: var(--fs-micro);
       letter-spacing: 0;
     }
   }
@@ -404,7 +402,7 @@
     align-items: end;
     min-height: clamp(13rem, 23cqi, 19rem);
     padding: clamp(1rem, 2.4cqi, 2rem);
-    border-radius: 0.6rem;
+    border-radius: var(--r-lg);
     background: var(--vp-raised);
   }
   .arena-scene,
@@ -444,7 +442,7 @@
   .arena-hint {
     margin: 0.5rem 0 0;
     color: var(--text);
-    font-size: 0.875rem;
+    font-size: var(--fs-body);
     font-weight: 600;
   }
   .arena-plan {
@@ -507,7 +505,7 @@
       padding: 0.75rem;
     }
     .arena h4 {
-      font-size: 2rem;
+      font-size: var(--fs-figure);
     }
     .arena-plan {
       top: 0;

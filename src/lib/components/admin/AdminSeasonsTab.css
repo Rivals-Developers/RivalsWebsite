@@ -1,12 +1,12 @@
 .stage-grid {
   display: grid;
   grid-template-columns: 8rem minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   align-items: center;
 }
 
 .stage-label {
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.72);
 }
 
@@ -27,7 +27,7 @@
 .map-pool-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 0.375rem;
+  gap: var(--sp-xs);
 }
 
 .map-pool-chip {
@@ -35,7 +35,7 @@
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: 0.375rem;
+  border-radius: var(--r-md);
   overflow: hidden;
   border: 2px solid rgba(255, 255, 255, 0.08);
   background: rgba(0, 0, 0, 0.3);
@@ -83,11 +83,9 @@
   top: 0.25rem;
   left: 0.25rem;
   padding: 0.0625rem 0.3125rem;
-  border-radius: 0.25rem;
-  font-size: 0.5625rem;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-micro);
   font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
   color: #1a1206;
   background: rgba(245, 177, 76, 0.95);
 }
@@ -102,11 +100,10 @@
   top: 0.25rem;
   right: 0.25rem;
   padding: 0.0625rem 0.375rem;
-  border-radius: 0.25rem;
+  border-radius: var(--r-sm);
   border: 1px solid rgba(255, 255, 255, 0.25);
-  font-size: 0.5625rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
-  text-transform: uppercase;
   color: #fff;
   background: rgba(0, 0, 0, 0.7);
   cursor: pointer;
@@ -130,7 +127,7 @@
   right: 0;
   bottom: 0;
   padding: 0.5rem 0.375rem 0.3125rem;
-  font-size: 0.6875rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
   color: #fff;
   text-align: left;

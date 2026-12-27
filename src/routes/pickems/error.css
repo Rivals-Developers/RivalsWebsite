@@ -51,15 +51,18 @@
   display: inline-block;
   margin-top: 1rem;
   padding: 0.65rem 1.75rem;
-  border-radius: 0.5rem;
-  background: var(--hover);
-  color: var(--text);
+  border-radius: var(--r-sm);
+  background: var(--main);
+  color: var(--main-ink);
   font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
   transition: background 0.15s ease;
+  clip-path: var(--clip);
+  outline-color: var(--main-ink);
+  outline-offset: -5px;
 }
 
 .home-link:hover {
-  background: var(--tertiary-background);
+  background: var(--main-hover);
 }

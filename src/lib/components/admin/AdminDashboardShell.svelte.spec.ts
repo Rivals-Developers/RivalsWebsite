@@ -1,8 +1,9 @@
 import { page } from 'vitest/browser'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 
 import AdminDashboardShellTestHost from './AdminDashboardShellTestHost.svelte'
+import '../../../routes/layout.css'
 
 describe('AdminDashboardShell', () => {
   it('renders dashboard chrome, counts, status messages, and slot content', async () => {
@@ -14,5 +15,20 @@ describe('AdminDashboardShell', () => {
     await expect.element(page.getByText('Something went wrong')).toBeInTheDocument()
     await expect.element(page.getByText('Saved successfully')).toBeInTheDocument()
     await expect.element(page.getByText('Admin body content')).toBeInTheDocument()
+  })
+
+  it('gives each waiting queue its own button and opens that tab', async () => {
+    const onTabChange = vi.fn()
+    await render(AdminDashboardShellTestHost, { moderation: 2, signups: 5, onTabChange })
+
+    await page.getByRole('button', { name: '5 to review in Signups' }).click()
+    await page.getByRole('button', { name: '2 to review in Moderation' }).click()
+    await expect.poll(() => onTabChange.mock.calls).toEqual([['signups'], ['moderation']])
+  })
+
+  it('shows no waiting row when nothing is waiting', async () => {
+    await render(AdminDashboardShellTestHost)
+
+    await expect.element(page.getByRole('button', { name: /to review/ })).not.toBeInTheDocument()
   })
 })

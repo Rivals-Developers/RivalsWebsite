@@ -895,7 +895,7 @@
                 <div class="mt-3 flex flex-wrap items-end gap-3">
                   <label class="block text-sm" style="color: var(--text);">
                     <span
-                      class="mb-1 block text-xs font-semibold uppercase"
+                      class="mb-1 block text-xs font-semibold"
                       style="color: rgba(255,255,255,0.7);">Map position</span
                     >
                     <input
@@ -909,7 +909,7 @@
 
                   <label class="block text-sm" style="color: var(--text);">
                     <span
-                      class="mb-1 block text-xs font-semibold uppercase"
+                      class="mb-1 block text-xs font-semibold"
                       style="color: rgba(255,255,255,0.7);">Winner</span
                     >
                     <div class="w-56">
@@ -924,7 +924,7 @@
 
                   <label class="block text-sm" style="color: var(--text);">
                     <span
-                      class="mb-1 block text-xs font-semibold uppercase"
+                      class="mb-1 block text-xs font-semibold"
                       style="color: rgba(255,255,255,0.7);">Winner rounds</span
                     >
                     <input
@@ -938,7 +938,7 @@
 
                   <label class="block text-sm" style="color: var(--text);">
                     <span
-                      class="mb-1 block text-xs font-semibold uppercase"
+                      class="mb-1 block text-xs font-semibold"
                       style="color: rgba(255,255,255,0.7);">Loser rounds</span
                     >
                     <input
@@ -953,7 +953,7 @@
 
                 <label class="mt-3 block text-sm" style="color: var(--text);">
                   <span
-                    class="mb-1 block text-xs font-semibold uppercase"
+                    class="mb-1 block text-xs font-semibold"
                     style="color: rgba(255,255,255,0.7);">Note (optional)</span
                   >
                   <input
@@ -979,7 +979,7 @@
             </p>
 
             {#if riotPreview}
-              <div class="admin-subcard mt-3 rounded-md border p-3 text-sm">
+              <div class="admin-subcard mt-3 p-3 text-sm">
                 <div class="font-semibold" style="color: var(--text);">
                   {riotPreview.teamA.name} vs {riotPreview.teamB.name} · BO{riotPreview.format
                     .bestOf}
@@ -1029,7 +1029,7 @@
                 <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <label class="block text-sm" style="color: var(--text);">
                     <span
-                      class="mb-1 block text-xs font-semibold uppercase"
+                      class="mb-1 block text-xs font-semibold"
                       style="color: rgba(255,255,255,0.7);">Team A</span
                     >
                     <CustomSelect
@@ -1041,7 +1041,7 @@
                   </label>
                   <label class="block text-sm" style="color: var(--text);">
                     <span
-                      class="mb-1 block text-xs font-semibold uppercase"
+                      class="mb-1 block text-xs font-semibold"
                       style="color: rgba(255,255,255,0.7);">Team B</span
                     >
                     <CustomSelect
@@ -1098,9 +1098,8 @@
         {#if importMode === 'forfeit_no_show'}
           <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
             <label class="block text-sm" style="color: var(--text);">
-              <span
-                class="mb-1 block text-xs font-semibold uppercase"
-                style="color: rgba(255,255,255,0.7);">Team A</span
+              <span class="mb-1 block text-xs font-semibold" style="color: rgba(255,255,255,0.7);"
+                >Team A</span
               >
               <select bind:value={ffTeamAId} class="admin-input">
                 <option value="">Select team…</option>
@@ -1110,9 +1109,8 @@
               </select>
             </label>
             <label class="block text-sm" style="color: var(--text);">
-              <span
-                class="mb-1 block text-xs font-semibold uppercase"
-                style="color: rgba(255,255,255,0.7);">Team B</span
+              <span class="mb-1 block text-xs font-semibold" style="color: rgba(255,255,255,0.7);"
+                >Team B</span
               >
               <select bind:value={ffTeamBId} class="admin-input">
                 <option value="">Select team…</option>
@@ -1122,9 +1120,8 @@
               </select>
             </label>
             <label class="block text-sm md:col-span-2" style="color: var(--text);">
-              <span
-                class="mb-1 block text-xs font-semibold uppercase"
-                style="color: rgba(255,255,255,0.7);">Match date</span
+              <span class="mb-1 block text-xs font-semibold" style="color: rgba(255,255,255,0.7);"
+                >Match date</span
               >
               <input
                 bind:value={ffScheduledAt}
@@ -1133,9 +1130,8 @@
               />
             </label>
             <label class="block text-sm md:col-span-2" style="color: var(--text);">
-              <span
-                class="mb-1 block text-xs font-semibold uppercase"
-                style="color: rgba(255,255,255,0.7);">Winner</span
+              <span class="mb-1 block text-xs font-semibold" style="color: rgba(255,255,255,0.7);"
+                >Winner</span
               >
               <select bind:value={ffWinnerTeamId} class="admin-input">
                 <option value="">Select winner…</option>
@@ -1152,23 +1148,20 @@
               </select>
             </label>
             <label class="block text-sm" style="color: var(--text);">
-              <span
-                class="mb-1 block text-xs font-semibold uppercase"
-                style="color: rgba(255,255,255,0.7);">Score (team A)</span
+              <span class="mb-1 block text-xs font-semibold" style="color: rgba(255,255,255,0.7);"
+                >Score (team A)</span
               >
               <input type="number" min="0" bind:value={ffTeamAScore} class="admin-input" />
             </label>
             <label class="block text-sm" style="color: var(--text);">
-              <span
-                class="mb-1 block text-xs font-semibold uppercase"
-                style="color: rgba(255,255,255,0.7);">Score (team B)</span
+              <span class="mb-1 block text-xs font-semibold" style="color: rgba(255,255,255,0.7);"
+                >Score (team B)</span
               >
               <input type="number" min="0" bind:value={ffTeamBScore} class="admin-input" />
             </label>
             <label class="block text-sm md:col-span-2" style="color: var(--text);">
-              <span
-                class="mb-1 block text-xs font-semibold uppercase"
-                style="color: rgba(255,255,255,0.7);">Best of</span
+              <span class="mb-1 block text-xs font-semibold" style="color: rgba(255,255,255,0.7);"
+                >Best of</span
               >
               <div class="max-w-xs">
                 <CustomSelect options={riotBestOfOptions} bind:value={ffBestOf} />
@@ -1312,35 +1305,22 @@
 
         {#if importMode === 'series_csv' && seriesSummary.first}
           <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <div class="admin-subcard rounded-md border p-3">
-              <div
-                class="text-xs font-semibold tracking-wide uppercase"
-                style="color: rgba(255,255,255,0.7);"
-              >
-                Teams
-              </div>
+            <div class="admin-subcard p-3">
+              <div class="text-xs font-semibold" style="color: rgba(255,255,255,0.7);">Teams</div>
               <div class="mt-1 font-semibold" style="color: var(--text);">
                 {seriesSummary.first.teamAName} vs {seriesSummary.first.teamBName}
               </div>
             </div>
-            <div class="admin-subcard rounded-md border p-3">
-              <div
-                class="text-xs font-semibold tracking-wide uppercase"
-                style="color: rgba(255,255,255,0.7);"
-              >
+            <div class="admin-subcard p-3">
+              <div class="text-xs font-semibold" style="color: rgba(255,255,255,0.7);">
                 Series Score
               </div>
               <div class="mt-1 font-semibold" style="color: var(--text);">
                 {seriesSummary.seriesWinsA}-{seriesSummary.seriesWinsB}
               </div>
             </div>
-            <div class="admin-subcard rounded-md border p-3">
-              <div
-                class="text-xs font-semibold tracking-wide uppercase"
-                style="color: rgba(255,255,255,0.7);"
-              >
-                Date
-              </div>
+            <div class="admin-subcard p-3">
+              <div class="text-xs font-semibold" style="color: rgba(255,255,255,0.7);">Date</div>
               <div class="mt-1 font-semibold" style="color: var(--text);">
                 {seriesSummary.first.scheduledAt || '—'}
               </div>
@@ -1363,9 +1343,8 @@
                 {/if}
               </p>
               <label class="block text-sm" style="color: var(--text);">
-                <span
-                  class="mb-1 block text-xs font-semibold uppercase"
-                  style="color: rgba(255,255,255,0.7);">Series winner</span
+                <span class="mb-1 block text-xs font-semibold" style="color: rgba(255,255,255,0.7);"
+                  >Series winner</span
                 >
                 <select bind:value={officialWinnerSide} class="admin-input max-w-md">
                   <option value="map">Same as map result</option>
@@ -1376,7 +1355,7 @@
               {#if showForfeitExtras}
                 <label class="block text-sm" style="color: var(--text);">
                   <span
-                    class="mb-1 block text-xs font-semibold uppercase"
+                    class="mb-1 block text-xs font-semibold"
                     style="color: rgba(255,255,255,0.7);">Note (optional)</span
                   >
                   <input
@@ -1391,7 +1370,7 @@
 
           <div class="mt-4 space-y-3">
             {#each seriesMaps as map, index (map.sourceFilename + ':' + index)}
-              <div class="admin-subcard rounded-md border p-3">
+              <div class="admin-subcard p-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="font-semibold" style="color: var(--text);">
                     Map {index + 1}: {map.mapName || '—'}

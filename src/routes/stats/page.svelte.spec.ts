@@ -1,6 +1,7 @@
 import { page } from 'vitest/browser'
 import { expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
+import '../layout.css'
 import Stats from './+page.svelte'
 import type { PageData } from './$types'
 
@@ -50,4 +51,22 @@ it('sorts by a stat and by agent count, and keeps the history entry intact', asy
   }
   // Ten default columns less SLR, which only external events have.
   expect(document.querySelectorAll('thead th.col-stat')).toHaveLength(9)
+})
+
+it('leads with performance columns, and keeps every filter behind one button on phones', async () => {
+  await page.viewport(390, 844)
+  render(Stats, { data, params: {}, form: null } as never)
+  await expect.poll(names).toEqual(['Bravo', 'Alpha'])
+  const heads = [...document.querySelectorAll('thead th.col-stat')].map((th) =>
+    th.textContent?.replace(/[▲▼]/g, '').trim()
+  )
+  expect(heads.slice(0, 3)).toEqual(['ACS', 'K/D', 'ADR'])
+  expect(heads.at(-1)).toBe('Agents')
+
+  const minGames = page.getByRole('spinbutton', { name: 'Min games' })
+  await expect.element(minGames).not.toBeInTheDocument()
+  await page.getByRole('button', { name: 'Filters' }).click()
+  await expect.element(minGames).toBeVisible()
+  await expect.element(page.getByRole('button', { name: 'Columns' })).toBeVisible()
+  await page.viewport(1280, 800)
 })

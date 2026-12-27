@@ -254,11 +254,11 @@
     background: var(--scrim-surface-raised);
     color: white;
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: var(--surface-radius);
     padding: 18px;
     text-align: left;
     white-space: normal;
-    font-size: 15px;
+    font-size: var(--fs-lead);
   }
   dialog::backdrop {
     background: #0e0a20b8;
@@ -266,7 +266,7 @@
   header,
   form {
     display: flex;
-    gap: 10px;
+    gap: var(--sp-sm);
     align-items: center;
     justify-content: space-between;
   }
@@ -274,21 +274,21 @@
     display: block;
   }
   small {
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--text-muted);
   }
   .pause-notice {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--sp-md);
     justify-content: space-between;
     border: 1px solid var(--gold);
-    border-radius: 8px;
+    border-radius: var(--r-lg);
     padding: 12px;
     margin-bottom: 12px;
     background: var(--gold-soft);
     color: var(--gold-text);
-    font-size: 14px;
+    font-size: var(--fs-body);
     line-height: 1.4;
   }
   .pause-notice p {
@@ -306,7 +306,7 @@
     background: var(--scrim-surface-deep);
     padding: 14px;
     margin: 14px 0;
-    border-radius: 8px;
+    border-radius: var(--r-lg);
     overflow-wrap: anywhere;
   }
   article + article {
@@ -327,12 +327,12 @@
     background: var(--scrim-surface-deep);
     border: 1px solid var(--line-strong);
     color: white;
-    border-radius: 6px;
+    border-radius: var(--r-md);
     padding: 10px;
   }
   a {
     display: inline-block;
     margin-top: 12px;
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
 </style>

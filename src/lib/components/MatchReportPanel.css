@@ -4,7 +4,7 @@
 .panel-head {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   width: 100%;
   background: none;
   border: none;
@@ -23,33 +23,33 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--sp-md);
   margin-top: 0.75rem;
 }
 .fields {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--sp-md);
 }
 .veto-preview {
   margin: -0.25rem 0 0;
   padding-left: 1.25rem;
   list-style: decimal;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: var(--admin-muted);
 }
 .check {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.875rem;
+  gap: var(--sp-sm);
+  font-size: var(--fs-body);
   color: var(--text);
   cursor: pointer;
 }
 .ff-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 0.75rem;
+  gap: var(--sp-md);
 }
 @media (min-width: 640px) {
   .ff-grid {
@@ -60,8 +60,8 @@
   padding: 0.75rem;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  font-size: 0.875rem;
+  gap: var(--sp-sm);
+  font-size: var(--fs-body);
   color: var(--text);
 }
 .preview-head {
@@ -69,18 +69,18 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   font-weight: 600;
 }
 .preview-maps {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: var(--sp-2xs);
 }
 .preview-maps li {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--sp-md);
 }
 .score {
   font-variant-numeric: tabular-nums;
@@ -93,7 +93,7 @@
   margin: 0.25rem 0 0;
   padding-left: 1.1rem;
   list-style: disc;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
 }
 .pill-pending {
   background: rgba(234, 179, 8, 0.16);
@@ -107,5 +107,5 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
 }

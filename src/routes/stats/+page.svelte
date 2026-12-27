@@ -340,7 +340,24 @@
     'hs_pct',
   ]
   let visibleColumns = $state<string[]>([...defaultVisible])
-  const shownColumns = $derived(allColumns.filter((c) => visibleColumns.includes(c.key)))
+  /**
+   * How well someone played comes first and what it was based on comes last, so
+   * the column the table ranks by is on screen on a phone.
+   */
+  const LEADING_COLUMNS = ['slr', 'acs', 'kd', 'adr', 'kast_pct', 'hs_pct']
+  const TRAILING_COLUMNS = ['games', 'win_pct', 'round_win_pct', 'agents']
+  function columnRank(key: string) {
+    if (LEADING_COLUMNS.includes(key)) return LEADING_COLUMNS.indexOf(key)
+    const trailing = TRAILING_COLUMNS.indexOf(key)
+    return LEADING_COLUMNS.length + 1 + trailing
+  }
+  const shownColumns = $derived(
+    allColumns
+      .filter((c) => visibleColumns.includes(c.key))
+      .sort((a, b) => columnRank(a.key) - columnRank(b.key))
+  )
+  /** Phones only: min games and columns sit behind one button. */
+  let filtersOpen = $state(false)
 
   /** Agent icons shown per row before the rest fold into "+N". */
   const MAX_AGENT_ICONS = 4
@@ -573,8 +590,13 @@
 <PageContainer>
   <div class="stats-page">
     <header class="stats-head">
-      <h1 class="stats-title">Player Stats</h1>
-      <p class="stats-sub">{batchSubtitle}</p>
+      <div>
+        <h1 class="stats-title">Player Stats</h1>
+        <p class="stats-sub">{batchSubtitle}</p>
+      </div>
+      {#if viewer?.profileId}
+        <button type="button" class="tool-btn" onclick={findMe}>Find me</button>
+      {/if}
     </header>
 
     <div class="sheet">
@@ -592,66 +614,75 @@
           />
         </div>
 
-        <div class="min-games">
-          <label class="min-games-label" for="stats-min-games">Min games</label>
-          <input
-            id="stats-min-games"
-            type="range"
-            min="0"
-            max={maxGames}
-            step="1"
-            value={String(minGames)}
-            disabled={maxGames <= 0}
-            class="min-games-range"
-            oninput={(e) => {
-              minGames = Number((e.currentTarget as HTMLInputElement).value)
-            }}
-          />
-          <input
-            type="number"
-            inputmode="numeric"
-            min="0"
-            max={maxGames}
-            step="1"
-            value={String(Math.max(0, Math.trunc(minGames)))}
-            disabled={maxGames <= 0}
-            class="min-games-value"
-            aria-label="Min games"
-            oninput={(e) => {
-              const el = e.currentTarget as HTMLInputElement
-              if (el.value === '') return
-              const n = Math.trunc(Number(el.value))
-              if (!Number.isFinite(n)) return
-              const clamped = Math.min(Math.max(0, n), maxGames)
-              minGames = clamped
-              if (clamped !== n) el.value = String(clamped)
-            }}
-            onblur={(e) => {
-              ;(e.currentTarget as HTMLInputElement).value = String(
-                Math.max(0, Math.trunc(minGames))
-              )
-            }}
-            onkeydown={(e) => {
-              if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur()
-            }}
-          />
-        </div>
+        <button
+          type="button"
+          class="tool-btn filters-toggle"
+          aria-expanded={filtersOpen}
+          aria-controls="stats-filters"
+          onclick={() => (filtersOpen = !filtersOpen)}
+        >
+          Filters{minGames > 0 ? ` · ${minGames}+ games` : ''}
+        </button>
 
-        <div class="toolbar-end">
-          {#if hasExternalEvents}
-            <ExternalEventsToggle label="External events" />
-          {/if}
-          {#if viewer?.profileId}
-            <button type="button" class="tool-btn" onclick={findMe}>Find me</button>
-          {/if}
-          <ColumnsMenu
-            columns={allColumns}
-            bind:visible={visibleColumns}
-            defaults={defaultVisible}
-            showRankSort={hasAnyRanks}
-            bind:rankSort
-            bind:disregardTier
-          />
+        <div class="filters" class:filters-open={filtersOpen} id="stats-filters">
+          <div class="min-games">
+            <label class="min-games-label" for="stats-min-games">Min games</label>
+            <input
+              id="stats-min-games"
+              type="range"
+              min="0"
+              max={maxGames}
+              step="1"
+              value={String(minGames)}
+              disabled={maxGames <= 0}
+              class="min-games-range"
+              oninput={(e) => {
+                minGames = Number((e.currentTarget as HTMLInputElement).value)
+              }}
+            />
+            <input
+              type="number"
+              inputmode="numeric"
+              min="0"
+              max={maxGames}
+              step="1"
+              value={String(Math.max(0, Math.trunc(minGames)))}
+              disabled={maxGames <= 0}
+              class="min-games-value"
+              aria-label="Min games"
+              oninput={(e) => {
+                const el = e.currentTarget as HTMLInputElement
+                if (el.value === '') return
+                const n = Math.trunc(Number(el.value))
+                if (!Number.isFinite(n)) return
+                const clamped = Math.min(Math.max(0, n), maxGames)
+                minGames = clamped
+                if (clamped !== n) el.value = String(clamped)
+              }}
+              onblur={(e) => {
+                ;(e.currentTarget as HTMLInputElement).value = String(
+                  Math.max(0, Math.trunc(minGames))
+                )
+              }}
+              onkeydown={(e) => {
+                if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur()
+              }}
+            />
+          </div>
+
+          <div class="toolbar-end">
+            {#if hasExternalEvents}
+              <ExternalEventsToggle label="External events" />
+            {/if}
+            <ColumnsMenu
+              columns={allColumns}
+              bind:visible={visibleColumns}
+              defaults={defaultVisible}
+              showRankSort={hasAnyRanks}
+              bind:rankSort
+              bind:disregardTier
+            />
+          </div>
         </div>
       </div>
 

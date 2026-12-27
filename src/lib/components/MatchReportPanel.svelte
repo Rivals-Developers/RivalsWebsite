@@ -36,6 +36,7 @@
     teamA,
     teamB,
     hasStats,
+    played,
     siteVeto,
     report,
   }: {
@@ -43,13 +44,15 @@
     teamA: Team
     teamB: Team
     hasStats: boolean
+    /** The series is over, so its results are what the captain came to send. */
+    played: boolean
     siteVeto: 'complete' | 'unfinished' | null
     report: ReportState
   } = $props()
 
-  // Open by default while the match is still waiting on results. Only the
-  // first render decides; after that it is the captain's toggle.
-  let expanded = $state(untrack(() => !hasStats && !report.latest))
+  // Open by default once the match is over and still waiting on results. Only
+  // the first render decides; after that it is the captain's toggle.
+  let expanded = $state(untrack(() => played && !hasStats && !report.latest))
 
   let veto = $state('')
   let links = $state('')

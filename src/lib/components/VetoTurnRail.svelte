@@ -88,8 +88,7 @@
     padding: 0.4rem;
     box-sizing: border-box;
     color: var(--team);
-    background: color-mix(in srgb, var(--team) 12%, var(--board));
-    border-top: 3px solid var(--team);
+    background: color-mix(in srgb, var(--team) 22%, var(--board));
     font: 700 1.5rem/1 var(--display);
   }
   .turn-plate span {
@@ -106,7 +105,7 @@
   }
   .turn-call {
     display: grid;
-    gap: 0.35rem;
+    gap: var(--sp-xs);
     margin: 0;
     color: var(--vp-ink);
     font: 600 clamp(2rem, 4.1cqi, 3.65rem)/0.98 var(--display);
@@ -120,7 +119,7 @@
   }
   .turn-details {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--sp-sm);
     max-width: 20rem;
     color: var(--mist);
     font: 450 0.78rem/1.4 var(--body);
@@ -131,7 +130,7 @@
   .turn-series {
     display: flex;
     align-items: baseline;
-    gap: 0.6rem;
+    gap: var(--sp-sm);
     overflow-wrap: anywhere;
   }
   .turn-series b {
@@ -141,7 +140,7 @@
   }
   .turn-series strong {
     color: var(--opponent);
-    font-weight: 650;
+    font-weight: 600;
   }
   .turn-sr {
     position: absolute;
@@ -162,10 +161,9 @@
   .turn-sequence li {
     flex: 1 1 0;
     min-width: 1.4rem;
-    padding-block: 0.32rem 0.28rem;
+    padding-block: 0.4rem;
     color: var(--mist);
-    border-top: 3px solid var(--slot);
-    background: color-mix(in srgb, var(--slot) 10%, transparent);
+    background: color-mix(in srgb, var(--slot) 24%, transparent);
     font: 700 0.75rem/1 var(--body);
     text-align: center;
   }
@@ -176,13 +174,12 @@
     flex-grow: 0.65;
     min-width: 1rem;
     margin-left: 1px;
-    font-size: 0.62rem;
+    font-size: var(--fs-micro);
     font-weight: 600;
   }
   .turn-sequence .past {
     color: color-mix(in srgb, var(--mist) 55%, transparent);
-    border-top-color: color-mix(in srgb, var(--slot) 40%, transparent);
-    background: none;
+    background: color-mix(in srgb, var(--slot) 8%, transparent);
   }
   .turn-sequence .current {
     color: var(--board);
@@ -191,7 +188,7 @@
   @container (max-width: 38rem) {
     .turn-rail {
       grid-template-columns: auto 1fr;
-      gap: 0.8rem;
+      gap: var(--sp-md);
     }
     .turn-details {
       grid-column: 1 / -1;

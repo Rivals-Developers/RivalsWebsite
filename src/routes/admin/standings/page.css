@@ -1,34 +1,31 @@
 .auto {
   margin-left: 0.4rem;
-  font-size: 0.7rem;
+  font-size: var(--fs-micro);
   color: rgba(255, 255, 255, 0.5);
 }
 .tag {
   margin-left: 0.4rem;
-  font-size: 0.7rem;
-  font-weight: 500;
+  font-size: var(--fs-micro);
+  font-weight: 600;
   color: rgba(255, 255, 255, 0.55);
 }
 .pin {
   margin-left: 0.35rem;
-  font-size: 0.65rem;
-  text-transform: uppercase;
+  font-size: var(--fs-micro);
   color: var(--gold);
 }
 .editor {
   position: sticky;
   left: 0.75rem;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 0.5rem;
+  border-radius: var(--r-lg);
   padding: 0.85rem;
   background: rgba(255, 255, 255, 0.03);
 }
 .group-row td {
   padding: 0.9rem 0.75rem 0.35rem;
-  font-size: 0.72rem;
+  font-size: var(--fs-small);
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--gold);
 }
 .group-select {

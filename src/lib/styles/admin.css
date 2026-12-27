@@ -17,7 +17,7 @@
   --admin-field: rgba(0, 0, 0, 0.3);
   --admin-muted: rgba(255, 255, 255, 0.62);
   --admin-label: rgba(255, 255, 255, 0.8);
-  --admin-radius: 0.75rem;
+  --admin-radius: var(--surface-radius);
 }
 
 /* --- Cards & sections --- */
@@ -34,15 +34,42 @@
 
 /* Nested block inside a card — one step lighter so the hierarchy reads. */
 .admin-subcard {
-  border: 1px solid var(--admin-line);
-  border-radius: 0.625rem;
+  border-radius: var(--r-lg);
   background: var(--admin-surface-raised);
+}
+
+/*
+ * A block inside a panel that already has a border: no box of its own, just a
+ * line above it. `.admin-section` is a tab's top-level block, `.admin-rule` a
+ * smaller one inside it.
+ */
+.admin-section + .admin-section {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--admin-line);
+}
+
+.admin-rule {
+  border-top: 1px solid var(--admin-line);
+}
+
+/* Rows of teams, matches or users, split by lines. */
+.admin-list {
+  border-top: 1px solid var(--admin-line);
+}
+
+.admin-list > * {
+  @apply px-1 py-3;
+  border-bottom: 1px solid var(--admin-line);
+}
+
+.admin-list > *:hover {
+  background: var(--row-hover);
 }
 
 /* Just the outline: for blocks that group without wanting a fill. */
 .admin-bordered {
   border: 1px solid var(--admin-line);
-  border-radius: 0.625rem;
+  border-radius: var(--r-lg);
 }
 
 /* A single separating rule — table rows and section splits, not a box. */
@@ -59,8 +86,8 @@
 }
 
 .admin-section-title {
-  @apply text-xs font-bold tracking-[0.08em] uppercase;
-  color: var(--admin-label);
+  @apply text-base leading-none font-semibold;
+  color: var(--heading);
 }
 
 .admin-hint {
@@ -127,7 +154,7 @@
 }
 
 .admin-stat-label {
-  @apply flex items-center gap-2 text-xs font-bold tracking-[0.06em] uppercase;
+  @apply flex items-center gap-2 text-xs font-semibold;
   color: var(--admin-muted);
 }
 
@@ -160,9 +187,9 @@
   line-height: 1.15;
 }
 
-/* Small caps label above a field; used instead of a wrapping <label> text. */
+/* Label above a field; used instead of a wrapping <label> text. */
 .admin-field-label {
-  @apply mb-1 text-[0.6875rem] font-bold tracking-[0.07em] uppercase;
+  @apply mb-1 text-xs font-semibold;
   color: var(--admin-muted);
 }
 
@@ -254,18 +281,24 @@
 }
 
 .admin-btn-primary {
-  background: var(--hover);
-  color: var(--text);
+  background: var(--main);
+  color: var(--main-ink);
+  clip-path: var(--clip);
+}
+
+.admin-btn-primary:focus-visible {
+  outline-color: var(--main-ink);
+  outline-offset: -5px;
 }
 
 .admin-btn-primary:hover:not(:disabled) {
-  background: var(--tertiary-background);
+  background: var(--main-hover);
 }
 
 .admin-btn-neutral {
   background: rgba(255, 255, 255, 0.08);
   border-color: var(--admin-line);
-  color: rgba(255, 255, 255, 0.85);
+  color: rgba(255, 255, 255, 0.95);
 }
 
 .admin-btn-neutral:hover:not(:disabled) {
@@ -326,7 +359,7 @@
 /* --- Badges, pills, toggles --- */
 
 .admin-pill {
-  @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase;
+  @apply inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-bold;
   background: rgba(255, 255, 255, 0.09);
   color: rgba(255, 255, 255, 0.7);
 }
@@ -338,16 +371,8 @@
   background: rgba(255, 255, 255, 0.05);
 }
 
-.admin-toolbar {
-  @apply mb-3 flex flex-col gap-2 md:flex-row md:items-center;
-}
-
 .admin-grid-2 {
   @apply grid grid-cols-1 gap-3 md:grid-cols-2;
-}
-
-.admin-grid-3 {
-  @apply grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3;
 }
 
 /* --- Alerts --- */

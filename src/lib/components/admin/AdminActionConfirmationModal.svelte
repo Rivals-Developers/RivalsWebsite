@@ -66,10 +66,14 @@
         </button>
         <button
           type="button"
-          class="rounded-md px-4 py-2 font-semibold"
+          class={[
+            'px-4 py-2 font-semibold',
+            tone !== 'danger' &&
+              '[clip-path:var(--clip)] focus-visible:-outline-offset-4 focus-visible:outline-(--main-ink)',
+          ]}
           style={tone === 'danger'
             ? 'background: #dc2626; color: #fff;'
-            : 'background: var(--accent); color: var(--text);'}
+            : 'background: var(--main); color: var(--main-ink);'}
           onclick={onConfirm}
         >
           {confirmLabel}

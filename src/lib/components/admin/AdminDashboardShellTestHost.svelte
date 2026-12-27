@@ -1,5 +1,14 @@
 <script lang="ts">
   import AdminDashboardShell from './AdminDashboardShell.svelte'
+  import type { AdminTabId } from '#lib/admin/types.ts'
+
+  interface Props {
+    moderation?: number
+    signups?: number
+    onTabChange?: (tab: AdminTabId) => void
+  }
+
+  let { moderation = 0, signups = 0, onTabChange = () => {} }: Props = $props()
 </script>
 
 <AdminDashboardShell
@@ -12,14 +21,13 @@
     pickems: 0,
     accolades: 0,
     hallOfFame: 0,
-    moderation: 0,
-    signups: 0,
+    moderation,
+    signups,
   }}
-  pendingTotal={0}
   isLoading={false}
   errorMessage="Something went wrong"
   successMessage="Saved successfully"
-  onTabChange={() => {}}
+  {onTabChange}
   onRefresh={() => {}}
 >
   Admin body content

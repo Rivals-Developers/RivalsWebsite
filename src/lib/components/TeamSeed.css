@@ -1,6 +1,6 @@
 .team-seed {
   flex-shrink: 0;
-  font-size: 0.5625rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -13,9 +13,9 @@
   justify-content: center;
   min-width: 1.0625rem;
   padding: 0.1875rem 0.25rem;
-  border-radius: 0.25rem;
+  border-radius: var(--r-sm);
   background: rgba(255, 255, 255, 0.09);
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .seed-bare {

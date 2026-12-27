@@ -2,7 +2,7 @@
   import PageContainer from '#lib/components/PageContainer.svelte'
   import PageHeading from '#lib/components/PageHeading.svelte'
   import ContentBody from '#lib/components/content/ContentBody.svelte'
-  import { HelpCircle, ChevronRight } from '@lucide/svelte'
+  import { ChevronRight } from '@lucide/svelte'
   import { contentPlainText } from '#lib/content/format.ts'
   import type { PageProps } from './$types'
 
@@ -47,7 +47,6 @@
     <PageHeading
       title="Frequently Asked Questions"
       subtitle="Answers to the questions we get most often."
-      icon={HelpCircle}
     />
 
     {#if data.faq.intro.trim()}
@@ -64,10 +63,10 @@
       {#each filtered as group (group.key)}
         <section class="faq-group">
           <h2 class="faq-category">{group.title}</h2>
-          <div class="faq-list">
+          <div class="ruled">
             {#each group.entries as entry (entry.key)}
               {@const isOpen = openKey === entry.key}
-              <div class="faq-item" class:faq-item-open={isOpen}>
+              <div>
                 <button type="button" class="faq-question" onclick={() => toggle(entry.key)}>
                   <span class="faq-chevron" class:faq-chevron-open={isOpen}>
                     <ChevronRight size={16} />

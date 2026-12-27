@@ -8,6 +8,9 @@ import { loadPublishedArticles } from '#lib/server/articles/index.ts'
 import { loadSignupSeason } from '#lib/server/signups/season.ts'
 import { getSeasonLogoUrl } from '#lib/server/seasons/logo.ts'
 import { resolveSeasonSchedule } from '#lib/seasons/schedule.ts'
+import { currentMap } from '#lib/matches/current-map.ts'
+import { finishedVetoActions, type VetoRun } from '#lib/matches/veto.ts'
+import { getValorantMapLookup, parseVetoLine } from '#lib/server/valorant/maps.ts'
 
 const MATCH_COLUMNS = `
   id,
@@ -18,6 +21,9 @@ const MATCH_COLUMNS = `
   team_a_score,
   team_b_score,
   designation:metadata->>designation,
+  veto_run,
+  map_vetoes:metadata->map_vetoes,
+  match_maps (map_order, map_name, is_voided),
   team_a:teams!matches_team_a_id_fkey (id, name, tag, logo_path),
   team_b:teams!matches_team_b_id_fkey (id, name, tag, logo_path)
 `
@@ -48,11 +54,38 @@ type RawMatch = {
   designation: string | null
   team_a: unknown
   team_b: unknown
+  veto_run: VetoRun | null
+  /** The veto log a captain or the Discord bot saved, when there was no veto on the site. */
+  map_vetoes: string[] | null
+  match_maps: Array<{ map_order: number; map_name: string | null; is_voided: boolean | null }>
 }
 
-function normalizeMatch(match: RawMatch) {
+/** The picked maps and decider, in play order. */
+async function pickedMaps(match: RawMatch): Promise<string[]> {
+  const actions = finishedVetoActions(match.veto_run)
+  if (actions)
+    return actions.filter((a) => a.kind === 'pick' || a.kind === 'decider').map((a) => a.map)
+  if (!match.map_vetoes?.length) return []
+  const lookup = await getValorantMapLookup()
+  return match.map_vetoes
+    .map((line) => parseVetoLine(line, lookup))
+    .filter((step) => step.action === 'pick' || step.action === 'decider')
+    .flatMap((step) => step.mapName ?? [])
+}
+
+async function normalizeMatch(raw: RawMatch) {
+  const { veto_run: _run, map_vetoes: _log, match_maps: maps, ...match } = raw
+  const played = maps
+    .filter((map) => !map.is_voided)
+    .sort((a, b) => a.map_order - b.map_order)
+    .flatMap((map) => map.map_name ?? [])
   return {
     ...match,
+    map: currentMap({
+      completed: match.status === 'completed',
+      picks: match.status === 'completed' ? [] : await pickedMaps(raw),
+      played,
+    }),
     designation: match.designation ?? null,
     team_a: withLogo(match.team_a as TeamRef | TeamRef[] | null),
     team_b: withLogo(match.team_b as TeamRef | TeamRef[] | null),
@@ -187,14 +220,13 @@ async function loadHome() {
   if (openRes.error) console.error('Failed to load upcoming matches:', openRes.error)
   if (recentRes.error) console.error('Failed to load recent results:', recentRes.error)
 
-  const upcoming = ((openRes.data ?? []) as RawMatch[]).map(normalizeMatch)
-  const recentResults = ((recentRes.data ?? []) as RawMatch[]).map(normalizeMatch)
-  const upcomingAll = splitExternal
-    ? ((openAllRes.data ?? []) as RawMatch[]).map(normalizeMatch)
-    : null
-  const recentResultsAll = splitExternal
-    ? ((recentAllRes.data ?? []) as RawMatch[]).map(normalizeMatch)
-    : null
+  const normalizeAll = (rows: RawMatch[] | null) => Promise.all((rows ?? []).map(normalizeMatch))
+  const [upcoming, recentResults, upcomingAll, recentResultsAll] = await Promise.all([
+    normalizeAll(openRes.data as RawMatch[] | null),
+    normalizeAll(recentRes.data as RawMatch[] | null),
+    splitExternal ? normalizeAll(openAllRes.data as RawMatch[] | null) : null,
+    splitExternal ? normalizeAll(recentAllRes.data as RawMatch[] | null) : null,
+  ])
 
   // Streams only matter for a match that might be live right now.
   const liveCandidateIds = [...upcoming, ...(upcomingAll ?? [])]
