@@ -5,6 +5,7 @@ import { isComputedBatch, pickStandingsBatch } from '#lib/server/leaderboard/bat
 import { loadTeamRankHistory } from '#lib/server/leaderboard/history.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { cacheForNonAdmins, publicDataCache } from '#lib/server/cache.ts'
+import { loadContinuesOptions, loadTeamHistory } from '#lib/server/teams/history.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { getSeasonSeeds } from '#lib/server/seasons/seeds.ts'
 import { isShortStint } from '#lib/server/matches/subs.ts'
@@ -78,6 +79,8 @@ async function loadTeam({ params, locals }: LoadInput) {
     { data: activeSeason },
     teamSeeds,
     { data: vetoRuns },
+    history,
+    continuesOptions,
   ] = await Promise.all([
     supabaseAdmin
       .from('team_memberships')
@@ -154,6 +157,17 @@ async function loadTeam({ params, locals }: LoadInput) {
       .neq('status', 'cancelled')
       .not('veto_run', 'is', null)
       .or(`team_a_id.eq.${teamId},team_b_id.eq.${teamId}`),
+    // An extra on this page: it still opens if the history can't be read.
+    loadTeamHistory(teamId, isAdmin).catch((err) => {
+      console.error('Error loading team history:', err)
+      return null
+    }),
+    isAdmin
+      ? loadContinuesOptions(teamId, teamSeasonIdRaw).catch((err) => {
+          console.error('Error loading teams to link:', err)
+          return []
+        })
+      : [],
   ])
 
   if (membershipError) throw error(500, 'Failed to load team roster')
@@ -419,6 +433,8 @@ async function loadTeam({ params, locals }: LoadInput) {
       stats: rosterStats[index],
     })),
     formerPlayers,
+    history,
+    continuesOptions,
     seeds: teamSeeds,
     matchHistory: withTeamLogos(matchHistory ?? []),
     upcomingMatches: withTeamLogos(upcomingMatches ?? []),

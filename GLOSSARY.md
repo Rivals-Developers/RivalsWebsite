@@ -34,6 +34,9 @@ What happens when a **Booked scrim** is cancelled while its window is still runn
 **Season**:
 A league competition cycle (e.g. `rivals4`, `rivals5`) with its own teams, rosters, map pool, standings, pick'ems, and optional signup window.
 
+**Team history**:
+A team's past names, tags and logos (`team_identity_changes`, recorded by a trigger once the team is approved) and the seasons it played. A team row belongs to one season, so an admin links a returning team to its earlier row (`teams.continues_team_id`); an unlinked team is a new team.
+
 **Match**:
 An official scheduled or completed league series (`BO1`, `BO3`, `BO5`) between two teams in a season. Never use "match" to mean a scrim.
 
