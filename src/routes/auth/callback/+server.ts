@@ -6,6 +6,7 @@ import { env as publicEnv } from '$env/dynamic/public'
 import { env } from '$env/dynamic/private'
 import { runInBackground } from '#lib/server/background.ts'
 import { claimRelinkAfterProfileUpdate } from '#lib/server/players/claim-relink.ts'
+import { saveLoginUsername } from '#lib/server/players/discord-names.ts'
 import { hasLinkedRiotAccount } from '#lib/server/players/riot-accounts.ts'
 import { toSameSitePath } from '#lib/server/same-site-path.ts'
 
@@ -92,11 +93,9 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   const discordId = isDiscordLogin
     ? String(userInfo.sub).split('|').pop()?.trim() || undefined
     : undefined
-  // Discord identity lives on the profile, refreshed every login, so lookups
-  // by Discord never depend on the session.
-  const discordFields = isDiscordLogin
-    ? { discord_id: discordId ?? null, discord_username: discordUsername ?? null }
-    : {}
+  // Discord identity lives on the profile, so lookups by Discord never depend
+  // on the session. The username of an existing profile is refreshed below.
+  const discordFields = isDiscordLogin ? { discord_id: discordId ?? null } : {}
 
   // Set session cookie — Auth0 tokens are only used during login above, so
   // keep them out of the cookie to stay well below the 4 KB browser limit.
@@ -142,6 +141,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
         display_name: userInfo.name ?? userInfo.nickname ?? null,
         avatar_url: userInfo.picture ?? null,
         ...discordFields,
+        ...(discordUsername ? { discord_username: discordUsername } : {}),
       })
       .select('id')
       .maybeSingle()
@@ -151,6 +151,12 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 
   if (profileId) {
     const id = profileId
+    // A renamed player's signups follow the new name.
+    if (existing && discordUsername)
+      runInBackground('Saving Discord username during login', () =>
+        saveLoginUsername(id, discordUsername)
+      )
+
     // Links roster spots and match stats to the player. It rebuilds every match
     // they played, so the login redirect must not wait for it.
     runInBackground('Relinking player during login', () => claimRelinkAfterProfileUpdate(id))

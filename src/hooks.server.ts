@@ -96,6 +96,7 @@ export const handle: Handle = async ({ event, resolve }) => {
         id: data.id as string,
         role: data.role,
         display_name: (data.display_name as string | null) ?? null,
+        discord_username: (data.discord_username as string | null) ?? null,
       }
     })
 
@@ -103,7 +104,8 @@ export const handle: Handle = async ({ event, resolve }) => {
       sub: session.sub,
       name: session.name,
       picture: session.picture,
-      discord_username: session.discord_username,
+      // The profile follows renames on Discord; the session keeps the name from login.
+      discord_username: profile?.discord_username ?? session.discord_username,
       role: profile?.role || 'user',
       profileId: profile?.id ?? null,
     }

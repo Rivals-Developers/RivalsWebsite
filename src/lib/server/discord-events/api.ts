@@ -105,6 +105,14 @@ export async function deleteEvent(config: DiscordConfig, id: string): Promise<vo
   }
 }
 
+/** Any Discord user's public account, or null if it no longer exists. */
+export function getUser(
+  config: DiscordConfig,
+  id: string
+): Promise<{ id: string; username: string } | null> {
+  return call<{ id: string; username: string }>(config, 'GET', `/users/${id}`)
+}
+
 let botUserId: string | null = null
 
 /** The bot's own user id, so its events are not mistaken for ones made by hand. */

@@ -19,6 +19,8 @@ Site edits reach Discord immediately. Discord edits reach the site within about 
 
 If both sides change the same field between two runs, the Discord edit wins.
 
+The same call keeps players' Discord usernames current. Each run looks up a sixtieth of the linked accounts, so a rename on Discord reaches the site within about an hour. Signups that showed the old username follow it; a different handle the player typed stays. The report's `names` part counts accounts `checked` and `renamed`. The code is in `src/lib/server/players/discord-names.ts`.
+
 The code is in `src/lib/server/discord-events/` (`plan.ts` decides, `sync.ts` applies). The link table is `discord_match_events`.
 
 ## 1. Set up the application

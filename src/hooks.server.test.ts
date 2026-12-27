@@ -1,7 +1,9 @@
 import type { RequestEvent } from '@sveltejs/kit'
 import { describe, expect, it, vi } from 'vitest'
 
-const session = vi.hoisted(() => ({ current: null as { sub: string } | null }))
+const session = vi.hoisted(() => ({
+  current: null as { sub: string; discord_username?: string } | null,
+}))
 
 vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: {} }))
 vi.mock('#lib/server/auth/session.ts', () => ({
@@ -235,4 +237,21 @@ describe('OG route rate limiting', () => {
       })
     ).rejects.toMatchObject({ status: 429 })
   })
+})
+
+it('shows the Discord name saved on the profile, not the one from login', async () => {
+  profileRoleCache.set('renamed', { id: 'p1', role: 'user', discord_username: 'new_name' })
+  session.current = { sub: 'renamed', discord_username: 'old_name' }
+  const url = new URL('https://rivals.test/')
+  const event = {
+    url,
+    route: { id: '/' },
+    request: new Request(url),
+    cookies: { get: () => undefined },
+    locals: {} as App.Locals,
+    isDataRequest: false,
+  }
+  await handle({ event: event as unknown as RequestEvent, resolve: async () => new Response('') })
+  session.current = null
+  expect(event.locals.user?.discord_username).toBe('new_name')
 })
