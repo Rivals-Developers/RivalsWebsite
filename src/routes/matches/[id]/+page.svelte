@@ -539,7 +539,7 @@
 
           <p class="sb-when">
             {formatWhen(match.scheduled_at)}
-            {#if match.started_at}
+            {#if match.started_at && !isComplete}
               <span class="sb-when-sep">·</span> Started {formatTime(match.started_at)}
             {/if}
           </p>
