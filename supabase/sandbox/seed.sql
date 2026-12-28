@@ -58,6 +58,7 @@ join profiles p on p.id = pg_temp.sid(1, n);
 insert into team_roster_announcements (team_id, kind) select id, 'initial' from teams;
 
 -- Four played matches (the lower-numbered team wins 2-1), one tomorrow, one next week.
+-- All at 8 PM Central, a normal match night, whatever time the sandbox was built.
 insert into matches (
   id, season_id, stage, status, approval_status, approved_at, best_of, scheduled_at, started_at,
   ended_at, team_a_id, team_b_id, winner_team_id, team_a_score, team_b_score
@@ -68,7 +69,8 @@ select pg_temp.sid(3, n), pg_temp.sid(5, 1), 'regular',
   pg_temp.sid(2, a), pg_temp.sid(2, b), case when played then pg_temp.sid(2, a) end,
   case when played then 2 else 0 end, case when played then 1 else 0 end
 from (
-  select n, a, b, days < 0 as played, date_trunc('hour', now()) + days * interval '1 day' as at
+  select n, a, b, days < 0 as played,
+    ((now() at time zone 'America/Chicago')::date + days + time '20:00') at time zone 'America/Chicago' as at
   from (values (1, 1, 2, -21), (2, 3, 4, -20), (3, 1, 3, -14), (4, 2, 4, -13), (5, 1, 4, 1), (6, 2, 3, 7))
     as v (n, a, b, days)
 ) m;
