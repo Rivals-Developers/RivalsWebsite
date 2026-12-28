@@ -144,17 +144,19 @@
           <span class="admin-group-caption admin-group-caption-spacer" aria-hidden="true"
             >&nbsp;</span
           >
-          <button
-            type="button"
-            class="admin-btn admin-btn-sm admin-btn-muted admin-refresh"
-            onclick={onRefresh}
-            disabled={isLoading}
-            title="Refresh data"
-            aria-label="Refresh data"
-          >
-            <RefreshCw size={15} class={isLoading ? 'animate-spin' : ''} />
-            <span class="admin-refresh-text">Refresh</span>
-          </button>
+          <div class="admin-tools-group">
+            <button
+              type="button"
+              class="admin-btn admin-btn-sm admin-btn-muted admin-refresh"
+              onclick={onRefresh}
+              disabled={isLoading}
+              title="Refresh data"
+              aria-label="Refresh data"
+            >
+              <RefreshCw size={15} class={isLoading ? 'animate-spin' : ''} />
+              <span class="admin-refresh-text">Refresh</span>
+            </button>
+          </div>
         </div>
       </div>
     </header>

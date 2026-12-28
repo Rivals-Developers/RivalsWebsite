@@ -102,6 +102,9 @@
   align-items: center;
   gap: var(--sp-xs);
   min-width: 0;
+  /* The same box on every group, so their buttons and captions line up. */
+  padding: 0.25rem;
+  border: 1px solid transparent;
   border-radius: var(--r-lg);
   overflow-x: auto;
   scrollbar-width: none;
@@ -109,14 +112,13 @@
 }
 
 .admin-import-group {
-  padding: 0.25rem;
-  border: 1px solid rgba(192, 132, 252, 0.22);
+  border-color: rgba(192, 132, 252, 0.22);
   background: rgba(16, 6, 32, 0.4);
   box-shadow: inset 0 1px 0 rgba(236, 228, 248, 0.06);
 }
 
 .admin-tools-group {
-  padding: 0.25rem 0;
+  padding-inline: 0;
 }
 
 .admin-import-group::-webkit-scrollbar,
@@ -132,7 +134,8 @@
 .admin-actions-divider {
   width: 1px;
   height: 1.375rem;
-  margin-bottom: 0.35rem;
+  /* Centres it on the 2.625rem group beside it. */
+  margin-bottom: 0.625rem;
   flex-shrink: 0;
   background: rgba(236, 228, 248, 0.14);
 }
