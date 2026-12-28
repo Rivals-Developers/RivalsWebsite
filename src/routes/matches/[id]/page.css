@@ -366,11 +366,6 @@ button.seg-on:hover {
   background: rgba(20, 8, 42, 0.45);
 }
 
-/* The series total has no art, so it needs no wash. */
-.seg-total::after {
-  display: none;
-}
-
 .seg > span {
   position: relative;
   z-index: 1;
@@ -571,6 +566,32 @@ button.seg-on:hover {
 /* ---------- Stats ---------- */
 .stats-flag {
   margin-left: auto;
+}
+
+/* On phones the round total drops under the title, so the flag button keeps its row. */
+.stats-heading {
+  flex: 1 1 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2xs) var(--sp-sm);
+}
+
+.stats-rounds {
+  font-size: var(--fs-small);
+  color: rgba(255, 255, 255, 0.7);
+  white-space: nowrap;
+}
+
+.stats-rounds b {
+  margin-left: 0.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.stats-scope {
+  padding: 0.5rem 1.5rem;
 }
 
 .stat-block {
@@ -865,6 +886,10 @@ button.seg-on:hover {
   .notice {
     padding-left: 0.875rem;
     padding-right: 0.875rem;
+  }
+
+  .stats-scope {
+    padding-inline: 0.875rem;
   }
 
   .admin-tools-summary {

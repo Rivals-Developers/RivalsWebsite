@@ -9,6 +9,7 @@
   import TeamSeed from '#lib/components/TeamSeed.svelte'
   import { ChevronRight, RadioTower, Video, AlertTriangle } from '@lucide/svelte'
   import { resolve } from '$app/paths'
+  import { scrollFade } from '#lib/attachments/scroll-fade.ts'
   import { latest } from '#lib/latest.svelte.ts'
   import { displayPlayerName } from '#lib/stats/ui.ts'
   import { agentIconUrl } from '#lib/icons.ts'
@@ -280,7 +281,7 @@
   /**
    * The scoreboard's map strip. Played maps come first (they double as the
    * stats scope picker once stats exist), then any vetoed picks the series
-   * never reached, then Series Total.
+   * never reached. The series total sits with the stats below.
    */
   const mapStrip = $derived.by((): StripSegment[] => {
     const played = statsTabs.filter((tab) => !tab.isTotal)
@@ -326,25 +327,17 @@
         clickable: false,
       })
     }
-
-    if (hasRealStats && played.length > 0) {
-      const counted = played.filter((tab) => !tab.isVoided)
-      const roundsA = counted.reduce((s, tab) => s + Number(tab.team_a_rounds ?? 0), 0)
-      const roundsB = counted.reduce((s, tab) => s + Number(tab.team_b_rounds ?? 0), 0)
-      out.push({
-        key: 'total',
-        label: 'Series total',
-        name: 'Rounds',
-        score: `${roundsA} – ${roundsB}`,
-        art: null,
-        winnerLogo: null,
-        winnerName: '',
-        voided: false,
-        unplayed: false,
-        clickable: true,
-      })
-    }
     return out
+  })
+
+  /** Rounds won by each side in the open scope. Voided maps don't count towards the total. */
+  const activeRounds = $derived.by(() => {
+    const maps = statsTabs.filter((tab) =>
+      activeStats?.isTotal ? !tab.isTotal && !tab.isVoided : tab.key === activeStats?.key
+    )
+    const sum = (key: 'team_a_rounds' | 'team_b_rounds') =>
+      maps.reduce((total, tab) => total + Number(tab[key] ?? 0), 0)
+    return maps.length > 0 ? `${sum('team_a_rounds')} – ${sum('team_b_rounds')}` : null
   })
 
   const teamAStats = $derived(
@@ -625,14 +618,7 @@
               {#if seg.clickable}
                 <button
                   type="button"
-                  class={[
-                    'seg',
-                    {
-                      'seg-on': activeStatsTab === seg.key,
-                      'seg-total': seg.key === 'total',
-                      'seg-void': seg.voided,
-                    },
-                  ]}
+                  class={['seg', { 'seg-on': activeStatsTab === seg.key, 'seg-void': seg.voided }]}
                   aria-pressed={activeStatsTab === seg.key}
                   onclick={() => (activeStatsTab = seg.key)}
                 >
@@ -761,7 +747,12 @@
       {#if hasRealStats && activeStats}
         <section class="sheet-section">
           <div class="sheet-head">
-            <h2 class="sheet-title">Match Stats</h2>
+            <div class="stats-heading">
+              <h2 class="sheet-title">Match Stats</h2>
+              {#if activeRounds}
+                <span class="stats-rounds">Rounds <b>{activeRounds}</b></span>
+              {/if}
+            </div>
             <div class="stats-flag">
               <ReviewFlagButton
                 entityType="match"
@@ -771,6 +762,24 @@
               />
             </div>
           </div>
+
+          {#if statsTabs.length > 1}
+            <div class="stats-scope">
+              <div {@attach scrollFade} class="seg-tabs" role="group" aria-label="Show stats for">
+                {#each [statsTabs.at(-1)!, ...statsTabs.slice(0, -1)] as tab (tab.key)}
+                  <button
+                    type="button"
+                    class="seg-tab"
+                    class:is-active={activeStats.key === tab.key}
+                    aria-pressed={activeStats.key === tab.key}
+                    onclick={() => (activeStatsTab = tab.key)}
+                  >
+                    {tab.isTotal ? 'All maps' : (tab.subLabel ?? tab.label)}
+                  </button>
+                {/each}
+              </div>
+            </div>
+          {/if}
 
           <div class="sheet-body">
             {#if !activeStats.isTotal && activeStats.forfeit?.forfeiting_team_id}
