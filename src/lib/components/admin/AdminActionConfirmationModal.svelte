@@ -66,11 +66,7 @@
         </button>
         <button
           type="button"
-          class={[
-            'px-4 py-2 font-semibold',
-            tone !== 'danger' &&
-              '[clip-path:var(--clip)] focus-visible:-outline-offset-4 focus-visible:outline-(--main-ink)',
-          ]}
+          class="rounded-md px-4 py-2 font-semibold"
           style={tone === 'danger'
             ? 'background: #dc2626; color: #fff;'
             : 'background: var(--main); color: var(--main-ink);'}

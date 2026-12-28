@@ -37,6 +37,9 @@ const SIDEBAR_ARTICLES = 8
 const UPCOMING_LIMIT = 5
 const RECENT_RESULTS_LIMIT = 3
 
+/** How many teams the home standings show. */
+const STANDINGS_LIMIT = 5
+
 type TeamRef = { id: string; name: string; tag: string | null; logo_path: string | null }
 
 function withLogo(value: TeamRef | TeamRef[] | null) {
@@ -268,6 +271,11 @@ async function loadHome() {
     upcomingAll: upcomingAll?.map((m) => ({ ...m, streams: streamsByMatch[m.id] ?? [] })) ?? null,
     recentResultsAll,
     seeds: ranks,
+    standings: teams
+      .filter((t) => ranks[t.id] != null)
+      .map((t) => ({ id: t.id, name: t.name, logo_url: t.logo_url, rank: ranks[t.id] }))
+      .sort((a, b) => a.rank - b.rank)
+      .slice(0, STANDINGS_LIMIT),
     heroLogos: teams.map((t) => t.logo_url).filter((url): url is string => Boolean(url)),
     stats: {
       teams: teams.length,

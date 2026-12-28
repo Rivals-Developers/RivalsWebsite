@@ -5,14 +5,12 @@
   import CommentThread from '#lib/components/CommentThread.svelte'
   import ReviewFlagButton from '#lib/components/ReviewFlagButton.svelte'
   import MatchPerformance from '#lib/components/MatchPerformance.svelte'
-  import MapBackdrop from '#lib/components/MapBackdrop.svelte'
   import MatchPreview from '#lib/components/MatchPreview.svelte'
   import TeamSeed from '#lib/components/TeamSeed.svelte'
   import { ChevronRight, RadioTower, Video, AlertTriangle } from '@lucide/svelte'
   import { resolve } from '$app/paths'
   import { latest } from '#lib/latest.svelte.ts'
   import { displayPlayerName } from '#lib/stats/ui.ts'
-  import { currentMap } from '#lib/matches/current-map.ts'
   import { agentIconUrl } from '#lib/icons.ts'
   import { wrapPoints } from '#lib/format/wrap-points.ts'
 
@@ -351,19 +349,6 @@
     return out
   })
 
-  /** The map behind the scoreboard. */
-  const headerMap = $derived(
-    currentMap({
-      completed: isComplete,
-      picks: (match.map_vetoes ?? [])
-        .filter((step) => step.action === 'pick' || step.action === 'decider')
-        .flatMap((step) => step.mapName ?? []),
-      played: (match.maps ?? [])
-        .filter((map) => !map.is_voided)
-        .flatMap((map) => map.map_name ?? []),
-    })
-  )
-
   const teamAStats = $derived(
     sortByKillsDesc((activeStats?.rows ?? []).filter((row) => row.team_id === match.team_a_id))
   )
@@ -566,7 +551,11 @@
         </div>
 
         <div class="sb-stage">
-          <MapBackdrop map={headerMap} />
+          {#each [match.team_a, match.team_b] as team, i (i)}
+            {#if teamLogo(team)}
+              <img src={teamLogo(team)} alt="" class="sb-ghost" class:sb-ghost-b={i === 1} />
+            {/if}
+          {/each}
           <div class="sb-row">
             {@render teamSide(match.team_a, 'a')}
 
@@ -635,6 +624,7 @@
                   type="button"
                   class="seg"
                   class:seg-on={activeStatsTab === seg.key}
+                  class:seg-total={seg.key === 'total'}
                   class:seg-void={seg.voided}
                   aria-pressed={activeStatsTab === seg.key}
                   onclick={() => (activeStatsTab = seg.key)}

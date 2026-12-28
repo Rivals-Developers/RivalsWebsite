@@ -131,9 +131,6 @@
     border-color: transparent;
     background: var(--main);
     color: var(--main-ink);
-    clip-path: var(--clip);
-    outline-color: var(--main-ink);
-    outline-offset: -5px;
   }
 
   .err-btn-primary:hover {

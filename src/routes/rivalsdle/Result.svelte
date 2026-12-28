@@ -133,11 +133,8 @@
     transition: background-color 150ms ease;
   }
   .primary {
-    clip-path: var(--clip);
     background: var(--main);
     color: var(--main-ink);
-    outline-color: var(--main-ink);
-    outline-offset: -5px;
   }
   .secondary {
     border: 1px solid var(--surface-border);

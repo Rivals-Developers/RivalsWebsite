@@ -95,7 +95,7 @@
           <button
             type="submit"
             disabled={submitting}
-            class="mt-4 w-full px-4 py-3 text-base font-bold transition-opacity [clip-path:var(--clip)] hover:opacity-90 focus-visible:-outline-offset-4 focus-visible:outline-(--main-ink) disabled:opacity-60"
+            class="mt-4 w-full rounded-md px-4 py-3 text-base font-bold transition-opacity hover:opacity-90 disabled:opacity-60"
             style="background: var(--main); color: var(--main-ink);"
           >
             {submitting ? 'Checking with Riot…' : 'Save'}

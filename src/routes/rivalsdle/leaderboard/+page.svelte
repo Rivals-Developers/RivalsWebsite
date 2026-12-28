@@ -142,9 +142,6 @@
     color: var(--main-ink);
     font-weight: 700;
     transition: background-color 150ms ease;
-    clip-path: var(--clip);
-    outline-color: var(--main-ink);
-    outline-offset: -5px;
   }
   @media (hover: hover) {
     tbody tr:hover {

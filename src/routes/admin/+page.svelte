@@ -2143,7 +2143,7 @@
           </button>
           <button
             type="button"
-            class=" px-4 py-2 font-semibold [clip-path:var(--clip)] focus-visible:-outline-offset-4 focus-visible:outline-(--main-ink)"
+            class="rounded-md px-4 py-2 font-semibold"
             style="background: var(--main); color: var(--main-ink);"
             onclick={confirmRoleChange}
             disabled={isUpdatingRole}

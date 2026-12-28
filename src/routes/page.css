@@ -39,7 +39,7 @@
 .home-side {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2xl);
+  gap: var(--sp-xl);
   min-width: 0;
 }
 
@@ -47,12 +47,6 @@
   position: relative;
   flex: 1;
   min-height: 10rem;
-}
-
-.season-lede {
-  margin: calc(-1 * var(--sp-sm)) 0 var(--sp-lg);
-  font-size: var(--fs-body);
-  color: rgba(255, 255, 255, 0.72);
 }
 
 .home-side-fill {

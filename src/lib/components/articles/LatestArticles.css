@@ -1,5 +1,5 @@
 .latest {
-  border-radius: var(--r-lg);
+  border-radius: var(--surface-radius);
   border: 1px solid rgba(255, 255, 255, 0.07);
   background: rgba(0, 0, 0, 0.2);
   overflow: hidden;

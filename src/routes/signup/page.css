@@ -329,9 +329,6 @@
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s;
-  clip-path: var(--clip);
-  outline-color: var(--main-ink);
-  outline-offset: -5px;
 }
 
 .su-submit:hover:not(:disabled) {

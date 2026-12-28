@@ -58,9 +58,6 @@
   font-weight: 600;
   text-decoration: none;
   transition: background 0.15s ease;
-  clip-path: var(--clip);
-  outline-color: var(--main-ink);
-  outline-offset: -5px;
 }
 
 .home-link:hover {
