@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { expect, it, vi } from 'vitest'
 
-vi.mock('$env/dynamic/public', () => ({
+vi.mock('#lib/env-public.ts', () => ({
   env: { PUBLIC_SUPABASE_URL: 'https://demo.supabase.co', PUBLIC_SUPABASE_ANON_KEY: 'anon' },
 }))
 

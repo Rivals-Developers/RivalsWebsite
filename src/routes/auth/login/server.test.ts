@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 
-vi.mock('$env/dynamic/public', () => ({
+vi.mock('#lib/env-public.ts', () => ({
   env: { PUBLIC_AUTH0_DOMAIN: 'login.rivals.test', PUBLIC_AUTH0_CLIENT_ID: 'client' },
 }))
 vi.mock('#lib/server/auth/sandbox.ts', () => ({ isSandbox: () => false }))

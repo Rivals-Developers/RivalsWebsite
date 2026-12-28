@@ -58,7 +58,7 @@
   }
 </script>
 
-<section class="activity" class:activity-fill={fill}>
+<section class={['activity', { 'activity-fill': fill }]}>
   <div class="activity-head">
     <MessageSquare size={16} />
     <h2 class="activity-title">Recent Discussion</h2>
@@ -73,7 +73,7 @@
   {:else}
     <ul class="activity-list">
       {#each comments as comment (comment.id)}
-        {@const Icon = ENTITY_ICONS[comment.entityType] ?? MessageSquare}
+        {const Icon = $derived(ENTITY_ICONS[comment.entityType] ?? MessageSquare)}
         <li>
           <a href={threadHref(comment)} class="activity-item">
             <div class="activity-meta">

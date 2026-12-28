@@ -76,6 +76,8 @@ async function resolveDefaultBatchId(): Promise<string | null> {
         .from('stat_import_batches')
         .select('id, display_name, import_kind, week_label, created_at, metadata, sort_order')
         .filter('metadata->>import_type', 'eq', 'rivals_group_stats')
+        // A live batch made before its event is empty, so it can't be the default yet.
+        .gt('row_count', 0)
         .order('created_at', { ascending: false })
         .limit(200)
 

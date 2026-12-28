@@ -140,14 +140,14 @@
         type="button"
         role="radio"
         aria-checked={stage === 'regular'}
-        class:on={stage === 'regular'}
+        class={{ on: stage === 'regular' }}
         onclick={() => (stage = 'regular')}>Regular season</button
       >
       <button
         type="button"
         role="radio"
         aria-checked={stage === 'playoffs'}
-        class:on={stage === 'playoffs'}
+        class={{ on: stage === 'playoffs' }}
         onclick={() => (stage = 'playoffs')}>Playoffs</button
       >
     </div>

@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import { notifyMatchScheduled } from '#lib/server/notifications/events.ts'
+import { notifyMatchScheduled, notifyMatchUnscheduled } from '#lib/server/notifications/events.ts'
 import { syncMatchToDiscord } from '#lib/server/discord-events/sync.ts'
 
 /**
@@ -126,6 +126,7 @@ export async function setMatchTime(input: {
   if (error) throw new Error(`Failed to save the time: ${error.message}`)
 
   if (input.scheduledAt) await notifyMatchScheduled(input.matchId, input.actorProfileId)
+  else notifyMatchUnscheduled(input.matchId)
   await syncMatchToDiscord(input.matchId, input.origin)
 }
 

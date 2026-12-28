@@ -200,10 +200,14 @@
     <div class="body">
       {#if report.latest}
         <div
-          class="admin-alert"
-          class:admin-alert-success={report.latest.status === 'applied'}
-          class:admin-alert-warn={report.latest.status === 'pending'}
-          class:admin-alert-error={report.latest.status === 'rejected'}
+          class={[
+            'admin-alert',
+            {
+              'admin-alert-success': report.latest.status === 'applied',
+              'admin-alert-warn': report.latest.status === 'pending',
+              'admin-alert-error': report.latest.status === 'rejected',
+            },
+          ]}
         >
           {#if report.latest.status === 'applied'}
             Results were submitted {report.latest.byOwnTeam ? 'by your team' : 'by the other team'}
@@ -415,7 +419,7 @@
             <Loader2 size={15} class="animate-spin" /> Submitting…
           {:else if seriesFf}
             Submit forfeit
-          {:else if hasLinks || ffEnabled}
+          {:else if hasLinks || ffEnabled || siteVetoComplete}
             Submit results
           {:else}
             Save veto

@@ -105,6 +105,49 @@ describe('/matches/+page.svelte', () => {
     expect(hrefs).toEqual(['Later', 'Next', 'Undated', 'Newer', 'Older'])
   })
 
+  it('puts live matches under Live now, above dates that run newest to oldest', async () => {
+    const team = (name: string) => ({ id: name, name, tag: null, logo_url: null })
+    const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
+    const match = (name: string, status: string, scheduled_at: string) => ({
+      id: name,
+      status,
+      scheduled_at,
+      best_of: 3,
+      team_a_score: status === 'completed' ? 2 : null,
+      team_b_score: status === 'completed' ? 0 : null,
+      external: false,
+      team_a: team(name),
+      team_b: team(`${name} opponent`),
+    })
+    await render(Page, {
+      data: {
+        ...emptyData,
+        matches: [
+          match('Done', 'completed', inHours(-24 * 20)),
+          match('Started', 'scheduled', inHours(-1)),
+          match('Flagged', 'live', inHours(-30)),
+          match('Soon', 'scheduled', inHours(48)),
+          match('Later', 'scheduled', inHours(24 * 9)),
+        ],
+      },
+    } as never)
+
+    await expect.element(page.getByRole('heading', { name: /Live now/ })).toBeInTheDocument()
+    const groups = () =>
+      [...document.querySelectorAll('.day-group')].map((group) =>
+        [...group.querySelectorAll('a.match-card')].map((a) =>
+          a.getAttribute('href')!.replace('/matches/', '')
+        )
+      )
+    expect(groups()).toEqual([['Started', 'Flagged'], ['Later'], ['Soon'], ['Done']])
+
+    // The other tabs keep the same order.
+    await page.getByRole('button', { name: /^Live/ }).click()
+    await expect.poll(groups).toEqual([['Started', 'Flagged']])
+    await page.getByRole('button', { name: /^Upcoming/ }).click()
+    await expect.poll(groups).toEqual([['Later'], ['Soon']])
+  })
+
   it('draws a long feed in steps as the reader scrolls, with complete counts', async () => {
     const team = (name: string) => ({ id: name, name, tag: null, logo_url: null })
     // All in one past week, so a single group is longer than one step.

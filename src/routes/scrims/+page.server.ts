@@ -39,6 +39,10 @@ async function requireSide(user: App.Locals['user']): Promise<Side> {
   return side
 }
 
+/** On a team without speaking for it, so what they run into may be a teammate's. */
+const isTeamPlayer = async (side: Side) =>
+  side.column === 'profile_id' && (await leagueTeamOf(side)) !== null
+
 /** Run a move for the signed-in user: a form failure, or `done` and a Discord sync. */
 async function act<T>({ locals, url }: { locals: App.Locals; url: URL }, move: Move, done: T) {
   const result = await makeMove(await requireSide(locals.user), move)
@@ -66,7 +70,7 @@ export const actions = {
 
     const v = parsed.value
     const overlap = await findOwnOverlap(side, v.window_start, v.window_end, new Date())
-    if (overlap) return fail(409, { error: overlapMessage(overlap) })
+    if (overlap) return fail(409, { error: overlapMessage(overlap, await isTeamPlayer(side)) })
 
     // The cap is checked and the row inserted under one lock, so parallel posts can't pass it.
     const { error: e } = await supabaseAdmin.rpc('scrim_add_request', {
@@ -95,21 +99,24 @@ export const actions = {
     const side = await requireSide(locals.user)
     const parsed = parseOffer(await request.formData())
     if (!parsed.ok) return fail(400, { error: parsed.error })
-    const target = await loadScrim(parsed.value.request_id)
+    const target = await loadScrim(parsed.value.request_id, side)
+    const league = await leagueTeamOf(side)
     const reason = lifecycle.checkOffer(
       target,
-      // Refuses an offer on the captain's own earlier pickup-side request as 'own-request'.
-      target.team.id === side.profileId ? side.profileId : side.id,
+      actorFor(side, target),
       parsed.value.proposed_at,
       new Date(),
       parsed.value.block_count,
       // A pickup player can't offer on their own league team's request, nor a captain on a player's.
-      await leagueTeamOf(side)
+      league
     )
     if (reason) {
       const { status, message } = refusal(reason)
       return fail(status, { error: message })
     }
+    // The database allows one pending offer per stored side; a team shares its players' offers.
+    if (league && target.offers.some((o) => o.status === 'pending' && o.team.id === league))
+      return fail(409, { error: 'Your team already has an offer on this request.' })
 
     await enforceRateLimit(`scrim-offer:${side.profileId}`, {
       limit: 12,
@@ -170,20 +177,17 @@ export const actions = {
       message: 'Too many scrim changes. Try again in a few minutes.',
     })
 
-    const scrim = await loadScrim(v.request_id)
-    const actor = actorFor(side, scrim)
-    if (scrim.team.id !== actor) {
+    const scrim = await loadScrim(v.request_id, side)
+    if (!scrim.manage) {
       const { status, message } = refusal('forbidden')
       return fail(status, { error: message })
     }
-    // The request's own side: a captain's earlier pickup request is the profile's.
-    const owner = actor === side.id ? side : { ...side, column: 'profile_id' as const, id: actor }
-    const overlap = await findOwnOverlap(owner, v.window_start, v.window_end, new Date(), scrim.id)
-    if (overlap) return fail(409, { error: overlapMessage(overlap) })
+    const overlap = await findOwnOverlap(side, v.window_start, v.window_end, new Date(), scrim.id)
+    if (overlap) return fail(409, { error: overlapMessage(overlap, await isTeamPlayer(side)) })
     // Locks the request, checks it's still open and ours, and declines offers that no longer fit.
     const { data: declined, error: e } = await supabaseAdmin.rpc('scrim_edit_request', {
       p_request_id: scrim.id,
-      p_side: actor,
+      p_side: scrim.storedSide,
       p_window_start: v.window_start.toISOString(),
       p_window_end: v.window_end.toISOString(),
       p_map_count: v.map_count,

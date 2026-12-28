@@ -1,5 +1,5 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { env } from '$env/dynamic/private'
+import { env } from '#lib/server/env.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { leagueDate, leagueDayEnd, leagueWeekday } from '#lib/server/discord/embeds.ts'
 import {

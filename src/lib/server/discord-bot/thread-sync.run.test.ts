@@ -18,7 +18,7 @@ const h = vi.hoisted(() => ({
   updateImportedVeto: vi.fn(async (..._args: unknown[]) => true),
 }))
 
-vi.mock('$env/dynamic/private', () => ({ env: { DISCORD_SCHEDULING_FORUM_ID: 'forum' } }))
+vi.mock('#lib/server/env.ts', () => ({ env: { DISCORD_SCHEDULING_FORUM_ID: 'forum' } }))
 vi.mock('#lib/supabase/admin.ts', () => ({
   supabaseAdmin: createClient('http://db.test', 'key', {
     global: {

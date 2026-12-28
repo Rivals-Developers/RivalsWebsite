@@ -30,7 +30,7 @@
 <div class="turn-rail" style:--team="var(--vp-t{now.teamIndex})">
   <div class="turn-plate" aria-hidden="true">
     {#key now.teamIndex}
-      <span class:vp-now-crest-reveal={revealCrest}>
+      <span class={{ 'vp-now-crest-reveal': revealCrest }}>
         {#if now.logo}<img src={now.logo} alt="" />{:else}{teamAbbreviation(
             now.name,
             now.tag
@@ -60,9 +60,7 @@
     <ol class="turn-sequence" aria-hidden="true">
       {#each steps as step, i (i)}
         <li
-          class:current={i === order}
-          class:past={i < order}
-          class:side={step.kind === 'side'}
+          class={{ current: i === order, past: i < order, side: step.kind === 'side' }}
           style:--slot="var(--vp-t{step.teamIndex})"
         >
           {step.kind[0].toUpperCase()}

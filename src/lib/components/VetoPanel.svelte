@@ -300,8 +300,7 @@
         <h2 id="vp-title" class="sheet-title">Map veto</h2>
         <span class="sheet-note">Best of {snap.bestOf} · {snap.pool.length} maps</span>
         <p
-          class="vp-you"
-          class:vp-you-team={viewerIdx >= 0}
+          class={['vp-you', { 'vp-you-team': viewerIdx >= 0 }]}
           style:--team={viewerIdx >= 0 ? `var(--vp-t${viewerIdx})` : undefined}
         >
           {viewerChip}
@@ -326,7 +325,7 @@
         <p class="vp-flash" role="status">{session.problem}</p>
       {/if}
       {#if !v.open || v.done}
-        <div class="vp-turn" class:vp-turn-complete={v.done}>
+        <div class={['vp-turn', { 'vp-turn-complete': v.done }]}>
           {#if v.done}
             <h3
               aria-level={demo ? 2 : undefined}
@@ -378,12 +377,11 @@
               tabindex="-1"
               aria-describedby="vp-turn-meta"
             >
-              <span class="vp-now-team">
+              <span class={['vp-now-team', { 'vp-now-dot': sideMap }]}>
                 {#if now.logo}
                   {#key now.teamIndex}
                     <img
-                      class="vp-now-crest"
-                      class:vp-now-crest-reveal={revealTurnCrest}
+                      class={['vp-now-crest', { 'vp-now-crest-reveal': revealTurnCrest }]}
                       src={now.logo}
                       alt=""
                     />
@@ -391,7 +389,8 @@
                 {/if}
                 <span class="vp-now-who">{turnLabel}</span>
               </span>
-              <span class="vp-now-action-text">{now.action}</span>
+              <!-- The board's own heading already says "Ban a map" or "Pick a map". -->
+              <span class={{ 'vp-sr': !sideMap }}>{now.action}</span>
             </h3>
             <p class="vp-now-meta" id="vp-turn-meta">
               Step {v.current.order + 1} of
@@ -601,7 +600,7 @@
   .vp-now-who {
     color: var(--team);
   }
-  .vp-now-team::after {
+  .vp-now-dot::after {
     content: '·';
     margin-inline-start: 0.125rem;
     color: var(--text-muted);

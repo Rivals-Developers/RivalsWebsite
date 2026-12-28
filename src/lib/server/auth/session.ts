@@ -1,7 +1,7 @@
 import { SignJWT, jwtVerify } from 'jose'
 import type { Cookies } from '@sveltejs/kit'
 import { dev } from '$app/env'
-import { env } from '$env/dynamic/private'
+import { env } from '#lib/server/env.ts'
 import { VIEWER_HINT_COOKIE } from '#lib/viewer-hint.ts'
 
 const COOKIE_NAME = 'app_session'

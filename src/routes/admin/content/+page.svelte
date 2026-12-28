@@ -221,8 +221,7 @@
     >
     <button
       type="button"
-      class="ce-icon-btn"
-      class:ce-icon-btn-on={item.hidden}
+      class={['ce-icon-btn', { 'ce-icon-btn-on': item.hidden }]}
       title={item.hidden
         ? 'Hidden from the public page — click to show'
         : 'Hide from the public page'}
@@ -280,8 +279,7 @@
           type="button"
           role="tab"
           aria-selected={activeTab === 'rulebook'}
-          class="ce-tab"
-          class:ce-tab-active={activeTab === 'rulebook'}
+          class={['ce-tab', { 'ce-tab-active': activeTab === 'rulebook' }]}
           onclick={() => ((activeTab = 'rulebook'), (message = null))}
         >
           <BookOpen size={16} /> Rulebook
@@ -291,8 +289,7 @@
           type="button"
           role="tab"
           aria-selected={activeTab === 'faq'}
-          class="ce-tab"
-          class:ce-tab-active={activeTab === 'faq'}
+          class={['ce-tab', { 'ce-tab-active': activeTab === 'faq' }]}
           onclick={() => ((activeTab = 'faq'), (message = null))}
         >
           <HelpCircle size={16} /> FAQ
@@ -408,7 +405,7 @@
 
         <div class="space-y-3">
           {#each rulebook.draft.sections as section, i (section.key)}
-            <div class="ce-card" class:ce-card-hidden={section.hidden}>
+            <div class={['ce-card', { 'ce-card-hidden': section.hidden }]}>
               <div class="ce-card-head">
                 <button type="button" class="ce-card-toggle" onclick={() => toggle(section.key)}>
                   {#if expanded[section.key]}<ChevronDown size={16} />{:else}<ChevronRight
@@ -455,7 +452,7 @@
 
                   <div class="ce-subs">
                     {#each section.subsections as sub, j (sub.key)}
-                      <div class="ce-card ce-card-sub" class:ce-card-hidden={sub.hidden}>
+                      <div class={['ce-card ce-card-sub', { 'ce-card-hidden': sub.hidden }]}>
                         <div class="ce-card-head">
                           <button
                             type="button"
@@ -507,10 +504,12 @@
 
                             <div class="ce-subs">
                               {#each sub.subsections as clause, k (clause.key)}
-                                {@const number = `${i + 1}.${j + 1}.${k + 1}`}
+                                {const number = $derived(`${i + 1}.${j + 1}.${k + 1}`)}
                                 <div
-                                  class="ce-card ce-card-sub"
-                                  class:ce-card-hidden={clause.hidden}
+                                  class={[
+                                    'ce-card ce-card-sub',
+                                    { 'ce-card-hidden': clause.hidden },
+                                  ]}
                                 >
                                   <div class="ce-card-head">
                                     <button
@@ -602,7 +601,7 @@
 
         <div class="space-y-3">
           {#each faq.draft.categories as category, i (category.key)}
-            <div class="ce-card" class:ce-card-hidden={category.hidden}>
+            <div class={['ce-card', { 'ce-card-hidden': category.hidden }]}>
               <div class="ce-card-head">
                 <button type="button" class="ce-card-toggle" onclick={() => toggle(category.key)}>
                   {#if expanded[category.key]}<ChevronDown size={16} />{:else}<ChevronRight
@@ -631,7 +630,7 @@
 
                   <div class="ce-subs">
                     {#each category.entries as entry, j (entry.key)}
-                      <div class="ce-card ce-card-sub" class:ce-card-hidden={entry.hidden}>
+                      <div class={['ce-card ce-card-sub', { 'ce-card-hidden': entry.hidden }]}>
                         <div class="ce-card-head">
                           <button
                             type="button"

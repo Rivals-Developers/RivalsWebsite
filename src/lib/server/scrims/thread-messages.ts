@@ -1,11 +1,16 @@
 // What the bot posts for scrims: the #scrims announcement of a request, and each offer's
 // private thread (the prompt with its buttons, and a note on every status change). Pure.
 import { escapeMarkdown } from '#lib/server/discord/embeds.ts'
+import { isRoleId } from '#lib/server/discord/team-pings.ts'
 import type { BotMessage } from '#lib/server/discord-bot/threads.ts'
 import { SCRIM_THREAD_WINDOW_MS } from '#lib/scrims/rules.ts'
 
-/** A side as Discord shows it: its name, and the linked Discord accounts of who speaks for it. */
-export type SideInfo = { name: string; discordIds: string[] }
+/**
+ * A side as Discord shows it: its name, the linked Discord accounts of who speaks for it, and its
+ * team's role when a team made the row. A role is pinged instead of the accounts, and Discord adds
+ * everyone who has it to the thread.
+ */
+export type SideInfo = { name: string; discordIds: string[]; roleId?: string | null }
 
 /** The offer's status, plus the two ways time ends a thread. */
 export type ThreadState =
@@ -63,8 +68,16 @@ export type OfferThreadView = {
 
 const unix = (d: Date) => Math.floor(+d / 1000)
 const bold = (side: SideInfo) => `**${escapeMarkdown(side.name)}**`
-const mention = (side: SideInfo) =>
-  side.discordIds.length ? side.discordIds.map((id) => `<@${id}>`).join(' ') : bold(side)
+/** The side's team role, else its people; '' when it has neither. */
+const mentions = (side: SideInfo) =>
+  isRoleId(side.roleId) ? `<@&${side.roleId}>` : side.discordIds.map((id) => `<@${id}>`).join(' ')
+const mention = (side: SideInfo) => mentions(side) || bold(side)
+/** Lets exactly what `mentions` names be pinged. */
+const allow = (...sides: SideInfo[]): BotMessage['allowed_mentions'] => {
+  const roles = [...new Set(sides.map((side) => side.roleId).filter(isRoleId))]
+  const users = sides.flatMap((side) => (isRoleId(side.roleId) ? [] : side.discordIds))
+  return { parse: [], users, ...(roles.length ? { roles } : {}) }
+}
 const quote = (note: string) =>
   note.trim() ? `\n${escapeMarkdown(note.trim()).replace(/^/gm, '> ')}` : ''
 const mapLine = (count: number, maps: string[]) =>
@@ -132,14 +145,14 @@ export function offerPrompt(v: OfferThreadView): BotMessage {
         ? `\n-# Chat here to work it out. ${escapeMarkdown(v.requester.name)} can accept or decline; ${escapeMarkdown(v.offerer.name)} can withdraw.`
         : ''),
     components: [{ type: 1, components: [...actions, link('Scrim board', v.url)] }],
-    allowed_mentions: { parse: [], users: [...v.offerer.discordIds, ...v.requester.discordIds] },
+    allowed_mentions: allow(v.offerer, v.requester),
   }
 }
 
-/** `@` mentions for a side's linked Discord accounts, then a space; '' when none are linked. */
+/** `@` mentions for these sides, then a space; '' when there is nobody to mention. */
 const ping = (...sides: SideInfo[]) => {
-  const ids = sides.flatMap((side) => side.discordIds)
-  return ids.length ? `${ids.map((id) => `<@${id}>`).join(' ')} ` : ''
+  const text = sides.map(mentions).filter(Boolean).join(' ')
+  return text && `${text} `
 }
 
 /**
@@ -173,7 +186,7 @@ export function stateNote(v: OfferThreadView): BotMessage {
   const notify = NOTIFY[v.state](v)
   return {
     content: ping(...notify) + NOTE[v.state](v),
-    allowed_mentions: { parse: [], users: notify.flatMap((side) => side.discordIds) },
+    allowed_mentions: allow(...notify),
   }
 }
 
@@ -187,7 +200,7 @@ export function reminderNote(v: OfferThreadView): BotMessage {
       ping(v.offerer, v.requester) +
       `⏰ ${bold(v.offerer)} vs ${bold(v.requester)} starts <t:${unix(v.proposedAt)}:R>. ` +
       "Can't make it? Cancel from the pinned message so the other side knows.",
-    allowed_mentions: { parse: [], users: [...v.offerer.discordIds, ...v.requester.discordIds] },
+    allowed_mentions: allow(v.offerer, v.requester),
   }
 }
 

@@ -155,8 +155,8 @@
           {#each groups as group (group.label)}
             <div class="ev-glabel">{group.label}</div>
             {#each group.rows as season (season.id)}
-              {@const matches = matchesLabel(season)}
-              {@const playoffs = playoffsLabel(season)}
+              {const matches = $derived(matchesLabel(season))}
+              {const playoffs = $derived(playoffsLabel(season))}
               <div class="ev-grid ev-row">
                 {#if season.logo_url}
                   <img src={season.logo_url} alt="" class="ev-logo" />
@@ -196,22 +196,22 @@
                     {/each}
                     <div class="ev-pc">
                       <span class="ev-dot ev-d4"></span>
-                      <span class="ev-nm" class:ev-none={!season.mvp}
+                      <span class={['ev-nm', { 'ev-none': !season.mvp }]}
                         ><span class="sr-only">MVP: </span>{season.mvp?.name ?? '—'}</span
                       >
                     </div>
                   </div>
                 {:else}
-                  <div class="ev-status" class:ev-status-upcoming={season.upcoming}>
+                  <div class={['ev-status', { 'ev-status-upcoming': season.upcoming }]}>
                     {statusText(season)}
                   </div>
                 {/if}
 
-                <div class="ev-num" class:ev-dim={season.team_count === 0}>
+                <div class={['ev-num', { 'ev-dim': season.team_count === 0 }]}>
                   {season.team_count || '—'}
                 </div>
-                <div class="ev-num" class:ev-dim={!matches}>{matches ?? '—'}</div>
-                <div class="ev-num" class:ev-dim={!playoffs}>{playoffs ?? '—'}</div>
+                <div class={['ev-num', { 'ev-dim': !matches }]}>{matches ?? '—'}</div>
+                <div class={['ev-num', { 'ev-dim': !playoffs }]}>{playoffs ?? '—'}</div>
                 <ChevronRight size={14} class="ev-chev" aria-hidden="true" />
               </div>
             {/each}

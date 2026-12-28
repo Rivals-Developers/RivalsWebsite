@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 
 /**
  * A team's identity over time: edits to its own row (recorded by the
@@ -131,7 +132,7 @@ export async function loadTeamLinks(): Promise<TeamLink[]> {
 export async function loadTeamHistory(teamId: string, isAdmin: boolean) {
   const links = await loadTeamLinks()
   const lineage = lineageOf(teamId, links)
-  const [teams, changes] = await Promise.all([
+  const [teams, changes, queued] = await Promise.all([
     supabaseAdmin
       .from('teams')
       .select(
@@ -142,6 +143,7 @@ export async function loadTeamHistory(teamId: string, isAdmin: boolean) {
       .from('team_identity_changes')
       .select('id, team_id, field, old_value, new_value, hidden, changed_at')
       .in('team_id', lineage),
+    loadQueuedTeams(),
   ])
   const failed = teams.error ?? changes.error
   if (failed) throw new Error(`Failed to load team history: ${failed.message}`)
@@ -150,7 +152,7 @@ export async function loadTeamHistory(teamId: string, isAdmin: boolean) {
     ...buildTeamHistory(
       teamId,
       lineage,
-      (teams.data ?? []) as LineageTeamRow[],
+      ((teams.data ?? []) as LineageTeamRow[]).filter((t) => isAdmin || !queued.has(t.id)),
       (changes.data ?? []) as IdentityChangeRow[],
       isAdmin
     ),

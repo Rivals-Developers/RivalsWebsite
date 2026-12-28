@@ -5,6 +5,7 @@
   import { ClipboardList, Plus, X, Lock, Info, ChevronDown, Search } from '@lucide/svelte'
   import { resolve } from '$app/paths'
   import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
+  import { fromAction } from 'svelte/attachments'
   import { enhance } from '$app/forms'
   import { untrack } from 'svelte'
   import { formatMatchTime } from '#lib/format/match-time.ts'
@@ -126,8 +127,8 @@
   immortalPeak: string | null
   highReason: HighCapReason | null
 })}
-  {@const tag = rowTag(row)}
-  {#if tag}<span class="su-tag" class:su-tag-high={tag.high}>{tag.text}</span>{/if}
+  {const tag = $derived(rowTag(row))}
+  {#if tag}<span class={['su-tag', { 'su-tag-high': tag.high }]}>{tag.text}</span>{/if}
   <span class="su-score">{ratingFmt(row.score) ?? '—'}</span>
 {/snippet}
 
@@ -157,7 +158,7 @@
       {:else}
         <!-- Current status -->
         {#if signup}
-          <section class="su-status" class:su-status-approved={isApproved}>
+          <section class={['su-status', { 'su-status-approved': isApproved }]}>
             <p class="su-status-copy">{statusCopy[signup.status] ?? ''}</p>
 
             {#if isApproved}
@@ -232,13 +233,13 @@
           <form
             method="POST"
             action="?/submit"
-            use:enhance={() => {
+            {@attach fromAction(enhance, () => () => {
               submitting = true
               return async ({ update }) => {
                 await update()
                 submitting = false
               }
-            }}
+            })}
           >
             <section class="sheet-section">
               <div class="sheet-head"><h2 class="sheet-title">Who you are</h2></div>
@@ -383,7 +384,7 @@
               id="withdraw-form"
               method="POST"
               action="?/withdraw"
-              use:enhance={() => {
+              {@attach fromAction(enhance, () => () => {
                 if (!window.confirm('Withdraw your signup for this season?')) {
                   return async () => {}
                 }
@@ -392,7 +393,7 @@
                   await update()
                   withdrawing = false
                 }
-              }}
+              })}
             ></form>
           {/if}
         {/if}
@@ -413,8 +414,7 @@
               {/if}
               <button
                 type="button"
-                class="su-preview-toggle"
-                class:su-toggle-open={listOpen}
+                class={['su-preview-toggle', { 'su-toggle-open': listOpen }]}
                 aria-expanded={listOpen}
                 aria-controls="approved-players-list"
                 onclick={() => (listOpen = !listOpen)}

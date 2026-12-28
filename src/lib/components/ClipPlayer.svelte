@@ -22,7 +22,7 @@
 </script>
 
 {#if embed}
-  <div class="clip" class:clip-vertical={embed.isVertical}>
+  <div class={['clip', { 'clip-vertical': embed.isVertical }]}>
     {#if playing && src}
       <iframe
         {src}

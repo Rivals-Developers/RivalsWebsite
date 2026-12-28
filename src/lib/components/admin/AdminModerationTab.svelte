@@ -318,8 +318,8 @@
   {:else}
     <div class="grid grid-cols-1 gap-2">
       {#each reports as report (report.id)}
-        {@const href = entityHref(report)}
-        {@const banned = isBanned(report.comment?.author?.banned_until)}
+        {const href = $derived(entityHref(report))}
+        {const banned = $derived(isBanned(report.comment?.author?.banned_until))}
         <article
           class="rounded-md border p-3"
           style="border-color: rgba(255,255,255,0.10); background: rgba(0,0,0,0.2);"

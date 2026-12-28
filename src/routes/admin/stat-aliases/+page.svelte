@@ -214,7 +214,7 @@
           {:else}
             <div class="space-y-2">
               {#each review.suggestions as s (`${s.base}:${s.profileId}`)}
-                {@const key = `${s.base}:${s.profileId}`}
+                {const key = $derived(`${s.base}:${s.profileId}`)}
                 <div class="alias-row">
                   <div class="min-w-0 flex-1 space-y-1">
                     <div class="flex flex-wrap items-center gap-1.5">

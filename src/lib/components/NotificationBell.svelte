@@ -183,8 +183,7 @@
 <div class="notif-root">
   <button
     type="button"
-    class="icon-btn"
-    class:icon-btn-active={isOpen}
+    class={['icon-btn', { 'icon-btn-active': isOpen }]}
     title="Notifications"
     aria-label="Notifications"
     aria-haspopup="true"
@@ -246,8 +245,7 @@
               <li class="notif-row">
                 <button
                   type="button"
-                  class="notif-item"
-                  class:unread={!n.is_read}
+                  class={['notif-item', { unread: !n.is_read }]}
                   onclick={() => open(n)}
                 >
                   {#if !n.is_read}<span class="dot" aria-hidden="true"></span>{/if}

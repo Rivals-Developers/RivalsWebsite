@@ -3,15 +3,17 @@ import { error } from '@sveltejs/kit'
 import { dev } from '$app/env'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import type { Effect, Refusal } from '#lib/scrims/lifecycle.ts'
-import {
-  personalTeam,
-  type Booking,
-  type Offer,
-  type ScrimRequest,
-  type Team,
-} from '#lib/scrims/rules.ts'
+import { type Booking, type Offer, type ScrimRequest, type Team } from '#lib/scrims/rules.ts'
 import { scrimThreadUrl, scrimThreadsEnabled } from './discord'
-import { leagueTeamsOf, sideOf, type SideRow } from './sides'
+import {
+  leagueTeamsOf,
+  manages,
+  ownerOf,
+  profileIdsOf,
+  sideOf,
+  type Side,
+  type SideRow,
+} from './sides'
 
 export const REQUEST_COLUMNS =
   'id, team_id, profile_id, window_start, window_end, map_count, maps, note, time_crunch, status, accepted_offer_id'
@@ -40,20 +42,14 @@ type OfferRow = SideRow & {
   discord_thread_id: string | null
 }
 
-const profileIdsOf = (rows: SideRow[]) => [
-  ...new Set(rows.map((r) => r.profile_id).filter((id): id is string => !!id)),
-]
-
-/** Pickup sides by profile id, for every personal side among `rows`. */
-export async function loadPersonalTeams(rows: SideRow[]): Promise<Map<string, Team>> {
-  const ids = profileIdsOf(rows)
-  if (!ids.length) return new Map()
-  const [{ data, error: e }, leagues] = await Promise.all([
-    supabaseAdmin.from('profiles').select('id, display_name').in('id', ids),
-    leagueTeamsOf(ids),
-  ])
-  if (e) throw error(500, 'Failed to load scrim players.')
-  return new Map((data ?? []).map((p) => [p.id, personalTeam(p, leagues.get(p.id) ?? null)]))
+/** How a request's sides are shown, and what the viewer may do with them. */
+export type Sides = {
+  /** The side a row belongs to: a player's row is their league team's once they have one. */
+  team: (row: SideRow) => Team
+  /** The side as it was stored, so a player's row keeps their own pickup side. */
+  stored: (row: SideRow) => Team
+  /** Absent for viewers who can't act at all. */
+  manages?: (row: SideRow) => boolean
 }
 
 /** A bot thread opening call times out in seconds; a claim this old without a thread failed. */
@@ -73,21 +69,29 @@ function bookingThread(offer: OfferRow, now: Date): Pick<Booking, 'thread' | 'th
 export function toScrimRequest(
   row: RequestRow,
   offerRows: OfferRow[],
-  team: (id: string) => Team,
+  sides: Sides,
   now = new Date()
 ): ScrimRequest | null {
+  const poster = sides.team(row)
+  // Two players who scrimmed each other and then joined the same team: keep the offer under the
+  // player's own name, so the team isn't shown against itself.
+  const offerTeam = (o: OfferRow) => {
+    const team = sides.team(o)
+    return team.id === poster.id ? sides.stored(o) : team
+  }
   const offers = offerRows.map((o): Offer => ({
     id: o.id,
-    team: team(sideOf(o)),
+    team: offerTeam(o),
     proposed_at: new Date(o.proposed_at),
     chat: !!o.discord_thread_id || scrimThreadsEnabled() || (dev && o.note === '[test]'),
     block_count: o.block_count ?? undefined,
     note: o.note ?? '',
     status: o.status as Offer['status'],
+    manage: sides.manages?.(o),
   }))
   const base = {
     id: row.id,
-    team: team(sideOf(row)),
+    team: poster,
     window_start: new Date(row.window_start),
     window_end: new Date(row.window_end),
     map_count: row.map_count,
@@ -95,6 +99,7 @@ export function toScrimRequest(
     note: row.note ?? '',
     time_crunch: row.time_crunch ?? '',
     offers,
+    manage: sides.manages?.(row),
   }
   if (row.status !== 'booked') {
     return { ...base, status: row.status as 'open' | 'withdrawn' | 'closed', booked: null }
@@ -110,8 +115,11 @@ export function toScrimRequest(
   }
 }
 
-/** A request with all its offers, for deciding a move (teams carry only their id and league). */
-export async function loadScrim(id: string): Promise<ScrimRequest> {
+/** `storedSide` is the id the database has as the poster: a team, or the player who posted. */
+export type LoadedScrim = ScrimRequest & { storedSide: string }
+
+/** A request with all its offers, for deciding `side`'s move (teams carry only id and league). */
+export async function loadScrim(id: string, side: Side): Promise<LoadedScrim> {
   if (!isUuid(id)) throw error(404, 'Scrim request not found.')
   const [{ data: row, error: e }, { data: offers, error: oe }] = await Promise.all([
     supabaseAdmin.from('scrim_requests').select(REQUEST_COLUMNS).eq('id', id).maybeSingle(),
@@ -120,19 +128,21 @@ export async function loadScrim(id: string): Promise<ScrimRequest> {
   if (e) throw error(500, 'Failed to load the scrim request.')
   if (oe) throw error(500, 'Failed to load the scrim offers.')
   if (!row) throw error(404, 'Scrim request not found.')
-  const sides = [row, ...(offers ?? [])]
-  const leagues = await leagueTeamsOf(profileIdsOf(sides))
-  for (const s of sides) if (s.team_id) leagues.set(s.team_id, s.team_id)
-  const stub = (id: string): Team => ({
+  const leagues = await leagueTeamsOf(profileIdsOf([row, ...(offers ?? [])]))
+  const stub = (id: string, row: SideRow): Team => ({
     id,
     name: '',
     tag: null,
     logo_url: null,
-    league: leagues.get(id) ?? null,
+    league: row.team_id ?? leagues.get(row.profile_id!) ?? null,
   })
-  const request = toScrimRequest(row, offers ?? [], stub)
+  const request = toScrimRequest(row, offers ?? [], {
+    team: (r) => stub(ownerOf(r, leagues), r),
+    stored: (r) => stub(sideOf(r), r),
+    manages: (r) => manages(side, r, leagues),
+  })
   if (!request) throw error(404, 'Scrim request not found.')
-  return request
+  return { ...request, storedSide: sideOf(row) }
 }
 
 /** The offer's request id, so a move on an offer can load its request. */

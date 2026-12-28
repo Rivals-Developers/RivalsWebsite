@@ -77,8 +77,7 @@
     <button
       type="button"
       role="tab"
-      class="pk-tab"
-      class:pk-tab-on={activeView === 'bracket'}
+      class={['pk-tab', { 'pk-tab-on': activeView === 'bracket' }]}
       aria-selected={activeView === 'bracket'}
       onclick={() => show('bracket')}
     >
@@ -87,8 +86,7 @@
     <button
       type="button"
       role="tab"
-      class="pk-tab"
-      class:pk-tab-on={activeView === 'matchups'}
+      class={['pk-tab', { 'pk-tab-on': activeView === 'matchups' }]}
       aria-selected={activeView === 'matchups'}
       onclick={() => show('matchups')}
     >

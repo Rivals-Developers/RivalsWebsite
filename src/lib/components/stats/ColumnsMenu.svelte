@@ -154,8 +154,7 @@
 <div class="columns-menu" bind:this={root}>
   <button
     type="button"
-    class="columns-btn"
-    class:columns-btn-open={open}
+    class={['columns-btn', { 'columns-btn-open': open }]}
     aria-expanded={open}
     aria-haspopup="dialog"
     onclick={() => (open = !open)}
@@ -169,7 +168,7 @@
       fill="none"
       stroke="currentColor"
       stroke-width="2"
-      class:flip={open}><path d="m6 9 6 6 6-6"></path></svg
+      class={{ flip: open }}><path d="m6 9 6 6 6-6"></path></svg
     >
   </button>
 
@@ -182,8 +181,7 @@
           {#each PRESETS as preset (preset.id)}
             <button
               type="button"
-              class="preset"
-              class:preset-on={activePreset === preset.id}
+              class={['preset', { 'preset-on': activePreset === preset.id }]}
               aria-pressed={activePreset === preset.id}
               onclick={() => applyPreset(preset)}>{preset.label}</button
             >
@@ -199,7 +197,7 @@
           <fieldset class="group">
             <legend class="group-label">{group.label}</legend>
             {#each group.columns as col (col.key)}
-              <label class="check" class:check-off={!visible.includes(col.key)}>
+              <label class={['check', { 'check-off': !visible.includes(col.key) }]}>
                 <input
                   type="checkbox"
                   checked={visible.includes(col.key)}
@@ -218,7 +216,7 @@
             </legend>
             <div class="wide-list">
               {#each group.columns as col (col.key)}
-                <label class="check" class:check-off={!visible.includes(col.key)}>
+                <label class={['check', { 'check-off': !visible.includes(col.key) }]}>
                   <input
                     type="checkbox"
                     checked={visible.includes(col.key)}
@@ -235,11 +233,11 @@
       <div class="panel-foot">
         {#if showRankSort}
           <span class="group-label">Rank sort</span>
-          <label class="check" class:check-off={!rankSort}>
+          <label class={['check', { 'check-off': !rankSort }]}>
             <input type="checkbox" bind:checked={rankSort} />
             Sort by rank first
           </label>
-          <label class="check" class:check-off={!disregardTier} class:check-disabled={!rankSort}>
+          <label class={['check', { 'check-off': !disregardTier, 'check-disabled': !rankSort }]}>
             <input type="checkbox" bind:checked={disregardTier} disabled={!rankSort} />
             Ignore tier
           </label>

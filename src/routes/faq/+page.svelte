@@ -66,10 +66,10 @@
           <h2 class="faq-category">{group.title}</h2>
           <div class="faq-list">
             {#each group.entries as entry (entry.key)}
-              {@const isOpen = openKey === entry.key}
-              <div class="faq-item" class:faq-item-open={isOpen}>
+              {const isOpen = $derived(openKey === entry.key)}
+              <div class={['faq-item', { 'faq-item-open': isOpen }]}>
                 <button type="button" class="faq-question" onclick={() => toggle(entry.key)}>
-                  <span class="faq-chevron" class:faq-chevron-open={isOpen}>
+                  <span class={['faq-chevron', { 'faq-chevron-open': isOpen }]}>
                     <ChevronRight size={16} />
                   </span>
                   <span>{entry.question}</span>

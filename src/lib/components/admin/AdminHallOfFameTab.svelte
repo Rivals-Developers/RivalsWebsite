@@ -110,8 +110,8 @@
     {:else}
       <div class="grid grid-cols-1 gap-2">
         {#each visibleEntries as entry (entry.id)}
-          {@const state = stateFor(entry)}
-          {@const isExpanded = expandedEntryId === entry.id}
+          {const state = $derived(stateFor(entry))}
+          {const isExpanded = $derived(expandedEntryId === entry.id)}
           <article
             class="rounded-md border"
             style="border-color: rgba(255,255,255,0.10); background: rgba(0,0,0,0.18);"

@@ -49,6 +49,7 @@ import {
 } from '#lib/server/players/profile-stat-selection.ts'
 import { attachMatches, type WithMatch } from '#lib/server/players/match-rows.ts'
 import { loadTeamsById } from '#lib/server/teams/lookup.ts'
+import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { type TeamRel, loadTeamHistory } from '#lib/server/players/team-history.ts'
 import {
   type StatRow,
@@ -154,6 +155,7 @@ async function loadPlayer(
     { data: accoladeAssignments, error: accoladesError },
     { data: claimedRows, error: claimedError },
     reassignedToProfile,
+    queued,
   ] = await Promise.all([
     supabaseAdmin
       .from('profiles')
@@ -219,6 +221,7 @@ async function loadPlayer(
         .eq('profile_id', profileId)
     ),
     loadReassignmentsToProfile(profileId).catch(() => [] as MatchStatReassignment[]),
+    loadQueuedTeams(),
   ])
 
   if (profileError) {
@@ -276,7 +279,7 @@ async function loadPlayer(
     : null
 
   const activeTeam =
-    teamRel?.approval_status === 'approved'
+    teamRel?.approval_status === 'approved' && !queued.has(teamRel.id)
       ? {
           id: teamRel.id,
           name: teamRel.name,

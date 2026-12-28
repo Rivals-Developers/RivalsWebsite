@@ -311,8 +311,7 @@
     {#if featured}
       <a
         href={resolve(`matches/${featured.id}`)}
-        class="feature-card"
-        class:feature-live={featuredKind === 'live'}
+        class={['feature-card', { 'feature-live': featuredKind === 'live' }]}
       >
         <div class="feature-head">
           {#if featuredKind === 'live'}
@@ -339,12 +338,13 @@
             {#if i === 0}
               <span class="feature-vs">
                 {#if featuredKind === 'result'}
-                  {@const a = featured.team_a_score ?? 0}
-                  {@const b = featured.team_b_score ?? 0}
+                  {const a = $derived(featured.team_a_score ?? 0)}
+                  {const b = $derived(featured.team_b_score ?? 0)}
                   <span class="feature-score">
-                    <span class:feature-score-win={featuredKind === 'result' && a > b}>{a}</span
+                    <span class={{ 'feature-score-win': featuredKind === 'result' && a > b }}
+                      >{a}</span
                     ><span class="feature-score-sep">–</span><span
-                      class:feature-score-win={featuredKind === 'result' && b > a}>{b}</span
+                      class={{ 'feature-score-win': featuredKind === 'result' && b > a }}>{b}</span
                     >
                   </span>
                 {:else}

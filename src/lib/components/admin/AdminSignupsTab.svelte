@@ -430,13 +430,13 @@
   {:else}
     <div class="grid grid-cols-1 gap-2">
       {#each sortedSignups as signup (signup.id)}
-        {@const state = stateFor(signup)}
-        {@const score = scoreFor(signup, state)}
-        {@const isExpanded = expandedId === signup.id}
-        {@const alts = altsFor(signup)}
-        {@const higherAlt = higherAltFor(signup)}
-        {@const usedAlt = usedAltFor(signup)}
-        {@const pendingAlts = alts.filter((alt) => alt.status === 'pending').length}
+        {const state = $derived(stateFor(signup))}
+        {const score = $derived(scoreFor(signup, state))}
+        {const isExpanded = $derived(expandedId === signup.id)}
+        {const alts = $derived(altsFor(signup))}
+        {const higherAlt = $derived(higherAltFor(signup))}
+        {const usedAlt = $derived(usedAltFor(signup))}
+        {const pendingAlts = $derived(alts.filter((alt) => alt.status === 'pending').length)}
         <article
           class="rounded-md border"
           style="border-color: rgba(255,255,255,0.10); background: rgba(0,0,0,0.2);"
@@ -610,7 +610,7 @@
                   style="background: rgba(0,0,0,0.2); color: rgba(255,255,255,0.72); font-variant-numeric: tabular-nums;"
                 >
                   {#if signup.alt_check}
-                    {@const main = signup.alt_check.main}
+                    {const main = $derived(signup.alt_check.main)}
                     <li class="flex flex-wrap items-center gap-x-2 py-0.5">
                       <strong style="color: rgba(255,255,255,0.85);">{main.riotId}</strong>
                       <span>main</span>
@@ -623,7 +623,9 @@
                     </li>
                   {/if}
                   {#each alts as alt (alt.id)}
-                    {@const checked = signup.alt_check?.alts.find((a) => a.riotId === alt.riotId)}
+                    {const checked = $derived(
+                      signup.alt_check?.alts.find((a) => a.riotId === alt.riotId)
+                    )}
                     <li class="flex flex-wrap items-center gap-x-2 py-0.5">
                       <strong style="color: rgba(255,255,255,0.85);">{alt.riotId}</strong>
                       <span>alt</span>

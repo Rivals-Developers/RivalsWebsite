@@ -28,7 +28,7 @@
     <p class="lede">Pick a texture; it applies to all three pages below.</p>
     <div class="seg" role="group" aria-label="Texture">
       {#each textures as t (t)}
-        <button class:on={texture === t} onclick={() => (texture = t)}>{t}</button>
+        <button class={{ on: texture === t }} onclick={() => (texture = t)}>{t}</button>
       {/each}
     </div>
     <p class="note">{textureNote[texture]}</p>

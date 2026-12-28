@@ -51,8 +51,7 @@
       <em>{seg.text}</em>
     {:else if seg.type === 'color'}
       <span
-        class="cb-color"
-        class:cb-color-muted={seg.color === 'gray'}
+        class={['cb-color', { 'cb-color-muted': seg.color === 'gray' }]}
         style:color={CONTENT_COLOR_VALUES[seg.color]}>{@render inline(seg.inline)}</span
       >
     {:else if seg.type === 'link'}
@@ -68,22 +67,20 @@
   {/each}
 {/snippet}
 
-<div class="content-body" class:content-body-compact={compact}>
+<div class={['content-body', { 'content-body-compact': compact }]}>
   {#each blocks as block, i (i)}
     {#if block.type === 'h'}
-      {@const id = blockIds[i]}
+      {const id = $derived(blockIds[i])}
       <svelte:element
         this={block.level === 2 ? 'h3' : 'h4'}
-        class="cb-heading"
-        class:cb-heading-lg={block.level === 2}
+        class={['cb-heading', { 'cb-heading-lg': block.level === 2 }]}
         {id}
       >
         {@render inline(block.inline)}
         {#if id}
           <button
             type="button"
-            class="cb-anchor"
-            class:cb-anchor-copied={copiedId === id}
+            class={['cb-anchor', { 'cb-anchor-copied': copiedId === id }]}
             title={copiedId === id ? 'Link copied' : 'Copy link to this heading'}
             aria-label="Copy link to this heading"
             onclick={() => copyLink(id)}
@@ -119,7 +116,7 @@
         {/each}
       </div>
     {:else if block.type === 'table' && block.split}
-      {@const cards = splitTableRows(block.rows)}
+      {const cards = $derived(splitTableRows(block.rows))}
       <div class="cb-table-cards">
         {#each cards as card, j (j)}
           <div class="cb-table-wrap cb-table-card">

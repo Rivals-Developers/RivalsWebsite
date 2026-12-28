@@ -1,11 +1,11 @@
-import type { Action } from 'svelte/action'
+import type { Attachment } from 'svelte/attachments'
 
 /**
  * Marks a sideways-scrolling strip with `data-fade="start|end|both"` while it
  * has hidden content on that side, so CSS can fade the edge and show there is
  * more to scroll to. See `[data-fade]` in routes/layout.css.
  */
-export const scrollFade: Action<HTMLElement> = (node) => {
+export const scrollFade: Attachment<HTMLElement> = (node) => {
   function update() {
     const max = node.scrollWidth - node.clientWidth
     const atStart = node.scrollLeft <= 1
@@ -22,10 +22,8 @@ export const scrollFade: Action<HTMLElement> = (node) => {
   const observer = new ResizeObserver(update)
   observer.observe(node)
 
-  return {
-    destroy() {
-      node.removeEventListener('scroll', update)
-      observer.disconnect()
-    },
+  return () => {
+    node.removeEventListener('scroll', update)
+    observer.disconnect()
   }
 }

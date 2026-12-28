@@ -24,6 +24,7 @@
     UserCog,
     Bug,
     Search,
+    Shield,
     Newspaper,
     Swords,
     UserPlus,
@@ -108,6 +109,8 @@
   const articlesPublished = $derived(page.data.articlesPublished ?? false)
   const unreadNotifications = $derived(page.data.unreadNotifications ?? 0)
   const adminQueue = $derived(page.data.adminQueue ?? [])
+  /** The signed-in player's team this season. */
+  const viewerTeam = $derived(user ? (page.data.viewerTeam ?? null) : null)
 
   type NavHref =
     | '/'
@@ -267,11 +270,10 @@
       {#each navGroups as group (group.label)}
         <li class="nav-item">
           {#if group.items.length === 1}
-            {@const item = group.items[0]}
+            {const item = $derived(group.items[0])}
             <a
               href={resolve(item.href)}
-              class="nav-link"
-              class:nav-link-active={isPathActive(item.href)}
+              class={['nav-link', { 'nav-link-active': isPathActive(item.href) }]}
               aria-current={isPathActive(item.href) ? 'page' : undefined}
             >
               {item.label}
@@ -279,9 +281,13 @@
           {:else}
             <button
               type="button"
-              class="nav-link nav-trigger"
-              class:nav-link-active={isGroupActive(group)}
-              class:nav-trigger-open={openMenu === group.label}
+              class={[
+                'nav-link nav-trigger',
+                {
+                  'nav-link-active': isGroupActive(group),
+                  'nav-trigger-open': openMenu === group.label,
+                },
+              ]}
               aria-expanded={openMenu === group.label}
               aria-haspopup="true"
               onclick={() => toggleMenu(group.label)}
@@ -292,12 +298,11 @@
             {#if openMenu === group.label}
               <ul class="dropdown">
                 {#each group.items as item (item.href)}
-                  {@const Icon = item.icon}
+                  {const Icon = $derived(item.icon)}
                   <li>
                     <a
                       href={resolve(item.href)}
-                      class="dropdown-link"
-                      class:dropdown-link-active={isPathActive(item.href)}
+                      class={['dropdown-link', { 'dropdown-link-active': isPathActive(item.href) }]}
                       aria-current={isPathActive(item.href) ? 'page' : undefined}
                     >
                       <Icon class="h-4 w-4" />
@@ -314,8 +319,7 @@
         <li class="nav-item">
           <a
             href={resolve('/signup')}
-            class="nav-link"
-            class:nav-link-active={isPathActive('/signup')}
+            class={['nav-link', { 'nav-link-active': isPathActive('/signup') }]}
             aria-current={isPathActive('/signup') ? 'page' : undefined}
           >
             Signup
@@ -355,8 +359,14 @@
         <div class="nav-item desktop-only">
           <button
             type="button"
-            class="account-btn"
-            class:account-btn-active={accountItems.some((item) => isPathActive(item.href))}
+            class={[
+              'account-btn',
+              {
+                'account-btn-active':
+                  accountItems.some((item) => isPathActive(item.href)) ||
+                  (viewerTeam && isPathActive(`/teams/${viewerTeam.id}`)),
+              },
+            ]}
             aria-label="Account menu"
             aria-expanded={openMenu === 'account'}
             aria-haspopup="true"
@@ -371,13 +381,31 @@
           {#if openMenu === 'account'}
             <ul class="dropdown dropdown-right">
               <li class="dropdown-heading">{accountName}</li>
+              {#if viewerTeam}
+                <li>
+                  <a
+                    href={resolve('/teams/[id]', { id: viewerTeam.id })}
+                    class={[
+                      'dropdown-link',
+                      { 'dropdown-link-active': isPathActive(`/teams/${viewerTeam.id}`) },
+                    ]}
+                    aria-current={isPathActive(`/teams/${viewerTeam.id}`) ? 'page' : undefined}
+                  >
+                    {#if viewerTeam.logo_url}
+                      <img src={viewerTeam.logo_url} alt="" class="team-logo h-4 w-4" />
+                    {:else}
+                      <Shield class="h-4 w-4 shrink-0" />
+                    {/if}
+                    <span>Team</span>
+                  </a>
+                </li>
+              {/if}
               {#each accountItems as item (item.href)}
-                {@const Icon = item.icon}
+                {const Icon = $derived(item.icon)}
                 <li>
                   <a
                     href={resolve(item.href)}
-                    class="dropdown-link"
-                    class:dropdown-link-active={isPathActive(item.href)}
+                    class={['dropdown-link', { 'dropdown-link-active': isPathActive(item.href) }]}
                   >
                     <Icon class="h-4 w-4" />
                     <span>{item.label}</span>
@@ -449,13 +477,31 @@
           <span class="mobile-account-name">{accountName}</span>
         </div>
         <ul class="mobile-list">
+          {#if viewerTeam}
+            <li>
+              <a
+                href={resolve('/teams/[id]', { id: viewerTeam.id })}
+                class={[
+                  'mobile-link',
+                  { 'mobile-link-active': isPathActive(`/teams/${viewerTeam.id}`) },
+                ]}
+                aria-current={isPathActive(`/teams/${viewerTeam.id}`) ? 'page' : undefined}
+              >
+                {#if viewerTeam.logo_url}
+                  <img src={viewerTeam.logo_url} alt="" class="team-logo h-5 w-5" />
+                {:else}
+                  <Shield class="h-5 w-5 shrink-0" />
+                {/if}
+                <span>Team</span>
+              </a>
+            </li>
+          {/if}
           {#each accountItems as item (item.href)}
-            {@const Icon = item.icon}
+            {const Icon = $derived(item.icon)}
             <li>
               <a
                 href={resolve(item.href)}
-                class="mobile-link"
-                class:mobile-link-active={isPathActive(item.href)}
+                class={['mobile-link', { 'mobile-link-active': isPathActive(item.href) }]}
               >
                 <Icon class="h-5 w-5" />
                 <span>{item.label}</span>
@@ -484,12 +530,11 @@
         {/if}
         <ul class="mobile-list">
           {#each group.items as item (item.href)}
-            {@const Icon = item.icon}
+            {const Icon = $derived(item.icon)}
             <li>
               <a
                 href={resolve(item.href)}
-                class="mobile-link"
-                class:mobile-link-active={isPathActive(item.href)}
+                class={['mobile-link', { 'mobile-link-active': isPathActive(item.href) }]}
                 aria-current={isPathActive(item.href) ? 'page' : undefined}
               >
                 <Icon class="h-5 w-5" />

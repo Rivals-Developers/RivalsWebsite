@@ -280,12 +280,13 @@
         {:else}
           <div class="grid grid-cols-1 gap-1.5">
             {#each track.categories as cat (cat.category)}
-              {@const cKey = categoryKey(track.key, cat.category)}
-              {@const isOpen = openCategory === cKey}
-              {@const cDraft = categoryDrafts[cKey]}
-              {@const leader = cat.top[0]}
-              {@const editedCount =
-                cat.top.filter((e) => e.override).length + (cat.categoryOverride ? 1 : 0)}
+              {const cKey = $derived(categoryKey(track.key, cat.category))}
+              {const isOpen = $derived(openCategory === cKey)}
+              {const cDraft = $derived(categoryDrafts[cKey])}
+              {const leader = $derived(cat.top[0])}
+              {const editedCount = $derived(
+                cat.top.filter((e) => e.override).length + (cat.categoryOverride ? 1 : 0)
+              )}
               <article class="record-row">
                 <button
                   type="button"
@@ -384,8 +385,8 @@
                     <div class="grid grid-cols-1 gap-1">
                       <div class="sub-heading">Top {cat.top.length}</div>
                       {#each cat.top as entry (entry.entryKey)}
-                        {@const eKey = entryKeyOf(track.key, cat.category, entry.entryKey)}
-                        {@const eDraft = entryDrafts[eKey]}
+                        {const eKey = $derived(entryKeyOf(track.key, cat.category, entry.entryKey))}
+                        {const eDraft = $derived(entryDrafts[eKey])}
                         <div class="entry-row">
                           <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                             <span class="rank">#{entry.rank}</span>
@@ -510,7 +511,9 @@
                       <div class="grid grid-cols-1 gap-1">
                         <div class="sub-heading">Hidden / no longer in the top 5</div>
                         {#each cat.detachedEdits as edit (edit.entry_key)}
-                          {@const dKey = entryKeyOf(track.key, cat.category, edit.entry_key)}
+                          {const dKey = $derived(
+                            entryKeyOf(track.key, cat.category, edit.entry_key)
+                          )}
                           <div
                             class="entry-row flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
                           >

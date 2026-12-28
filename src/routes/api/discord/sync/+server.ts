@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { env } from '$env/dynamic/private'
+import { env } from '#lib/server/env.ts'
 import { runDiscordSync } from '#lib/server/discord-events/sync.ts'
 import { discordConfig } from '#lib/server/discord-events/api.ts'
 import { recordSyncRun } from '#lib/server/discord-events/heartbeat.ts'

@@ -4,8 +4,8 @@
     "noEmit": true,
     "types": ["node"],
     "paths": {
-      "$env/dynamic/private": ["./shims/env-dynamic-private.ts"],
-      "$env/dynamic/public": ["./shims/env-dynamic-public.ts"]
+      "#lib/server/env.ts": ["./shims/env-dynamic-private.ts"],
+      "#lib/env-public.ts": ["./shims/env-dynamic-public.ts"]
     }
   },
   "include": [

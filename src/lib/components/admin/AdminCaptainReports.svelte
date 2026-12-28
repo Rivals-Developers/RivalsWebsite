@@ -226,9 +226,13 @@
               {#if report.reviewNote}· “{report.reviewNote}”{/if}
             </span>
             <span
-              class="admin-pill"
-              class:pill-applied={report.status === 'applied'}
-              class:pill-rejected={report.status === 'rejected'}
+              class={[
+                'admin-pill',
+                {
+                  'pill-applied': report.status === 'applied',
+                  'pill-rejected': report.status === 'rejected',
+                },
+              ]}
             >
               {report.status === 'applied'
                 ? report.reviewedAt

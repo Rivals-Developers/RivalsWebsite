@@ -145,9 +145,10 @@
 
     {#each points as p, i (p.week_end)}
       <circle
-        class="dot dot-{moves[i]}"
-        class:dot-active={active === i}
-        class:dot-playoff={Boolean(p.playoff)}
+        class={[
+          `dot dot-${moves[i]}`,
+          { 'dot-active': active === i, 'dot-playoff': Boolean(p.playoff) },
+        ]}
         cx={x(i)}
         cy={y(p.rank)}
         r={active === i ? 5 : 4}
@@ -170,8 +171,7 @@
 
   {#if tip && active !== null}
     <div
-      class="tip"
-      class:tip-left={x(active) > width / 2}
+      class={['tip', { 'tip-left': x(active) > width / 2 }]}
       style="left: {x(active)}px; top: {y(tip.rank)}px"
     >
       <span class="tip-date">Week to {shortDate(tip.week_end)}</span>

@@ -3,6 +3,7 @@ import { notifyMany } from '#lib/server/notifications/index.ts'
 import { fetchAllRowsByKeyResult, fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
 import {
   inBackground,
+  pingMatchTeams,
   postMatchCancelled,
   postMatchResult,
   postMatchScheduled,
@@ -19,7 +20,11 @@ import {
  * backfill or re-import path that reuses these, so Discord stays quiet.
  */
 
-export type EventOptions = { announce?: boolean }
+export type EventOptions = {
+  announce?: boolean
+  /** False when the caller pings the teams itself, with more to say. */
+  pingTeams?: boolean
+}
 
 type MatchSummary = {
   id: string
@@ -122,10 +127,16 @@ export async function notifyMatchScheduled(
   actorProfileId: string | null,
   options: EventOptions = {}
 ) {
-  if (options.announce !== false) inBackground('match scheduled', () => postMatchScheduled(matchId))
+  const { announce = true, pingTeams = true } = options
+  if (announce) inBackground('match scheduled', () => postMatchScheduled(matchId))
   try {
     const loaded = await loadMatchSides(matchId)
     if (!loaded?.match.scheduled_at) return
+    const scheduledAt = loaded.match.scheduled_at
+    if (announce && pingTeams)
+      inBackground('match time ping', () =>
+        pingMatchTeams(matchId, { kind: 'scheduled', scheduledAt })
+      )
     const when = formatUtc(loaded.match.scheduled_at)
     await Promise.all(
       loaded.sides.map((side) =>
@@ -146,6 +157,11 @@ export async function notifyMatchScheduled(
   } catch (err) {
     console.error('Failed to notify match schedule:', err)
   }
+}
+
+/** Tell both teams' Discord roles their match lost its time (postponed, or cleared by staff). */
+export function notifyMatchUnscheduled(matchId: string) {
+  inBackground('match unscheduled ping', () => pingMatchTeams(matchId, { kind: 'unscheduled' }))
 }
 
 /** Tell both rosters the final result once a match is completed. */
@@ -194,7 +210,11 @@ export async function notifyMatchCancelled(
   actorProfileId: string | null,
   options: EventOptions = {}
 ) {
-  if (options.announce !== false) inBackground('match cancelled', () => postMatchCancelled(matchId))
+  if (options.announce !== false)
+    inBackground('match cancelled', async () => {
+      await postMatchCancelled(matchId)
+      if (options.pingTeams !== false) await pingMatchTeams(matchId, { kind: 'cancelled' })
+    })
   try {
     const loaded = await loadMatchSides(matchId)
     if (!loaded) return

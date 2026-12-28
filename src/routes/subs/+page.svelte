@@ -29,7 +29,8 @@
     />
     {#if data.viewer === 'player'}
       {#if data.subs}
-        {@const { subs, limits, roster, asked, teamId, sender } = data}
+        {const subs = $derived(data.subs)}
+        {const { limits, roster, asked, teamId, sender } = $derived(data)}
         {#snippet find()}
           <SubList {subs} {limits} {roster} alreadyAsked={asked} {teamId} {sender} />
         {/snippet}

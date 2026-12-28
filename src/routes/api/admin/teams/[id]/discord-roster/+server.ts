@@ -1,6 +1,8 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
 import { requireAdmin } from '#lib/server/auth/profile.ts'
 import { logAdminAction } from '#lib/server/audit/admin-actions.ts'
+import { addAnnouncedTeamToStandings } from '#lib/server/leaderboard/computed.ts'
+import { forgetQueuedTeams, loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import {
   correctLastPublish,
   publishRoster,
@@ -38,7 +40,13 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 
   try {
     if (body.action === 'publish') {
+      const queuedSeason = (await loadQueuedTeams()).get(teamId)
       const result = await publishRoster(teamId, admin.id)
+      if (result.kind === 'initial') {
+        // The team is in the event now, so public pages may show it.
+        forgetQueuedTeams()
+        if (queuedSeason) await addAnnouncedTeamToStandings(queuedSeason, admin.id)
+      }
       await logAdminAction({
         adminProfileId: admin.id,
         actionType: result.kind === 'initial' ? 'team_roster_announced' : 'team_roster_published',

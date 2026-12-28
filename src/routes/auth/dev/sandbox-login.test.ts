@@ -6,8 +6,8 @@ vi.mock('$app/env', () => ({
     return state.dev
   },
 }))
-vi.mock('$env/dynamic/private', () => ({ env: state.env }))
-vi.mock('$env/dynamic/public', () => ({ env: {} }))
+vi.mock('#lib/server/env.ts', () => ({ env: state.env }))
+vi.mock('#lib/env-public.ts', () => ({ env: {} }))
 const dbResult = vi.hoisted(() => ({
   data: { auth0_sub: 'sandbox|1', display_name: 'Ash' } as Record<string, unknown> | null,
   error: null as { message: string } | null,

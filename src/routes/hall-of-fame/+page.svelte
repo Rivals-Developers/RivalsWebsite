@@ -150,9 +150,9 @@
 <svelte:head><title>Hall of Fame</title></svelte:head>
 
 {#snippet statRecordTile(record: StatRecord)}
-  {@const leader = record.top[0]}
-  {@const line = statLine(leader)}
-  {@const context = holderContext(leader)}
+  {const leader = $derived(record.top[0])}
+  {const line = $derived(statLine(leader))}
+  {const context = $derived(holderContext(leader))}
   <article class="rec">
     <div class="rec-top">
       <span class="rec-label">{record.title}</span>
@@ -172,10 +172,14 @@
         <li>
           <a
             href={resolve(`matches/${entry.matchId}`)}
-            class="pod-row"
-            class:rank-gold={entry.rank === 1}
-            class:rank-silver={entry.rank === 2}
-            class:rank-bronze={entry.rank === 3}
+            class={[
+              'pod-row',
+              {
+                'rank-gold': entry.rank === 1,
+                'rank-silver': entry.rank === 2,
+                'rank-bronze': entry.rank === 3,
+              },
+            ]}
           >
             <span class="pod-rank">{entry.rank}</span>
             <span class="pod-who">{holderName(entry, true)}</span>
@@ -187,8 +191,7 @@
     </ol>
     {#if record.hiddenTies > 0}
       <p
-        class="rec-ties"
-        class:rec-ties-you={record.viewerTiedOff}
+        class={['rec-ties', { 'rec-ties-you': record.viewerTiedOff }]}
         title="Performances level with the last one listed that didn't fit"
       >
         {#if record.viewerTiedOff && record.hiddenTies === 1}
@@ -220,8 +223,7 @@
                 <a
                   href={resolve('/hall-of-fame') +
                     (option.isDefault ? '' : `?track=${encodeURIComponent(option.key)}`)}
-                  class="track-option"
-                  class:active={option.key === recordTrack.key}
+                  class={['track-option', { active: option.key === recordTrack.key }]}
                   aria-current={option.key === recordTrack.key ? 'page' : undefined}
                   data-sveltekit-reset="false"
                 >

@@ -45,11 +45,12 @@
             {#if team.form.length > 0}
               <span class="form" role="group" aria-label="Recent results, latest first">
                 {#each team.form as result (result.matchId)}
-                  {@const text = `${result.won ? 'Won' : 'Lost'} ${result.score} vs ${result.opponent}`}
+                  {const text = $derived(
+                    `${result.won ? 'Won' : 'Lost'} ${result.score} vs ${result.opponent}`
+                  )}
                   <a
                     href={resolve(`matches/${result.matchId}`)}
-                    class="pip"
-                    class:pip-win={result.won}
+                    class={['pip', { 'pip-win': result.won }]}
                     title={text}
                     aria-label={text}>{result.won ? 'W' : 'L'}</a
                   >
@@ -130,20 +131,22 @@
             <span class="map-name">{m.map}</span>
             <span class="map-row">
               {#each sides as { key, name, logo } (key)}
-                {@const own = m[key]}
-                {@const other = m[key === 'a' ? 'b' : 'a']}
-                <span class="map-side map-side-{key}" class:lead={rate(own) > rate(other)}>
+                {const own = $derived(m[key])}
+                {const other = $derived(m[key === 'a' ? 'b' : 'a'])}
+                <span class={[`map-side map-side-${key}`, { lead: rate(own) > rate(other) }]}>
                   <span class="map-record">
                     {#if logo}<img src={logo} alt="" />{/if}
                     <span class="sr-only">{name}</span>
                     {record(own)}
                   </span>
                   {#if hasVetoes}
-                    {@const text = `${plural(own.picks, 'pick')}, ${plural(own.bans, 'ban')}`}
+                    {const text = $derived(
+                      `${plural(own.picks, 'pick')}, ${plural(own.bans, 'ban')}`
+                    )}
                     <span class="map-veto" title={text}>
                       <span class="sr-only">{text}</span>
-                      <span class:picks={own.picks > 0} aria-hidden="true">{own.picks}P</span>
-                      <span class:bans={own.bans > 0} aria-hidden="true">{own.bans}B</span>
+                      <span class={{ picks: own.picks > 0 }} aria-hidden="true">{own.picks}P</span>
+                      <span class={{ bans: own.bans > 0 }} aria-hidden="true">{own.bans}B</span>
                     </span>
                   {/if}
                 </span>
@@ -160,9 +163,9 @@
         {#each preview.meetings as m (m.matchId)}
           <li>
             <a href={resolve(`matches/${m.matchId}`)}>
-              <span class:winner={m.scoreA > m.scoreB}>{teamAName}</span>
+              <span class={{ winner: m.scoreA > m.scoreB }}>{teamAName}</span>
               <b>{m.scoreA}–{m.scoreB}</b>
-              <span class:winner={m.scoreB > m.scoreA}>{teamBName}</span>
+              <span class={{ winner: m.scoreB > m.scoreA }}>{teamBName}</span>
             </a>
             {#if m.scheduledAt}<span class="muted">{formatMatchDay(m.scheduledAt)}</span>{/if}
           </li>

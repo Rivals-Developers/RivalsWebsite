@@ -339,8 +339,7 @@
       {/if}
       <button
         type="button"
-        class="bar-btn"
-        class:bar-btn-on={showFit}
+        class={['bar-btn', { 'bar-btn-on': showFit }]}
         aria-pressed={showFit}
         disabled={!fit}
         onclick={() => (showFit = !showFit)}
@@ -350,8 +349,7 @@
       {#if hasRanks}
         <button
           type="button"
-          class="bar-btn"
-          class:bar-btn-on={colorByRank}
+          class={['bar-btn', { 'bar-btn-on': colorByRank }]}
           aria-pressed={colorByRank}
           onclick={() => (rankToggle = !rankToggle)}
         >
@@ -414,12 +412,16 @@
           {/if}
           {#each drawOrder as p (p.key)}
             <circle
-              class="dot"
-              class:dot-ranked={colorByRank}
-              class:dot-unranked={colorByRank && !p.rankTier}
-              class:dot-found={p === highlighted}
-              class:dot-stacked={(stackCounts.get(stackKey(p)) ?? 1) > 1}
-              class:dot-hovered={hovered?.items.includes(p)}
+              class={[
+                'dot',
+                {
+                  'dot-ranked': colorByRank,
+                  'dot-unranked': colorByRank && !p.rankTier,
+                  'dot-found': p === highlighted,
+                  'dot-stacked': (stackCounts.get(stackKey(p)) ?? 1) > 1,
+                  'dot-hovered': hovered?.items.includes(p),
+                },
+              ]}
               style:fill={p === highlighted || hovered?.items.includes(p) ? null : dotFill(p)}
               cx={x(p.kast)}
               cy={y(p.acs)}
@@ -466,7 +468,7 @@
         {/if}
         {#each tooltipItems as p (p.key)}
           <div class="tooltip-row">
-            <span class="tooltip-name" class:tooltip-mine={p === highlighted}>{p.name}</span>
+            <span class={['tooltip-name', { 'tooltip-mine': p === highlighted }]}>{p.name}</span>
             {#if p.rankLabel}
               <span class="tooltip-rank" style:color={p.rankTier ? RANK_COLORS[p.rankTier] : null}
                 >{p.rankLabel}</span

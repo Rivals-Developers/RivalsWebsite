@@ -3,6 +3,7 @@ import { TtlCache } from '#lib/server/cache.ts'
 import { fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import type { SearchIndex, SearchPlayer, SearchTeam } from '#lib/search.ts'
 
 type SeasonRel = {
@@ -44,7 +45,7 @@ const TEAM_COLUMNS = `
 `
 
 async function buildSearchIndex(): Promise<SearchIndex> {
-  const [directory, teamRows, membershipRows] = await Promise.all([
+  const [directory, approvedTeams, membershipRows, queued] = await Promise.all([
     loadPlayerDirectory(),
     fetchAllRowsByKey<TeamRow>(() =>
       supabaseAdmin.from('teams').select(TEAM_COLUMNS).eq('approval_status', 'approved')
@@ -57,17 +58,28 @@ async function buildSearchIndex(): Promise<SearchIndex> {
         )
         .not('profile_id', 'is', null)
     ),
+    loadQueuedTeams(),
   ])
+  const teamRows = approvedTeams.filter((team) => !queued.has(team.id))
 
   // Each player's most recent team, for the result's subtitle: the latest
   // Rivals season wins over any external event (hidden by default), then the
   // latest start date. Profiles with a membership are searchable even before
   // they link a Riot account.
   const latestTeam = new Map<string, { team: TeamRow; rank: string }>()
+  // Season label -> team name, per player, for the season filter.
+  const history = new Map<string, Map<string, string>>()
   for (const row of membershipRows) {
     const team = one(row.teams)
     if (!row.profile_id || !team || team.approval_status !== 'approved') continue
+    if (queued.has(team.id)) continue
     const season = one(team.seasons)
+    const label = seasonLabel(season)
+    if (label) {
+      const seasons = history.get(row.profile_id) ?? new Map<string, string>()
+      // Rows come in id order, so a mid-season move leaves the newer team.
+      history.set(row.profile_id, seasons.set(label, team.name))
+    }
     const rank = `${season?.kind === 'external' ? 0 : 1}|${season?.starts_on ?? ''}`
     const current = latestTeam.get(row.profile_id)
     if (!current || rank > current.rank) latestTeam.set(row.profile_id, { team, rank })
@@ -96,6 +108,10 @@ async function buildSearchIndex(): Promise<SearchIndex> {
       avatarUrl: entry.avatar_url,
       team: team ? team.name : null,
       teamSeason: team ? seasonLabel(one(team.seasons)) : null,
+      history: Array.from(history.get(entry.profile_id) ?? [], ([season, team]) => ({
+        team,
+        season,
+      })),
     })
   }
 

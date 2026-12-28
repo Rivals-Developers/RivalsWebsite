@@ -224,3 +224,88 @@ it('redraws the clock once a minute, not every second', async () => {
     vi.restoreAllMocks()
   }
 })
+
+it.each([false, true])(
+  'shows my team’s scrims; buttons only if I manage them: %s',
+  async (manage) => {
+    const b = makeBoard()
+    const other = b.open[0]!
+    const at = other.window_start
+    const from = { ...other.team, league: 'team-b' }
+    const offer = (id: string, status: 'pending' | 'accepted') => ({
+      id,
+      team: from,
+      proposed_at: at,
+      note: '',
+      status,
+    })
+    const mine = {
+      ...other,
+      id: 'req-2',
+      team: b.board.me,
+      manage,
+      offers: [offer('o1', 'pending')],
+    }
+    const accepted = offer('o2', 'accepted')
+    const booking = {
+      ...mine,
+      id: 'req-3',
+      status: 'booked' as const,
+      offers: [accepted],
+      booked: { offer: accepted, thread: 'manual' as const, threadUrl: null },
+    }
+    Object.assign(b, { mine: [mine], bookings: [booking], open: [mine] })
+    await render(ScrimBoard, { b, art: {} })
+    await page.getByRole('tab', { name: /My scrims/ }).click()
+
+    await expect
+      .element(page.getByLabelText('Next scrim').getByText('Bravo', { exact: true }))
+      .toBeVisible()
+    await expect.element(page.getByText('Your requests (1 of 6)')).toBeVisible()
+    for (const name of [
+      'Book scrim with Bravo',
+      'Decline Bravo',
+      'Cancel scrim',
+      /^Withdraw/,
+      /^Edit/,
+    ])
+      expect(page.getByRole('button', { name }).elements()).toHaveLength(manage ? 1 : 0)
+  }
+)
+
+it('shows every booked scrim as the same full card, soonest first', async () => {
+  const b = makeBoard()
+  const booking = (id: string, name: string, at: string) => {
+    const proposed_at = parseCentralDateTime(at)!
+    const team = { ...b.open[0]!.team, id, name, league: id }
+    const accepted = { id: `o-${id}`, team, proposed_at, note: '', status: 'accepted' as const }
+    return {
+      ...b.open[0]!,
+      id: `req-${id}`,
+      team: b.board.me,
+      manage: true,
+      window_start: proposed_at,
+      status: 'booked' as const,
+      offers: [accepted],
+      booked: { offer: accepted, thread: 'manual' as const, threadUrl: null },
+    }
+  }
+  Object.assign(b, {
+    bookings: [
+      booking('team-c', 'Charlie', '2099-12-19T19:00'),
+      booking('team-b', 'Bravo', '2099-12-18T19:00'),
+    ],
+  })
+  const { container } = await render(ScrimBoard, { b, art: {} })
+  await page.getByRole('tab', { name: /My scrims/ }).click()
+
+  await expect.element(page.getByLabelText('Next scrim')).toMatchTextContent('Bravo')
+  await expect.element(page.getByLabelText('Upcoming scrim')).toMatchTextContent('Charlie')
+  const cards = [...container.querySelectorAll('.rc-hero')]
+  expect(cards.map((c) => c.querySelector('.rc-team:last-child b')?.textContent)).toEqual([
+    'Bravo',
+    'Charlie',
+  ])
+  for (const card of cards) expect(card.querySelector('.rc-hero-cancel')).not.toBeNull()
+  expect(container.textContent).not.toContain('Also booked')
+})

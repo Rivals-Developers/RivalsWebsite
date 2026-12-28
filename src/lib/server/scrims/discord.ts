@@ -3,7 +3,7 @@
 // (answered in discord-bot/interactions.ts). The thread follows the offer's status in the
 // database, so a move made on the site or in Discord shows up the same way.
 // Runs every minute from /api/discord/sync, and right after any scrim change (kickScrimSync).
-import { env } from '$env/dynamic/private'
+import { env } from '#lib/server/env.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import {
   addThreadMember,
@@ -21,7 +21,7 @@ import { siteOrigin } from '#lib/server/discord-events/sync.ts'
 import { inBackground } from '#lib/server/discord/announce.ts'
 import { scrimsEnabled } from '#lib/scrims/enabled.ts'
 import { personalTeam, SCRIM_THREAD_WINDOW_MS } from '#lib/scrims/rules.ts'
-import { sideOf, type SideRow } from './sides'
+import { leagueTeamsOf, ownerOf, profileIdsOf, type SideRow } from './sides'
 import {
   offerPrompt,
   REMINDER_LEAD_MS,
@@ -40,7 +40,7 @@ export const scrimsChannelId = () => env.DISCORD_SCRIMS_CHANNEL_ID?.trim() || nu
  * The layout of a thread's prompt: bump PROMPT_LAYOUT when its buttons or wording change, and
  * the sync rewrites every open thread's prompt. Setting or clearing the mod roles counts too.
  */
-const PROMPT_LAYOUT = 1
+const PROMPT_LAYOUT = 2
 export const promptVersion = () => PROMPT_LAYOUT * 2 + (scrimModRoleIds().length ? 1 : 0)
 
 /** Roles "Call a mod" pings in a scrim thread: DISCORD_SCRIMS_MOD_ROLE_IDS, comma-separated. */
@@ -189,7 +189,7 @@ async function announceRequests(ctx: Ctx) {
         ctx.config,
         ctx.channelId,
         requestAnnouncement({
-          side: info(sideOf(row)),
+          side: info(row),
           windowStart: new Date(row.window_start),
           windowEnd: new Date(row.window_end),
           mapCount: row.map_count,
@@ -251,7 +251,7 @@ export async function refreshRequestAnnouncement(requestId: string, origin: stri
       channelId,
       row.discord_message_id,
       requestAnnouncement({
-        side: info(sideOf(row)),
+        side: info(row),
         windowStart: new Date(row.window_start),
         windowEnd: new Date(row.window_end),
         mapCount: row.map_count,
@@ -560,7 +560,7 @@ const normalize = (row: OfferRow): OfferRow => ({
   request: Array.isArray(row.request) ? row.request[0] : row.request,
 })
 
-function view(ctx: Ctx, row: OfferRow, info: (id: string) => SideInfo): OfferThreadView {
+function view(ctx: Ctx, row: OfferRow, info: SideLookup): OfferThreadView {
   const proposedAt = new Date(row.proposed_at)
   return {
     offerId: row.id,
@@ -570,31 +570,36 @@ function view(ctx: Ctx, row: OfferRow, info: (id: string) => SideInfo): OfferThr
     note: row.note ?? '',
     mapCount: row.request.map_count,
     maps: row.request.maps ?? [],
-    requester: info(sideOf(row.request)),
-    offerer: info(sideOf(row)),
+    requester: info(row.request),
+    offerer: info(row, row.request),
     url: ctx.url,
     modHelp: scrimModRoleIds().length > 0,
   }
 }
 
+/** A row's side. Given its opponent, a player on that same team keeps their own pickup name. */
+type SideLookup = (row: SideRow, opponent?: SideRow) => SideInfo
+
 /**
- * Names and Discord accounts for every side among `rows`: a team speaks through its
- * captains, a pickup side through its player.
+ * Names and Discord accounts for every side among `rows`: a team speaks through its captains, and
+ * a row a player made through that player alone, under their league team's name once they have
+ * one. Only a team's own rows carry its role, so a player's pickup scrim never pings the team.
  */
-async function loadSideInfo(rows: SideRow[]): Promise<(id: string) => SideInfo> {
-  const ids = (key: keyof SideRow) => [
-    ...new Set(rows.map((r) => r[key]).filter((id): id is string => !!id)),
-  ]
-  const teamIds = ids('team_id')
-  const profileIds = ids('profile_id')
+async function loadSideInfo(rows: SideRow[]): Promise<SideLookup> {
+  const captained = [...new Set(rows.flatMap((r) => (r.team_id ? [r.team_id] : [])))]
+  const profileIds = profileIdsOf(rows)
+  const leagues = await leagueTeamsOf(profileIds)
+  const teamIds = [...new Set([...captained, ...leagues.values()])]
   const none = { data: [], error: null }
   const [teams, captains, players] = await Promise.all([
-    teamIds.length ? supabaseAdmin.from('teams').select('id, name').in('id', teamIds) : none,
     teamIds.length
+      ? supabaseAdmin.from('teams').select('id, name, discord_role_id').in('id', teamIds)
+      : none,
+    captained.length
       ? supabaseAdmin
           .from('team_memberships')
           .select('team_id, profiles (discord_id)')
-          .in('team_id', teamIds)
+          .in('team_id', captained)
           .in('role', ['captain', 'manager'])
           .eq('is_active', true)
           .is('left_at', null)
@@ -605,7 +610,7 @@ async function loadSideInfo(rows: SideRow[]): Promise<(id: string) => SideInfo> 
   ])
   const sides = new Map<string, SideInfo>()
   for (const t of check(teams, 'load scrim teams') ?? [])
-    sides.set(t.id, { name: t.name, discordIds: [] })
+    sides.set(t.id, { name: t.name, discordIds: [], roleId: t.discord_role_id })
   for (const m of (check(captains, 'load team captains') ?? []) as Array<{
     team_id: string
     profiles: { discord_id: string | null } | Array<{ discord_id: string | null }> | null
@@ -616,5 +621,14 @@ async function loadSideInfo(rows: SideRow[]): Promise<(id: string) => SideInfo> 
   }
   for (const p of check(players, 'load scrim players') ?? [])
     sides.set(p.id, { name: personalTeam(p).name, discordIds: p.discord_id ? [p.discord_id] : [] })
-  return (id) => sides.get(id) ?? { name: 'Unknown team', discordIds: [] }
+  return (row, opponent) => {
+    const owner = ownerOf(row, leagues)
+    const stored = sides.get((row.team_id ?? row.profile_id)!)
+    const teammates = !!opponent && ownerOf(opponent, leagues) === owner
+    return {
+      name: (teammates ? stored : sides.get(owner))?.name ?? 'Unknown team',
+      discordIds: stored?.discordIds ?? [],
+      roleId: stored?.roleId ?? null,
+    }
+  }
 }

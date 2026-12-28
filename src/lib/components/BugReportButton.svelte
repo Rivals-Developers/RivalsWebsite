@@ -81,8 +81,7 @@
 
 <button
   type="button"
-  class="bug-fab"
-  class:bug-fab-inline={inline}
+  class={['bug-fab', { 'bug-fab-inline': inline }]}
   onclick={openForm}
   title="Report a bug"
   aria-label="Report a bug"
@@ -132,7 +131,7 @@
 
       <div class="bug-panel-foot">
         {#if notice}
-          <span class="bug-notice" class:is-error={noticeKind === 'error'}>{notice}</span>
+          <span class={['bug-notice', { 'is-error': noticeKind === 'error' }]}>{notice}</span>
         {:else}
           <span class="bug-path">On: {page.url.pathname}</span>
         {/if}

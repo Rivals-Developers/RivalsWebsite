@@ -15,12 +15,13 @@ vi.mock('$app/env', () => ({
     return m.dev
   },
 }))
-vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_SCRIMS_ENABLED: 'true' } }))
+vi.mock('#lib/env-public.ts', () => ({ env: { PUBLIC_SCRIMS_ENABLED: 'true' } }))
 vi.mock('#lib/server/auth/profile.ts', () => ({
   requireProfile: async () => ({ id: 'person', display_name: 'Sam' }),
 }))
-vi.mock('#lib/server/scrims/sides.ts', () => ({
-  sideForProfile: async () => ({ column: 'team_id', id: m.team }),
+vi.mock('#lib/server/scrims/sides.ts', async (original) => ({
+  ...(await original<object>()),
+  sideForProfile: async () => ({ column: 'team_id', id: m.team, profileId: 'person' }),
 }))
 vi.mock('#lib/server/teams/membership.ts', () => ({
   getActiveMemberships: async () => [{ team_id: m.team, role: m.role }],

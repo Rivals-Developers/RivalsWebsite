@@ -31,7 +31,7 @@
   border: 1px solid var(--scrim-border);
   border-radius: var(--scrim-radius);
 }
-.rc .rc-scrims .rc-hero {
+.rc .rc-scrims .rc-hero:last-child {
   margin-bottom: 0;
 }
 .rc .rc-n-booked {

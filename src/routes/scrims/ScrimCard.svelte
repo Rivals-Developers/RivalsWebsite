@@ -149,7 +149,7 @@
   )
 </script>
 
-<article class="card" class:today class:live class:own class:target data-request-id={r.id}>
+<article class={['card', { today, live, own, target }]} data-request-id={r.id}>
   <div class="when-col">
     <span class="t-start num">{fmtTime(r.window_start)}</span>
     <span class="t-end">to <b class="num">{fmtTime(r.window_end)}</b> CT</span>
@@ -181,8 +181,8 @@
   <div class="maps">
     {#if r.maps.length}
       {#each r.maps as m (m)}
-        {@const src = artFor(art, m)}
-        <figure class:illustrated={!!src}>
+        {const src = $derived(artFor(art, m))}
+        <figure class={{ illustrated: !!src }}>
           <figcaption>{m}</figcaption>
           {#if src}<img {src} alt="" loading="lazy" />{/if}
         </figure>
@@ -275,28 +275,36 @@
         >
       </div>
     {:else if teammate && !offered}
-      <span class="hint">Your team’s post. Scrims are between different teams.</span>
+      <span class="hint"
+        >{pendingOffers
+          ? `${pendingOffers} pending ${pendingOffers === 1 ? 'offer' : 'offers'}. `
+          : ''}A captain or whoever posted this can change it.</span
+      >
     {:else if board && offered && offered.proposed_at <= now}
       <!-- The poster can no longer book it, and it holds this side's one pending offer here. -->
       <span class="hint">Your offered start, {fmtTime(offered.proposed_at)} CT, has passed</span>
-      <button
-        type="button"
-        class="btn btn-sm btn-primary"
-        disabled={!!board.board.pending}
-        onclick={() => onWithdrawOffer?.(r, offered)}
-        >Withdraw and pick a new time<span class="sr-only"> for {r.team.name}</span></button
-      >
+      {#if offered.manage !== false}
+        <button
+          type="button"
+          class="btn btn-sm btn-primary"
+          disabled={!!board.board.pending}
+          onclick={() => onWithdrawOffer?.(r, offered)}
+          >Withdraw and pick a new time<span class="sr-only"> for {r.team.name}</span></button
+        >
+      {/if}
     {:else if board && offered}
       <span class="hint ok"
-        >Offered {offerRange(offered.proposed_at, offered.block_count)} CT, waiting</span
+        >{`${offered.manage === false ? 'Your team offered' : 'Offered'} ${offerRange(offered.proposed_at, offered.block_count)} CT, waiting`}</span
       >
-      <button
-        type="button"
-        class="btn btn-sm btn-ghost"
-        disabled={!!board.board.pending}
-        onclick={() => onWithdrawOffer?.(r, offered)}
-        >Withdraw offer<span class="sr-only"> to {r.team.name}</span></button
-      >
+      {#if offered.manage !== false}
+        <button
+          type="button"
+          class="btn btn-sm btn-ghost"
+          disabled={!!board.board.pending}
+          onclick={() => onWithdrawOffer?.(r, offered)}
+          >Withdraw offer<span class="sr-only"> to {r.team.name}</span></button
+        >
+      {/if}
     {:else if board && slot}
       {#if !composing}
         <button type="button" class="btn btn-sm btn-primary" onclick={openComposer}

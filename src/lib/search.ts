@@ -10,6 +10,11 @@ export type SearchPlayer = {
   /** Their most recent team, for the subtitle. */
   team: string | null
   teamSeason: string | null
+  /**
+   * Their team in each season they played, for the season filter. Optional
+   * because a cached index from before this field existed lacks it.
+   */
+  history?: { team: string; season: string }[]
 }
 
 export type SearchTeam = {
@@ -25,7 +30,15 @@ export type SearchTeam = {
 
 export type SearchIndex = { players: SearchPlayer[]; teams: SearchTeam[] }
 
-export type SearchResults = { players: SearchPlayer[]; teams: SearchTeam[] }
+/** What the search looks for. */
+export type SearchKind = 'all' | 'players' | 'teams'
+
+export type SearchResults = {
+  players: SearchPlayer[]
+  teams: SearchTeam[]
+  /** The season the results are filtered to ("Rivals Season 4"), or null for every season. */
+  season: string | null
+}
 
 /** Lowercase, strip accents and drop anything that isn't a letter, digit or '#'. */
 export function normalizeSearch(value: string): string {
@@ -79,35 +92,108 @@ function topBy<T>(items: T[], score: (item: T) => number, limit: number): T[] {
     .map((entry) => entry.item)
 }
 
+/** "season 4", "season4" or "s4" as whole words, in normalized text. */
+const SEASON_PATTERN = /(?:^| )(?:rivals )?(?:season ?|s)(\d+)(?= |$)/
+
+function seasonNumber(normalizedText: string): number | null {
+  const match = SEASON_PATTERN.exec(normalizedText)
+  return match ? Number(match[1]) : null
+}
+
+/** The Rivals season a query names and the text left over, or null when no such season has teams. */
+function namedSeason(teams: SearchTeam[], query: string): { season: string; rest: string } | null {
+  const wanted = seasonNumber(query)
+  if (wanted === null) return null
+  const season = teams.find(
+    (team) => !team.external && team.season && seasonNumber(normalizeName(team.season)) === wanted
+  )?.season
+  if (!season) return null
+  const rest = query.replace(SEASON_PATTERN, ' ').trim()
+  return { season, rest: rest === 'team' || rest === 'teams' ? '' : rest }
+}
+
+/** Every season with teams, in the index's newest-first order, for the season picker. */
+export function searchSeasons(index: SearchIndex, includeExternal = false): string[] {
+  const seasons = new Set<string>()
+  for (const team of index.teams) {
+    if (team.season && (includeExternal || !team.external)) seasons.add(team.season)
+  }
+  return [...seasons]
+}
+
+function scorePlayer(player: SearchPlayer, query: string): number {
+  const nameScore = scoreText(normalizeName(player.name), query)
+  // The small bonus breaks ties toward the name people know them by.
+  return Math.max(nameScore ? nameScore + 0.1 : 0, bestScore(player.riotIds, query))
+}
+
 /**
  * Filter the index for a query. A player's display name outranks a match on
  * one of their Riot IDs; teams keep the index's newest-season-first order
  * among equal matches, and a name that recurs across seasons shows each one.
+ *
+ * A season comes from `options.season` or from the query itself ("season 4
+ * ace"). It lists all of that season's matches, ignoring the limit, and with
+ * no other text it lists the whole season: its teams, or its players when
+ * `kind` is 'players'.
  */
 export function searchIndex(
   index: SearchIndex,
   rawQuery: string,
-  options: { includeExternal?: boolean; limit?: number } = {}
+  options: {
+    includeExternal?: boolean
+    limit?: number
+    kind?: SearchKind
+    /** A season label from `searchSeasons`. */
+    season?: string | null
+  } = {}
 ): SearchResults {
   const query = normalizeSearch(rawQuery)
-  if (!query) return { players: [], teams: [] }
-  const limit = options.limit ?? 6
+  const kind = options.kind ?? 'all'
+  const limit = options.limit ?? (kind === 'all' ? 6 : 20)
+  const named = options.season ? null : namedSeason(index.teams, query)
+  const season = options.season || named?.season || null
+  const text = named ? named.rest : query
+  if (!text && !season) return { players: [], teams: [], season: null }
 
-  const players = topBy(
-    index.players,
-    (player) => {
-      const nameScore = scoreText(normalizeName(player.name), query)
-      // The small bonus breaks ties toward the name people know them by.
-      return Math.max(nameScore ? nameScore + 0.1 : 0, bestScore(player.riotIds, query))
-    },
-    limit
-  )
+  let players: SearchPlayer[] = []
+  if (kind !== 'teams') {
+    const inSeason = (player: SearchPlayer) =>
+      player.history?.find((entry) => entry.season === season)
+    players = topBy(
+      index.players,
+      (player) => {
+        // A typed season may also just be part of someone's name.
+        const literal = named ? scorePlayer(player, query) : 0
+        if (season && !inSeason(player)) return literal
+        if (!text) return kind === 'players' ? 1 : literal
+        return Math.max(literal, scorePlayer(player, text))
+      },
+      season && kind === 'players' ? Infinity : limit
+    )
+    if (season) {
+      // Show the team they played for that season, not their latest.
+      players = players.map((player) => {
+        const entry = inSeason(player)
+        return entry ? { ...player, team: entry.team, teamSeason: entry.season } : player
+      })
+    }
+  }
 
-  const teams = topBy(
-    index.teams.filter((team) => options.includeExternal || !team.external),
-    (team) => bestScore([team.name, team.tag], query),
-    limit
-  )
+  let teams: SearchTeam[] = []
+  if (kind !== 'players') {
+    teams = index.teams.filter(
+      (team) => (options.includeExternal || !team.external) && (!season || team.season === season)
+    )
+    if (season) teams.sort((a, b) => a.name.localeCompare(b.name))
+    if (text) {
+      teams = topBy(
+        teams,
+        (team) => bestScore([team.name, team.tag], text),
+        season ? Infinity : limit
+      )
+    }
+  }
 
-  return { players, teams }
+  return { players, teams, season }
 }

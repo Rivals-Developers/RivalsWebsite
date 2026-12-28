@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { loadCurrentStandings } from '#lib/server/leaderboard/standings.ts'
 import { loadCurrentWeeklyPerformers } from '#lib/server/leaderboard/weekly-performers.ts'
 import { cardVersion, STATIC_PAGE_META, type PageMeta } from '#lib/meta.ts'
@@ -32,6 +33,7 @@ async function loadMyTeam(user: App.Locals['user']) {
   const rel = (membership as { teams?: TeamRel | TeamRel[] | null } | null)?.teams
   const team = Array.isArray(rel) ? rel[0] : rel
   if (team?.approval_status !== 'approved') return null
+  if ((await loadQueuedTeams()).has(team.id)) return null
 
   return {
     id: team.id,

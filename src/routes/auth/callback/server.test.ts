@@ -7,8 +7,8 @@ const h = vi.hoisted(() => ({
   results: [] as Array<{ data: unknown; error: unknown }>,
   ops: [] as string[],
 }))
-vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_AUTH0_DOMAIN: 'auth.test' } }))
-vi.mock('$env/dynamic/private', () => ({ env: {} }))
+vi.mock('#lib/env-public.ts', () => ({ env: { PUBLIC_AUTH0_DOMAIN: 'auth.test' } }))
+vi.mock('#lib/server/env.ts', () => ({ env: {} }))
 vi.mock('#lib/server/auth/session.ts', () => ({
   setSessionCookie: vi.fn(),
   SESSION_TTL_SECONDS: 60,

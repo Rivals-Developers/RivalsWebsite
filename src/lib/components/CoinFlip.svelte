@@ -18,7 +18,7 @@
 <div class="coin-flip" style:--end="{endTurn}deg">
   <div class="coin" onanimationend={() => (landed = true)}>
     {#each [heads, tails] as team, i (i)}
-      <span class="face" class:back={i === 1}>
+      <span class={['face', { back: i === 1 }]}>
         {#if team.logo}<img src={team.logo} alt={team.name} />{:else}{teamAbbreviation(
             team.name,
             team.tag

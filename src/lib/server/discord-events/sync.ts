@@ -1,4 +1,4 @@
-import { env } from '$env/dynamic/private'
+import { env } from '#lib/server/env.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { resolveTargetSeasonId } from '#lib/server/seasons/resolve.ts'
 import { notifyMatchCancelled, notifyMatchScheduled } from '#lib/server/notifications/events.ts'

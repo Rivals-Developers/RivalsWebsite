@@ -1,5 +1,5 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { env } from '$env/dynamic/private'
+import { env } from '#lib/server/env.ts'
 import { verifyDiscordSignature } from '#lib/server/discord-bot/verify.ts'
 import { handleInteraction, type Interaction } from '#lib/server/discord-bot/interactions.ts'
 

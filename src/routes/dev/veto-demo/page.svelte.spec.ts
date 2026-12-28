@@ -16,6 +16,7 @@ it('keeps captain roles distinct when their display names match', async () => {
   const data: PageData = {
     user: null,
     navProfileId: null,
+    viewerTeam: null,
     activeSeasonKind: 'rivals',
     hasActivePickem: false,
     signupsOpen: false,

@@ -49,11 +49,11 @@
 {:else}
   <ul class="vp-ready" aria-label="Ready check">
     {#each teams as t, i (t.id)}
-      {@const isReady = prep.ready.includes(t.id)}
+      {const isReady = $derived(prep.ready.includes(t.id))}
       <li style:--team="var(--vp-t{i})">
         {#if t.logo}<img class="crest" src={t.logo} alt="" />{/if}
         <span class="vp-key-name">{t.name}</span>
-        <span class="vp-ready-state" class:vp-ready-on={isReady}>
+        <span class={['vp-ready-state', { 'vp-ready-on': isReady }]}>
           {isReady ? 'Ready' : 'Not ready'}
         </span>
         {#if isAdmin || teamId === t.id}

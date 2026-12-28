@@ -17,9 +17,10 @@ const m = vi.hoisted(() => ({
   linkThreadToMatch: vi.fn(async () => {}),
   editOriginalResponse: vi.fn(async (..._args: unknown[]) => {}),
   insert: vi.fn(),
+  pingMatchTeams: vi.fn(async (..._args: unknown[]) => {}),
 }))
 
-vi.mock('$env/dynamic/private', () => ({ env: {} }))
+vi.mock('#lib/server/env.ts', () => ({ env: {} }))
 vi.mock('#lib/supabase/admin.ts', () => ({
   supabaseAdmin: {
     from: () => ({
@@ -37,6 +38,7 @@ vi.mock('#lib/server/notifications/events.ts', () => ({
 }))
 vi.mock('#lib/server/discord/announce.ts', () => ({
   inBackground: (_label: string, work: () => Promise<unknown>) => void work(),
+  pingMatchTeams: m.pingMatchTeams,
   postStreamSaved: async () => {},
 }))
 vi.mock('#lib/server/discord-events/api.ts', async (original) => ({
@@ -197,6 +199,13 @@ describe('/create-match out-of-group', () => {
     )
     expect(m.editOriginalResponse.mock.calls[0]![2]).toMatchObject({
       content: expect.stringContaining('out of group'),
+    })
+    // The reply is an edit, which notifies no one, so the teams are pinged separately.
+    expect(m.pingMatchTeams).toHaveBeenCalledExactlyOnceWith('new', {
+      kind: 'created',
+      url: 'https://rivals.example/matches/new',
+      vetoUrl: 'https://rivals.example/matches/new#veto',
+      scheduledAt: null,
     })
   })
 

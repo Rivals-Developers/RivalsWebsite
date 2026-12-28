@@ -42,7 +42,7 @@
 </script>
 
 <div>
-  <table class="duel" class:solo={!out}>
+  <table class={['duel', { solo: !out }]}>
     <caption>{out ? `${out.name} and ${sub.name} compared` : `${sub.name}’s stats`}</caption>
     {#if !out}<colgroup><col class="labels" /><col /></colgroup>{/if}
     <thead>
@@ -60,7 +60,7 @@
         {#each group.rows as { label, a, b, max, digits } (label)}
           <tr>
             {#if out}
-              <td class="side a" class:wins={wins(a, b)}>
+              <td class={['side a', { wins: wins(a, b) }]}>
                 <div>
                   <span class="num">{fmt(a, digits)}</span>
                   <span class="meter"><i style:scale={share(a, max)}></i></span>
@@ -68,7 +68,7 @@
               </td>
             {/if}
             <th scope="row">{label}</th>
-            <td class="side b" class:wins={wins(b, a)}>
+            <td class={['side b', { wins: wins(b, a) }]}>
               <div>
                 <span class="meter"><i style:scale={share(b, max)}></i></span>
                 <span class="num">{fmt(b, digits)}</span>
@@ -83,7 +83,7 @@
 </div>
 
 {#snippet who(player: PlayerFacts, side: string)}
-  {@const rankIcon = rankIconUrlByKey(rankImageKey(player.rank))}
+  {const rankIcon = $derived(rankIconUrlByKey(rankImageKey(player.rank)))}
   <span class="who">
     {#if side}<span class="dim">{side}</span>{/if}
     <span class={side ? 'who-name' : 'sr-only'}>{player.name}</span>
@@ -97,7 +97,7 @@
     {#if player.agents.length}
       <span class="agents">
         {#each player.agents as agent (agent)}
-          {@const icon = agentIconUrl(agent)}
+          {const icon = $derived(agentIconUrl(agent))}
           {#if icon}
             <img loading="lazy" src={icon} alt={agent} title={agent} width="28" height="28" />
           {:else}

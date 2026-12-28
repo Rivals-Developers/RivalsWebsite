@@ -158,8 +158,7 @@
             <li role="option" aria-selected={i === activeIndex}>
               <button
                 type="button"
-                class="add-slot-option"
-                class:active={i === activeIndex}
+                class={['add-slot-option', { active: i === activeIndex }]}
                 onpointermove={() => (activeIndex = i)}
                 onclick={() => pick(option)}
               >
@@ -167,8 +166,7 @@
                   <img
                     src={option.image}
                     alt=""
-                    class="add-slot-img"
-                    class:round={kind === 'players'}
+                    class={['add-slot-img', { round: kind === 'players' }]}
                     onerror={(e) =>
                       ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')}
                   />

@@ -48,13 +48,17 @@
         <h4>{phase.title}</h4>
         <ol aria-label={phase.title} start={phase.start + 1} role="list">
           {#each phase.turns as st, index (index)}
-            {@const order = phase.start + index}
-            {@const isNow = currentOrder === order}
+            {const order = $derived(phase.start + index)}
+            {const isNow = $derived(currentOrder === order)}
             <li
-              class="vp-step"
-              class:vp-step-done={!!st.result}
-              class:vp-step-ban={st.kind === 'ban'}
-              class:vp-step-now={isNow}
+              class={[
+                'vp-step',
+                {
+                  'vp-step-done': !!st.result,
+                  'vp-step-ban': st.kind === 'ban',
+                  'vp-step-now': isNow,
+                },
+              ]}
               aria-current={isNow ? 'step' : undefined}
               style:--team="var(--vp-t{st.teamIndex})"
             >

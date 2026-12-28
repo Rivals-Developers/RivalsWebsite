@@ -114,15 +114,14 @@
         >
         {#each [{ label: 'Season map pool', list: inPool }, { label: 'Not in the season pool', list: outOfPool }] as group (group.label)}
           {#if group.list.length}
-            <p class="group-label" class:out={group.list === outOfPool}>{group.label}</p>
+            <p class={['group-label', { out: group.list === outOfPool }]}>{group.label}</p>
             <div class="chips">
               {#each group.list as name (name)}
-                {@const on = maps.includes(name)}
-                {@const out = group.list === outOfPool}
+                {const on = $derived(maps.includes(name))}
+                {const out = $derived(group.list === outOfPool)}
                 <button
                   type="button"
-                  class="chip"
-                  class:off-pool={out}
+                  class={['chip', { 'off-pool': out }]}
                   aria-pressed={on}
                   title={out ? 'Not in the current season map pool' : undefined}
                   onclick={() => toggle(name)}

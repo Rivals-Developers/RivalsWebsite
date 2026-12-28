@@ -408,8 +408,7 @@
       </header>
 
       <div
-        class="admin-card admin-dropzone-region"
-        class:admin-dropzone-active={isDragOver}
+        class={['admin-card admin-dropzone-region', { 'admin-dropzone-active': isDragOver }]}
         role="region"
         aria-label="CSV upload dropzone"
         ondragover={(e) => {

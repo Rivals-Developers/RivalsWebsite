@@ -5,6 +5,7 @@
   import { User } from '@lucide/svelte'
   import { resolve } from '$app/paths'
 
+  import { fromAction } from 'svelte/attachments'
   import { enhance } from '$app/forms'
 
   let { data, form }: PageProps = $props()
@@ -32,13 +33,13 @@
       >
         <form
           method="POST"
-          use:enhance={() => {
+          {@attach fromAction(enhance, () => () => {
             submitting = true
             return async ({ update }) => {
               await update({ reset: false })
               submitting = false
             }
-          }}
+          })}
         >
           {#if data.returnTo}
             <input type="hidden" name="returnTo" value={data.returnTo} />

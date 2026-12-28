@@ -1,5 +1,6 @@
 import { publicDataCache } from '#lib/server/cache.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { resolveMatchStage } from '#lib/server/stats/from-matches.ts'
 import {
   isOutOfGroup,
@@ -78,7 +79,7 @@ export async function loadSeasonReplay(seasonId: string): Promise<SeasonReplay |
 }
 
 async function fetchSeasonReplay(seasonId: string): Promise<SeasonReplay | null> {
-  const [seasonRes, teamsRes, matchesRes, adjRes] = await Promise.all([
+  const [seasonRes, teamsRes, matchesRes, adjRes, queued] = await Promise.all([
     supabaseAdmin.from('seasons').select('kind, metadata').eq('id', seasonId).maybeSingle(),
     supabaseAdmin
       .from('teams')
@@ -97,6 +98,7 @@ async function fetchSeasonReplay(seasonId: string): Promise<SeasonReplay | null>
       .from('leaderboard_adjustments')
       .select('team_id, wins, losses, map_wins, map_losses, round_diff, points, rank_override')
       .eq('season_id', seasonId),
+    loadQueuedTeams(),
   ])
   if (teamsRes.error || matchesRes.error) return null
 
@@ -110,7 +112,7 @@ async function fetchSeasonReplay(seasonId: string): Promise<SeasonReplay | null>
       metadata: unknown
     }>
   )
-    .filter((t) => t.status !== 'disbanded')
+    .filter((t) => t.status !== 'disbanded' && !queued.has(t.id))
     .map((t) => ({ id: t.id, name: t.name, group: teamGroup(t.metadata, groups) }))
   const matches: DatedStandingsMatch[] = ((matchesRes.data ?? []) as MatchRow[]).map((m) => ({
     id: m.id,

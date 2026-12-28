@@ -72,7 +72,7 @@
 </script>
 
 {#if events.length > 0}
-  <div class="batch-picker" class:batch-picker-single={activePhases.length <= 1}>
+  <div class={['batch-picker', { 'batch-picker-single': activePhases.length <= 1 }]}>
     <div class="picker-slot picker-event" aria-label="Event" role="group">
       <CustomSelect
         options={eventOptions}

@@ -668,7 +668,7 @@
           />
         </div>
       {:else}
-        <div class="stats-table-wrap" class:loading={changingBatch} aria-busy={changingBatch}>
+        <div class={['stats-table-wrap', { loading: changingBatch }]} aria-busy={changingBatch}>
           <table class="stats-table">
             <thead>
               <tr>
@@ -676,7 +676,7 @@
                 {#if hasAnyRanks}
                   <th class="col-rank">Rank</th>
                 {/if}
-                <th class="col-player" class:sorted={sortKey === 'player_name'}>
+                <th class={['col-player', { sorted: sortKey === 'player_name' }]}>
                   <button
                     type="button"
                     class="sort-btn"
@@ -691,9 +691,10 @@
                 </th>
                 {#each shownColumns as col (col.key)}
                   <th
-                    class="col-stat"
-                    class:col-agents={col.key === 'agents'}
-                    class:sorted={sortKey === col.key}
+                    class={[
+                      'col-stat',
+                      { 'col-agents': col.key === 'agents', sorted: sortKey === col.key },
+                    ]}
                     aria-sort={sortKey === col.key
                       ? sortDir === 'asc'
                         ? 'ascending'
@@ -720,11 +721,11 @@
                 <tr
                   id={row.profile_id ? `profile-${row.profile_id}` : undefined}
                   data-viewer-row={isViewerRow(row) || undefined}
-                  class:row-highlight={highlightMe && isViewerRow(row)}
+                  class={{ 'row-highlight': highlightMe && isViewerRow(row) }}
                 >
                   <td class="col-index tabular">{index + 1}</td>
                   {#if hasAnyRanks}
-                    {@const rUrl = rankIconUrl(row.league_rank)}
+                    {const rUrl = $derived(rankIconUrl(row.league_rank))}
                     <td class="col-rank">
                       {#if rUrl}
                         <img
@@ -742,7 +743,7 @@
                       {/if}
                     </td>
                   {/if}
-                  <td class="col-player" class:sorted={sortKey === 'player_name'}>
+                  <td class={['col-player', { sorted: sortKey === 'player_name' }]}>
                     {#if row.profile_id}
                       <a class="player-link" href={resolve(`players/${row.profile_id}`)}>
                         {rowName(row)}
@@ -760,33 +761,36 @@
                   </td>
                   {#each shownColumns as col (col.key)}
                     <td
-                      class="col-stat"
-                      class:col-agents={col.key === 'agents'}
-                      class:tabular={col.key !== 'agents'}
-                      class:sorted={sortKey === col.key}
+                      class={[
+                        'col-stat',
+                        {
+                          'col-agents': col.key === 'agents',
+                          tabular: col.key !== 'agents',
+                          sorted: sortKey === col.key,
+                        },
+                      ]}
                     >
                       {#if col.key === 'agents'}
-                        {@const agents = row.agentList}
+                        {const agents = $derived(row.agentList)}
                         {#if agents.length === 0}
                           <span class="dash">—</span>
                         {:else}
                           <div class="agents-icons" title={agents.join(', ')}>
                             <!-- Phones show the top agent and a count; wider screens show up to four. -->
                             {#each agents.slice(0, MAX_AGENT_ICONS) as agent, i (agent)}
-                              {@const url = agentIconUrl(agent)}
+                              {const url = $derived(agentIconUrl(agent))}
                               {#if url}
                                 <img
                                   src={url}
                                   alt={agent}
-                                  class="agent-icon"
-                                  class:agent-extra={i > 0}
+                                  class={['agent-icon', { 'agent-extra': i > 0 }]}
                                   width="18"
                                   height="18"
                                   loading="lazy"
                                   decoding="async"
                                 />
                               {:else}
-                                <span class="agent-fallback" class:agent-extra={i > 0}>
+                                <span class={['agent-fallback', { 'agent-extra': i > 0 }]}>
                                   {agent.slice(0, 3).toUpperCase()}
                                 </span>
                               {/if}

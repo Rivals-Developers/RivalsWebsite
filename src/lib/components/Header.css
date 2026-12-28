@@ -143,6 +143,11 @@
   max-width: 14rem;
 }
 
+.team-logo {
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
 .dropdown-divider {
   height: 1px;
   margin: 0.25rem 0.25rem;

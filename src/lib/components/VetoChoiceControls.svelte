@@ -103,7 +103,9 @@
 {/snippet}
 
 {#if canAct && v?.current}
-  {@const verb = { ban: 'Ban', pick: 'Pick', side: 'Side', decider: 'Decider' }[v.current.kind]}
+  {const verb = $derived(
+    { ban: 'Ban', pick: 'Pick', side: 'Side', decider: 'Decider' }[v.current.kind]
+  )}
   <section class="vp-actions" aria-label="Your choice" style:--team="var(--vp-t{teamIndex})">
     {#if sideMap}
       <div class="vp-actions-row vp-actions-side" role="group" aria-label="Starting side">
@@ -140,9 +142,11 @@
     {:else if disposition}
       <p>
         {#if disposition.kind === 'pick'}
-          {@const slot = v.actions.filter(
-            (action) => action.kind === 'pick' && action.order <= disposition.order
-          ).length}
+          {const slot = $derived(
+            v.actions.filter(
+              (action) => action.kind === 'pick' && action.order <= disposition.order
+            ).length
+          )}
           Picked for map {slot}.
         {:else if disposition.kind === 'ban'}
           Banned.
@@ -154,8 +158,7 @@
       <div class="vp-actions-row">
         <button
           type="button"
-          class="vp-btn vp-btn-primary vp-actions-primary"
-          class:vp-actions-armed={selectedMap}
+          class={['vp-btn vp-btn-primary vp-actions-primary', { 'vp-actions-armed': selectedMap }]}
           bind:this={scoutSelectEl}
           aria-disabled={busy || (!selectedMap && !focusChosen) || undefined}
           aria-describedby={selectedMap && !isAdmin ? 'vp-scout-confirm-note' : undefined}

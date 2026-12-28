@@ -6,7 +6,7 @@ import { requireProfile } from '#lib/server/auth/profile.ts'
 import { enforceLocalRateLimit, enforceRateLimit } from '#lib/server/rate-limit.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { getActiveMemberships, isCaptainLike } from '#lib/server/teams/membership.ts'
-import { sideForProfile } from '#lib/server/scrims/sides.ts'
+import { leagueTeamsOf, manages, profileIdsOf, sideForProfile } from '#lib/server/scrims/sides.ts'
 import { threadState } from '#lib/server/scrims/thread-messages.ts'
 import { previewConfig } from '#lib/server/scrims/test-preview.ts'
 import { isUuid } from '#lib/server/scrims/store.ts'
@@ -46,10 +46,10 @@ async function access({ locals, params, url }: RequestEvent) {
     error(403, 'Only team captains and managers can use team chat.')
   if (e) error(503, 'Could not check the offer.')
   const r = Array.isArray(o?.request) ? o.request[0] : o?.request
-  // Their side now, or their own pickup side from before they captained.
-  const mine = (row: { team_id: string | null; profile_id: string | null }) =>
-    row[side.column] === side.id || row.profile_id === profile.id
-  if (!o || !r || (!mine(o) && !mine(r))) error(404)
+  if (!o || !r) error(404)
+  // Their own row, or for a captain or manager any of their team's.
+  const leagues = await leagueTeamsOf(profileIdsOf([o, r]))
+  if (!manages(side, o, leagues) && !manages(side, r, leagues)) error(404)
   const solo =
     dev &&
     o.note === '[test]' &&

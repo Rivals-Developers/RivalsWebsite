@@ -156,13 +156,12 @@
       <!-- Tabs stay on one line and scroll horizontally rather than wrapping. -->
       <div class="admin-tabs" role="tablist">
         {#each tabs as tab (tab.id)}
-          {@const Icon = tab.icon}
+          {const Icon = $derived(tab.icon)}
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === tab.id}
-            class="admin-tab"
-            class:admin-tab-active={activeTab === tab.id}
+            class={['admin-tab', { 'admin-tab-active': activeTab === tab.id }]}
             onclick={() => onTabChange(tab.id)}
           >
             <Icon size={17} />

@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { isShortStint } from '#lib/server/matches/subs.ts'
 import { loadSeasonFinalPlacements } from '#lib/server/seasons/finalPlacements.ts'
 import { membershipRoles, type RosterRole } from '#lib/teams/roles.ts'
@@ -57,7 +58,7 @@ export type TeamHistoryRow = {
 /**
  * Every team this player has been rostered on, newest season first.
  *
- * Unapproved teams are left out: their team pages 404 for ordinary visitors, so
+ * Unapproved and queued teams are left out: their team pages 404 for ordinary visitors, so
  * a row for one would be a dead link.
  *
  * Rosters carry duplicate rows for the same player and team — a re-add writes a
@@ -74,6 +75,7 @@ export type TeamHistoryRow = {
 export async function loadTeamHistory(profileId: string): Promise<TeamHistoryRow[]> {
   // `seasons` has three FKs back to `teams` (season_id, winner, runner-up), so
   // the embed has to name the one it means or PostgREST refuses the query.
+  const queuedRequest = loadQueuedTeams()
   const { data, error: historyError } = await supabaseAdmin
     .from('team_memberships')
     .select(
@@ -110,6 +112,7 @@ export async function loadTeamHistory(profileId: string): Promise<TeamHistoryRow
     teams?: MembershipTeamRel | MembershipTeamRel[] | null
   }
 
+  const queued = await queuedRequest
   const byTeam = new Map<string, TeamHistoryRow>()
   const openTeams = new Set<string>()
   const mvpSeasonByTeam = new Map<string, string>()
@@ -117,7 +120,7 @@ export async function loadTeamHistory(profileId: string): Promise<TeamHistoryRow
   const finishedSeasonByTeam = new Map<string, string>()
   for (const row of (data ?? []) as Row[]) {
     const team = Array.isArray(row.teams) ? row.teams[0] : row.teams
-    if (!team || team.approval_status !== 'approved') continue
+    if (!team || team.approval_status !== 'approved' || queued.has(team.id)) continue
     // Closed within a day of opening: a roster mis-entry, not a stint on the team.
     if (isShortStint(row.joined_at, row.left_at)) continue
 

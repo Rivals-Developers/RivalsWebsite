@@ -64,6 +64,55 @@
   display: none;
 }
 
+/* ── Filters ─────────────────────────────────────────────────────────── */
+.search-filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.875rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.search-kinds {
+  display: flex;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.search-kind,
+.search-season {
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0.375rem;
+  background-color: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.search-kind:hover,
+.search-season:hover {
+  color: var(--text);
+  border-color: rgba(192, 132, 252, 0.5);
+}
+
+.search-kind[aria-pressed='true'] {
+  color: var(--accent-text);
+  border-color: rgba(192, 132, 252, 0.55);
+  background-color: rgba(192, 132, 252, 0.14);
+}
+
+.search-season {
+  min-width: 0;
+  max-width: 12rem;
+  background-color: var(--background);
+  text-overflow: ellipsis;
+}
+
 .search-kbd {
   display: inline-block;
   padding: 0.0625rem 0.375rem;

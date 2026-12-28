@@ -289,20 +289,20 @@
                 <b>{fmtWindow(r.window_start, r.window_end)}</b>
                 <span>{formatLabel(r)} · {r.maps.length ? r.maps.join(', ') : 'Any map'}</span>
               </div>
-              <span class="full-actions">
-                {#if onEditMine}<button
+              {#if r.manage !== false}<span class="full-actions">
+                  {#if onEditMine}<button
+                      type="button"
+                      class="btn btn-sm btn-ghost"
+                      disabled={!!b.board.pending}
+                      onclick={() => onEditMine(r)}>Edit</button
+                    >{/if}
+                  <button
                     type="button"
-                    class="btn btn-sm btn-ghost"
+                    class="btn btn-sm btn-ghost btn-danger"
                     disabled={!!b.board.pending}
-                    onclick={() => onEditMine(r)}>Edit</button
-                  >{/if}
-                <button
-                  type="button"
-                  class="btn btn-sm btn-ghost btn-danger"
-                  disabled={!!b.board.pending}
-                  onclick={() => onWithdrawMine(r)}>Withdraw</button
-                >
-              </span>
+                    onclick={() => onWithdrawMine(r)}>Withdraw</button
+                  >
+                </span>{/if}
             </li>
           {/each}
         </ul>
@@ -325,7 +325,7 @@
           <span class="sep" aria-hidden="true"></span>
 
           {#each poolMaps as m (m)}
-            {@const active = picked.includes(m)}
+            {const active = $derived(picked.includes(m))}
             <button type="button" class="chip" aria-pressed={active} onclick={() => toggleMap(m)}
               >{m}</button
             >
@@ -335,7 +335,7 @@
             <span class="sep" aria-hidden="true"></span>
             <span class="off-pool-label">Not in pool</span>
             {#each otherMaps as m (m)}
-              {@const active = picked.includes(m)}
+              {const active = $derived(picked.includes(m))}
               <button
                 type="button"
                 class="chip chip-off-pool"
@@ -385,8 +385,7 @@
             {#each picked as m (m)}
               <button
                 type="button"
-                class="pill"
-                class:pill-off-pool={offPool.has(m)}
+                class={['pill', { 'pill-off-pool': offPool.has(m) }]}
                 title={offPool.has(m) ? OFF_POOL_TITLE : undefined}
                 onclick={() => toggleMap(m)}
                 aria-label="Remove {m}"
@@ -438,7 +437,7 @@
         <div class="cal-head">
           <div class="axis-corner" aria-hidden="true">CT</div>
           {#each dayMeta as d (d.iso)}
-            <div class="day-head" class:is-today={d.isToday}>
+            <div class={['day-head', { 'is-today': d.isToday }]}>
               <span class="dow">{d.isToday ? 'Today' : d.weekday}</span>
               <span class="dom">{d.shortDate}</span>
             </div>
@@ -453,16 +452,14 @@
           </div>
 
           {#each dayMeta as d (d.iso)}
-            {@const dayPlaced = placed.filter((p) => p.dayIso === d.iso)}
-            {@const dayGhost = ghost && ghost.dayIso === d.iso ? ghost : null}
-            <div class="day-col" class:is-today={d.isToday}>
+            {const dayPlaced = $derived(placed.filter((p) => p.dayIso === d.iso))}
+            {const dayGhost = $derived(ghost && ghost.dayIso === d.iso ? ghost : null)}
+            <div class={['day-col', { 'is-today': d.isToday }]}>
               {#each CALENDAR_HOURS as h (h)}
-                {@const past = isCellPast(d.iso, h)}
+                {const past = $derived(isCellPast(d.iso, h))}
                 <button
                   type="button"
-                  class="cell"
-                  class:past
-                  class:ready={canPlaceMore && !past}
+                  class={['cell', { past, ready: canPlaceMore && !past }]}
                   disabled={past}
                   aria-label={cellAriaLabel(d.fullLabel, d.iso, h)}
                   onmouseenter={() => !past && (hovered = { dayIso: d.iso, hour: h })}
@@ -511,8 +508,7 @@
 
               {#each dayPlaced as p (p.id)}
                 <div
-                  class="block-placed block"
-                  class:block-single={p.hours === 1}
+                  class={['block-placed block', { 'block-single': p.hours === 1 }]}
                   style:top="calc({p.startHour - CALENDAR_START_HOUR} * var(--row-h) + 2px)"
                   style:height="calc({p.hours} * var(--row-h) - 4px)"
                 >
@@ -542,9 +538,10 @@
 
               {#if dayGhost}
                 <div
-                  class="block-ghost block"
-                  class:block-single={dayGhost.duration === 1}
-                  class:blocked={dayGhost.blocked}
+                  class={[
+                    'block-ghost block',
+                    { 'block-single': dayGhost.duration === 1, blocked: dayGhost.blocked },
+                  ]}
                   style:top="calc({dayGhost.startHour - CALENDAR_START_HOUR} * var(--row-h) + 2px)"
                   style:height="calc({dayGhost.duration} * var(--row-h) - 4px)"
                   aria-hidden="true"

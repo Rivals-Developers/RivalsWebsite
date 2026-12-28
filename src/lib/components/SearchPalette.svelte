@@ -3,7 +3,14 @@
   import { resolve } from '$app/paths'
   import { tick } from 'svelte'
   import { Check, GitCompareArrows, Plus, Search, Users, User, X } from '@lucide/svelte'
-  import { searchIndex, type SearchIndex, type SearchPlayer, type SearchTeam } from '#lib/search.ts'
+  import {
+    searchIndex,
+    searchSeasons,
+    type SearchIndex,
+    type SearchKind,
+    type SearchPlayer,
+    type SearchTeam,
+  } from '#lib/search.ts'
   import { prefetchSearchIndex } from '#lib/search-index.ts'
   import { externalEvents } from '#lib/stores/external-events.svelte.ts'
   import { compareTray, type TrayItem } from '#lib/stores/search.svelte.ts'
@@ -11,7 +18,16 @@
 
   let { open = $bindable(false) }: { open?: boolean } = $props()
 
+  const KINDS: { value: SearchKind; label: string }[] = [
+    { value: 'all', label: 'All' },
+    { value: 'players', label: 'Players' },
+    { value: 'teams', label: 'Teams' },
+  ]
+
   let query = $state('')
+  let kind = $state<SearchKind>('all')
+  /** Season label to search within; empty for every season. */
+  let season = $state('')
   let index = $state.raw<SearchIndex | null>(null)
   let loadError = $state(false)
   let activeIndex = $state(0)
@@ -25,9 +41,12 @@
 
   const results = $derived(
     index
-      ? searchIndex(index, query, { includeExternal: externalEvents.show })
-      : { players: [], teams: [] }
+      ? searchIndex(index, query, { includeExternal: externalEvents.show, kind, season })
+      : { players: [], teams: [], season: null }
   )
+
+  const seasons = $derived(index ? searchSeasons(index, externalEvents.show) : [])
+  const looksFor = $derived(kind === 'all' ? 'players or teams' : kind)
 
   /** Players then teams, flattened so the arrow keys walk both lists. */
   const items = $derived<Item[]>([
@@ -45,9 +64,9 @@
     })),
   ])
 
-  // A new query starts back at the top result.
+  // A new query or filter starts back at the top result.
   $effect(() => {
-    void query
+    void [query, kind, season]
     activeIndex = 0
   })
 
@@ -63,6 +82,8 @@
   function close() {
     open = false
     query = ''
+    kind = 'all'
+    season = ''
   }
 
   function choose(item: Item | undefined) {
@@ -123,13 +144,23 @@
     goto(compareLink)
   }
 
+  /** Move the highlight, scrolling it into view: a season's teams overflow the list. */
+  async function moveActive(step: number) {
+    if (!items.length) return
+    activeIndex = (activeIndex + step + items.length) % items.length
+    await tick()
+    document.getElementById(`search-${items[activeIndex]?.key}`)?.scrollIntoView({
+      block: 'nearest',
+    })
+  }
+
   function onInputKeydown(event: KeyboardEvent) {
     if (event.key === 'ArrowDown') {
       event.preventDefault()
-      if (items.length) activeIndex = (activeIndex + 1) % items.length
+      moveActive(1)
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
-      if (items.length) activeIndex = (activeIndex - 1 + items.length) % items.length
+      moveActive(-1)
     } else if (event.key === 'Enter' && event.shiftKey) {
       event.preventDefault()
       toggleTray(items[activeIndex])
@@ -172,6 +203,7 @@
           onkeydown={onInputKeydown}
           class="search-input"
           type="search"
+          aria-label="Search players, Riot IDs and teams"
           placeholder="Search players, Riot IDs and teams"
           autocomplete="off"
           spellcheck="false"
@@ -185,30 +217,71 @@
         <kbd class="search-kbd">Esc</kbd>
       </div>
 
+      <div class="search-filters">
+        <div class="search-kinds" role="group" aria-label="Search for">
+          {#each KINDS as option (option.value)}
+            <button
+              type="button"
+              class="search-kind"
+              aria-pressed={kind === option.value}
+              onclick={() => {
+                kind = option.value
+                inputEl?.focus()
+              }}>{option.label}</button
+            >
+          {/each}
+        </div>
+        <select
+          class="search-season"
+          aria-label="Season"
+          bind:value={season}
+          onchange={() => inputEl?.focus()}
+        >
+          <option value="">All seasons</option>
+          {#each seasons as label (label)}
+            <option value={label}>{label}</option>
+          {/each}
+        </select>
+      </div>
+
       <div class="search-body" id="search-results" role="listbox">
         {#if loadError}
           <p class="search-message">Search is unavailable right now. Try again in a moment.</p>
         {:else if !index}
           <p class="search-message">Loading…</p>
-        {:else if !query.trim()}
+        {:else if !query.trim() && !season}
           <p class="search-message">
-            Type a player name, Riot ID or team. Press <kbd class="search-kbd">/</kbd> or
+            Type a player name, Riot ID or team, or pick a season to see its teams. Press <kbd
+              class="search-kbd">/</kbd
+            >
+            or
             <kbd class="search-kbd">Ctrl K</kbd> anywhere to open search, and
             <strong>+</strong> (or <kbd class="search-kbd">Shift Enter</kbd>) to add up to
             {MAX_COMPARE} players or teams to a comparison.
           </p>
         {:else if items.length === 0}
-          <p class="search-message">No players or teams match “{query.trim()}”.</p>
+          <p class="search-message">
+            No {looksFor}
+            {query.trim() ? `match “${query.trim()}”` : 'found'}{season ? ` in ${season}` : ''}.
+          </p>
         {:else}
           {#each items as item, i (item.key)}
-            {@const inTray = compareTray.has(itemId(item))}
-            {@const blocked = trayBlock(item)}
+            {const inTray = $derived(compareTray.has(itemId(item)))}
+            {const blocked = $derived(trayBlock(item))}
             {#if i === 0 && item.kind === 'player'}
-              <div class="search-group"><User class="h-3.5 w-3.5" /> Players</div>
+              <div class="search-group">
+                <User class="h-3.5 w-3.5" />
+                {results.season && kind === 'players'
+                  ? `${results.season} players (${results.players.length})`
+                  : 'Players'}
+              </div>
             {:else if item.kind === 'team' && (i === 0 || items[i - 1].kind === 'player')}
-              <div class="search-group"><Users class="h-3.5 w-3.5" /> Teams</div>
+              <div class="search-group">
+                <Users class="h-3.5 w-3.5" />
+                {results.season ? `${results.season} teams (${results.teams.length})` : 'Teams'}
+              </div>
             {/if}
-            <div class="search-row" class:search-item-active={i === activeIndex}>
+            <div class={['search-row', { 'search-item-active': i === activeIndex }]}>
               <a
                 href={item.href}
                 id={`search-${item.key}`}
@@ -273,8 +346,7 @@
               </a>
               <button
                 type="button"
-                class="search-add"
-                class:search-add-on={inTray}
+                class={['search-add', { 'search-add-on': inTray }]}
                 disabled={!!blocked}
                 title={blocked ??
                   (inTray ? 'Remove from comparison' : 'Add to comparison (Shift+Enter)')}
@@ -297,8 +369,10 @@
               <span class="search-chip">
                 {#if chip.imageUrl && !brokenImages[chip.imageUrl]}
                   <img
-                    class="search-chip-img"
-                    class:search-thumb-round={compareTray.kind === 'players'}
+                    class={[
+                      'search-chip-img',
+                      { 'search-thumb-round': compareTray.kind === 'players' },
+                    ]}
                     src={chip.imageUrl}
                     alt=""
                     onerror={() => (brokenImages[chip.imageUrl!] = true)}

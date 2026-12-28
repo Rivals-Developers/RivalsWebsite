@@ -81,7 +81,9 @@ export const POST: RequestHandler = async ({ locals, request }) => {
     const hasSortOrder =
       sortOrderRaw !== undefined && sortOrderRaw !== null && String(sortOrderRaw).trim() !== ''
     const sortOrder = hasSortOrder ? Number(sortOrderRaw) : null
-    if (hasSortOrder && !Number.isFinite(sortOrder)) throw error(400, 'sortOrder must be a number')
+    if (sortOrder !== null && (!Number.isInteger(sortOrder) || sortOrder < 1)) {
+      throw error(400, 'Order must be a whole number from 1, or blank')
+    }
 
     const result = await generateStatsBatchFromMatches({
       seasonId,

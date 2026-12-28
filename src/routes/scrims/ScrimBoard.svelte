@@ -1,6 +1,6 @@
 <!--
   Signed-in scrim board: the card board, a quick composer above it and the captain's desk beside it
-  (next booked scrim, incoming offers, your open requests, sent offers, Undo toast).
+  (booked scrims, incoming offers, your open requests, sent offers, Undo toast).
 -->
 <script lang="ts">
   import './board.css'
@@ -18,10 +18,12 @@
     SCRIM_THREAD_WINDOW_MS,
     type Offer,
     type ScrimRequest,
+    type BookedRequest,
     type ScrimAction,
     type MapOption,
     FALLBACK_MAP_OPTIONS,
     bookableStarts,
+    managesBooking,
   } from '#lib/scrims/rules.ts'
   import { canBookOffer, canCancelScrim } from '#lib/scrims/lifecycle.ts'
   import {
@@ -82,13 +84,10 @@
       .sort((x, y) => +x.booked.offer.proposed_at - +y.booked.offer.proposed_at)
   )
   const next = $derived(bookings.find((r) => r.booked.offer.proposed_at > now))
-  const current = $derived(bookings.filter((r) => r.booked.offer.proposed_at <= now).at(-1))
-  const featured = $derived(current ?? next)
-  const otherBookings = $derived(bookings.filter((r) => r !== featured))
-  const tier = $derived.by(() => {
-    const left = featured ? +featured.booked.offer.proposed_at - +now : Infinity
-    return left <= 10 * 60_000 ? 'now' : left <= 60 * 60_000 ? 'soon' : 'calm'
-  })
+  const tierFor = (at: Date) => {
+    const left = +at - +now
+    return left <= 0 ? 'live' : left <= 10 * 60_000 ? 'now' : left <= 60 * 60_000 ? 'soon' : 'calm'
+  }
   const mine = $derived(b.mine.filter((r) => r.window_end > now))
   const waiting = $derived(
     mine
@@ -96,8 +95,11 @@
       .sort((a, b2) => +a.r.window_end - +b2.r.window_end || +a.o.proposed_at - +b2.o.proposed_at)
   )
 
+  // Offers I can answer; my team's other offers are listed, but aren't mine to be alerted to.
+  const toAnswer = $derived(waiting.filter(({ r }) => r.manage !== false).length)
+
   $effect(() => {
-    document.title = waiting.length ? `(${waiting.length}) Scrim finder` : 'Scrim finder'
+    document.title = toAnswer ? `(${toAnswer}) Scrim finder` : 'Scrim finder'
     return () => (document.title = 'Scrim finder')
   })
 
@@ -421,42 +423,49 @@
   }
 </script>
 
-{#snippet threadAction(request: ScrimRequest)}
+{#snippet threadAction(request: BookedRequest)}
   <div class="rc-thread" aria-live="polite">
-    {#if request.booked?.offer.chat}{#key request.booked.offer.id}<ScrimChat
-          offerId={request.booked.offer.id}
-          team={opponent(request).name}
-        />{/key}{/if}
-    {#if request.booked?.threadUrl}
-      <a
-        class="btn btn-sm"
-        href={request.booked.threadUrl}
-        target="_blank"
-        rel="noopener noreferrer">Open Discord thread</a
-      >
+    {#if !managesBooking(request, me.id)}
       <p class="muted">
-        Booked vs {opponent(request).name}. Sort out the lobby in your private thread in #scrims.
+        Booked vs {opponent(request).name}. A captain or whoever set this up handles the lobby.
       </p>
-    {:else if request.booked?.thread === 'ready' || request.booked?.thread === 'manual'}
-      <a
-        class="btn btn-sm"
-        href="https://discord.gg/JpTYg2662C"
-        target="_blank"
-        rel="noopener noreferrer">Open league Discord</a
-      >
-      <p class="muted">
-        Booked vs {opponent(request).name}. Find their captain in the league Discord to coordinate.
-      </p>
-    {:else if request.booked?.thread === 'creating'}
-      <span class="tag tag-wait">Creating thread…</span>
-    {:else if request.booked?.thread === 'failed'}
-      <p>Your scrim is booked, but the Discord thread couldn’t be created.</p>
-      <a
-        class="btn btn-sm"
-        href="https://discord.gg/JpTYg2662C"
-        target="_blank"
-        rel="noopener noreferrer">Open league Discord</a
-      >
+    {:else}
+      {#if request.booked?.offer.chat}{#key request.booked.offer.id}<ScrimChat
+            offerId={request.booked.offer.id}
+            team={opponent(request).name}
+          />{/key}{/if}
+      {#if request.booked?.threadUrl}
+        <a
+          class="btn btn-sm"
+          href={request.booked.threadUrl}
+          target="_blank"
+          rel="noopener noreferrer">Open Discord thread</a
+        >
+        <p class="muted">
+          Booked vs {opponent(request).name}. Sort out the lobby in your private thread in #scrims.
+        </p>
+      {:else if request.booked?.thread === 'ready' || request.booked?.thread === 'manual'}
+        <a
+          class="btn btn-sm"
+          href="https://discord.gg/JpTYg2662C"
+          target="_blank"
+          rel="noopener noreferrer">Open league Discord</a
+        >
+        <p class="muted">
+          Booked vs {opponent(request).name}. Find their captain in the league Discord to
+          coordinate.
+        </p>
+      {:else if request.booked?.thread === 'creating'}
+        <span class="tag tag-wait">Creating thread…</span>
+      {:else if request.booked?.thread === 'failed'}
+        <p>Your scrim is booked, but the Discord thread couldn’t be created.</p>
+        <a
+          class="btn btn-sm"
+          href="https://discord.gg/JpTYg2662C"
+          target="_blank"
+          rel="noopener noreferrer">Open league Discord</a
+        >
+      {/if}
     {/if}
   </div>
 {/snippet}
@@ -474,75 +483,55 @@
 
 {#snippet deskPanel(go: (view: 'browse' | 'post') => void)}
   <div class="rc-desk" id="scrim-desk">
-    {#if featured}
-      {@const o = featured.booked.offer}
-      {@const started = o.proposed_at <= now}
-      {@const opp = opponent(featured)}
-      {@const img = thumb(featured.maps[0])}
+    {#if bookings.length}
       <section class="rc-box rc-scrims" aria-labelledby="scrim-booked-title">
         <div class="rc-desk-head">
           <h2 id="scrim-booked-title">
             Your scrims <span class="rc-n rc-n-booked num">{bookings.length}</span>
           </h2>
         </div>
-        <section
-          class="rc-hero"
-          id="scrim-next"
-          style:--art={img ? `url(${img})` : null}
-          aria-label={started ? 'Current scrim' : 'Next scrim'}
-          data-tier={started ? 'live' : tier}
-        >
-          <p class="rc-hero-label">
-            <span class="rc-tab">{started ? 'Live' : 'Next scrim'}</span>
-            <span class="num">{offerWhen(o)}</span>
-            {#if !started}<span class="muted">{startsIn(o.proposed_at, now)}</span>{/if}
-          </p>
-          <div class="rc-versus">
-            <span class="rc-team"><TeamBadge team={me} size={22} /><b>{me.name}</b></span>
-            <span class="muted">vs</span>
-            <span class="rc-team"><TeamBadge team={opp} size={22} /><b>{opp.name}</b></span>
-          </div>
-          <p class="muted rc-hero-sub">
-            {formatLabel({ map_count: o.block_count ?? featured.map_count })}{featured.maps
-              .length &&
-            (!o.block_count || o.block_count === featured.map_count)
-              ? `, ${featured.maps.join(', ')}`
-              : ''}
-          </p>
-          <div class="rc-hero-actions">
-            {@render threadAction(featured)}
-          </div>
-          {#if canCancelScrim(featured, now)}
-            <button
-              type="button"
-              class="btn btn-sm btn-ghost btn-danger rc-hero-cancel"
-              disabled={!!b.board.pending}
-              onclick={() => confirm({ kind: 'cancel', request: featured })}>Cancel scrim</button
-            >
-          {/if}
-        </section>
-        {#if otherBookings.length}
-          <h3 class="rc-section">Also booked</h3>
-          {#each otherBookings as r (r.id)}
-            {@const o = r.booked.offer}
-            <div class="rc-line">
-              <div class="rc-line-copy">
-                <p title={fmtLocal(o.proposed_at) || undefined}>
-                  {o.proposed_at <= now ? 'Started, ' : ''}vs {opponent(r).name}: {offerWhen(o)}
-                </p>
-                {@render threadAction(r)}
-              </div>
-              {#if canCancelScrim(r, now)}
-                <button
-                  type="button"
-                  class="btn btn-sm btn-ghost btn-danger"
-                  disabled={!!b.board.pending}
-                  onclick={() => confirm({ kind: 'cancel', request: r })}>Cancel</button
-                >
-              {/if}
+        {#each bookings as r (r.id)}
+          {const o = $derived(r.booked.offer)}
+          {const started = $derived(o.proposed_at <= now)}
+          {const opp = $derived(opponent(r))}
+          {const img = $derived(thumb(r.maps[0]))}
+          {const label = $derived(r === next ? 'Next scrim' : 'Upcoming scrim')}
+          <section
+            class="rc-hero"
+            style:--art={img ? `url(${img})` : null}
+            aria-label={started ? 'Current scrim' : label}
+            data-tier={tierFor(o.proposed_at)}
+          >
+            <p class="rc-hero-label">
+              <span class="rc-tab">{started ? 'Live' : label}</span>
+              <span class="num" title={fmtLocal(o.proposed_at) || undefined}>{offerWhen(o)}</span>
+              {#if !started}<span class="muted">{startsIn(o.proposed_at, now)}</span>{/if}
+            </p>
+            <div class="rc-versus">
+              <span class="rc-team"><TeamBadge team={me} size={22} /><b>{me.name}</b></span>
+              <span class="muted">vs</span>
+              <span class="rc-team"><TeamBadge team={opp} size={22} /><b>{opp.name}</b></span>
             </div>
-          {/each}
-        {/if}
+            <p class="muted rc-hero-sub">
+              {formatLabel({ map_count: o.block_count ?? r.map_count })}{r.maps.length &&
+              (!o.block_count || o.block_count === r.map_count)
+                ? `, ${r.maps.join(', ')}`
+                : ''}
+            </p>
+            <div class="rc-hero-actions">
+              {@render threadAction(r)}
+            </div>
+            {#if managesBooking(r, me.id) && canCancelScrim(r, now)}
+              <button
+                type="button"
+                class="btn btn-sm btn-ghost btn-danger rc-hero-cancel"
+                disabled={!!b.board.pending}
+                onclick={() => confirm({ kind: 'cancel', request: r })}
+                >Cancel scrim<span class="sr-only"> with {opp.name}</span></button
+              >
+            {/if}
+          </section>
+        {/each}
       </section>
     {/if}
 
@@ -561,7 +550,7 @@
       <div class="rc-desk-head" id="scrim-inbox">
         <h2 bind:this={inboxHeading} tabindex="-1">
           Incoming offers
-          <span class="rc-n num" class:rc-zero={!waiting.length}>{waiting.length}</span>
+          <span class={['rc-n num', { 'rc-zero': !waiting.length }]}>{waiting.length}</span>
         </h2>
       </div>
       {#if !waiting.length}
@@ -604,23 +593,27 @@
                 : ''}
             </span>
           </div>
-          <div class="rc-row">
-            {#if o.chat}<ScrimChat offerId={o.id} team={o.team.name} />{/if}
-            <button
-              type="button"
-              class="btn btn-sm btn-primary"
-              disabled={!!b.board.pending}
-              aria-label="Book scrim with {o.team.name}"
-              onclick={() => confirm({ kind: 'accept', request: r, offer: o })}>Book scrim</button
-            >
-            <button
-              type="button"
-              class="btn btn-sm btn-ghost"
-              disabled={!!b.board.pending}
-              aria-label="Decline {o.team.name}"
-              onclick={() => declineOffer(r, o)}>Decline</button
-            >
-          </div>
+          {#if r.manage === false}
+            <span class="muted">A captain or whoever posted this can answer.</span>
+          {:else}
+            <div class="rc-row">
+              {#if o.chat}<ScrimChat offerId={o.id} team={o.team.name} />{/if}
+              <button
+                type="button"
+                class="btn btn-sm btn-primary"
+                disabled={!!b.board.pending}
+                aria-label="Book scrim with {o.team.name}"
+                onclick={() => confirm({ kind: 'accept', request: r, offer: o })}>Book scrim</button
+              >
+              <button
+                type="button"
+                class="btn btn-sm btn-ghost"
+                disabled={!!b.board.pending}
+                aria-label="Decline {o.team.name}"
+                onclick={() => declineOffer(r, o)}>Decline</button
+              >
+            </div>
+          {/if}
         </div>
       {/each}
       {#if waiting.length > 3}
@@ -636,7 +629,7 @@
       {#if mine.length}
         <h3 class="rc-section">Your requests ({mine.length} of {MAX_OPEN_REQUESTS})</h3>
         {#each mine as r (r.id)}
-          {@const pending = r.offers.filter((offer) => canBookOffer(r, offer, now)).length}
+          {const pending = $derived(r.offers.filter((offer) => canBookOffer(r, offer, now)).length)}
           <div class="rc-line">
             <div class="rc-line-copy">
               <p>{fmtWindow(r.window_start, r.window_end)}</p>
@@ -647,24 +640,26 @@
               </p>
               {#if r.note}<p class="rc-note">{r.note}</p>{/if}
             </div>
-            <button
-              type="button"
-              class="btn btn-sm btn-ghost"
-              onclick={() => editMine(r)}
-              disabled={!!b.board.pending}
-              >Edit<span class="sr-only">
-                request {fmtWindow(r.window_start, r.window_end)}</span
-              ></button
-            >
-            <button
-              type="button"
-              class="btn btn-sm btn-ghost btn-danger"
-              onclick={() => withdrawMine(r)}
-              disabled={!!b.board.pending}
-              >Withdraw<span class="sr-only">
-                request {fmtWindow(r.window_start, r.window_end)}</span
-              ></button
-            >
+            {#if r.manage !== false}
+              <button
+                type="button"
+                class="btn btn-sm btn-ghost"
+                onclick={() => editMine(r)}
+                disabled={!!b.board.pending}
+                >Edit<span class="sr-only">
+                  request {fmtWindow(r.window_start, r.window_end)}</span
+                ></button
+              >
+              <button
+                type="button"
+                class="btn btn-sm btn-ghost btn-danger"
+                onclick={() => withdrawMine(r)}
+                disabled={!!b.board.pending}
+                >Withdraw<span class="sr-only">
+                  request {fmtWindow(r.window_start, r.window_end)}</span
+                ></button
+              >
+            {/if}
           </div>
         {/each}
       {/if}
@@ -683,8 +678,10 @@
               <span class="tag tag-wait"
                 >{offer.proposed_at <= now ? 'Time passed' : 'Waiting'}</span
               >
-              {#if offer.chat}<ScrimChat offerId={offer.id} team={request.team.name} />{/if}
-              {@render withdrawOfferBtn(request, offer)}
+              {#if offer.manage !== false}
+                {#if offer.chat}<ScrimChat offerId={offer.id} team={request.team.name} />{/if}
+                {@render withdrawOfferBtn(request, offer)}
+              {/if}
             </span>
           </div>
         {/each}
@@ -702,7 +699,9 @@
             <span class="rc-line-copy" title={fmtLocal(offer.proposed_at) || undefined}
               >{request.team.name}: {offerWhen(offer)}</span
             >
-            <span class="tag" class:tag-on={status === 'accepted'}>{outgoingLabels[status]}</span>
+            <span class={['tag', { 'tag-on': status === 'accepted' }]}
+              >{outgoingLabels[status]}</span
+            >
           </div>
         {/each}
       {/if}
@@ -724,9 +723,7 @@
       withdrawSent(req.id, off.id, +off.proposed_at, off.note, req.team.name)}
     onWithdrawMine={withdrawMine}
     desk={deskPanel}
-    deskBadge={waiting.length
-      ? { n: waiting.length, alert: true }
-      : { n: bookings.length, alert: false }}
+    deskBadge={toAnswer ? { n: toAnswer, alert: true } : { n: bookings.length, alert: false }}
   >
     {#snippet composer()}
       <QuickPost
@@ -741,18 +738,22 @@
   </CardBoard>
 
   <div
-    class="rc-feedback"
-    class:rc-feedback-open={!!notice || (!!b.board.error && !action)}
-    class:rc-feedback-error={!notice && !!b.board.error && !action}
+    class={[
+      'rc-feedback',
+      {
+        'rc-feedback-open': !!notice || (!!b.board.error && !action),
+        'rc-feedback-error': !notice && !!b.board.error && !action,
+      },
+    ]}
   >
     {#if notice}<Check size={16} aria-hidden="true" />{:else if b.board.error && !action}<X
         size={16}
         aria-hidden="true"
       />{/if}
-    <p role="status" bind:this={noticeText} tabindex="-1" class:sr-only={!notice}>
+    <p role="status" bind:this={noticeText} tabindex="-1" class={{ 'sr-only': !notice }}>
       {notice || ''}
     </p>
-    <p role="alert" class:sr-only={!!notice || !b.board.error || !!action}>
+    <p role="alert" class={{ 'sr-only': !!notice || !b.board.error || !!action }}>
       {!notice && !action && b.board.error ? b.board.error : ''}
     </p>
     {#if notice && undoStock}
@@ -781,7 +782,7 @@
     onclose={restoreActionFocus}
   >
     {#if action}
-      {@const r = action.request}
+      {const r = $derived(action.request)}
       <form
         onsubmit={(event) => {
           event.preventDefault()
@@ -798,7 +799,7 @@
           >
         </div>
         {#if 'offer' in action}
-          {@const offer = action.offer}
+          {const offer = $derived(action.offer)}
           <p><b>{offer.team.name}</b>: {offerWhen(offer)}</p>
           {#if action.kind === 'accept' && !actionError}
             <div class="rc-request-summary">
@@ -809,16 +810,18 @@
               <p>{formatLabel(r)}, {r.maps.length ? r.maps.join(', ') : 'Any map'}</p>
               {#if r.note}<p class="rc-note">{r.note}</p>{/if}
             </div>
-            {@const others = r.offers.filter(
-              (o) => o.id !== offer.id && canBookOffer(r, o, now)
-            ).length}
+            {const others = $derived(
+              r.offers.filter((o) => o.id !== offer.id && canBookOffer(r, o, now)).length
+            )}
             {#if others}<p class="muted">
                 {new Intl.PluralRules('en').select(others) === 'one'
                   ? 'Booking will decline the other offer on this window.'
                   : `Booking will decline the other ${others} offers on this window.`}
               </p>{/if}
-            {@const clashing = b.bookings.find(
-              (bk) => Math.abs(+bk.booked.offer.proposed_at - +offer.proposed_at) < 2 * 3600_000
+            {const clashing = $derived(
+              b.bookings.find(
+                (bk) => Math.abs(+bk.booked.offer.proposed_at - +offer.proposed_at) < 2 * 3600_000
+              )
             )}
             {#if clashing}
               <p class="rc-warning" role="status">
@@ -837,7 +840,7 @@
                 : 'The original request’s window has ended, so it stays closed.'}
             </p>{/if}
         {:else if action.kind === 'withdraw'}
-          {@const pendingCount = r.offers.filter((o) => canBookOffer(r, o, now)).length}
+          {const pendingCount = $derived(r.offers.filter((o) => canBookOffer(r, o, now)).length)}
           <p><b>{fmtWindow(r.window_start, r.window_end)}</b></p>
           <p class="muted">
             {pendingCount === 1
@@ -850,11 +853,12 @@
         <div class="rc-confirm-buttons">
           <button type="button" class="btn" onclick={() => actionDialog?.close()}>Go back</button>
           <button
-            class="btn"
+            class={[
+              'btn',
+              { 'btn-primary': action.kind === 'accept', 'btn-danger': action.kind !== 'accept' },
+            ]}
             disabled={!!actionError || !!b.board.pending}
             aria-busy={!!b.board.pending}
-            class:btn-primary={action.kind === 'accept'}
-            class:btn-danger={action.kind !== 'accept'}
             >{b.board.pending
               ? action.kind === 'accept'
                 ? 'Booking…'

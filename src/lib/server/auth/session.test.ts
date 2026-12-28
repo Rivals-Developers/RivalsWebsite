@@ -3,7 +3,7 @@ import type { Cookies } from '@sveltejs/kit'
 import { SignJWT } from 'jose'
 
 vi.mock('$app/env', () => ({ dev: true }))
-vi.mock('$env/dynamic/private', () => ({
+vi.mock('#lib/server/env.ts', () => ({
   env: { AUTH_SESSION_SECRET: 'test-session-secret-key-at-least-32-bytes' },
 }))
 

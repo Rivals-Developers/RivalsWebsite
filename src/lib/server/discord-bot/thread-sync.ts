@@ -1,4 +1,5 @@
-import { env } from '$env/dynamic/private'
+import type { PingTeam } from '#lib/server/discord/team-pings.ts'
+import { env } from '#lib/server/env.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { resolveTargetSeasonId } from '#lib/server/seasons/resolve.ts'
 import { loadVetoImportState, updateImportedVeto } from '#lib/server/matches/veto.ts'
@@ -35,7 +36,6 @@ import {
   vetoPromptMessage,
   vetoSavedMessage,
   type NewThreadMatch,
-  type PingTeam,
 } from './threads'
 import type { ShorthandContext } from './shorthand-veto'
 import { resolveVetoPool } from '#lib/seasons/mapPool.ts'
@@ -509,6 +509,8 @@ async function closeThread(
  * into it meanwhile; unclaimed, it's locked after `ORPHAN_GRACE_MS`.
  */
 async function orphanThread(config: DiscordConfig, threadId: string) {
+  // Read before the cursor forgets them: the match itself may already be gone.
+  const teams = await threadTeams(threadId)
   await saveCursor({
     thread_id: threadId,
     match_id: null,
@@ -523,7 +525,7 @@ async function orphanThread(config: DiscordConfig, threadId: string) {
     .eq('channel', 'scheduling')
     .eq('thread_id', threadId)
   if (error) throw new Error(`Failed to unlink thread: ${error.message}`)
-  await sendMessage(config, threadId, matchRemovedMessage())
+  await sendMessage(config, threadId, matchRemovedMessage(teams))
 }
 
 /**
@@ -555,6 +557,22 @@ function teamIdsOf(match: Pick<NewThreadMatch, 'team_a' | 'team_b'>): string[] {
 
 function sameTeams(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((id) => b.includes(id))
+}
+
+/** The teams a thread was last about. Best effort: a failed read only means no ping. */
+async function threadTeams(threadId: string): Promise<PingTeam[]> {
+  const { data: cursor } = await supabaseAdmin
+    .from(CURSORS)
+    .select('team_ids')
+    .eq('thread_id', threadId)
+    .maybeSingle()
+  const ids = (cursor as Pick<CursorRow, 'team_ids'> | null)?.team_ids
+  if (!Array.isArray(ids) || ids.length === 0) return []
+  const { data } = await supabaseAdmin
+    .from('teams')
+    .select('id, name, discord_role_id')
+    .in('id', ids)
+  return data ?? []
 }
 
 async function teamNames(ids: string[]): Promise<string[]> {

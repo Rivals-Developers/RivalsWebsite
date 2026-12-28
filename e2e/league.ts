@@ -45,6 +45,8 @@ const REMOVE = `
 const add = ({ id, name, tag, players }: typeof north) => `
   insert into teams (id, name, tag, status, approval_status, approved_at, season_id)
     select '${id}', '${name}', '${tag}', 'active', 'approved', now(), id from seasons where is_active;
+  -- Announced, or the started season's public pages would hide the team.
+  insert into team_roster_announcements (team_id, kind) values ('${id}', 'initial');
   ${players.map(addPlayer).join('')}
   ${players
     .map(

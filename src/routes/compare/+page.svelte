@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Attachment } from 'svelte/attachments'
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { untrack } from 'svelte'
@@ -56,11 +57,13 @@
    * Mark an image broken when it fails, including one that already failed
    * during the server render, before hydration could attach `onerror`.
    */
-  function fallbackOnError(node: HTMLImageElement, url: string) {
-    const mark = () => (brokenImages[url] = true)
-    if (node.complete && node.naturalWidth === 0) mark()
-    node.addEventListener('error', mark)
-    return { destroy: () => node.removeEventListener('error', mark) }
+  function fallbackOnError(url: string): Attachment<HTMLImageElement> {
+    return (node) => {
+      const mark = () => (brokenImages[url] = true)
+      if (node.complete && node.naturalWidth === 0) mark()
+      node.addEventListener('error', mark)
+      return () => node.removeEventListener('error', mark)
+    }
   }
 
   /** /compare with these ids (and the current stats table), as an href. */
@@ -457,14 +460,13 @@
 {#snippet thumb(entity: CompareEntity, size: 'sm' | 'lg')}
   {#if entity.imageUrl && !brokenImages[entity.imageUrl]}
     <img
-      class="thumb thumb-{size}"
-      class:thumb-round={kind === 'players'}
+      class={[`thumb thumb-${size}`, { 'thumb-round': kind === 'players' }]}
       src={entity.imageUrl}
       alt=""
-      use:fallbackOnError={entity.imageUrl}
+      {@attach fallbackOnError(entity.imageUrl)}
     />
   {:else}
-    <span class="thumb thumb-{size} thumb-blank" class:thumb-round={kind === 'players'}
+    <span class={[`thumb thumb-${size} thumb-blank`, { 'thumb-round': kind === 'players' }]}
       >{initials(entity.tag || entity.name)}</span
     >
   {/if}
@@ -507,9 +509,10 @@
             >{teamName(m.teamA)} vs {teamName(m.teamB)}</span
           >
           <span
-            class="meeting-score"
-            class:score-good={m.scoreA > m.scoreB}
-            class:score-bad={m.scoreA < m.scoreB}>{m.scoreA}–{m.scoreB}</span
+            class={[
+              'meeting-score',
+              { 'score-good': m.scoreA > m.scoreB, 'score-bad': m.scoreA < m.scoreB },
+            ]}>{m.scoreA}–{m.scoreB}</span
           >
         </a>
       </li>
@@ -526,14 +529,12 @@
         <nav class="kind-switch" aria-label="Compare players or teams">
           <a
             href={`${resolve('/compare')}?type=players`}
-            class="kind-tab"
-            class:kind-tab-active={kind === 'players'}
+            class={['kind-tab', { 'kind-tab-active': kind === 'players' }]}
             aria-current={kind === 'players' ? 'page' : undefined}>Players</a
           >
           <a
             href={`${resolve('/compare')}?type=teams`}
-            class="kind-tab"
-            class:kind-tab-active={kind === 'teams'}
+            class={['kind-tab', { 'kind-tab-active': kind === 'teams' }]}
             aria-current={kind === 'teams' ? 'page' : undefined}>Teams</a
           >
         </nav>
@@ -545,7 +546,7 @@
       </p>
     </header>
 
-    <div class="compare" class:compare-stacked={ready && kind === 'teams'}>
+    <div class={['compare', { 'compare-stacked': ready && kind === 'teams' }]}>
       {#if !ready}
         <section class="card empty">
           {#if entities.length > 0}
@@ -592,7 +593,7 @@
                         class="thumb thumb-sm thumb-round"
                         src={p.imageUrl}
                         alt=""
-                        use:fallbackOnError={p.imageUrl}
+                        {@attach fallbackOnError(p.imageUrl)}
                       />
                     {:else}
                       <span class="thumb thumb-sm thumb-round thumb-blank">{initials(p.name)}</span>
@@ -649,11 +650,11 @@
                 </thead>
                 <tbody>
                   {#each lines as line (line.label)}
-                    {@const best = bestOf(line)}
+                    {const best = $derived(bestOf(line))}
                     <tr>
                       <th scope="row" class="col-stat">{line.label}</th>
                       {#each entities as entity (entity.id)}
-                        <td class="num" class:best={best.has(entity.id)}
+                        <td class={['num', { best: best.has(entity.id) }]}
                           >{cellText(line, entity.id)}</td
                         >
                       {/each}
@@ -684,10 +685,9 @@
                     </div>
                   {/each}
                   {#each mapRows as row (row.map)}
-                    {@const art = mapArt[row.map.toLowerCase()]}
+                    {const art = $derived(mapArt[row.map.toLowerCase()])}
                     <div
-                      class="map-tile"
-                      class:map-tile-art={art}
+                      class={['map-tile', { 'map-tile-art': art }]}
                       style:--art={art ? `url("${art}")` : null}
                     >
                       <span class="map-tile-name">{row.map}</span>
@@ -696,13 +696,17 @@
                       >
                     </div>
                     {#each entities as entity (entity.id)}
-                      {@const entry = row.byTeam[entity.id]}
+                      {const entry = $derived(row.byTeam[entity.id])}
                       {#if entry}
-                        {@const pct = Math.round((entry.won / entry.played) * 100)}
+                        {const pct = $derived(Math.round((entry.won / entry.played) * 100))}
                         <div
-                          class="map-bar"
-                          class:map-bar-good={entry.won * 2 > entry.played}
-                          class:map-bar-bad={entry.won * 2 < entry.played}
+                          class={[
+                            'map-bar',
+                            {
+                              'map-bar-good': entry.won * 2 > entry.played,
+                              'map-bar-bad': entry.won * 2 < entry.played,
+                            },
+                          ]}
                           title={`${entity.name} on ${row.map}: ${entry.won}–${entry.played - entry.won} (${pct}% won)`}
                         >
                           <div class="map-bar-track">
@@ -745,8 +749,8 @@
           </header>
 
           {#if twoUp}
-            {@const a = entities[0]!}
-            {@const b = entities[1]!}
+            {const a = $derived(entities[0]!)}
+            {const b = $derived(entities[1]!)}
             {#if !hasMet(solo) && !(solo?.together?.maps ?? 0)}
               <p class="empty-inline">
                 {a.name} and {b.name} have no recorded {kind === 'players' ? 'maps' : 'series'} together.
@@ -757,11 +761,11 @@
                   <div class="duel-score">
                     <span class="duel-side">{@render thumb(a, 'lg')}<span>{a.name}</span></span>
                     <span class="duel-num">
-                      <span class:score-good={solo!.series.won > solo!.series.lost}
+                      <span class={{ 'score-good': solo!.series.won > solo!.series.lost }}
                         >{solo!.series.won}</span
                       >
                       <span class="duel-dash">–</span>
-                      <span class:score-good={solo!.series.lost > solo!.series.won}
+                      <span class={{ 'score-good': solo!.series.lost > solo!.series.won }}
                         >{solo!.series.lost}</span
                       >
                       <span class="duel-caption">series</span>
@@ -829,12 +833,16 @@
                         </span>
                       </th>
                       {#each entities as col (col.id)}
-                        {@const p = row.id === col.id ? null : pairFor(row.id, col.id)}
+                        {const p = $derived(row.id === col.id ? null : pairFor(row.id, col.id))}
                         <td
-                          class="h2h-cell"
-                          class:self={row.id === col.id}
-                          class:cell-good={lead(p) === 'good'}
-                          class:cell-bad={lead(p) === 'bad'}
+                          class={[
+                            'h2h-cell',
+                            {
+                              self: row.id === col.id,
+                              'cell-good': lead(p) === 'good',
+                              'cell-bad': lead(p) === 'bad',
+                            },
+                          ]}
                         >
                           {#if row.id !== col.id}
                             {#if hasMet(p)}
