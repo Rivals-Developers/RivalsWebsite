@@ -82,8 +82,8 @@
 
   /**
    * A row's duel record against the whole opposing team. A function rather
-   * than a `{@const}` in the markup: `{@const}` is only legal as a direct
-   * child of a block tag, and this is needed inside a `<tr>`.
+   * than a `{const}` in the markup, because it takes both rows of a duel and
+   * would otherwise be repeated in each `<tr>` that needs it.
    */
   function duelTotals(row: PerfRow) {
     return teamBRows.reduce(
@@ -227,30 +227,29 @@
 </script>
 
 {#snippet perfRow(row: PerfRow, isTotal: boolean)}
-  {@const who = isTotal ? row.player_name : displayName(row.player_name)}
-  <tr class:total-row={isTotal}>
+  {const who = $derived(isTotal ? row.player_name : displayName(row.player_name))}
+  <tr class={{ 'total-row': isTotal }}>
     <td class="col-player">{who}</td>
     <td class="num">{fmt(row.fk ?? null)}</td>
     <td class="num">{fmt(row.fd ?? null)}</td>
     <td
-      class="num"
-      class:hot={(entryDiff(row) ?? 0) > 0}
-      class:clutch-lost={(entryDiff(row) ?? 0) < 0}
+      class={['num', { hot: (entryDiff(row) ?? 0) > 0, 'clutch-lost': (entryDiff(row) ?? 0) < 0 }]}
     >
       {entryDiff(row) === null ? '—' : entryDiff(row)! > 0 ? `+${entryDiff(row)}` : entryDiff(row)}
     </td>
     <td class="num">{fmt(row.mk_2k)}</td>
-    <td class="num" class:hot={(row.mk_3k ?? 0) > 0}>{fmt(row.mk_3k)}</td>
-    <td class="num" class:hot={(row.mk_4k ?? 0) > 0}>{fmt(row.mk_4k)}</td>
-    <td class="num" class:ace={(row.mk_5k ?? 0) > 0}>{fmt(row.mk_5k)}</td>
-    <td class="num" class:ace={(row.mk_6k ?? 0) > 0}>{fmt(row.mk_6k)}</td>
-    <td class="num" class:ace={(row.mk_7k ?? 0) > 0}>{fmt(row.mk_7k)}</td>
+    <td class={['num', { hot: (row.mk_3k ?? 0) > 0 }]}>{fmt(row.mk_3k)}</td>
+    <td class={['num', { hot: (row.mk_4k ?? 0) > 0 }]}>{fmt(row.mk_4k)}</td>
+    <td class={['num', { ace: (row.mk_5k ?? 0) > 0 }]}>{fmt(row.mk_5k)}</td>
+    <td class={['num', { ace: (row.mk_6k ?? 0) > 0 }]}>{fmt(row.mk_6k)}</td>
+    <td class={['num', { ace: (row.mk_7k ?? 0) > 0 }]}>{fmt(row.mk_7k)}</td>
     {#each CLUTCH_SIZES as size (size)}
-      {@const c = clutchAt(row, size)}
+      {const c = $derived(clutchAt(row, size))}
       <td
-        class="num col-clutch"
-        class:hot={(c?.won ?? 0) > 0}
-        class:clutch-lost={c !== null && c.won === 0}
+        class={[
+          'num col-clutch',
+          { hot: (c?.won ?? 0) > 0, 'clutch-lost': c !== null && c.won === 0 },
+        ]}
         title={c
           ? `${who} won ${c.won} of ${c.attempted} 1v${size} situations`
           : `${who} was never alone against ${size}`}
@@ -274,10 +273,10 @@
   title: string,
   total: boolean
 )}
-  {@const diff = forKills - againstKills}
-  <td class="h2h-cell" class:h2h-total={total} style:background={heat(diff, max)} {title}>
+  {const diff = $derived(forKills - againstKills)}
+  <td class={['h2h-cell', { 'h2h-total': total }]} style:background={heat(diff, max)} {title}>
     <span class="cell-score">{forKills}–{againstKills}</span>
-    <span class="cell-diff" class:diff-up={diff > 0} class:diff-down={diff < 0}>
+    <span class={['cell-diff', { 'diff-up': diff > 0, 'diff-down': diff < 0 }]}>
       {diff > 0 ? `+${diff}` : diff < 0 ? diff : '±0'}
     </span>
   </td>
@@ -368,11 +367,11 @@
             </thead>
             <tbody>
               {#each teamARows as row (row.player_name)}
-                {@const t = duelTotals(row)}
+                {const t = $derived(duelTotals(row))}
                 <tr>
                   <th class="h2h-side" scope="row">{displayName(row.player_name)}</th>
                   {#each teamBRows as col (col.player_name)}
-                    {@const d = duel(row, col)}
+                    {const d = $derived(duel(row, col))}
                     {@render h2hCell(
                       d.forKills,
                       d.againstKills,
@@ -395,7 +394,7 @@
               <tr class="h2h-foot">
                 <th class="h2h-side" scope="row">Total</th>
                 {#each teamBRows as col (col.player_name)}
-                  {@const c = columnTotals(col)}
+                  {const c = $derived(columnTotals(col))}
                   {@render h2hCell(
                     c.forKills,
                     c.againstKills,

@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
 import { generateCodeVerifier, generateCodeChallenge, generateState } from '#lib/auth/pkce.ts'
-import { env } from '$env/dynamic/public'
+import { env } from '#lib/env-public.ts'
 import { isSandbox } from '#lib/server/auth/sandbox.ts'
 import { toSameSitePath } from '#lib/server/same-site-path.ts'
 

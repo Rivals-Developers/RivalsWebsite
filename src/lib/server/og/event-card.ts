@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { getSeasonLogoUrl } from '#lib/server/seasons/logo.ts'
 import { resolveSeasonMvp } from '#lib/seasons/mvp.ts'
 import { cardRoot, COLORS, h, headerRow, img, logoDataUri, picture, type Node } from './kit'
@@ -54,11 +55,14 @@ export async function loadEventCard(seasonCode: string): Promise<EventCardData |
     .maybeSingle()
   if (!season) return null
 
-  const { count } = await supabaseAdmin
-    .from('teams')
-    .select('id', { count: 'exact', head: true })
-    .eq('season_id', season.id)
-    .eq('approval_status', 'approved')
+  const [{ data: teams }, queued] = await Promise.all([
+    supabaseAdmin
+      .from('teams')
+      .select('id')
+      .eq('season_id', season.id)
+      .eq('approval_status', 'approved'),
+    loadQueuedTeams(),
+  ])
 
   const mvpProfile = one(season.mvp as unknown as ProfileRel | ProfileRel[] | null)
   const mvp = resolveSeasonMvp(mvpProfile, season.metadata)
@@ -75,7 +79,7 @@ export async function loadEventCard(seasonCode: string): Promise<EventCardData |
           avatar: mvpProfile?.discord_id ? (mvpProfile.avatar_url ?? null) : null,
         }
       : null,
-    teamCount: count ?? 0,
+    teamCount: (teams ?? []).filter((t) => !queued.has(t.id)).length,
     isActive: Boolean(season.is_active),
     startsOn: (season.starts_on as string | null) ?? null,
   }

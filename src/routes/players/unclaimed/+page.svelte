@@ -5,6 +5,7 @@
   import { BarChart3 } from '@lucide/svelte'
   import { SvelteURLSearchParams } from 'svelte/reactivity'
   import { resolve } from '$app/paths'
+  import { fromAction } from 'svelte/attachments'
   import { enhance } from '$app/forms'
   import { agentIconUrl, rankIconUrlByKey } from '#lib/icons.ts'
   import { rankImageKey, rankLabel } from '#lib/ranks/ranks.ts'
@@ -207,7 +208,7 @@
             <div class="flex flex-wrap items-end gap-2">
               <h1 class="hero-name">{clickedName}</h1>
               {#if playerRank}
-                {@const rUrl = rankIconUrl(playerRank)}
+                {const rUrl = $derived(rankIconUrl(playerRank))}
                 {#if rUrl}
                   <img
                     src={rUrl}
@@ -248,7 +249,11 @@
                 automatically.
               </div>
 
-              <form class="mt-3 flex flex-col gap-2 md:flex-row" method="POST" use:enhance>
+              <form
+                class="mt-3 flex flex-col gap-2 md:flex-row"
+                method="POST"
+                {@attach fromAction(enhance)}
+              >
                 <input
                   name="riot_id_base"
                   bind:value={riotIdBaseValue}
@@ -331,7 +336,7 @@
                 <span class="section-label">Agents</span>
                 <div class="agents-icons">
                   {#each parseAgents(selected.agents) as agent (agent)}
-                    {@const url = agentIconUrl(agent)}
+                    {const url = $derived(agentIconUrl(agent))}
                     {#if url}
                       <img src={url} alt={agent} title={agent} class="agent-tile" />
                     {:else}
@@ -368,12 +373,12 @@
         {:else}
           <div class="match-rows">
             {#each matchHistory as entry (entry.match.id)}
-              {@const match = entry.match}
-              {@const opp = entry.opponent}
-              {@const score = entry.score}
-              {@const won = score.us > score.them}
+              {const match = $derived(entry.match)}
+              {const opp = $derived(entry.opponent)}
+              {const score = $derived(entry.score)}
+              {const won = $derived(score.us > score.them)}
               <a href={resolve(`matches/${match.id}`)} class="match-row">
-                <span class="row-badge" class:row-win={won} class:row-loss={!won}>
+                <span class={['row-badge', { 'row-win': won, 'row-loss': !won }]}>
                   {won ? 'W' : 'L'}
                 </span>
 
@@ -383,7 +388,7 @@
 
                 <span class="row-agents">
                   {#each parseAgents(entry.agents) as agent (agent)}
-                    {@const url = agentIconUrl(agent)}
+                    {const url = $derived(agentIconUrl(agent))}
                     {#if url}
                       <img src={url} alt={agent} title={agent} class="agent-icon" />
                     {:else}
@@ -404,9 +409,9 @@
                 <span class="row-stat row-hide-sm"><b>{fmt(entry.hs_pct, 0)}%</b> HS</span>
 
                 <span class="row-score">
-                  <b class:score-win={won}>{score.us}</b>
+                  <b class={{ 'score-win': won }}>{score.us}</b>
                   <span class="score-sep">–</span>
-                  <b class:score-win={!won}>{score.them}</b>
+                  <b class={{ 'score-win': !won }}>{score.them}</b>
                 </span>
               </a>
             {/each}

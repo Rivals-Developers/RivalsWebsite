@@ -21,6 +21,8 @@ export type Offer = {
   block_count?: number
   note: string
   status: 'pending' | 'accepted' | 'declined' | 'cancelled'
+  /** Whether the viewer may act for the side that sent it; see `manage` on a request. */
+  manage?: boolean
 }
 type RequestBase = {
   id: string
@@ -33,6 +35,11 @@ type RequestBase = {
   /** Poster's heads-up that part of the window is tight; '' when there is none. */
   time_crunch: string
   offers: Offer[]
+  /**
+   * False when the viewer can't act for the poster. A player sees their whole team's scrims, but
+   * only its captains and managers, or whoever posted one, can change it. Absent means they can.
+   */
+  manage?: boolean
 }
 /** `threadUrl` is the bot's private Discord thread for the two sides, once it exists. */
 export type Booking = {
@@ -46,6 +53,10 @@ export type ScrimRequest =
   | (RequestBase & { status: 'booked'; booked: Booking })
 export type BookedRequest = Extract<ScrimRequest, { status: 'booked' }>
 export const isBooked = (r: ScrimRequest): r is BookedRequest => r.status === 'booked'
+/** Whether the viewer, on team `me`, may cancel or chat about a booking, not just see it. */
+export const managesBooking = (r: BookedRequest, me: string) =>
+  (r.team.id === me && r.manage !== false) ||
+  (r.booked.offer.team.id === me && r.booked.offer.manage !== false)
 export type ScrimAction =
   | { kind: 'accept'; request: ScrimRequest; offer: Offer }
   | { kind: 'withdraw'; request: ScrimRequest }

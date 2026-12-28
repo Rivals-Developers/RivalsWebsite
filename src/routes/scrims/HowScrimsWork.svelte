@@ -62,9 +62,10 @@
       </li>
     </ol>
     <p class="guide-foot">
-      Offers expire when the window ends. Anyone signed in can scrim: captains and managers act for
-      their current-season team, everyone else as their own “Name Team” while lineups are being
-      trialled. Each offer opens a private thread in #scrims for the two sides to talk.
+      Offers expire when the window ends. Anyone signed in can scrim: players on a team post and
+      offer under its name, and everyone else as their own “Name Team”. Your whole team sees its
+      scrims; captains and managers can change any of them, other players only the ones they made.
+      Each offer opens a private thread in #scrims for the two sides to talk.
     </p>
   </dialog>
 </span>

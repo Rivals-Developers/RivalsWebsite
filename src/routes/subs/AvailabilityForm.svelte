@@ -1,6 +1,7 @@
 <!-- An unsigned player's own listing: the days, start times and roles they can play, and for how long. -->
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { fromAction } from 'svelte/attachments'
   import { enhance, type SubmitFunction } from '$app/forms'
   import RoleIcon from '#lib/components/icons/RoleIcon.svelte'
   import { leagueTime } from '#lib/meta.ts'
@@ -67,7 +68,7 @@
         : 'You’re not listed right now.'}
     </span>
   </div>
-  <form method="POST" action="?/save" class="form" use:enhance={submit}>
+  <form method="POST" action="?/save" class="form" {@attach fromAction(enhance, () => submit)}>
     <p class="hint">
       Teams sign a substitute who stays on their roster. Captains and managers will see your name,
       rank, stats, roles, times and Discord name, and can have the bot DM you if they want to sign
@@ -144,7 +145,9 @@
           Take me off the list
         </button>
       {/if}
-      <span class="message" class:bad={message?.bad} aria-live="polite">{message?.text ?? ''}</span>
+      <span class={['message', { bad: message?.bad }]} aria-live="polite"
+        >{message?.text ?? ''}</span
+      >
     </div>
   </form>
 </section>

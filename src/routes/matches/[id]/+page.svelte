@@ -354,13 +354,14 @@
 <svelte:head><title>{teamName(match.team_a)} vs {teamName(match.team_b)}</title></svelte:head>
 
 {#snippet teamSide(team: unknown, side: 'a' | 'b')}
-  {@const id = teamId(team)}
+  {const id = $derived(teamId(team))}
   <!-- Both branches are resolve() calls; the rule cannot see through the ternary -->
   <a
     href={id ? resolve(`teams/${id}`) : resolve('/')}
-    class="sb-team"
-    class:sb-team-b={side === 'b'}
-    class:sb-loser={winnerId != null && id !== winnerId}
+    class={[
+      'sb-team',
+      { 'sb-team-b': side === 'b', 'sb-loser': winnerId != null && id !== winnerId },
+    ]}
   >
     {#if teamLogo(team)}
       <img src={teamLogo(team)} alt="{teamName(team)} logo" class="sb-logo" />
@@ -398,14 +399,14 @@
 {/snippet}
 
 {#snippet statTable(team: unknown, side: 'a' | 'b', rows: typeof teamAStats)}
-  {@const label = teamName(team)}
-  {@const id = teamId(team)}
+  {const label = $derived(teamName(team))}
+  {const id = $derived(teamId(team))}
   <div class="stat-block">
-    <div class="team-bar" class:team-bar-a={side === 'a'} class:team-bar-b={side === 'b'}>
+    <div class={['team-bar', { 'team-bar-a': side === 'a', 'team-bar-b': side === 'b' }]}>
       {#if teamLogo(team)}<img src={teamLogo(team)} alt="" />{/if}
       <span class="team-bar-name">{label}</span>
       {#if isComplete && winnerId && activeStats?.isTotal}
-        <span class="team-result" class:team-result-win={id === winnerId}>
+        <span class={['team-result', { 'team-result-win': id === winnerId }]}>
           {id === winnerId ? 'Won' : 'Lost'}
           {side === 'a'
             ? `${match.team_a_score}–${match.team_b_score}`
@@ -479,9 +480,13 @@
           {/if}
           {#if !isComplete}
             <span
-              class="sb-status"
-              class:sb-status-live={match.status === 'live'}
-              class:sb-status-cancelled={match.status === 'cancelled'}
+              class={[
+                'sb-status',
+                {
+                  'sb-status-live': match.status === 'live',
+                  'sb-status-cancelled': match.status === 'cancelled',
+                },
+              ]}
             >
               {formatStatus(match.status)}
             </span>
@@ -542,11 +547,11 @@
           <div class="sb-center">
             {#if isComplete}
               <div class="sb-score">
-                <span class="sb-num" class:sb-num-win={match.team_a_id === winnerId}>
+                <span class={['sb-num', { 'sb-num-win': match.team_a_id === winnerId }]}>
                   {match.team_a_score}
                 </span>
                 <span class="sb-dash">–</span>
-                <span class="sb-num" class:sb-num-win={match.team_b_id === winnerId}>
+                <span class={['sb-num', { 'sb-num-win': match.team_b_id === winnerId }]}>
                   {match.team_b_score}
                 </span>
               </div>
@@ -573,16 +578,14 @@
               {#if seg.clickable}
                 <button
                   type="button"
-                  class="seg"
-                  class:seg-on={activeStatsTab === seg.key}
-                  class:seg-void={seg.voided}
+                  class={['seg', { 'seg-on': activeStatsTab === seg.key, 'seg-void': seg.voided }]}
                   aria-pressed={activeStatsTab === seg.key}
                   onclick={() => (activeStatsTab = seg.key)}
                 >
                   {@render segContent(seg)}
                 </button>
               {:else}
-                <div class="seg" class:seg-off={seg.unplayed} class:seg-void={seg.voided}>
+                <div class={['seg', { 'seg-off': seg.unplayed, 'seg-void': seg.voided }]}>
                   {@render segContent(seg)}
                 </div>
               {/if}
@@ -596,10 +599,14 @@
             <ol class="veto-list">
               {#each match.map_vetoes as step, index (index)}
                 <li
-                  class="veto-step"
-                  class:veto-ban={step.action === 'ban'}
-                  class:veto-pick={step.action === 'pick'}
-                  class:veto-decider={step.action === 'decider'}
+                  class={[
+                    'veto-step',
+                    {
+                      'veto-ban': step.action === 'ban',
+                      'veto-pick': step.action === 'pick',
+                      'veto-decider': step.action === 'decider',
+                    },
+                  ]}
                   title={step.text}
                 >
                   {#if step.image}

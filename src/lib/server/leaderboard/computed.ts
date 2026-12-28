@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { COMPUTED_SOURCE } from '#lib/server/leaderboard/batch.ts'
 import { publicDataCache } from '#lib/server/cache.ts'
 import { invalidateStandingsRanks } from '#lib/server/leaderboard/ranks.ts'
@@ -83,9 +84,15 @@ async function findComputedBatch(seasonId: string) {
   return (data as { id: string; created_at: string } | null) ?? null
 }
 
-/** The calculation for one season, without writing anything. */
-export async function calculateSeasonStandings(seasonId: string): Promise<SeasonStandings> {
-  const [seasonRes, teamsRes, matchesRes, adjRes, batch] = await Promise.all([
+/**
+ * The calculation for one season, without writing anything. Admins see queued
+ * teams in it (to put them in groups); the published table leaves them out.
+ */
+export async function calculateSeasonStandings(
+  seasonId: string,
+  { withQueued = true }: { withQueued?: boolean } = {}
+): Promise<SeasonStandings> {
+  const [seasonRes, teamsRes, matchesRes, adjRes, batch, queued] = await Promise.all([
     supabaseAdmin.from('seasons').select('kind, metadata').eq('id', seasonId).maybeSingle(),
     supabaseAdmin
       .from('teams')
@@ -107,6 +114,7 @@ export async function calculateSeasonStandings(seasonId: string): Promise<Season
       )
       .eq('season_id', seasonId),
     findComputedBatch(seasonId),
+    withQueued ? null : loadQueuedTeams(),
   ])
 
   if (teamsRes.error) throw new Error(`Failed to load teams: ${teamsRes.error.message}`)
@@ -125,7 +133,7 @@ export async function calculateSeasonStandings(seasonId: string): Promise<Season
   ).map((t) => ({ ...t, group: teamGroup(t.metadata, groups) }))
   // Group order decides the order the tables come back in.
   const teams = allTeams
-    .filter((t) => t.status !== 'disbanded')
+    .filter((t) => t.status !== 'disbanded' && !queued?.has(t.id))
     .sort((a, b) => groupOrder(a.group, groups) - groupOrder(b.group, groups))
   const awardPoints = seasonRes.data?.kind === 'external'
   const matches: StandingsMatch[] = ((matchesRes.data ?? []) as MatchRow[]).map((m) => ({
@@ -190,7 +198,7 @@ export async function publishSeasonStandings(
   if (startError) throw new Error(`Failed to start standings: ${startError.message}`)
 
   const [standings, { data: season }] = await Promise.all([
-    calculateSeasonStandings(seasonId),
+    calculateSeasonStandings(seasonId, { withQueued: false }),
     supabaseAdmin.from('seasons').select('name').eq('id', seasonId).maybeSingle(),
   ])
   const now = new Date().toISOString()
@@ -264,7 +272,7 @@ export async function publishSeasonStandings(
   invalidateStandingsRanks(seasonId)
 
   // A later calculation is already published, so show that one.
-  if (!batchId) return calculateSeasonStandings(seasonId)
+  if (!batchId) return calculateSeasonStandings(seasonId, { withQueued: false })
   return { ...standings, batch: { id: batchId as string, refreshed_at: now } }
 }
 
@@ -291,6 +299,21 @@ export async function refreshStandingsForSeason(
     await publishSeasonStandings(seasonId, actorProfileId)
   } catch (err) {
     console.error('Failed to refresh standings:', err)
+  }
+}
+
+/**
+ * A team left the queue mid-season: add it to the published table. Seasons
+ * without a calculated table yet are left alone.
+ */
+export async function addAnnouncedTeamToStandings(
+  seasonId: string,
+  actorProfileId: string
+): Promise<void> {
+  try {
+    if (await findComputedBatch(seasonId)) await publishSeasonStandings(seasonId, actorProfileId)
+  } catch (err) {
+    console.error('Failed to add the announced team to the standings:', err)
   }
 }
 

@@ -4,6 +4,7 @@ import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { cachePublicPage } from '#lib/server/cache.ts'
 import { average, sum, weightedAverage } from '#lib/server/math.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { isQueuedMatch, loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { resolveMatchStageKey } from '#lib/stats/sections.ts'
 import { loadCommentThread, loadViewerThread } from '#lib/server/comments/index.ts'
 import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
@@ -131,6 +132,7 @@ async function loadMatch(matchId: string, isAdmin: boolean) {
 
   if (matchError) throw error(500, 'Failed to load match')
   if (match?.approval_status !== 'approved') throw error(404, 'Match not found')
+  if (!isAdmin && isQueuedMatch(match, await loadQueuedTeams())) throw error(404, 'Match not found')
 
   const vetoRequest = loadVetoMatch(matchId)
     .then((vetoMatch) => ({ ...loadVeto(vetoMatch), hasRun: vetoMatch.veto_run !== null }))

@@ -67,7 +67,7 @@
     {busy ? 'Reporting…' : 'Report incorrect data'}
   </button>
   {#if notice}
-    <span class="review-flag-notice" class:is-error={noticeKind === 'error'}>{notice}</span>
+    <span class={['review-flag-notice', { 'is-error': noticeKind === 'error' }]}>{notice}</span>
   {/if}
 </div>
 

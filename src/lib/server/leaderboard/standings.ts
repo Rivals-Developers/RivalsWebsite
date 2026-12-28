@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { safeNumber } from '#lib/server/parse.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { publicDataCache } from '#lib/server/cache.ts'
 import { getSeasonSeeds, type SeedMap } from '#lib/server/seasons/seeds.ts'
 import { COMPUTED_SOURCE } from '#lib/server/leaderboard/batch.ts'
@@ -393,7 +394,7 @@ export async function loadStandings(
 
   // The batch, the team directory and the bracket seeds are independent of one
   // another; only the entries query needs to wait on them.
-  const [batch, { data: teams }, seeds, bracket] = await Promise.all([
+  const [batch, { data: approvedTeams }, seeds, bracket, queued] = await Promise.all([
     options.batchId ? loadBatchById(options.batchId) : loadSeasonStandingsBatch(activeSeasonId),
     supabaseAdmin
       .from('teams')
@@ -405,9 +406,11 @@ export async function loadStandings(
     options.tableOnly ? {} : getSeasonSeeds(activeSeasonId),
     // Drawn whenever the season has a published bracket pick'em.
     options.tableOnly ? null : loadSeasonBracket(activeSeasonId),
+    loadQueuedTeams(),
   ])
 
-  const teamIds = (teams ?? []).map((t) => t.id)
+  const teams = (approvedTeams ?? []).filter((t) => !queued.has(t.id))
+  const teamIds = teams.map((t) => t.id)
 
   const { data: entries } =
     batch && teamIds.length > 0
@@ -423,7 +426,7 @@ export async function loadStandings(
   const entryByTeam = new Map<string, EntryRow>()
   for (const entry of (entries ?? []) as EntryRow[]) entryByTeam.set(entry.team_id, entry)
 
-  const rows: StandingsRow[] = (teams ?? []).map((team) => {
+  const rows: StandingsRow[] = teams.map((team) => {
     const disbanded = team.status === 'disbanded'
     // A disbanded team is never ranked, even if an older import listed it.
     const entry = disbanded ? undefined : entryByTeam.get(team.id)

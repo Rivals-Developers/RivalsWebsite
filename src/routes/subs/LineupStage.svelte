@@ -70,7 +70,7 @@
 
 <div class="lineup">
   <div class="stage-head">
-    <p class="prompt" class:big={!out && !short}>
+    <p class={['prompt', { big: !out && !short }]}>
       {#if short}
         <span class="warn">
           Your roster has fewer than {MIN_TEAM_PLAYERS} players, so the fit can’t be checked. Tell an
@@ -94,7 +94,7 @@
     {@render tools?.()}
   </div>
 
-  <ul class="five" class:choosing={!out} aria-label="Your lineup">
+  <ul class={['five', { choosing: !out }]} aria-label="Your lineup">
     {#each onStage as p (p.id)}
       {#if out && p.id === out.id}
         {@render slot()}
@@ -179,7 +179,7 @@
 {/snippet}
 
 {#snippet rank(player: PlayerFacts)}
-  {@const icon = rankIconUrlByKey(rankImageKey(player.rank))}
+  {const icon = $derived(rankIconUrlByKey(rankImageKey(player.rank)))}
   {#if player.rank}
     <span class="cap-rank">
       {#if icon}<img src={icon} alt="" width="22" height="22" />{/if}

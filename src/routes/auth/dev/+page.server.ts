@@ -1,7 +1,7 @@
 // Sign in as any profile in the local sandbox, without Discord.
 import { error, redirect } from '@sveltejs/kit'
 import type { Actions, PageServerLoad } from './$types'
-import { env } from '$env/dynamic/public'
+import { env } from '#lib/env-public.ts'
 import { isSandbox } from '#lib/server/auth/sandbox.ts'
 import { SESSION_TTL_SECONDS, setSessionCookie } from '#lib/server/auth/session.ts'
 import { toSameSitePath } from '#lib/server/same-site-path.ts'

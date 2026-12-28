@@ -475,8 +475,7 @@
                 <button
                   type="button"
                   role="tab"
-                  class="wk-chip"
-                  class:wk-on={group.key === activeWeek}
+                  class={['wk-chip', { 'wk-on': group.key === activeWeek }]}
                   aria-selected={group.key === activeWeek}
                   onclick={() => (chosenWeek = group.key)}
                 >
@@ -547,7 +546,7 @@
             <div class="lb-seg" role="group" aria-label="Leaderboard range">
               <button
                 type="button"
-                class:lb-seg-on={boardMode === 'season'}
+                class={{ 'lb-seg-on': boardMode === 'season' }}
                 aria-pressed={boardMode === 'season'}
                 onclick={() => (chosenBoard = 'season')}
               >
@@ -555,7 +554,7 @@
               </button>
               <button
                 type="button"
-                class:lb-seg-on={boardMode === 'event'}
+                class={{ 'lb-seg-on': boardMode === 'event' }}
                 aria-pressed={boardMode === 'event'}
                 onclick={() => (chosenBoard = 'event')}
               >
@@ -592,11 +591,16 @@
             {#each boardRows as row (row.key)}
               <button
                 type="button"
-                class="lb-row"
-                class:lb-me={row.isMe}
-                class:lb-active={row.submissionId !== null &&
-                  selectedSubmissionId === row.submissionId &&
-                  !row.isMe}
+                class={[
+                  'lb-row',
+                  {
+                    'lb-me': row.isMe,
+                    'lb-active':
+                      row.submissionId !== null &&
+                      selectedSubmissionId === row.submissionId &&
+                      !row.isMe,
+                  },
+                ]}
                 aria-pressed={row.submissionId !== null &&
                   selectedSubmissionId === row.submissionId}
                 disabled={row.submissionId === null}
@@ -622,26 +626,30 @@
 </div>
 
 {#snippet matchCard(slot: PickemSlot)}
-  {@const isResolved = resolvedIds.has(slot.id)}
-  {@const isDecided = isResolved || Boolean(actualWinners[slot.id])}
-  {@const result = pickResult(slot.id)}
-  {@const wonBy = wonByLabel(slot)}
-  <article class="bk-match" class:bk-done={isDecided && result === null}>
+  {const isResolved = $derived(resolvedIds.has(slot.id))}
+  {const isDecided = $derived(isResolved || Boolean(actualWinners[slot.id]))}
+  {const result = $derived(pickResult(slot.id))}
+  {const wonBy = $derived(wonByLabel(slot))}
+  <article class={['bk-match', { 'bk-done': isDecided && result === null }]}>
     <div class="bk-match-head">
       <span class="bk-match-label">{slot.label}</span>
       <span>{isResolved ? 'Decided' : `${slot.points} pt${slot.points !== 1 ? 's' : ''}`}</span>
     </div>
     {#each [slot.teamAId, slot.teamBId] as teamId, index (`${slot.id}-${index}`)}
-      {@const isPick = slot.winnerId === teamId && Boolean(teamId)}
-      {@const isWinner = isDecided && teamId === (actualWinners[slot.id] ?? null)}
-      {@const seed = teamSeed(teamId)}
+      {const isPick = $derived(slot.winnerId === teamId && Boolean(teamId))}
+      {const isWinner = $derived(isDecided && teamId === (actualWinners[slot.id] ?? null))}
+      {const seed = $derived(teamSeed(teamId))}
       <button
         type="button"
-        class="bk-team"
-        class:bk-tbd={!teamId}
-        class:is-pick={isPick && result === null}
-        class:is-hit={isPick && result === 'correct'}
-        class:is-miss={isPick && result === 'wrong'}
+        class={[
+          'bk-team',
+          {
+            'bk-tbd': !teamId,
+            'is-pick': isPick && result === null,
+            'is-hit': isPick && result === 'correct',
+            'is-miss': isPick && result === 'wrong',
+          },
+        ]}
         disabled={isDecided || !data.viewer.canEdit || !isViewingOwn || !teamId}
         onclick={() => chooseWinner(slot.id, teamId)}
       >
@@ -673,26 +681,30 @@
 {/snippet}
 
 {#snippet matchupRow(slot: PickemSlot)}
-  {@const isResolved = resolvedIds.has(slot.id)}
-  {@const winner = actualWinners[slot.id] ?? null}
-  {@const isDecided = isResolved || Boolean(winner)}
-  {@const result = pickResult(slot.id)}
+  {const isResolved = $derived(resolvedIds.has(slot.id))}
+  {const winner = $derived(actualWinners[slot.id] ?? null)}
+  {const isDecided = $derived(isResolved || Boolean(winner))}
+  {const result = $derived(pickResult(slot.id))}
   <div class="mu-row">
     <div class="mu-label">{slot.label}</div>
     {#each [slot.teamAId, slot.teamBId] as teamId, index (`${slot.id}-${index}`)}
-      {@const isPick = slot.winnerId === teamId && Boolean(teamId)}
+      {const isPick = $derived(slot.winnerId === teamId && Boolean(teamId))}
       <button
         type="button"
-        class="mu-half"
-        class:mu-a={index === 0}
-        class:mu-b={index === 1}
-        class:bk-tbd={!teamId}
-        class:mu-decided={isDecided}
-        class:mu-win={isDecided && teamId === winner}
-        class:mu-lose={isDecided && winner && teamId !== winner}
-        class:is-pick={isPick && result === null}
-        class:is-hit={isPick && result === 'correct'}
-        class:is-miss={isPick && result === 'wrong'}
+        class={[
+          'mu-half',
+          {
+            'mu-a': index === 0,
+            'mu-b': index === 1,
+            'bk-tbd': !teamId,
+            'mu-decided': isDecided,
+            'mu-win': isDecided && teamId === winner,
+            'mu-lose': isDecided && winner && teamId !== winner,
+            'is-pick': isPick && result === null,
+            'is-hit': isPick && result === 'correct',
+            'is-miss': isPick && result === 'wrong',
+          },
+        ]}
         aria-pressed={isPick}
         disabled={isDecided || !data.viewer.canEdit || !isViewingOwn || !teamId}
         onclick={() => chooseWinner(slot.id, teamId)}

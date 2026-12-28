@@ -53,6 +53,14 @@ const fake = vi.hoisted(() => {
         filters.push((r) => (r[c] as string) > (v as string))
         return q
       },
+      /** Only the two forms scrim queries use: `col.eq.value` and `col.in.(a,b)`. */
+      or(expr: string) {
+        const parts = [...expr.matchAll(/(\w+)\.(?:eq\.([^,]+)|in\.\(([^)]*)\))/g)]
+        filters.push((r) =>
+          parts.some(([, c, one, many]) => (many?.split(',') ?? [one]).includes(r[c!] as string))
+        )
+        return q
+      },
       order() {
         return q
       },
@@ -202,7 +210,7 @@ const fake = vi.hoisted(() => {
 
 vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: fake.supabaseAdmin }))
 
-vi.mock('$env/dynamic/public', () => ({ env: {} }))
+vi.mock('#lib/env-public.ts', () => ({ env: {} }))
 const env = vi.hoisted(() => ({ dev: true }))
 vi.mock('$app/env', () => ({
   get dev() {
@@ -697,6 +705,8 @@ describe('offer: a captain may offer a 15-minute slot on someone else’s open r
   })
 
   it('answers 409 when the team already has a pending offer (unique index), and writes nothing', async () => {
+    // Without team-b's seeded offer: a side has one pending offer per request.
+    state.tables.scrim_offers.shift()
     state.fail['scrim_offers.insert'] = { code: '23505', message: 'duplicate key' }
     const result = await outcome(() =>
       call(
@@ -717,6 +727,8 @@ describe('offer: a captain may offer a 15-minute slot on someone else’s open r
   })
 
   it('stores a two-hour offer ending at the window boundary', async () => {
+    // Without team-b's seeded offer: a side has one pending offer per request.
+    state.tables.scrim_offers.shift()
     rowOf('scrim_requests', '00000000-0000-4000-8000-000000000001').map_count = 2
     await call(
       'offer',
@@ -821,6 +833,8 @@ describe('offer: a captain may offer a 15-minute slot on someone else’s open r
   })
 
   it('records the offer under the offering captain’s team', async () => {
+    // Without team-b's seeded offer: a side has one pending offer per request.
+    state.tables.scrim_offers.shift()
     const result = await call(
       'offer',
       {
@@ -1131,5 +1145,97 @@ describe('cancel: either booked team may cancel before the start, which reopens 
       cancelled_by: 'p-cap-b',
     })
     expect(rowOf('scrim_offers', '00000000-0000-4000-8000-000000000003').status).toBe('cancelled')
+  })
+})
+
+describe('teams made before their season is active', () => {
+  const OFFERED = '00000000-0000-4000-8000-000000000031'
+  const POSTED = '00000000-0000-4000-8000-000000000030'
+  beforeEach(() => {
+    Object.assign(state.tables.seasons[0]!, { is_active: false, starts_on: '2027-01-10' })
+    // Posted by a player before the teams were made, with an offer from a player on no team.
+    state.tables.scrim_requests.push(
+      request('x', {
+        id: POSTED,
+        team_id: null,
+        profile_id: 'p-player-a',
+        window_start: iso('20:00'),
+        window_end: iso('22:00'),
+      })
+    )
+    state.tables.scrim_offers.push({
+      id: OFFERED,
+      request_id: POSTED,
+      team_id: null,
+      profile_id: 'p-free',
+      proposed_at: iso('20:00'),
+      note: null,
+      status: 'pending',
+    })
+    state.tables.team_memberships.push({
+      profile_id: 'p-last-a',
+      team_id: 'team-a',
+      role: 'player',
+      is_active: true,
+      left_at: null,
+    })
+  })
+
+  it('posts for a captain as their team', async () => {
+    const free = validPost({ window_start: iso('22:00') })
+    expect(await call('post', free, 'p-cap-a')).toEqual({ posted: true })
+    expect(writes()[0]!.values).toMatchObject({ team_id: 'team-a' })
+  })
+
+  it.each(['p-cap-a', 'p-player-a'])(
+    'lets %s answer an offer on the player’s post',
+    async (who) => {
+      expect(await call('decline', { offer_id: OFFERED }, who)).toEqual({ declined: true })
+    }
+  )
+
+  it.each(['p-last-a', 'p-cap-b', 'p-free'])('refuses %s answering it', async (who) => {
+    for (const move of ['accept', 'decline'] as const)
+      expect(await outcome(() => call(move, { offer_id: OFFERED }, who))).toMatchObject({
+        status: 404,
+      })
+    expect(await outcome(() => call('withdraw', { request_id: POSTED }, who))).toMatchObject({
+      status: 404,
+    })
+    expect(writes()).toHaveLength(0)
+    expect(state.rpcCalls).toHaveLength(0)
+  })
+
+  it('edits a player’s post for their captain under the side the database has', async () => {
+    const fields = validPost({ request_id: POSTED })
+    expect(await call('edit', fields, 'p-cap-a')).toMatchObject({ edited: true })
+    expect(state.rpcCalls[0]!.args).toMatchObject({ p_side: 'p-player-a' })
+    expect(await outcome(() => call('edit', fields, 'p-last-a'))).toMatchObject({ status: 404 })
+  })
+
+  it('refuses a post over a teammate’s, for the captain and for players', async () => {
+    expect(await outcome(() => call('post', validPost(), 'p-cap-a'))).toMatchObject({ status: 409 })
+    expect(await outcome(() => call('post', validPost(), 'p-last-a'))).toEqual({
+      status: 409,
+      error: 'Your team already has a request open at that time.',
+    })
+    expect(writes()).toHaveLength(0)
+  })
+
+  it('takes one pending offer per team, whoever on it sends the second', async () => {
+    const fields = { request_id: POSTED, proposed_at: iso('21:00'), block_count: '1' }
+    expect(await call('offer', fields, 'p-cap-b')).toEqual({ offered: true })
+    Object.assign(state.tables.scrim_offers.at(-1)!, { status: 'pending' })
+    state.tables.team_memberships.push({
+      profile_id: 'p-left-a',
+      team_id: 'team-b',
+      role: 'player',
+      is_active: true,
+      left_at: null,
+    })
+    expect(await outcome(() => call('offer', fields, 'p-left-a'))).toEqual({
+      status: 409,
+      error: 'Your team already has an offer on this request.',
+    })
   })
 })

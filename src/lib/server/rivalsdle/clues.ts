@@ -7,6 +7,7 @@ import { loadSeasonFinalPlacements } from '#lib/server/seasons/finalPlacements.t
 import { isAllTimeBatch } from '#lib/server/stats/all-time.ts'
 import { fetchAllRows, fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 /* Everyone who can be guessed in Rivalsdle, with their clue values. Read once a day. */
@@ -169,6 +170,7 @@ type TeamRow = {
 }
 
 async function loadStints(): Promise<ClueSource['stints']> {
+  const queued = await loadQueuedTeams()
   const rows = await fetchAllRowsByKey<{
     id: number
     profile_id: string
@@ -195,7 +197,7 @@ async function loadStints(): Promise<ClueSource['stints']> {
         name: team.name,
         tag: team.tag,
         logo: getTeamLogoUrl(team),
-        approved: team.approval_status === 'approved',
+        approved: team.approval_status === 'approved' && !queued.has(team.id),
         seasonId: team.season_id,
       },
     }

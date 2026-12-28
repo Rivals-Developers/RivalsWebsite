@@ -45,21 +45,23 @@
     <div>
       <dt>Total rating</dt>
       <dd
-        class:over={sub?.rating != null &&
-          (check.total > limits.maxTotal || check.total < limits.minTotal)}
+        class={{
+          over:
+            sub?.rating != null && (check.total > limits.maxTotal || check.total < limits.minTotal),
+        }}
       >
         {check.total.toFixed(2)} <span>needs {limits.minTotal} to {limits.maxTotal}</span>
       </dd>
     </div>
     <div>
       <dt>Immortal-level players</dt>
-      <dd class:over={check.highTotal > limits.maxHighTotal}>
+      <dd class={{ over: check.highTotal > limits.maxHighTotal }}>
         {check.highTotal.toFixed(2)} <span>of {limits.maxHighTotal} at most</span>
       </dd>
     </div>
     <div>
       <dt>Peaked Immortal</dt>
-      <dd class:over={check.immortals > limits.maxImmortals}>
+      <dd class={{ over: check.immortals > limits.maxImmortals }}>
         {check.immortals} <span>of {limits.maxImmortals} at most</span>
       </dd>
     </div>

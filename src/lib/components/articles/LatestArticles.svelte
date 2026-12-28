@@ -9,7 +9,7 @@
 </script>
 
 <!-- The home sidebar; same panel look as Recent Discussion on /matches. -->
-<section class="latest" class:latest-fill={fill}>
+<section class={['latest', { 'latest-fill': fill }]}>
   <div class="latest-head">
     <Newspaper size={16} />
     <h2 class="latest-title">Articles</h2>

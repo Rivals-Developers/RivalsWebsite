@@ -47,7 +47,7 @@
   }
 </script>
 
-<a href={resolve(`matches/${match.id}`)} class="match-card" class:match-card-live={isLive}>
+<a href={resolve(`matches/${match.id}`)} class={['match-card', { 'match-card-live': isLive }]}>
   {#if match.designation}
     <div class="designation">{match.designation}</div>
   {/if}
@@ -73,9 +73,9 @@
 
     {#if match.status === 'completed'}
       <div class="match-score">
-        <span class="score-num" class:score-winner={scoreA > scoreB}>{scoreA}</span>
+        <span class={['score-num', { 'score-winner': scoreA > scoreB }]}>{scoreA}</span>
         <span class="score-sep">–</span>
-        <span class="score-num" class:score-winner={scoreB > scoreA}>{scoreB}</span>
+        <span class={['score-num', { 'score-winner': scoreB > scoreA }]}>{scoreB}</span>
       </div>
     {:else if isLive}
       <span class="match-live"><span class="live-dot"></span>Live</span>

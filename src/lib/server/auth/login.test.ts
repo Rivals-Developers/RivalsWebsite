@@ -6,7 +6,7 @@ vi.mock('#lib/auth/pkce.ts', () => ({
   generateCodeChallenge: () => 'challenge',
   generateState: () => 'state',
 }))
-vi.mock('$env/dynamic/public', () => ({
+vi.mock('#lib/env-public.ts', () => ({
   env: { PUBLIC_AUTH0_DOMAIN: 'auth.test', PUBLIC_AUTH0_CLIENT_ID: 'client' },
 }))
 

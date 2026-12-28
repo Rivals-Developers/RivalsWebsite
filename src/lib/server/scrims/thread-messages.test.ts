@@ -172,6 +172,26 @@ describe('Call a mod button', () => {
   })
 })
 
+describe('team roles', () => {
+  const role = '123456789012345678'
+  const offerer = { name: 'Sentinels', discordIds: ['200', '201'], roleId: role }
+
+  it('pings a team role in place of its captains, and people on a side without one', () => {
+    const prompt = offerPrompt(view({ offerer }))
+    expect(prompt.content.split('\n')[0]).toBe(`<@&${role}> → <@100>`)
+    expect(prompt.allowed_mentions).toEqual({ parse: [], users: ['100'], roles: [role] })
+    expect(reminderNote(view({ offerer })).content).toContain(`<@&${role}> <@100> ⏰`)
+  })
+
+  it('pings only the role of the side a note is for', () => {
+    expect(stateNote(view({ offerer, state: 'declined' })).allowed_mentions.roles).toEqual([role])
+    expect(stateNote(view({ offerer, state: 'withdrawn' })).allowed_mentions).toEqual({
+      parse: [],
+      users: ['100'],
+    })
+  })
+})
+
 describe('reminderNote', () => {
   it('pings both sides with the start time', () => {
     const note = reminderNote(view({ state: 'accepted' }))

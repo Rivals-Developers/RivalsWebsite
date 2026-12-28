@@ -1,5 +1,5 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit'
-import { env } from '$env/dynamic/private'
+import { env } from '#lib/server/env.ts'
 import { syncCompetitiveMapPools } from '#lib/server/seasons/competitive-map-pool.ts'
 
 /*

@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { isQueuedMatch, loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { leagueTime } from '#lib/meta.ts'
 import {
   cardRoot,
@@ -47,6 +48,7 @@ export async function loadMatchCard(matchId: string): Promise<MatchCardData | nu
     .eq('id', matchId)
     .maybeSingle()
   if (!match || match.approval_status !== 'approved') return null
+  if (isQueuedMatch(match, await loadQueuedTeams())) return null
 
   const { data: maps } = await supabaseAdmin
     .from('match_maps')

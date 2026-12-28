@@ -13,7 +13,7 @@ vi.mock('$app/env', () => ({
     return h.dev
   },
 }))
-vi.mock('$env/dynamic/private', () => ({ env: {} }))
+vi.mock('#lib/server/env.ts', () => ({ env: {} }))
 vi.mock('@vercel/functions', () => ({ waitUntil: (p: Promise<unknown>) => h.pending.push(p) }))
 vi.mock('#lib/supabase/admin.ts', () => ({
   supabaseAdmin: {

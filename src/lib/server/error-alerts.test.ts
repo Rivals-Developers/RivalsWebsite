@@ -15,7 +15,7 @@ vi.mock('$app/env', () => ({
     return h.dev
   },
 }))
-vi.mock('$env/dynamic/private', () => ({ env: h.env }))
+vi.mock('#lib/server/env.ts', () => ({ env: h.env }))
 vi.mock('@vercel/functions', () => ({ waitUntil: () => {} }))
 vi.mock('#lib/supabase/admin.ts', () => ({
   supabaseAdmin: { rpc: async () => ({ data: h.wait, error: null }) },

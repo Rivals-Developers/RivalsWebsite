@@ -305,33 +305,39 @@
     {:else}
       <div class="flex flex-col gap-2">
         {#each filteredAdminMatches as match (match.id)}
-          {@const state = finalizeForm[match.id] ?? {
-            teamAScore: String(match.team_a_score ?? 0),
-            teamBScore: String(match.team_b_score ?? 0),
-            winnerTeamId: match.winner_team_id ?? match.team_a_id,
-          }}
-          {@const editState = matchEditForm[match.id] ?? {
-            teamAId: match.team_a_id,
-            teamBId: match.team_b_id,
-            bestOf: String(match.best_of ?? 3),
-            status: match.status ?? 'scheduled',
-            scheduledAt: toDatetimeLocal(match.scheduled_at),
-            teamAScore: String(match.team_a_score ?? 0),
-            teamBScore: String(match.team_b_score ?? 0),
-            winnerTeamId: match.winner_team_id ?? '',
-            mapVetoes: Array.isArray(match.metadata?.map_vetoes)
-              ? match.metadata.map_vetoes.join('\n')
-              : '',
-            designation: match.metadata?.designation ?? '',
-            outOfGroup: match.metadata?.out_of_group === true,
-          }}
-          {@const streamState = streamForm[match.id] ?? {
-            platform: 'twitch',
-            streamUrl: '',
-            status: match.status === 'live' ? 'live' : 'scheduled',
-            isPrimary: !(match.streams?.length > 0),
-          }}
-          {@const maps = matchMapsCache[match.id] ?? []}
+          {const state = $derived(
+            finalizeForm[match.id] ?? {
+              teamAScore: String(match.team_a_score ?? 0),
+              teamBScore: String(match.team_b_score ?? 0),
+              winnerTeamId: match.winner_team_id ?? match.team_a_id,
+            }
+          )}
+          {const editState = $derived(
+            matchEditForm[match.id] ?? {
+              teamAId: match.team_a_id,
+              teamBId: match.team_b_id,
+              bestOf: String(match.best_of ?? 3),
+              status: match.status ?? 'scheduled',
+              scheduledAt: toDatetimeLocal(match.scheduled_at),
+              teamAScore: String(match.team_a_score ?? 0),
+              teamBScore: String(match.team_b_score ?? 0),
+              winnerTeamId: match.winner_team_id ?? '',
+              mapVetoes: Array.isArray(match.metadata?.map_vetoes)
+                ? match.metadata.map_vetoes.join('\n')
+                : '',
+              designation: match.metadata?.designation ?? '',
+              outOfGroup: match.metadata?.out_of_group === true,
+            }
+          )}
+          {const streamState = $derived(
+            streamForm[match.id] ?? {
+              platform: 'twitch',
+              streamUrl: '',
+              status: match.status === 'live' ? 'live' : 'scheduled',
+              isPrimary: !(match.streams?.length > 0),
+            }
+          )}
+          {const maps = $derived(matchMapsCache[match.id] ?? [])}
           <article id="admin-match-{match.id}" class="admin-card scroll-mt-24 p-3">
             <button
               type="button"
@@ -734,12 +740,14 @@ Decider: Pearl
                 {#if (match.streams ?? []).length > 0}
                   <div class="mb-3 flex flex-col gap-2">
                     {#each match.streams as stream (stream.id)}
-                      {@const existingState = existingStreamForm[stream.id] ?? {
-                        platform: stream.platform,
-                        streamUrl: stream.stream_url,
-                        status: stream.status,
-                        isPrimary: stream.is_primary,
-                      }}
+                      {const existingState = $derived(
+                        existingStreamForm[stream.id] ?? {
+                          platform: stream.platform,
+                          streamUrl: stream.stream_url,
+                          status: stream.status,
+                          isPrimary: stream.is_primary,
+                        }
+                      )}
                       <div class="admin-subcard rounded-md border px-2 py-2 text-xs">
                         <div class="min-w-0">
                           <div style="color: var(--text);">

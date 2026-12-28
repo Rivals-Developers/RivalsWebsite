@@ -1,4 +1,4 @@
-import { env } from '$env/dynamic/private'
+import { env } from '#lib/server/env.ts'
 import { TtlCache } from '#lib/server/cache.ts'
 import { toLeagueRank } from './rank-map'
 import {

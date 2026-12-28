@@ -114,7 +114,7 @@
   }
 </script>
 
-<section class="panel" class:open={expanded}>
+<section class={['panel', { open: expanded }]}>
   <button
     type="button"
     class="panel-head"
@@ -137,7 +137,7 @@
 
     <div class="rows">
       {#each players as p (keyFor(p))}
-        {@const active = activeFor(p)}
+        {const active = $derived(activeFor(p))}
         <div class="row">
           <div class="row-main">
             <span class="name">{p.playerName}</span>

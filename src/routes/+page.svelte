@@ -81,7 +81,7 @@
       {now}
     />
 
-    <div class="home-grid" class:home-grid-solo={data.latestArticles.length === 0}>
+    <div class={['home-grid', { 'home-grid-solo': data.latestArticles.length === 0 }]}>
       <section class="home-section home-schedule">
         <header class="section-head">
           <h2>{upNext.length > 0 ? 'Up next' : 'Latest results'}</h2>

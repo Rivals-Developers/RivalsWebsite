@@ -2,7 +2,7 @@
   import type { PageProps } from './$types'
   import PageContainer from '#lib/components/PageContainer.svelte'
   import CustomSelect from '#lib/components/CustomSelect.svelte'
-  import { ArrowLeft, Loader2, RefreshCw, Pencil, X } from '@lucide/svelte'
+  import { ArrowLeft, ChevronDown, Loader2, RefreshCw, Pencil, X } from '@lucide/svelte'
   import { resolve } from '$app/paths'
   import { goto, refreshAll } from '$app/navigation'
   import { DEFAULT_GROUP_NAMES } from '#lib/seasons/groups.ts'
@@ -197,6 +197,12 @@
   const unassignedCount = $derived(
     groups.length ? (data.standings?.rows ?? []).filter((r) => !r.group).length : 0
   )
+  const groupCounts = $derived(
+    groups.map((name) => ({
+      name,
+      count: (data.standings?.rows ?? []).filter((r) => r.group === name).length,
+    }))
+  )
 
   function clearCorrection(teamId: string) {
     return saveCorrection(teamId, {
@@ -313,7 +319,7 @@
 
       {#if data.standings}
         <section class="admin-card admin-card-pad">
-          <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="min-w-0">
               <h2 class="admin-field-label">Groups</h2>
               <p class="admin-hint">
@@ -321,14 +327,21 @@
                   Each group has its own table on the leaderboard and ranks start at 1 in each. Pick
                   a team's group in the table below once the group selection is done; teams are
                   never placed automatically.
-                  {#if unassignedCount > 0}
-                    {unassignedCount} team{unassignedCount === 1 ? ' has' : 's have'} no group yet.
-                  {/if}
                 {:else}
                   One table for the whole season. Split into groups to give each group its own
                   leaderboard.
                 {/if}
               </p>
+              {#if groups.length && !groupDraft}
+                <ul class="group-counts" aria-label="Teams per group">
+                  {#each groupCounts as { name, count } (name)}
+                    <li>{name} <strong>{count}</strong></li>
+                  {/each}
+                  {#if unassignedCount > 0}
+                    <li class="unassigned">No group <strong>{unassignedCount}</strong></li>
+                  {/if}
+                </ul>
+              {/if}
             </div>
             {#if !groupDraft}
               <div class="flex flex-shrink-0 flex-wrap gap-2">
@@ -436,18 +449,27 @@
                       </td>
                       {#if groups.length}
                         <td class="px-3 py-2">
-                          <select
-                            class="admin-input group-select"
-                            value={row.group ?? ''}
-                            disabled={savingTeamId === row.team_id}
-                            onchange={(e) => assignGroup(row.team_id, e.currentTarget.value)}
-                            aria-label="Group for {row.team_name}"
-                          >
-                            <option value="">No group</option>
-                            {#each groups as group (group)}
-                              <option value={group}>{group}</option>
-                            {/each}
-                          </select>
+                          <div class={['group-picker', { unassigned: !row.group }]}>
+                            <select
+                              class="admin-input group-select"
+                              value={row.group ?? ''}
+                              disabled={savingTeamId === row.team_id}
+                              onchange={(e) => assignGroup(row.team_id, e.currentTarget.value)}
+                              aria-label="Group for {row.team_name}"
+                            >
+                              <option value="">No group</option>
+                              {#each groups as group (group)}
+                                <option value={group}>{group}</option>
+                              {/each}
+                            </select>
+                            <span class="group-picker-icon" aria-hidden="true">
+                              {#if savingTeamId === row.team_id}
+                                <Loader2 size={14} class="animate-spin" />
+                              {:else}
+                                <ChevronDown size={14} />
+                              {/if}
+                            </span>
+                          </div>
                         </td>
                       {/if}
                       <td class="px-3 py-2">

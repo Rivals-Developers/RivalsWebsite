@@ -8,7 +8,7 @@ const bot = vi.hoisted(() => ({
   updateThread: vi.fn(),
 }))
 vi.mock('#lib/server/discord-events/api.ts', () => bot)
-vi.mock('$env/dynamic/private', () => ({
+vi.mock('#lib/server/env.ts', () => ({
   env: {
     LOCAL_SCRIM_TEST_TOKEN: 'test',
     LOCAL_SCRIM_TEST_GUILD: 'guild',

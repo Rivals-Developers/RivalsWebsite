@@ -172,12 +172,15 @@
   async function saveBatch(batchId: string, generated: boolean) {
     savingId = batchId
     message = null
+    const order = orderById[batchId] ?? ''
+    const savedOrder = String(batches.find((b) => b.id === batchId)?.sort_order ?? '')
     try {
       const res = await window.fetch(`/api/admin/stats/batches/${batchId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          sortOrder: orderById[batchId] ?? '',
+          // Sent only when edited: saving an old number would move the batch back there.
+          ...(order.trim() !== savedOrder ? { sortOrder: order } : {}),
           section: sectionById[batchId] ?? '',
           // Only generated batches have anything to refresh from.
           ...(generated ? { autoRefresh: Boolean(liveById[batchId]) } : {}),
@@ -299,8 +302,7 @@
           {#each MATCH_STAGES as stage (stage.key)}
             <button
               type="button"
-              class="stage-chip"
-              class:stage-on={genStages[stage.key]}
+              class={['stage-chip', { 'stage-on': genStages[stage.key] }]}
               disabled={!genSeasonId}
               onclick={() => (genStages = { ...genStages, [stage.key]: !genStages[stage.key] })}
             >
@@ -393,10 +395,11 @@
       <div class="admin-section-title">Batch Sections &amp; Ordering</div>
       <div class="admin-hint mt-1">
         Section groups the batch in the stats picker. Auto reads it from the batch name, which is
-        how existing imports are filed — set it explicitly when the name does not say. Order is a
-        number within the whole list; lower appears first, blank falls back to the default. Live
-        batches rebuild themselves on every covered match import; empty ones stay hidden from the
-        public picker until they have rows.
+        how existing imports are filed — set it explicitly when the name does not say. Order is the
+        position in the whole list: number 1 is the table /stats opens on, once it has rows. Saving
+        a number inserts the batch there and moves the rest down; deleting one closes the gap. Blank
+        ones come last. Live batches rebuild themselves on every covered match import; empty ones
+        stay hidden from the public picker until they have rows.
       </div>
 
       {#if message}

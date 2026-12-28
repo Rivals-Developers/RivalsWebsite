@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('$env/dynamic/private', () => ({ env: {} }))
+vi.mock('#lib/server/env.ts', () => ({ env: {} }))
 
 import {
   clearReview,

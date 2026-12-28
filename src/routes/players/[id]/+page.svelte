@@ -14,6 +14,7 @@
   import { resolve } from '$app/paths'
   import { agentIconUrl, rankIconUrlByKey } from '#lib/icons.ts'
   import { builtInAccoladeIcons } from '#lib/accolades/icons.ts'
+  import { fromAction } from 'svelte/attachments'
   import { enhance } from '$app/forms'
   import { rankImageKey, rankLabel } from '#lib/ranks/ranks.ts'
 
@@ -342,14 +343,14 @@
   suffix: string,
   ranked: boolean
 )}
-  {@const better = ranked
-    ? betterSide({ main: main ?? null, sub: sub ?? null, digits, higher: true })
-    : null}
+  {const better = $derived(
+    ranked ? betterSide({ main: main ?? null, sub: sub ?? null, digits, higher: true }) : null
+  )}
   <span class="pair">
-    <span class="pair-val" class:compare-better={better === 'main'}
+    <span class={['pair-val', { 'compare-better': better === 'main' }]}
       >{main == null ? '—' : `${fmt(main, digits)}${suffix}`}</span
     >
-    <span class="pair-val pair-sub" class:compare-better={better === 'sub'}
+    <span class={['pair-val pair-sub', { 'compare-better': better === 'sub' }]}
       >{sub == null ? '—' : `${fmt(sub, digits)}${suffix}`}</span
     >
   </span>
@@ -364,8 +365,8 @@
   subRows: BreakdownRow[],
   withIcon: boolean
 )}
-  {@const mainByKey = new Map(mainRows.map((r) => [r.key, r]))}
-  {@const subByKey = new Map(subRows.map((r) => [r.key, r]))}
+  {const mainByKey = $derived(new Map(mainRows.map((r) => [r.key, r])))}
+  {const subByKey = $derived(new Map(subRows.map((r) => [r.key, r])))}
   <div class="table-box">
     <div class="table-scroll">
       <table class="data-table">
@@ -394,8 +395,8 @@
         </thead>
         <tbody>
           {#each rows as entry (entry.key)}
-            {@const m = mainByKey.get(entry.key)}
-            {@const s = subByKey.get(entry.key)}
+            {const m = $derived(mainByKey.get(entry.key))}
+            {const s = $derived(subByKey.get(entry.key))}
             <tr>
               <td class="col-left">
                 {@render entryKey(entry.key, withIcon)}
@@ -419,7 +420,7 @@
 
 <!-- Row label for a breakdown table: map thumbnail or agent icon, then the name. -->
 {#snippet entryKey(key: string, isAgent: boolean)}
-  {@const icon = isAgent ? agentIconUrl(key) : (mapArt[key.toLowerCase()] ?? null)}
+  {const icon = $derived(isAgent ? agentIconUrl(key) : (mapArt[key.toLowerCase()] ?? null))}
   <span class="entry-key">
     {#if icon}
       <img src={icon} alt="" class={isAgent ? 'agent-icon' : 'map-thumb'} />
@@ -508,7 +509,7 @@
             <div class="hero-name-row">
               <h1 class="hero-name">{player.riot_id}</h1>
               {#if playerRank}
-                {@const rUrl = rankIconUrl(playerRank)}
+                {const rUrl = $derived(rankIconUrl(playerRank))}
                 {#if rUrl}
                   <img
                     src={rUrl}
@@ -522,12 +523,12 @@
                 <span class="hero-divider" aria-hidden="true"></span>
               {/if}
               {#each accolades as accolade, i (accolade.id + '-' + i)}
-                {@const iconSrc = accolade.icon_key
-                  ? (builtInAccoladeIcons[accolade.icon_key] ?? null)
-                  : null}
-                {@const tooltip = accolade.context
-                  ? `${accolade.name} — ${accolade.context}`
-                  : accolade.name}
+                {const iconSrc = $derived(
+                  accolade.icon_key ? (builtInAccoladeIcons[accolade.icon_key] ?? null) : null
+                )}
+                {const tooltip = $derived(
+                  accolade.context ? `${accolade.name} — ${accolade.context}` : accolade.name
+                )}
                 {#if iconSrc || accolade.logo_url}
                   <img
                     src={iconSrc ?? accolade.logo_url}
@@ -554,7 +555,7 @@
               <span class="identity-none">No active team</span>
             {/if}
             {#if data.seasonRating}
-              {@const r = data.seasonRating}
+              {const r = $derived(data.seasonRating)}
               <a
                 href={resolve('/signup')}
                 class="season-rating"
@@ -598,7 +599,7 @@
 
         <!-- Owner-only callout rows -->
         {#if viewer.canEditRiotIdBase && !player.riot_id_base}
-          <form class="callout" method="POST" use:enhance>
+          <form class="callout" method="POST" {@attach fromAction(enhance)}>
             <div class="callout-text">
               <label for="riot-id-base" class="callout-title">Link your stats</label>
               <span class="callout-hint"
@@ -623,7 +624,7 @@
         {/if}
 
         {#if viewer.canEditRiotIdBase && player.has_unmatched_stats_candidate}
-          <form class="callout" method="POST" use:enhance>
+          <form class="callout" method="POST" {@attach fromAction(enhance)}>
             <div class="callout-text">
               <label for="stats-player-name" class="callout-title">Alternate stats name</label>
               <span class="callout-hint"
@@ -651,19 +652,20 @@
         {#if rosterCompare}
           <div class="kpi-strip">
             {#each rosterCompare as row (row.label)}
-              {@const better = betterSide(row)}
-              {@const suffix = row.label.endsWith('%') ? '%' : ''}
+              {const better = $derived(betterSide(row))}
+              {const suffix = $derived(row.label.endsWith('%') ? '%' : '')}
               <div class="kpi">
                 <span class="kpi-label">{row.label}</span>
                 <span class="kpi-pair">
                   <span class="kpi-pair-side">
-                    <span class="kpi-value" class:compare-better={better === 'main'}
+                    <span class={['kpi-value', { 'compare-better': better === 'main' }]}
                       >{row.main == null ? '—' : `${fmt(row.main, row.digits)}${suffix}`}</span
                     >
                     <span class="kpi-pair-tag">Main</span>
                   </span>
                   <span class="kpi-pair-side">
-                    <span class="kpi-value kpi-value-sub" class:compare-better={better === 'sub'}
+                    <span
+                      class={['kpi-value kpi-value-sub', { 'compare-better': better === 'sub' }]}
                       >{row.sub == null ? '—' : `${fmt(row.sub, row.digits)}${suffix}`}</span
                     >
                     <span class="kpi-pair-tag">Sub</span>
@@ -675,7 +677,7 @@
         {:else if !selected}
           <p class="kpi-empty">No imported stats found for this player.</p>
         {:else}
-          {@const pool = parseAgents(selected.agents)}
+          {const pool = $derived(parseAgents(selected.agents))}
           <div class="kpi-strip">
             <div class="kpi">
               <span class="kpi-label">Games</span>
@@ -702,7 +704,7 @@
                 <span class="kpi-label">Agents</span>
                 <span class="agents-icons">
                   {#each pool as agent (agent)}
-                    {@const url = agentIconUrl(agent)}
+                    {const url = $derived(agentIconUrl(agent))}
                     {#if url}
                       <img src={url} alt={agent} title={agent} class="agent-tile" />
                     {:else}
@@ -739,24 +741,21 @@
               <div class="seg" role="group" aria-label="Filter by roster role">
                 <button
                   type="button"
-                  class="seg-btn"
-                  class:seg-on={rosterFilter === 'all'}
+                  class={['seg-btn', { 'seg-on': rosterFilter === 'all' }]}
                   onclick={() => (rosterFilter = 'all')}
                 >
                   All
                 </button>
                 <button
                   type="button"
-                  class="seg-btn"
-                  class:seg-on={rosterFilter === 'main'}
+                  class={['seg-btn', { 'seg-on': rosterFilter === 'main' }]}
                   onclick={() => (rosterFilter = 'main')}
                 >
                   Main <span class="seg-count">{rosterSplit.mainGames}</span>
                 </button>
                 <button
                   type="button"
-                  class="seg-btn"
-                  class:seg-on={rosterFilter === 'sub'}
+                  class={['seg-btn', { 'seg-on': rosterFilter === 'sub' }]}
                   onclick={() => (rosterFilter = 'sub')}
                 >
                   Sub <span class="seg-count">{rosterSplit.subGames}</span>
@@ -768,8 +767,7 @@
           {#if canCompareRoster}
             <button
               type="button"
-              class="toggle-btn"
-              class:toggle-btn-on={compareRoster}
+              class={['toggle-btn', { 'toggle-btn-on': compareRoster }]}
               aria-pressed={compareRoster}
               onclick={() => (compareRoster = !compareRoster)}
             >
@@ -793,16 +791,14 @@
             <div class="seg head-end" role="group" aria-label="Team history scope">
               <button
                 type="button"
-                class="seg-btn"
-                class:seg-on={teamHistoryScope === 'season'}
+                class={['seg-btn', { 'seg-on': teamHistoryScope === 'season' }]}
                 onclick={() => (teamHistoryScope = 'season')}
               >
                 This Season <span class="seg-count">{currentSeasonTeams.length}</span>
               </button>
               <button
                 type="button"
-                class="seg-btn"
-                class:seg-on={teamHistoryScope === 'all'}
+                class={['seg-btn', { 'seg-on': teamHistoryScope === 'all' }]}
                 onclick={() => (teamHistoryScope = 'all')}
               >
                 All Time <span class="seg-count">{teamHistory.length}</span>
@@ -928,8 +924,7 @@
               <div class="seg head-end" role="group" aria-label="Break down by">
                 <button
                   type="button"
-                  class="seg-btn"
-                  class:seg-on={shownBreakdownView === 'map'}
+                  class={['seg-btn', { 'seg-on': shownBreakdownView === 'map' }]}
                   aria-pressed={shownBreakdownView === 'map'}
                   onclick={() => (breakdownView = 'map')}
                 >
@@ -937,8 +932,7 @@
                 </button>
                 <button
                   type="button"
-                  class="seg-btn"
-                  class:seg-on={shownBreakdownView === 'agent'}
+                  class={['seg-btn', { 'seg-on': shownBreakdownView === 'agent' }]}
                   aria-pressed={shownBreakdownView === 'agent'}
                   onclick={() => (breakdownView = 'agent')}
                 >
@@ -1001,12 +995,12 @@
           </div>
           <div class="match-rows">
             {#each visibleMatchHistory as entry (entry.match.id)}
-              {@const match = entry.match}
-              {@const opp = entry.opponent}
-              {@const score = entry.score}
-              {@const won = score.us > score.them}
+              {const match = $derived(entry.match)}
+              {const opp = $derived(entry.opponent)}
+              {const score = $derived(entry.score)}
+              {const won = $derived(score.us > score.them)}
               <a href={resolve(`matches/${match.id}`)} class="match-grid match-row">
-                <span class="row-badge" class:row-win={won} class:row-loss={!won}>
+                <span class={['row-badge', { 'row-win': won, 'row-loss': !won }]}>
                   {won ? 'W' : 'L'}
                 </span>
 
@@ -1025,7 +1019,7 @@
 
                 <span class="row-agents row-hide-sm">
                   {#each parseAgents(entry.agents) as agent (agent)}
-                    {@const url = agentIconUrl(agent)}
+                    {const url = $derived(agentIconUrl(agent))}
                     {#if url}
                       <img src={url} alt={agent} title={agent} class="agent-icon" />
                     {:else}
@@ -1044,9 +1038,9 @@
                 <span class="num row-hide-sm">{fmt(entry.hs_pct, 0)}%</span>
 
                 <span class="row-score">
-                  <b class:score-win={won}>{score.us}</b>
+                  <b class={{ 'score-win': won }}>{score.us}</b>
                   <span class="score-sep">–</span>
-                  <b class:score-win={!won}>{score.them}</b>
+                  <b class={{ 'score-win': !won }}>{score.them}</b>
                 </span>
               </a>
             {/each}

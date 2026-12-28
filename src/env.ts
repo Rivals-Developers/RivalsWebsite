@@ -6,7 +6,7 @@ const optionalPublic = { ...optional, public: true }
 
 /**
  * Every environment variable the app reads. SvelteKit leaves anything not listed here out of
- * `$env/dynamic/*`, so add new variables here as well as in `.env.example`.
+ * `$app/env/*`, so add new variables here as well as in `.env.example`.
  */
 export const variables = defineEnvVars({
   PUBLIC_SUPABASE_URL: optionalPublic,

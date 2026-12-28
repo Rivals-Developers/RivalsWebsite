@@ -24,9 +24,10 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
   if ('sortOrder' in body) {
     const sortOrderRaw = normalizeOptional(body.sortOrder)
     const sortOrder = sortOrderRaw === null ? null : Number(sortOrderRaw)
-    if (sortOrderRaw !== null && !Number.isFinite(sortOrder)) {
-      throw error(400, 'sortOrder must be a number')
+    if (sortOrder !== null && (!Number.isInteger(sortOrder) || sortOrder < 1)) {
+      throw error(400, 'Order must be a whole number from 1, or blank')
     }
+    // The database moves the other batches to make room or close the gap.
     patch.sort_order = sortOrder
   }
 

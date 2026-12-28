@@ -14,6 +14,7 @@
     tag?: string | null
     logo_url?: string | null
     status?: string | null
+    discord_role_id?: string | null
     roster_count?: number
     captain_profile?: unknown
     roster?: Array<{
@@ -36,6 +37,7 @@
     name: string
     tag: string
     status: string
+    discordRoleId: string
   }
 
   interface Props {
@@ -271,20 +273,26 @@
   {:else}
     <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
       {#each displayedApprovedTeams as team (team.id)}
-        {@const addState = addPlayerForm[team.id] ?? {
-          playerName: '',
-          roles: ['player'] as RosterRole[],
-          profileId: null,
-        }}
-        {@const suggestions =
+        {const addState = $derived(
+          addPlayerForm[team.id] ?? {
+            playerName: '',
+            roles: ['player'] as RosterRole[],
+            profileId: null,
+          }
+        )}
+        {const suggestions = $derived(
           suggestTeamId === team.id && !addState.profileId
             ? suggestionsFor(addState.playerName)
-            : []}
-        {@const editState = teamEditForm[team.id] ?? {
-          name: team.name,
-          tag: team.tag ?? '',
-          status: 'active',
-        }}
+            : []
+        )}
+        {const editState = $derived(
+          teamEditForm[team.id] ?? {
+            name: team.name,
+            tag: team.tag ?? '',
+            status: 'active',
+            discordRoleId: team.discord_role_id ?? '',
+          }
+        )}
         <article id="admin-team-{team.id}" class="admin-card scroll-mt-24 p-3">
           <div class="mb-2 flex items-center gap-3">
             {#if team.logo_url}
@@ -352,6 +360,24 @@
                     onSelect={(value) => onTeamEditChange(team.id, { status: value })}
                   />
                 </div>
+              </label>
+              <label class="text-xs" style="color: rgba(255,255,255,0.82);">
+                Discord role ID
+                <input
+                  value={editState.discordRoleId}
+                  class="admin-input mt-1"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  placeholder="Not set"
+                  oninput={(e) =>
+                    onTeamEditChange(team.id, {
+                      discordRoleId: (e.currentTarget as HTMLInputElement).value,
+                    })}
+                />
+                <span class="mt-1 block text-[10px]" style="color: rgba(255,255,255,0.45);">
+                  Pinged in the team's match and scrim threads. In Discord, right-click the role and
+                  choose Copy Role ID (needs Developer Mode).
+                </span>
               </label>
               <label class="text-xs md:col-span-2" style="color: rgba(255,255,255,0.82);">
                 Replace Logo
@@ -515,7 +541,7 @@
               <div>
                 <div class="flex flex-wrap gap-1.5" role="group" aria-label="Roles">
                   {#each ADDABLE_ROLES as role (role)}
-                    {@const selected = addState.roles.includes(role)}
+                    {const selected = $derived(addState.roles.includes(role))}
                     <button
                       type="button"
                       class="admin-btn admin-btn-sm {selected ? 'admin-btn-info' : ''}"

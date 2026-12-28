@@ -33,7 +33,7 @@
   }: Props = $props()
 </script>
 
-<div class="empty-state-box" class:is-sm={size === 'sm'} class:is-fill={fill}>
+<div class={['empty-state-box', { 'is-sm': size === 'sm', 'is-fill': fill }]}>
   {#if mark && size === 'lg'}<span class="empty-state-mark" aria-hidden="true">{mark}</span>{/if}
   {#if Icon}<Icon size={size === 'sm' ? 28 : 40} class="empty-state-icon" />{/if}
   <p class="empty-state-title">{title}</p>

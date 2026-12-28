@@ -210,7 +210,8 @@ it('turns the selected map action into an in-place confirmation', async () => {
   })
 
   // Untouched board: the hero is labelled a preview, no tile reads as chosen, the order is folded
-  await expect.element(page.getByRole('heading', { name: 'Pick a map' })).toBeVisible()
+  const prompt = page.getByRole('heading', { name: 'Ban a map', exact: true })
+  await expect.element(prompt).toBeVisible()
   await expect.element(page.getByRole('heading', { name: 'Ascent' })).not.toBeInTheDocument()
   await expect
     .element(page.getByRole('button', { name: 'Ascent', exact: true }))
@@ -221,7 +222,7 @@ it('turns the selected map action into an in-place confirmation', async () => {
   await expect.element(order).toBeVisible()
 
   await page.getByRole('button', { name: 'Ascent', exact: true }).click()
-  await expect.element(page.getByRole('heading', { name: 'Pick a map' })).not.toBeInTheDocument()
+  await expect.element(prompt).not.toBeInTheDocument()
   await userEvent.keyboard('{ArrowRight}')
   await expect.element(page.getByRole('button', { name: 'Bind', exact: true })).toHaveFocus()
   await expect.element(page.getByText('Viewing Bind', { exact: true })).toBeInTheDocument()

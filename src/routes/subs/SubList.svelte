@@ -5,6 +5,7 @@
   import { rankImageKey, rankLabel } from '#lib/ranks/ranks.ts'
   import { tick, untrack } from 'svelte'
   import { browser } from '$app/env'
+  import { fromAction } from 'svelte/attachments'
   import { enhance, type SubmitFunction } from '$app/forms'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
@@ -298,9 +299,9 @@
     {#if mobile.current && !picked}
       <div class="nobody-listed">{@render nobody()}{@render clear()}</div>
     {/if}
-    <div class="columns" class:one={!picked}>
+    <div class={['columns', { one: !picked }]}>
       {#if picked}
-        {@const { sub, fit } = picked}
+        {const { sub, fit } = $derived(picked)}
         <section class="picked" aria-label="Picked sub">
           <div class="call">
             <div class="call-text">
@@ -323,7 +324,7 @@
               </ul>
             </div>
             {#if teamId}
-              <form method="POST" action="?/ask" use:enhance={ask}>
+              <form method="POST" action="?/ask" {@attach fromAction(enhance, () => ask)}>
                 <input type="hidden" name="profile_id" value={sub.profileId} />
                 {#if mobile.current}{@render verdict(sub, fit)}{@render outcome(sub)}{/if}
                 <button type="submit" class="primary go" disabled={!canAsk(sub) || asking !== null}>
@@ -497,7 +498,7 @@
 {#snippet cards(items: typeof rows)}
   <ul class="chips">
     {#each items as { sub, fit } (sub.profileId)}
-      {@const icon = rankIconUrlByKey(rankImageKey(sub.rank))}
+      {const icon = $derived(rankIconUrlByKey(rankImageKey(sub.rank)))}
       <li>
         <button
           type="button"

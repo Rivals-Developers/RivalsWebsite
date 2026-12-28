@@ -72,6 +72,8 @@
       .map((name) => ({ name, rows: ranked.filter((r) => r.group === name) }))
       .filter((t) => t.rows.length > 0)
   })
+  // Most tables per row: four groups sit 2x2 rather than wrapping as 3 + 1.
+  const maxCols = $derived(seasonGroups.length === 4 ? 2 : 3)
 
   /**
    * Standings grouped by zone, in zone order: each group gets one small label
@@ -194,7 +196,7 @@
 <svelte:head><title>Leaderboard</title></svelte:head>
 
 <PageContainer>
-  <div class="page-content py-6" class:page-wide={seasonGroups.length >= 3}>
+  <div class={['page-content py-6', { 'page-wide': seasonGroups.length >= 3 && maxCols === 3 }]}>
     <article class="sheet">
       <header class="lb-head">
         <div class="min-w-0">
@@ -334,15 +336,15 @@
             </div>
           {/if}
           {#if upcoming || ranked.length > 0}
-            <!-- Groups sit side by side (up to three) where they fit, and stack where they don't. -->
+            <!-- Groups sit side by side (up to three, or 2x2 for four) where they fit, and stack where they don't. -->
             <div class="group-area">
-              <div class="group-grid" data-cols={Math.min(tables.length, 3)}>
+              <div class="group-grid" data-cols={Math.min(tables.length, maxCols)}>
                 {#each tables as table (table.name ?? 'none')}
                   <div class="group-block">
                     {#if seasonGroups.length}
                       <!-- With column-group labels the name sits in their row instead;
                            this copy shows only where those labels are hidden. -->
-                      <h3 class="group-title" class:has-spans={showOog}>
+                      <h3 class={['group-title', { 'has-spans': showOog }]}>
                         {table.name ?? 'No group'}
                       </h3>
                     {/if}
@@ -422,7 +424,7 @@
                         {/if}
                         {#each zoneSections(table.rows) as group (group.zone?.id ?? 'none')}
                           <tbody
-                            class:dim={group.dim}
+                            class={{ dim: group.dim }}
                             style={group.zone
                               ? `--zone-color: ${ZONE_TONE_COLORS[group.zone.tone]};`
                               : undefined}
@@ -439,9 +441,9 @@
                               </tr>
                             {/if}
                             {#each group.rows as row (row.id)}
-                              <tr class:row-mine={myTeam?.id === row.id}>
+                              <tr class={{ 'row-mine': myTeam?.id === row.id }}>
                                 <!-- No rank until the season's first import. -->
-                                <td class="col-rank" class:zoned={group.zone != null}>
+                                <td class={['col-rank', { zoned: group.zone != null }]}>
                                   {row.stats.rank ?? '—'}
                                 </td>
                                 <td class="col-team">
@@ -476,9 +478,9 @@
                                   {row.stats.series_wins}–{row.stats.series_losses}
                                 </td>
                                 {#if showOog}
-                                  {@const ow = row.stats.oog_wins ?? 0}
-                                  {@const ol = row.stats.oog_losses ?? 0}
-                                  {@const op = row.stats.oog_points ?? 0}
+                                  {const ow = $derived(row.stats.oog_wins ?? 0)}
+                                  {const ol = $derived(row.stats.oog_losses ?? 0)}
+                                  {const op = $derived(row.stats.oog_points ?? 0)}
                                   <td class="col-num sep col-oog">
                                     <span class="oog-cell">
                                       <span class="oog-record">{ow + ol ? `${ow}–${ol}` : '–'}</span
@@ -501,9 +503,13 @@
                                   {row.stats.map_wins}–{row.stats.map_losses}
                                 </td>
                                 <td
-                                  class="col-num"
-                                  class:rd-pos={row.stats.map_wins > row.stats.map_losses}
-                                  class:rd-neg={row.stats.map_wins < row.stats.map_losses}
+                                  class={[
+                                    'col-num',
+                                    {
+                                      'rd-pos': row.stats.map_wins > row.stats.map_losses,
+                                      'rd-neg': row.stats.map_wins < row.stats.map_losses,
+                                    },
+                                  ]}
                                 >
                                   {signed(row.stats.map_wins - row.stats.map_losses)}
                                 </td>
@@ -513,9 +519,13 @@
                                     : `${row.stats.round_wins}–${row.stats.round_losses}`}
                                 </td>
                                 <td
-                                  class="col-num"
-                                  class:rd-pos={row.stats.round_diff > 0}
-                                  class:rd-neg={row.stats.round_diff < 0}
+                                  class={[
+                                    'col-num',
+                                    {
+                                      'rd-pos': row.stats.round_diff > 0,
+                                      'rd-neg': row.stats.round_diff < 0,
+                                    },
+                                  ]}
                                 >
                                   {signed(row.stats.round_diff)}
                                 </td>
@@ -600,7 +610,7 @@
                 {/if}
                 <tbody>
                   {#each weekly?.players ?? [] as player, i (player.key)}
-                    <tr class:row-mine={myTeam != null && player.team?.id === myTeam.id}>
+                    <tr class={{ 'row-mine': myTeam != null && player.team?.id === myTeam.id }}>
                       <td class="col-rank">{i + 1}</td>
                       <td class="col-team">
                         <svelte:element

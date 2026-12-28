@@ -143,8 +143,7 @@
 {#snippet ruleNum(number: string, anchor: string, title: string)}
   <button
     type="button"
-    class="rule-num"
-    class:rule-num-copied={copiedAnchor === anchor}
+    class={['rule-num', { 'rule-num-copied': copiedAnchor === anchor }]}
     onclick={() => copySectionLink(anchor)}
     title={copiedAnchor === anchor ? 'Link copied' : `Copy a link to ${number} ${title}`}
     aria-label={copiedAnchor === anchor ? 'Link copied' : `Copy a link to section ${number}`}
@@ -173,8 +172,10 @@
             {#each sections as section, index (section.key)}
               <button
                 type="button"
-                class="toc-link"
-                class:toc-link-active={(activeId || sections[0]?.anchor) === section.anchor}
+                class={[
+                  'toc-link',
+                  { 'toc-link-active': (activeId || sections[0]?.anchor) === section.anchor },
+                ]}
                 onclick={() => scrollTo(section.anchor)}
               >
                 <span class="toc-num">{index + 1}</span>

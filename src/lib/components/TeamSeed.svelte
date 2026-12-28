@@ -21,9 +21,7 @@
 
 {#if seed != null}
   <span
-    class="team-seed"
-    class:seed-chip={variant === 'chip'}
-    class:seed-bare={variant === 'bare'}
+    class={['team-seed', { 'seed-chip': variant === 'chip', 'seed-bare': variant === 'bare' }]}
     title="{label} {seed}"
   >
     {seed}

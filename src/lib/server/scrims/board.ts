@@ -2,18 +2,23 @@ import { error } from '@sveltejs/kit'
 import { requireProfile } from '#lib/server/auth/profile.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import {
-  loadPersonalTeams,
   OFFER_COLUMNS,
   REQUEST_COLUMNS,
   toScrimRequest,
+  type Sides,
 } from '#lib/server/scrims/store.ts'
 import {
   leagueTeamOf,
+  leagueTeamsOf,
+  manages,
+  ownerOf,
+  profileIdsOf,
   sideForProfile,
   sideOf,
   type Side,
   type SideRow,
 } from '#lib/server/scrims/sides.ts'
+import { loadTeamsById } from '#lib/server/teams/lookup.ts'
 import { publicDataCache } from '#lib/server/cache.ts'
 import { loadStandings } from '#lib/server/leaderboard/standings.ts'
 import { loadScrimMapOptions } from '#lib/server/scrims/maps.ts'
@@ -25,7 +30,7 @@ import {
   type Offer,
 } from '#lib/scrims/rules.ts'
 
-/** Only return requests and offers this viewer may see, including their earlier pickup side. */
+/** Only return requests and offers this viewer may see: their own and their team's. */
 export async function loadScrimBoard(user: App.Locals['user'], now: Date) {
   // None of these needs another's answer. The board's rows stay on the server until `loadBoard`
   // has picked out what this viewer may see.
@@ -80,13 +85,39 @@ async function loadViewer(user: NonNullable<App.Locals['user']>): Promise<Viewer
   return side && { profile, side }
 }
 
-const teamOrUnknown = (teams: Map<string, Team>, id: string): Team =>
-  teams.get(id) ?? { id, name: 'Unknown team', tag: null, logo_url: null, league: id }
-
-/** League teams from the standings, pickup sides from their players' profiles. */
-async function namer(teams: Map<string, Team>, rows: SideRow[]) {
-  const personal = await loadPersonalTeams(rows)
-  return (id: string) => personal.get(id) ?? teamOrUnknown(teams, id)
+/**
+ * Names every side among `rows`: league teams from the standings, or by id when the running
+ * season doesn't have them (the next season's teams), and pickup sides from their players.
+ */
+async function loadSides(teams: Map<string, Team>, rows: SideRow[], also: string | null = null) {
+  const profileIds = profileIdsOf(rows)
+  const [profiles, leagues] = await Promise.all([
+    profileIds.length
+      ? supabaseAdmin.from('profiles').select('id, display_name').in('id', profileIds)
+      : { data: [], error: null },
+    leagueTeamsOf(profileIds),
+  ])
+  if (profiles.error) throw error(500, 'Failed to load scrim players.')
+  const teamIds = [...rows.map((row) => row.team_id), ...leagues.values(), also]
+  const others = await loadTeamsById(teamIds.filter((id) => id && !teams.has(id)))
+  const league = (id: string): Team => {
+    const known = teams.get(id) ?? others.get(id)
+    return known
+      ? { ...known, league: id }
+      : { id, name: 'Unknown team', tag: null, logo_url: null, league: id }
+  }
+  const pickup = new Map(
+    (profiles.data ?? []).map((p) => [p.id, personalTeam(p, leagues.get(p.id) ?? null)])
+  )
+  const stored = (row: SideRow) => pickup.get(sideOf(row)) ?? league(sideOf(row))
+  const sides: Sides = {
+    stored,
+    team: (row) => {
+      const owner = ownerOf(row, leagues)
+      return owner === row.profile_id ? stored(row) : league(owner)
+    },
+  }
+  return { sides, leagues, league }
 }
 
 /** Open requests and current bookings with their offers, whoever they belong to. */
@@ -103,7 +134,7 @@ const selectBoardRows = (now: Date) =>
     .in('offers.status', ['pending', 'accepted', 'declined', 'cancelled'])
     .order('created_at', { referencedTable: 'offers' })
 
-/** Open requests, plus my bookings, with only the offers my side may see. */
+/** Open requests, plus my team's bookings, with only the offers my side may see. */
 async function loadBoard(
   { profile, side }: Viewer,
   { data: requestRows, error: e }: Awaited<ReturnType<typeof selectBoardRows>>,
@@ -112,34 +143,32 @@ async function loadBoard(
 ) {
   if (e) throw error(500, 'Failed to load scrim requests.')
 
-  // A captain's rows from before they captained (their own pickup side) are still theirs.
-  const isMine = (id: string) => id === side.id || id === side.profileId
+  // Rosters first: a request a teammate posted is mine to see as well.
+  const myTeam = await leagueTeamOf(side)
+  const { sides, leagues, league } = await loadSides(
+    teams,
+    requestRows.flatMap((r) => [r, ...r.offers]),
+    myTeam
+  )
+  const me = myTeam ? league(myTeam) : personalTeam(profile)
+  const isMine = (row: SideRow) => ownerOf(row, leagues) === me.id
   const visibleRows = requestRows.flatMap(({ offers, ...row }) => {
     // The request owner sees all offers. Other sides see only their own.
-    const visible = isMine(sideOf(row)) ? offers : offers.filter((o) => isMine(sideOf(o)))
+    const visible = isMine(row) ? offers : offers.filter(isMine)
     // A competing offer does not grant access to the booked scrim or its thread.
     if (row.status === 'booked' && !visible.some((o) => o.id === row.accepted_offer_id)) return []
     return [{ ...row, offers: visible }]
   })
 
-  const [name, me] = await Promise.all([
-    namer(
-      teams,
-      visibleRows.flatMap((r) => [r, ...r.offers])
-    ),
-    side.column === 'team_id'
-      ? teamOrUnknown(teams, side.id)
-      : leagueTeamOf(side).then((league) => personalTeam(profile, league)),
-  ])
-  const team = (id: string) => (isMine(id) ? me : name(id))
+  const viewed: Sides = { ...sides, manages: (row) => manages(side, row, leagues) }
   const sent: { requestId: string; offer: Offer }[] = []
   const requests: ScrimRequest[] = []
   for (const row of visibleRows) {
-    const request = toScrimRequest(row, row.offers, team, now)
+    const request = toScrimRequest(row, row.offers, viewed, now)
     if (!request) continue
     requests.push(request)
     for (const offer of request.offers)
-      if (offer.team.id === side.id) sent.push({ requestId: row.id, offer })
+      if (offer.team.id === me.id) sent.push({ requestId: row.id, offer })
   }
   return { me, requests, sent }
 }
@@ -158,8 +187,8 @@ async function loadPublicRequests(
   teams: Map<string, Team>
 ): Promise<ScrimRequest[]> {
   if (e) throw error(500, 'Failed to load scrim requests.')
-  const name = await namer(teams, rows ?? [])
+  const { sides } = await loadSides(teams, rows ?? [])
   return (rows ?? [])
-    .map((row) => toScrimRequest(row, [], name))
+    .map((row) => toScrimRequest(row, [], sides))
     .filter((r): r is ScrimRequest => r !== null)
 }

@@ -8,7 +8,7 @@
 <script lang="ts">
   import { beforeNavigate } from '$app/navigation'
   import { navigating } from '$app/state'
-  import { scrollFade } from '#lib/actions/scroll-fade.ts'
+  import { scrollFade } from '#lib/attachments/scroll-fade.ts'
   import type { PageProps } from './$types'
   import PageContainer from '#lib/components/PageContainer.svelte'
   import PageHeading from '#lib/components/PageHeading.svelte'
@@ -76,37 +76,19 @@
 
       return haystack.includes(query)
     })
-    return filtered.sort((a: any, b: any) => {
-      // Completed tab: most recently played first.
-      if (activeTab === 'completed') {
-        return playedTime(b) - playedTime(a)
-      }
-
-      // All tab: live, then upcoming, then finished, each newest first, so the
-      // whole list reads as one timeline going back in time. Upcoming must not
-      // flip to soonest first here. Undated matches sit below the dated ones.
-      if (activeTab === 'all') {
-        const rankDiff = statusRank(a) - statusRank(b)
-        if (rankDiff !== 0) return rankDiff
-        return playedTime(b) - playedTime(a)
-      }
-
-      // Live and upcoming: soonest first.
-      // Two undated matches are Infinity - Infinity, so compare before subtracting.
-      const [at, bt] = [scheduledTime(a), scheduledTime(b)]
-      return at === bt ? 0 : at - bt
-    })
+    // One order for every tab, so a match never moves when the tab changes: live,
+    // then upcoming, then finished, each newest first. Upcoming must not flip to
+    // soonest first. Undated matches sit below the dated ones.
+    return filtered.sort(
+      (a: any, b: any) => statusRank(a) - statusRank(b) || playedTime(b) - playedTime(a)
+    )
   })
 
-  /** Sort bucket for the All tab: live (0) → upcoming (1) → finished (2). */
+  /** Sort bucket: live (0) → upcoming (1) → finished (2). */
   function statusRank(match: any) {
     if (isLive(match)) return 0
     if (isFinished(match)) return 2
     return 1
-  }
-
-  function scheduledTime(match: any) {
-    return match.scheduled_at ? new Date(match.scheduled_at).getTime() : Infinity
   }
 
   /**
@@ -143,8 +125,9 @@
   ])
 
   /**
-   * The filtered list split into labelled runs. Live and upcoming matches go
-   * by day, as on the scrim board, since a night often has several. Finished
+   * The filtered list split into labelled runs. Live matches share one "Live now"
+   * run rather than a date, so on the All tab the dates below them stay in order.
+   * Upcoming ones go by day, as on the scrim board, since a night often has several. Finished
    * ones go by week: most past days had a single match, so a day label would
    * sit over nearly every card. Consecutive only: the list's own order decides,
    * so the All tab's live → upcoming → finished buckets stay intact. Each match
@@ -156,19 +139,23 @@
   const dayGroups = $derived.by(() => {
     type Group = {
       key: string
+      live: boolean
       byWeek: boolean
       start: number
       items: { match: any; index: number }[]
     }
     const out: Group[] = []
     for (const [index, match] of filteredMatches.entries()) {
+      const live = isLive(match)
       const byWeek = isFinished(match)
       const when = match.scheduled_at ?? match.ended_at
-      const key = (byWeek ? formatMatchWeek(when) : formatMatchDay(when)) ?? 'Date TBD'
+      const key = live
+        ? 'Live now'
+        : ((byWeek ? formatMatchWeek(when) : formatMatchDay(when)) ?? 'Date TBD')
       const last = out.at(-1)
       if (last?.key === key && last.byWeek === byWeek) last.items.push({ match, index })
       else if (index >= cardLimit) break
-      else out.push({ key, byWeek, start: index, items: [{ match, index }] })
+      else out.push({ key, live, byWeek, start: index, items: [{ match, index }] })
     }
     return out
   })
@@ -224,13 +211,14 @@
 
     <!-- Tab bar -->
     <div class="tab-bar">
-      <div use:scrollFade class="seg-tabs">
+      <div {@attach scrollFade} class="seg-tabs">
         {#each tabs as tab (tab.id)}
           <button
             type="button"
-            class="seg-tab"
-            class:is-active={activeTab === tab.id}
-            class:tab-live={tab.id === 'live' && tab.count > 0}
+            class={[
+              'seg-tab',
+              { 'is-active': activeTab === tab.id, 'tab-live': tab.id === 'live' && tab.count > 0 },
+            ]}
             onclick={() => (activeTab = tab.id)}
           >
             {#if tab.id === 'live' && tab.count > 0}
@@ -310,12 +298,14 @@
             </EmptyState>
           {/if}
         {:else}
-          <div class="match-list" class:match-list-collapsed={!showAllOnMobile}>
+          <div class={['match-list', { 'match-list-collapsed': !showAllOnMobile }]}>
             {#each dayGroups as group, g (g)}
-              <section class="day-group" class:over-limit={group.start >= MOBILE_MATCH_LIMIT}>
+              <section class={['day-group', { 'over-limit': group.start >= MOBILE_MATCH_LIMIT }]}>
                 <h2
-                  class="feed-day"
-                  class:is-today={group.byWeek ? group.key === thisWeek : group.key === today}
+                  class={[
+                    'feed-day',
+                    { 'is-today': group.byWeek ? group.key === thisWeek : group.key === today },
+                  ]}
                 >
                   {#if group.byWeek && group.key === thisWeek}<span class="feed-day-today"
                       >This week</span
@@ -327,8 +317,13 @@
                   >
                 </h2>
                 {#each group.items.slice(0, cardLimit - group.start) as { match, index } (match.id)}
-                  <div class="match-slot" class:over-limit={index >= MOBILE_MATCH_LIMIT}>
-                    <MatchCard {match} {seeds} live={isLive(match)} timeOnly={!group.byWeek} />
+                  <div class={['match-slot', { 'over-limit': index >= MOBILE_MATCH_LIMIT }]}>
+                    <MatchCard
+                      {match}
+                      {seeds}
+                      live={isLive(match)}
+                      timeOnly={!group.byWeek && !group.live}
+                    />
                   </div>
                 {/each}
               </section>

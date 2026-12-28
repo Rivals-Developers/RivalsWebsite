@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { loadSeasonFinalPlacements } from '#lib/server/seasons/finalPlacements.ts'
 import { finishLabel } from '#lib/format/finish.ts'
 import { cardRoot, COLORS, h, headerRow, INNER_WIDTH, logoDataUri, picture, type Node } from './kit'
@@ -34,6 +35,7 @@ export async function loadTeamCard(teamId: string): Promise<TeamCardData | null>
     .eq('id', teamId)
     .maybeSingle()
   if (!team || team.approval_status !== 'approved') return null
+  if ((await loadQueuedTeams()).has(teamId)) return null
 
   const [{ data: matches }, { data: memberships }, final] = await Promise.all([
     supabaseAdmin

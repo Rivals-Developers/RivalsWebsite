@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { cachePublicPage } from '#lib/server/cache.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { getSeasonLogoUrl } from '#lib/server/seasons/logo.ts'
 import { normalizePickemSeeds } from '#lib/pickems.ts'
 import { legacyBracketSeedCount } from '#lib/server/seasons/legacyBracket.ts'
@@ -27,7 +28,7 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
 async function loadEvents(locals: App.Locals) {
   const isAdmin = locals.user?.role === 'admin'
 
-  const [{ data: seasons, error: seasonsError }, countsRes] = await Promise.all([
+  const [{ data: seasons, error: seasonsError }, countsRes, queued] = await Promise.all([
     supabaseAdmin
       .from('seasons')
       .select(
@@ -62,6 +63,7 @@ async function loadEvents(locals: App.Locals) {
       .order('starts_on', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false }),
     supabaseAdmin.rpc('season_event_counts'),
+    loadQueuedTeams(),
   ])
 
   if (seasonsError) {
@@ -115,6 +117,11 @@ async function loadEvents(locals: App.Locals) {
       entry.team_count++
       countsBySeason.set(sid, entry)
     }
+  }
+
+  for (const seasonId of queued.values()) {
+    const entry = countsBySeason.get(seasonId)
+    if (entry) entry.team_count--
   }
 
   const pickemBySeason = new Map<string, { format: string; seedCount: number; teamCount: number }>()

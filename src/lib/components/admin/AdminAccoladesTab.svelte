@@ -156,7 +156,9 @@
     {:else}
       <div class="space-y-3">
         {#each accolades as accolade (accolade.id)}
-          {@const iconSrc = accolade.icon_key ? builtInAccoladeIcons[accolade.icon_key] : null}
+          {const iconSrc = $derived(
+            accolade.icon_key ? builtInAccoladeIcons[accolade.icon_key] : null
+          )}
           <article
             class="rounded-md border p-3"
             style="border-color: rgba(255,255,255,0.10); background: rgba(0,0,0,0.18);"

@@ -2,6 +2,7 @@ import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { cachePublicPage } from '#lib/server/cache.ts'
 import { fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
 import { loadTeamsById } from '#lib/server/teams/lookup.ts'
+import { isQueuedMatch, loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { isUnreachableError } from '#lib/server/supabase/unreachable.ts'
 import { getStandingsRanksForSeasons } from '#lib/server/leaderboard/ranks.ts'
 import { loadRecentComments } from '#lib/server/comments/recent.ts'
@@ -18,12 +19,13 @@ export const load = async ({ locals }: { locals: App.Locals }) => {
 
 /** Every approved match, with only the fields the list shows: it goes to the browser whole. */
 async function loadFeed() {
-  const [{ data: matches, error: matchesError }, { data: externalSeasons }] = await Promise.all([
-    fetchAllRowsResult(() =>
-      supabaseAdmin
-        .from('matches')
-        .select(
-          `
+  const [{ data: allMatches, error: matchesError }, { data: externalSeasons }, queued] =
+    await Promise.all([
+      fetchAllRowsResult(() =>
+        supabaseAdmin
+          .from('matches')
+          .select(
+            `
       id,
       season_id,
       status,
@@ -36,16 +38,18 @@ async function loadFeed() {
       team_a_id,
       team_b_id
     `
-        )
-        .eq('approval_status', 'approved')
-        // A cancelled match never happened; it stays on record for admins only.
-        .neq('status', 'cancelled')
-        .order('scheduled_at', { ascending: true, nullsFirst: false })
-        .order('id')
-    ),
-    // External events (Shitter League) are hidden on the client by default.
-    supabaseAdmin.from('seasons').select('id').eq('kind', 'external'),
-  ])
+          )
+          .eq('approval_status', 'approved')
+          // A cancelled match never happened; it stays on record for admins only.
+          .neq('status', 'cancelled')
+          .order('scheduled_at', { ascending: true, nullsFirst: false })
+          .order('id')
+      ),
+      // External events (Shitter League) are hidden on the client by default.
+      supabaseAdmin.from('seasons').select('id').eq('kind', 'external'),
+      loadQueuedTeams(),
+    ])
+  const matches = allMatches.filter((m) => !isQueuedMatch(m, queued))
 
   const externalSeasonIds = new Set((externalSeasons ?? []).map((season) => season.id))
 

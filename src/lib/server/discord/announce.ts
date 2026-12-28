@@ -54,6 +54,7 @@ import {
   type PostKey,
   type UpsertMode,
 } from './posts'
+import { matchPingMessage, teamRoleIds, type MatchPing, type PingTeam } from './team-pings'
 import { discordConfig, sendDirectMessage } from '#lib/server/discord-events/api.ts'
 import { executeWebhook, type WebhookPayload } from './webhook'
 import { changelogPayloads, diffSiteContent } from './changelog'
@@ -99,7 +100,12 @@ async function remove(channel: DiscordChannel, kind: string, subjectId: string) 
 
 // ── Loading ─────────────────────────────────────────────────────────────────
 
-type TeamRel = { id: string; name: string | null; tag: string | null }
+type TeamRel = {
+  id: string
+  name: string | null
+  tag: string | null
+  discord_role_id?: string | null
+}
 type SeasonRel = { id: string; name: string | null; code: string | null; is_active: boolean | null }
 
 const one = <T>(rel: T | T[] | null | undefined): T | null =>
@@ -113,6 +119,8 @@ export type LoadedMatch = MatchRef & {
   winnerTeamId: string | null
   teamAId: string | null
   teamBId: string | null
+  /** Both sides as the match thread pings them; null for a side still to be decided. */
+  pingTeams: [PingTeam | null, PingTeam | null]
   stage: string | null
   designation: string | null
   vodUrl: string | null
@@ -136,6 +144,9 @@ function matchForfeit(raw: RawForfeit | null | undefined): LoadedMatch['forfeit'
   }
 }
 
+const pingTeam = (team: TeamRel | null): PingTeam | null =>
+  team && { ...team, name: team.name || 'TBD' }
+
 /** A match in the active season that visitors can see, or null. */
 export async function loadAnnounceableMatch(matchId: string): Promise<LoadedMatch | null> {
   const { data: match, error } = await supabaseAdmin
@@ -144,8 +155,8 @@ export async function loadAnnounceableMatch(matchId: string): Promise<LoadedMatc
       `id, status, approval_status, scheduled_at, best_of, stage,
        team_a_id, team_b_id, team_a_score, team_b_score, winner_team_id, metadata, season_id,
        season:seasons (id, name, code, is_active),
-       team_a:teams!matches_team_a_id_fkey (id, name, tag),
-       team_b:teams!matches_team_b_id_fkey (id, name, tag)`
+       team_a:teams!matches_team_a_id_fkey (id, name, tag, discord_role_id),
+       team_b:teams!matches_team_b_id_fkey (id, name, tag, discord_role_id)`
     )
     .eq('id', matchId)
     .maybeSingle()
@@ -182,6 +193,7 @@ export async function loadAnnounceableMatch(matchId: string): Promise<LoadedMatc
     winnerTeamId: (match.winner_team_id as string | null) ?? null,
     teamAId: (match.team_a_id as string | null) ?? null,
     teamBId: (match.team_b_id as string | null) ?? null,
+    pingTeams: [pingTeam(a), pingTeam(b)],
     stage: stageText,
     designation,
     vodUrl: metadata?.youtube_vod_url?.trim() || null,
@@ -302,6 +314,24 @@ export async function postMatchScheduled(matchId: string) {
   }
 }
 
+/**
+ * Ping both teams' roles in the match's thread. Always a new message, because
+ * Discord doesn't notify on the edits that keep the schedule post and the
+ * bot's replies up to date. Nothing is sent until a team has a role, or for a
+ * start time that has passed (a backfill).
+ */
+export async function pingMatchTeams(matchId: string, ping: MatchPing) {
+  if (ping.kind === 'scheduled' && Date.parse(ping.scheduledAt) <= Date.now()) return
+  const url = webhookUrlFor('scheduling')
+  if (!url) return
+  const match = await loadAnnounceableMatch(matchId)
+  const message = match && matchPingMessage(match.pingTeams, ping)
+  if (!message) return
+  const threadId = await matchThreadId(matchId)
+  if (!threadId) return
+  await executeWebhook(url, message, { ...webhookOptions(), threadId })
+}
+
 export async function postMatchCancelled(matchId: string) {
   const match = await loadAnnounceableMatch(matchId)
   if (!match) return
@@ -339,26 +369,27 @@ async function loadRosterDiscordIds(teamIds: Array<string | null>): Promise<stri
 }
 
 /**
- * The morning-of reminder: posted in the match's thread with every rostered
- * player @mentioned, once per start time, and DMed to the rostered players
- * who opted in with `/match-dms on`.
+ * The morning-of reminder: posted in the match's thread once per start time,
+ * pinging each team's role (or its rostered players, for a team with no role
+ * yet), and DMed to the rostered players who opted in with `/match-dms on`.
  */
 export async function postMatchReminder(matchId: string) {
   const match = await loadAnnounceableMatch(matchId)
   if (!match?.scheduledAt || match.status !== 'scheduled') return
-  const [threadId, players] = await Promise.all([
+  const roles = teamRoleIds(match.pingTeams)
+  const roleless = match.pingTeams.flatMap((t) => (t && !teamRoleIds([t]).length ? [t.id] : []))
+  const [threadId, players, mentioned] = await Promise.all([
     matchThreadId(matchId),
     loadRosterDiscordIds([match.teamAId, match.teamBId]),
+    loadRosterDiscordIds(roleless),
   ])
   // Keyed on the start time, so a rescheduled match gets a fresh reminder.
   const reminderKey = `${matchId}:${match.scheduledAt}`
   const reminder = matchReminderPayload(match)
 
   if (threadId) {
-    await post('scheduling', 'match_reminder', reminderKey, withUserPings(reminder, players), {
-      mode: 'once',
-      threadId,
-    })
+    const pinged = withUserPings(roles.reduce(withRolePing, reminder), mentioned)
+    await post('scheduling', 'match_reminder', reminderKey, pinged, { mode: 'once', threadId })
   }
   const dmRecipients = await filterMatchDmOptIns(players)
   await dmMatchReminder(reminderKey, reminder, dmRecipients, threadId)

@@ -204,9 +204,7 @@
   <button
     type="button"
     bind:this={triggerRef}
-    class="select-trigger"
-    class:compact
-    class:placeholder={!value}
+    class={['select-trigger', { compact, placeholder: !value }]}
     onclick={toggle}
     onkeydown={handleKeydown}
     aria-haspopup="listbox"
@@ -214,7 +212,7 @@
     {disabled}
   >
     <span class="select-value">{selectedLabel}</span>
-    <span class="chevron" class:open={isOpen}>
+    <span class={['chevron', { open: isOpen }]}>
       <ChevronDown />
     </span>
   </button>
@@ -247,8 +245,7 @@
               role="option"
               data-index={i}
               aria-selected={value === option.value}
-              class:selected={value === option.value}
-              class:active={activeIndex === i}
+              class={{ selected: value === option.value, active: activeIndex === i }}
               onclick={() => select(option)}
               onkeydown={(e) => e.key === 'Enter' && select(option)}
               onmouseenter={() => (activeIndex = i)}

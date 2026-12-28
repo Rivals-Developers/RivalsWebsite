@@ -32,14 +32,25 @@ export async function makeMove(side: Side, move: Move, now = new Date()): Promis
     message: 'Too many scrim moves. Wait a moment and try again.',
   })
   const scrim = await loadScrim(
-    'requestId' in move ? move.requestId : await requestIdOfOffer(move.offerId)
+    'requestId' in move ? move.requestId : await requestIdOfOffer(move.offerId),
+    side
   )
-  const actor = actorFor(side, scrim, 'offerId' in move ? move.offerId : undefined)
+  const actor = actorFor(side, scrim)
   switch (move.kind) {
     case 'withdraw':
       return write(scrim, lifecycle.withdraw(scrim, actor))
     case 'withdrawOffer':
-      return write(scrim, lifecycle.withdrawOffer(scrim, move.offerId, actor))
+      return write(
+        scrim,
+        lifecycle.withdrawOffer(
+          scrim,
+          move.offerId,
+          actorFor(
+            side,
+            scrim.offers.find((o) => o.id === move.offerId)
+          )
+        )
+      )
     case 'decline':
       return write(scrim, lifecycle.decline(scrim, move.offerId, actor))
     case 'undoDecline':
@@ -47,7 +58,13 @@ export async function makeMove(side: Side, move: Move, now = new Date()): Promis
     case 'cancel': {
       if (move.offerId && scrim.booked?.offer.id !== move.offerId)
         return refused('not-found', CANCEL_MESSAGES)
-      return write(scrim, lifecycle.cancel(scrim, actor, now), CANCEL_MESSAGES, side.profileId)
+      return write(
+        scrim,
+        // Either side of the booking may cancel it.
+        lifecycle.cancel(scrim, actorFor(side, scrim, scrim.booked?.offer), now),
+        CANCEL_MESSAGES,
+        side.profileId
+      )
     }
     case 'accept': {
       // The lifecycle decides; the RPC then books atomically (it holds the row lock).
@@ -65,16 +82,15 @@ export async function makeMove(side: Side, move: Move, now = new Date()): Promis
 }
 
 /**
- * Who `side` acts as on this scrim. A captain acts for their team, but a request or offer they
- * made earlier as their own pickup side (before captaining) is still theirs to answer, withdraw
- * or cancel, so on those rows they act as their profile.
+ * Who `side` acts as on a scrim: the side whose request or offer it is when they manage it (see
+ * `manages`), else themselves, which the lifecycle refuses. A move on a request passes just the
+ * request; a player who only sent the offer must not answer it.
  */
-export function actorFor(side: Side, scrim: ScrimRequest, offerId?: string): string {
-  if (side.column !== 'team_id') return side.id
-  const offer = offerId ? scrim.offers.find((o) => o.id === offerId) : scrim.booked?.offer
-  if (scrim.team.id === side.id || offer?.team.id === side.id) return side.id
-  if (scrim.team.id === side.profileId || offer?.team.id === side.profileId) return side.profileId
-  return side.id
+export function actorFor(
+  side: Side,
+  ...rows: Array<{ team: { id: string }; manage?: boolean } | undefined>
+): string {
+  return rows.find((row) => row?.manage)?.team.id ?? side.id
 }
 
 function refused(reason: Refusal, overrides: Partial<Record<Refusal, string>> = {}): MoveResult {

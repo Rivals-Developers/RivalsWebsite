@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { statText } from '#lib/meta.ts'
 import { loadPlayerDirectory } from '#lib/server/players/directory.ts'
 import { listProfileRiotAccounts } from '#lib/server/players/riot-accounts.ts'
@@ -56,6 +57,7 @@ export async function loadPlayerCard(
     { data: seasons },
     riotAccounts,
     teamHistory,
+    queued,
   ] = await Promise.all([
     loadPlayerDirectory([profileId]),
     supabaseAdmin
@@ -78,6 +80,7 @@ export async function loadPlayerCard(
       .order('created_at', { ascending: false }),
     listProfileRiotAccounts(profileId),
     loadTeamHistory(profileId),
+    loadQueuedTeams(),
   ])
 
   const { normalizedStats, selected } = await selectProfileStats(
@@ -100,7 +103,11 @@ export async function loadPlayerCard(
     : null
   let team: PlayerCardData['team'] = null
   let teamNote: string | null = null
-  if (teamRel && (teamRel as { approval_status?: string }).approval_status === 'approved') {
+  if (
+    teamRel &&
+    (teamRel as { approval_status?: string }).approval_status === 'approved' &&
+    !queued.has(teamRel.id)
+  ) {
     team = { name: teamRel.name, logo: getTeamLogoUrl(teamRel) }
   } else {
     // Between seasons nobody has a current team, so show where they last played.

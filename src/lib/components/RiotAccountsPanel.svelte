@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from 'svelte/attachments'
   import { enhance } from '$app/forms'
   import { refreshAll } from '$app/navigation'
   import { onMount } from 'svelte'
@@ -130,7 +131,7 @@
   >
 {/snippet}
 
-<section class="panel" class:open={expanded} class:panel-flush={variant === 'flush'}>
+<section class={['panel', { open: expanded, 'panel-flush': variant === 'flush' }]}>
   <div class="panel-head">
     <button
       type="button"
@@ -175,12 +176,12 @@
             method="POST"
             action="?/setDisplayName"
             class="name-form"
-            use:enhance={() => {
+            {@attach fromAction(enhance, () => () => {
               return async ({ update }) => {
                 await update()
                 editingName = false
               }
-            }}
+            })}
           >
             <input
               name="display_name"

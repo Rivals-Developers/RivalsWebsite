@@ -1,12 +1,14 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { resolveTargetSeasonId } from '#lib/server/seasons/resolve.ts'
 import { notifyMatchCancelled, notifyMatchScheduled } from '#lib/server/notifications/events.ts'
+import { matchUrl } from '#lib/server/discord-events/plan.ts'
 import { removeMatchFromDiscord, syncMatchToDiscord } from '#lib/server/discord-events/sync.ts'
-import { inBackground, postStreamSaved } from '#lib/server/discord/announce.ts'
+import { inBackground, pingMatchTeams, postStreamSaved } from '#lib/server/discord/announce.ts'
 import { linkThreadToMatch, saveCursor } from './thread-sync'
 import {
   clearReview,
   readReview,
+  vetoUrl,
   type CreatorTeam,
   type DiscordReview,
   type StreamLink,
@@ -126,7 +128,16 @@ export async function createThreadMatch(input: {
   const matchId = data.id as string
 
   await linkThreadToMatch(input.threadId, matchId)
-  if (input.scheduledAt) await notifyMatchScheduled(matchId, input.creatorProfileId)
+  if (input.scheduledAt)
+    await notifyMatchScheduled(matchId, input.creatorProfileId, { pingTeams: false })
+  inBackground('new match ping', () =>
+    pingMatchTeams(matchId, {
+      kind: 'created',
+      url: matchUrl(input.origin, matchId),
+      vetoUrl: vetoUrl(input.origin, matchId),
+      scheduledAt: input.scheduledAt,
+    })
+  )
   await syncMatchToDiscord(matchId, input.origin)
   return matchId
 }

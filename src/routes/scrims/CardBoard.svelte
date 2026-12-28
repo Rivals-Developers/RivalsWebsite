@@ -3,7 +3,7 @@
   (read-only, sign in to offer) and captains, who also get a composer above and a desk beside it.
 -->
 <script lang="ts">
-  import { scrollFade } from '#lib/actions/scroll-fade.ts'
+  import { scrollFade } from '#lib/attachments/scroll-fade.ts'
   import CustomSelect from '#lib/components/CustomSelect.svelte'
   import PageHeading from '#lib/components/PageHeading.svelte'
   import EmptyState from '#lib/components/EmptyState.svelte'
@@ -65,14 +65,15 @@
     requests
       .map((r) => {
         const starts = bookableStarts(r, now)
-        const own = r.team.id === me
-        // A teammate's (or my team's) post: shown, but not ours to offer on.
+        // Mine to change: my own post, or my team's when I captain or manage it.
+        const own = r.team.id === me && r.manage !== false
+        // My team's post that I can only look at: teammates can't offer on it either.
         const teammate = !own && !!board && sameLeagueTeam(r.team, board.board.me)
         const fits = board && !own && !teammate ? fitWithMine(myWindows, r, now) : []
         const fitsFrom = starts.find((d) => fits.some((f) => d >= f.start && d < f.end)) ?? null
         return { r, starts, own, teammate, fitsFrom, live: r.window_start <= now }
       })
-      .filter((row) => row.starts.length || row.own)
+      .filter((row) => row.starts.length || row.own || row.teammate)
       .sort((a, b) => +a.r.window_start - +b.r.window_start)
   )
 
@@ -168,7 +169,7 @@
       onlyLive ||
       fitsOn
   )
-  const openCount = $derived(rows.filter((x) => !x.own).length)
+  const openCount = $derived(rows.filter((x) => !x.own && !x.teammate).length)
   const liveCount = $derived(rows.filter((x) => x.live).length)
   const todayCount = $derived(rows.filter((x) => fmtDay(x.r.window_start) === today).length)
   // A quiet today: nothing posted for it, but later days have windows. Shown as an empty Today
@@ -224,7 +225,12 @@
   </PageHeading>
 
   {#if composer}
-    <div use:scrollFade class="seg-tabs view-tabs" role="tablist" aria-label="Scrim finder views">
+    <div
+      {@attach scrollFade}
+      class="seg-tabs view-tabs"
+      role="tablist"
+      aria-label="Scrim finder views"
+    >
       <button
         bind:this={tabEls.browse}
         id="scrim-tab-browse"
@@ -269,7 +275,7 @@
           onkeydown={onTabKeydown}
         >
           My scrims
-          {#if deskBadge?.n}<span class="seg-tab-count" class:is-alert={deskBadge.alert}
+          {#if deskBadge?.n}<span class={['seg-tab-count', { 'is-alert': deskBadge.alert }]}
               >{deskBadge.n}<span class="sr-only">
                 {deskBadge.alert ? 'offers waiting' : 'booked'}</span
               ></span
@@ -345,7 +351,7 @@
         </div>
         <label class="check"><input type="checkbox" bind:checked={onlyLive} />Happening now</label>
         {#if board}
-          <label class="check" class:off={!myWindows.length}
+          <label class={['check', { off: !myWindows.length }]}
             ><input
               type="checkbox"
               bind:checked={onlyFits}
@@ -379,7 +385,7 @@
         {/if}
         {#each groups as g (g.key)}
           <section class="group">
-            <h2 class="feed-day" class:is-today={g.key === today}>
+            <h2 class={['feed-day', { 'is-today': g.key === today }]}>
               {#if g.key === today}<span class="feed-day-today">Today</span>{/if}{g.key}
               <span class="feed-day-n">{g.rows.length} open</span>
             </h2>

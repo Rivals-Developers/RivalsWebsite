@@ -8,6 +8,7 @@
   import EmptyState from '#lib/components/EmptyState.svelte'
   import RankHistoryChart from '#lib/components/RankHistoryChart.svelte'
   import TeamHistory from './TeamHistory.svelte'
+  import TeamNav from './TeamNav.svelte'
   import { resolve } from '$app/paths'
   import { formatLeftDay } from '#lib/players/roster-dates.ts'
   import { refreshAll } from '$app/navigation'
@@ -186,6 +187,9 @@
 
 <PageContainer>
   <div class="team-page">
+    {#if data.event}
+      <TeamNav teamId={team.id} season={data.event} teams={data.seasonTeams} />
+    {/if}
     <article class="sheet">
       <!-- Identity -->
       <header class="hero">
@@ -247,8 +251,10 @@
             <div class="strip-cell">
               <dt>Round Diff</dt>
               <dd
-                class:stat-pos={Number(leaderboard.round_diff) > 0}
-                class:stat-neg={Number(leaderboard.round_diff) < 0}
+                class={{
+                  'stat-pos': Number(leaderboard.round_diff) > 0,
+                  'stat-neg': Number(leaderboard.round_diff) < 0,
+                }}
               >
                 {Number(leaderboard.round_diff) > 0 ? '+' : ''}{leaderboard.round_diff}
               </dd>
@@ -320,7 +326,7 @@
                   </summary>
                   <ul class="former-list">
                     {#each formerPlayers as player, fi (player.profile_id ?? `former-${fi}`)}
-                      <li class="former-row" class:former-hidden={player.hidden}>
+                      <li class={['former-row', { 'former-hidden': player.hidden }]}>
                         {#if player.profile_id}
                           <a href={resolve(`players/${player.profile_id}`)} class="former-name">
                             {playerName(player)}
@@ -408,7 +414,7 @@
               {:else}
                 <div class="match-rows">
                   {#each upcomingMatches as match (match.id)}
-                    {@const opp = opponentFor(match, team.id)}
+                    {const opp = $derived(opponentFor(match, team.id))}
                     <a href={resolve(`matches/${match.id}`)} class="match-row">
                       <span class="row-badge row-badge-vs">vs</span>
                       <span class="row-seed">
@@ -442,14 +448,12 @@
               {:else}
                 <div class="match-rows">
                   {#each shownResults as match (match.id)}
-                    {@const opp = opponentFor(match, team.id)}
-                    {@const score = scoreFor(match, team.id)}
-                    {@const won = score.us > score.them}
+                    {const opp = $derived(opponentFor(match, team.id))}
+                    {const score = $derived(scoreFor(match, team.id))}
+                    {const won = $derived(score.us > score.them)}
                     <a href={resolve(`matches/${match.id}`)} class="match-row">
                       <span
-                        class="row-badge"
-                        class:row-win={won}
-                        class:row-loss={!won}
+                        class={['row-badge', { 'row-win': won, 'row-loss': !won }]}
                         aria-label={won ? 'Win' : 'Loss'}
                       >
                         {won ? 'W' : 'L'}
@@ -503,7 +507,7 @@
                 </span>
               </div>
               <div class="sheet-body">
-                <div class="veto-head" class:veto-wide={hasVetoes} aria-hidden="true">
+                <div class={['veto-head', { 'veto-wide': hasVetoes }]} aria-hidden="true">
                   <span>Map</span>
                   {#if hasVetoes}
                     <span class="num" title="Picked by this team">Pick</span>
@@ -513,26 +517,27 @@
                 </div>
                 <ul class="roster">
                   {#each vetoMaps as m (m.map)}
-                    {@const art = mapArt[m.map.toLowerCase()]}
+                    {const art = $derived(mapArt[m.map.toLowerCase()])}
                     <li
-                      class="veto-row"
-                      class:veto-wide={hasVetoes}
-                      class:veto-art={art}
+                      class={['veto-row', { 'veto-wide': hasVetoes, 'veto-art': art }]}
                       style:--art={art ? `url("${art}")` : null}
                     >
                       <span class="veto-map">{m.map}</span>
                       {#if hasVetoes}
-                        <span class="num" class:veto-pick={m.picks > 0} title="Picked by this team"
-                          >{count(m.picks)}</span
+                        <span
+                          class={['num', { 'veto-pick': m.picks > 0 }]}
+                          title="Picked by this team">{count(m.picks)}</span
                         >
-                        <span class="num" class:veto-ban={m.bans > 0} title="Banned by this team"
-                          >{count(m.bans)}</span
+                        <span
+                          class={['num', { 'veto-ban': m.bans > 0 }]}
+                          title="Banned by this team">{count(m.bans)}</span
                         >
                       {/if}
                       <span
-                        class="num"
-                        class:stat-pos={m.wins > m.losses}
-                        class:stat-neg={m.losses > m.wins}
+                        class={[
+                          'num',
+                          { 'stat-pos': m.wins > m.losses, 'stat-neg': m.losses > m.wins },
+                        ]}
                         title="Maps won and lost"
                       >
                         {m.wins + m.losses > 0 ? `${m.wins}–${m.losses}` : '—'}

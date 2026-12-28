@@ -103,9 +103,13 @@
           <div class="round">
             <div class="round-label">{round.name}</div>
             <div
-              class="slots"
-              class:conn-merge={round.conn === 'merge'}
-              class:conn-straight={round.conn === 'straight'}
+              class={[
+                'slots',
+                {
+                  'conn-merge': round.conn === 'merge',
+                  'conn-straight': round.conn === 'straight',
+                },
+              ]}
             >
               {#each round.slots as slot (slot.id)}
                 <div class="slot">{@render seriesBox(slot)}</div>
@@ -119,8 +123,8 @@
 {/snippet}
 
 {#snippet seriesBox(slot: PickemSlot)}
-  {@const matchId = matchIds[slot.id]}
-  {@const date = when(slot)}
+  {const matchId = $derived(matchIds[slot.id])}
+  {const date = $derived(when(slot))}
   <svelte:element
     this={matchId ? 'a' : 'div'}
     href={matchId ? `/matches/${matchId}` : undefined}
@@ -133,16 +137,20 @@
       {#if date}<span>{date}</span>{/if}
     </div>
     {#each [slot.teamAId, slot.teamBId] as teamId, index (`${slot.id}-${index}`)}
-      {@const team = teamId ? teams[teamId] : null}
-      {@const seed = teamId ? (seeds[teamId] ?? null) : null}
-      {@const score = scoreOf(slot, index)}
+      {const team = $derived(teamId ? teams[teamId] : null)}
+      {const seed = $derived(teamId ? (seeds[teamId] ?? null) : null)}
+      {const score = $derived(scoreOf(slot, index))}
       <div
-        class="team"
-        class:win={Boolean(slot.winnerId) && teamId === slot.winnerId}
-        class:lose={Boolean(slot.winnerId) && Boolean(team) && teamId !== slot.winnerId}
-        class:tbd={!team}
-        class:mine={Boolean(myTeamId) && teamId === myTeamId}
-        class:faded={Boolean(q) && !matchesQuery(teamId)}
+        class={[
+          'team',
+          {
+            win: Boolean(slot.winnerId) && teamId === slot.winnerId,
+            lose: Boolean(slot.winnerId) && Boolean(team) && teamId !== slot.winnerId,
+            tbd: !team,
+            mine: Boolean(myTeamId) && teamId === myTeamId,
+            faded: Boolean(q) && !matchesQuery(teamId),
+          },
+        ]}
         title={team?.name}
       >
         <span class="seed">{seed ?? ''}</span>

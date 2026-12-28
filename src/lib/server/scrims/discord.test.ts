@@ -8,9 +8,10 @@ const h = vi.hoisted(() => ({
   offers: [] as unknown[],
   followed: [] as unknown[],
   booked: [] as unknown[],
+  tables: {} as Record<string, unknown[]>,
 }))
 
-vi.mock('$env/dynamic/private', () => ({
+vi.mock('#lib/server/env.ts', () => ({
   env: {
     DISCORD_SCRIMS_CHANNEL_ID: 'scrims-chan',
     DISCORD_GUILD_ID: 'guild',
@@ -88,12 +89,12 @@ vi.mock('#lib/supabase/admin.ts', () => {
       if (table === 'teams')
         return {
           data: [
-            { id: 'team-a', name: 'Team A' },
+            { id: 'team-a', name: 'Team A', season_id: 's5' },
             { id: 'team-b', name: 'Team B' },
           ],
           error: null,
         }
-      return { data: [], error: null }
+      return { data: h.tables[table] ?? [], error: null }
     }
     return q
   }
@@ -126,6 +127,7 @@ beforeEach(() => {
   h.offers.length = 0
   h.followed.length = 0
   h.booked.length = 0
+  h.tables = {}
   vi.clearAllMocks()
 })
 
@@ -249,5 +251,26 @@ describe('runScrimSync: reminding a booked scrim', () => {
     h.followed.splice(0, 1, booked(180, { discord_status: 'pending' }))
     await runScrimSync(CONFIG, 'https://site.test')
     expect(h.writes.some((w) => 'reminded_at' in w)).toBe(false)
+  })
+})
+
+it('names a player’s offer after their team and pings only that player', async () => {
+  h.tables = {
+    seasons: [{ id: 's5', is_active: false, starts_on: '2099-01-01' }],
+    profiles: [{ id: 'p1', display_name: 'Ash', discord_id: '111' }],
+    team_memberships: [
+      { profile_id: 'p1', team_id: 'team-a', role: 'player', profiles: { discord_id: '111' } },
+      { profile_id: 'p2', team_id: 'team-a', role: 'captain', profiles: { discord_id: '222' } },
+    ],
+  }
+  h.offers.push(offer({ team_id: null, profile_id: 'p1' }))
+  vi.mocked(sendMessage).mockResolvedValueOnce({ id: 'm1' } as never)
+
+  await runScrimSync(CONFIG, 'https://site.test')
+
+  expect(vi.mocked(createPrivateThread).mock.calls[0]![2]).toBe('Scrim: Team A vs Team B')
+  expect(vi.mocked(sendMessage).mock.calls[0]![2]).toMatchObject({
+    content: expect.stringContaining('**Team A** offered'),
+    allowed_mentions: { parse: [], users: ['111'] },
   })
 })

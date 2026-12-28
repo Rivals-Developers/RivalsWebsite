@@ -136,6 +136,7 @@ export type TeamQueueEntry = {
   } | null
   approval_status: string
   status?: string | null
+  discord_role_id?: string | null
   approval_notes?: string | null
   roster_count?: number
   roster?: Array<{
@@ -308,6 +309,7 @@ export type TeamEditState = {
   name: string
   tag: string
   status: string
+  discordRoleId: string
 }
 
 export type MatchEditState = {

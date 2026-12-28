@@ -6,7 +6,7 @@ Reading messages (veto import, linking forum threads to matches) is the Discord 
 | Channel                     | Env var                         | What is posted                                                                                                                                                                                                                                              |
 | --------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #match-results              | `DISCORD_WEBHOOK_RESULTS`       | Final result when a match is finalized, imported (CSV, Riot or no-show forfeit) or auto-applied from a captain report: score, map scores, MVP (top ACS), the match card image. Re-importing or correcting edits the post.                                   |
-| r5-match-scheduling (forum) | `DISCORD_WEBHOOK_SCHEDULING`    | Into each match's thread: scheduled, then edited on reschedule or cancellation; a "match day" reminder that morning. Skipped until a thread is linked.                                                                                                      |
+| r5-match-scheduling (forum) | `DISCORD_WEBHOOK_SCHEDULING`    | Into each match's thread: scheduled, then edited on reschedule or cancellation; a "match day" reminder that morning. Pings the two teams' roles (see `docs/discord-bot.md`, Team roles). Skipped until a thread is linked.                                  |
 | #vods                       | `DISCORD_WEBHOOK_VODS`          | `TAG vs TAG` / stage / `MM/DD/YYYY` / VOD link, when a VOD URL is set on a completed match.                                                                                                                                                                 |
 | #team-logos                 | `DISCORD_WEBHOOK_TEAM_LOGOS`    | Team name, tag and logo when a team is approved (or created by an admin). Later edits update the post.                                                                                                                                                      |
 | #team-creation              | `DISCORD_WEBHOOK_TEAM_CREATION` | A team's roster card (captain, players, subs, coaches, managers), posted when an admin clicks **Announce team**. Edited on every published update, with a dated **Change history**.                                                                         |
@@ -59,7 +59,8 @@ Roster edits never post on their own, so a wrong role or a mis-added player that
 never reaches Discord. Each team card on the admin Teams tab has a **Discord Roster** box showing the
 difference between the live roster and the last published one (`team_roster_announcements`):
 
-- **Announce team**: the first publish. Posts the roster card to #team-creation.
+- **Announce team**: the first publish. Posts the roster card to #team-creation. Once the season has
+  started, public pages hide a team until this is done.
 - **Publish to #team-updates**: posts the pending changes, and edits the #team-creation card's roster and
   change history.
 - **Correct last post**: re-does the newest publish against the live roster, editing its posts instead of

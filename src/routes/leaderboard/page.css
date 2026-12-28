@@ -442,11 +442,11 @@
 }
 
 /*
- * Group tables sit side by side (two or three across) once the standings are
+ * Group tables sit side by side (two or three across, four as 2x2) once the standings are
  * wide enough to give each a usable column; below that they stack. A lone
  * table (no groups, or a search that leaves one) always spans the row.
  */
-/* Three groups: the page widens on big screens so each table keeps every column. */
+/* Three across: the page widens on big screens so each table keeps every column. */
 .page-content.page-wide {
   max-width: 120rem;
 }

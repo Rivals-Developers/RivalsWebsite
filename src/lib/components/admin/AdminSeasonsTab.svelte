@@ -317,36 +317,38 @@
     {:else}
       <div class="grid grid-cols-1 gap-3">
         {#each seasons as season (season.id)}
-          {@const state = seasonEditForm[season.id] ?? {
-            code: season.code ?? '',
-            name: season.name ?? '',
-            kind: (season.kind === 'external' ? 'external' : 'rivals') as SeasonKind,
-            startsOn: season.starts_on ?? '',
-            endsOn: season.ends_on ?? '',
-            isActive: Boolean(season.is_active),
-            signupsOpen: Boolean(season.signups_open),
-            calculatorOpensAt: toDatetimeLocal(season.calculator_opens_at),
-            summary: season.summary ?? '',
-            winnerTeamId: season.winner_team_id ?? '',
-            runnerUpTeamId: season.runner_up_team_id ?? '',
-            thirdPlaceTeamId: season.third_place_team_id ?? '',
-            mvpProfileId: season.mvp_profile_id ?? '',
-            mvpName: seasonMvpName(season.metadata),
-            championClipUrl: season.champion_clip_url ?? '',
-            finalLeaderboardBatchId: season.final_leaderboard_batch_id ?? '',
-            mapPool: Array.isArray(season.metadata?.map_pool)
-              ? (season.metadata.map_pool as unknown[]).filter(
-                  (name): name is string => typeof name === 'string'
-                )
-              : [],
-            mapPoolMode: resolveMapPoolMode(season.metadata as Record<string, unknown> | null),
-            mapPoolRetired: resolveRetiredMaps(season.metadata as Record<string, unknown> | null),
-            sections: allSectionsOn(),
-            links: [],
-            schedule: resolveSeasonSchedule(season.metadata as Record<string, unknown> | null),
-          }}
-          {@const isResultsExpanded = expandedResultsSeasonId === season.id}
-          {@const calcStatus = calculatorStatus(season.calculator_opens_at)}
+          {const state = $derived(
+            seasonEditForm[season.id] ?? {
+              code: season.code ?? '',
+              name: season.name ?? '',
+              kind: (season.kind === 'external' ? 'external' : 'rivals') as SeasonKind,
+              startsOn: season.starts_on ?? '',
+              endsOn: season.ends_on ?? '',
+              isActive: Boolean(season.is_active),
+              signupsOpen: Boolean(season.signups_open),
+              calculatorOpensAt: toDatetimeLocal(season.calculator_opens_at),
+              summary: season.summary ?? '',
+              winnerTeamId: season.winner_team_id ?? '',
+              runnerUpTeamId: season.runner_up_team_id ?? '',
+              thirdPlaceTeamId: season.third_place_team_id ?? '',
+              mvpProfileId: season.mvp_profile_id ?? '',
+              mvpName: seasonMvpName(season.metadata),
+              championClipUrl: season.champion_clip_url ?? '',
+              finalLeaderboardBatchId: season.final_leaderboard_batch_id ?? '',
+              mapPool: Array.isArray(season.metadata?.map_pool)
+                ? (season.metadata.map_pool as unknown[]).filter(
+                    (name): name is string => typeof name === 'string'
+                  )
+                : [],
+              mapPoolMode: resolveMapPoolMode(season.metadata as Record<string, unknown> | null),
+              mapPoolRetired: resolveRetiredMaps(season.metadata as Record<string, unknown> | null),
+              sections: allSectionsOn(),
+              links: [],
+              schedule: resolveSeasonSchedule(season.metadata as Record<string, unknown> | null),
+            }
+          )}
+          {const isResultsExpanded = $derived(expandedResultsSeasonId === season.id)}
+          {const calcStatus = $derived(calculatorStatus(season.calculator_opens_at))}
           <article
             class="rounded-md border p-3"
             style="border-color: rgba(255,255,255,0.10); background: rgba(0,0,0,0.18);"
@@ -731,8 +733,10 @@
 
                   <div class="mt-2 flex flex-wrap items-center gap-2">
                     <label
-                      class="admin-inline-upload"
-                      class:admin-inline-upload-busy={leaderboardUploadingSeasonId === season.id}
+                      class={[
+                        'admin-inline-upload',
+                        { 'admin-inline-upload-busy': leaderboardUploadingSeasonId === season.id },
+                      ]}
                     >
                       <Upload size={13} />
                       <span>
@@ -867,11 +871,17 @@
                         {:else}
                           <div class="map-pool-grid">
                             {#each state.mapPool as mapName (mapName)}
-                              {@const art = valorantMaps.find((m) => m.displayName === mapName)}
-                              {@const retired = (state.mapPoolRetired ?? []).includes(mapName)}
+                              {const art = $derived(
+                                valorantMaps.find((m) => m.displayName === mapName)
+                              )}
+                              {const retired = $derived(
+                                (state.mapPoolRetired ?? []).includes(mapName)
+                              )}
                               <div
-                                class="map-pool-chip map-pool-chip-on map-pool-chip-static"
-                                class:map-pool-chip-retired={retired}
+                                class={[
+                                  'map-pool-chip map-pool-chip-on map-pool-chip-static',
+                                  { 'map-pool-chip-retired': retired },
+                                ]}
                               >
                                 {#if art}
                                   <img src={art.listViewIcon} alt="" class="map-pool-art" />
@@ -901,15 +911,17 @@
                       </div>
                       <div class="map-pool-grid">
                         {#each valorantMaps as map (map.displayName)}
-                          {@const selected = state.mapPool.includes(map.displayName)}
-                          {@const retired =
-                            selected && (state.mapPoolRetired ?? []).includes(map.displayName)}
+                          {const selected = $derived(state.mapPool.includes(map.displayName))}
+                          {const retired = $derived(
+                            selected && (state.mapPoolRetired ?? []).includes(map.displayName)
+                          )}
                           <div class="map-pool-cell">
                             <button
                               type="button"
-                              class="map-pool-chip"
-                              class:map-pool-chip-on={selected}
-                              class:map-pool-chip-retired={retired}
+                              class={[
+                                'map-pool-chip',
+                                { 'map-pool-chip-on': selected, 'map-pool-chip-retired': retired },
+                              ]}
                               aria-pressed={selected}
                               onclick={() =>
                                 onSeasonEditChange(

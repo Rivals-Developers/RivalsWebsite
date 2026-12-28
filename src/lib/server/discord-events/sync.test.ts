@@ -184,7 +184,7 @@ const api = vi.hoisted(() => {
 
 const env = vi.hoisted(() => ({}) as Record<string, string | undefined>)
 
-vi.mock('$env/dynamic/private', () => ({ env }))
+vi.mock('#lib/server/env.ts', () => ({ env }))
 vi.mock('#lib/supabase/admin.ts', () => ({ supabaseAdmin: db.client }))
 vi.mock('#lib/server/seasons/resolve.ts', () => ({ resolveTargetSeasonId: async () => 'season-1' }))
 vi.mock('#lib/server/notifications/events.ts', () => ({

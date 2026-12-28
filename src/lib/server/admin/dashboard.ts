@@ -82,6 +82,7 @@ export async function listAdminTeams(seasonId?: string | null) {
       logo_path,
       metadata,
       status,
+      discord_role_id,
       season_id,
       approval_status,
       approval_notes,

@@ -29,12 +29,16 @@ vi.mock('#lib/supabase/admin.ts', () => ({
   }),
 }))
 
-import { publishSeasonStandings } from './computed'
+const queued = vi.hoisted(() => new Map<string, string>())
+vi.mock('#lib/server/teams/queued.ts', () => ({ loadQueuedTeams: async () => queued }))
+
+import { calculateSeasonStandings, publishSeasonStandings } from './computed'
 
 const paths = () => http.calls.map((call) => call.path)
 
 beforeEach(() => {
   http.calls = []
+  queued.clear()
 })
 
 describe('publishSeasonStandings', () => {
@@ -59,5 +63,15 @@ describe('publishSeasonStandings', () => {
     expect(paths().lastIndexOf('matches')).toBeGreaterThan(
       paths().indexOf('rpc/save_season_standings')
     )
+  })
+
+  it('leaves queued teams out of the published table but not the admin one', async () => {
+    http.savedBatchId = 'batch'
+    queued.set('t2', 's1')
+    const published = await publishSeasonStandings('s1', 'admin')
+    expect(published.rows.map((row) => row.team_id)).toEqual(['t1'])
+
+    const admin = await calculateSeasonStandings('s1')
+    expect(admin.rows.map((row) => row.team_id)).toEqual(['t1', 't2'])
   })
 })

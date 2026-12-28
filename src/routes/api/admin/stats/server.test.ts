@@ -34,7 +34,7 @@ vi.mock('#lib/supabase/admin.ts', () => ({
 }))
 
 import { POST } from './+server'
-import { DELETE } from './batches/[id]/+server'
+import { DELETE, PATCH } from './batches/[id]/+server'
 
 const BATCH = '7b292e04-6d76-4663-b651-6e734c093e4e'
 
@@ -87,6 +87,21 @@ describe('uploading a stats file', () => {
   it('reports a failed save', async () => {
     h.result.error = { message: 'bad row' }
     await expect(upload()).rejects.toMatchObject({ status: 500 })
+  })
+})
+
+describe('ordering a batch', () => {
+  it.each(['0', '-1', '1.5', 'two'])('refuses position %s', async (sortOrder) => {
+    const save = async () =>
+      PATCH({
+        locals: {},
+        params: { id: BATCH },
+        request: new Request('https://rivals.test', {
+          method: 'PATCH',
+          body: JSON.stringify({ sortOrder }),
+        }),
+      } as unknown as Parameters<typeof PATCH>[0])
+    await expect(save()).rejects.toMatchObject({ status: 400 })
   })
 })
 

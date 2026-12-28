@@ -219,7 +219,7 @@
   }
 </script>
 
-<section class="comments" class:comments-flush={variant === 'flush'}>
+<section class={['comments', { 'comments-flush': variant === 'flush' }]}>
   <header class="comments-header">
     <h2 class="comments-title">
       <MessageSquare size={16} />
@@ -251,7 +251,7 @@
         placeholder="Add a comment..."
         disabled={busy}></textarea>
       <div class="composer-footer">
-        <span class="char-count" class:char-count-warn={draft.length > MAX_LENGTH * 0.9}>
+        <span class={['char-count', { 'char-count-warn': draft.length > MAX_LENGTH * 0.9 }]}>
           {draft.length}/{MAX_LENGTH}
         </span>
         <button
@@ -299,7 +299,7 @@
 
 {#snippet comment(node: CommentNode, isReply: boolean)}
   <!-- Anchor target so notification links (#comment-{id}) land on the right comment. -->
-  <article id="comment-{node.id}" class="comment" class:comment-reply={isReply}>
+  <article id="comment-{node.id}" class={['comment', { 'comment-reply': isReply }]}>
     {#if node.is_deleted}
       <p class="deleted">This comment was removed.</p>
     {:else}
@@ -351,11 +351,10 @@
         <p class="comment-body">{node.body}</p>
         <div class="comment-actions">
           <!-- Score is shown to everyone; only a signed-in non-author can move it. -->
-          <div class="votes" class:votes-readonly={!canVote(node)}>
+          <div class={['votes', { 'votes-readonly': !canVote(node) }]}>
             <button
               type="button"
-              class="vote-btn"
-              class:vote-on={node.viewer_vote === 1}
+              class={['vote-btn', { 'vote-on': node.viewer_vote === 1 }]}
               disabled={busy || !canVote(node)}
               aria-pressed={node.viewer_vote === 1}
               aria-label="Upvote"
@@ -365,16 +364,16 @@
               <ChevronUp size={14} />
             </button>
             <span
-              class="vote-score"
-              class:vote-score-up={node.score > 0}
-              class:vote-score-down={node.score < 0}
+              class={[
+                'vote-score',
+                { 'vote-score-up': node.score > 0, 'vote-score-down': node.score < 0 },
+              ]}
             >
               {node.score}
             </span>
             <button
               type="button"
-              class="vote-btn"
-              class:vote-on-down={node.viewer_vote === -1}
+              class={['vote-btn', { 'vote-on-down': node.viewer_vote === -1 }]}
               disabled={busy || !canVote(node)}
               aria-pressed={node.viewer_vote === -1}
               aria-label="Downvote"

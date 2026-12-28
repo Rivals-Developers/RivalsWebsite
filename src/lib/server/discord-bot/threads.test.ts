@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   filterMatchChoices,
   matchChoiceLabel,
+  matchRemovedMessage,
   pickMatchForThread,
   canAnswerVetoPrompt,
   latestVeto,
@@ -349,6 +350,13 @@ describe('thread messages', () => {
     )
     expect(msg.content).toContain('replacing **Team Liquid**')
     expect(msg.allowed_mentions.roles).toEqual(['111111', '222222'])
+  })
+
+  it('pings the teams of a deleted match only once one has a role', () => {
+    expect(matchRemovedMessage([sen, c9]).content).toMatch(/^⚠️/)
+    const msg = matchRemovedMessage([roleSen, c9])
+    expect(msg.content).toMatch(/^<@&111111> \*\*Cloud9\*\*\n⚠️/)
+    expect(msg.allowed_mentions).toEqual({ parse: [], roles: ['111111'] })
   })
 
   it('closes a thread once the match is cancelled', () => {

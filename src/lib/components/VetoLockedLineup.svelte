@@ -18,8 +18,10 @@
 {#if lockedMaps.length}
   <ol class="vp-lineup" aria-label="Locked map lineup" role="list">
     {#each lockedMaps as entry, i (entry.map)}
-      {@const side = actions.find((action) => action.kind === 'side' && action.map === entry.map)}
-      <li class="vp-lineup-map" class:vp-lineup-decider={entry.kind === 'decider'}>
+      {const side = $derived(
+        actions.find((action) => action.kind === 'side' && action.map === entry.map)
+      )}
+      <li class={['vp-lineup-map', { 'vp-lineup-decider': entry.kind === 'decider' }]}>
         {#if art[entry.map]}<img src={art[entry.map]} alt="" />{/if}
         <span class="vp-lineup-slot">
           Map {i + 1}{entry.kind === 'decider' ? ' · Decider' : ''}

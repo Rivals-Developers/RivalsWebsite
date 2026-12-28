@@ -26,8 +26,9 @@ Non-obvious business rules enforced across the codebase. Check these before edit
 ## 4. Scrim Finder & Unified Move Path
 
 - **Limits (`src/lib/scrims/input.ts`):** `MAX_OPEN_REQUESTS = 6` per side, `MAX_MAPS = 10`, `MAX_WINDOW_MS = 12h`, `MAX_ADVANCE_MS = 14 days`.
-- **Sides (`src/lib/server/scrims/sides.ts`):** anyone signed in can scrim. Captains/managers of an approved active-season team act as their team (`team_id`); everyone else acts as a **pickup side** (`profile_id`, named `"<Name> Team"`).
-- **Overlap protection (`src/lib/server/scrims/overlap.ts`):** a side cannot post a window that overlaps one of its own open requests or booked scrims.
+- **Sides (`src/lib/server/scrims/sides.ts`):** anyone signed in can scrim. Captains/managers of an approved current team act as their team (`team_id`); everyone else's rows are stored under them (`profile_id`). A `profile_id` row **belongs to the league team its player is on now** (`ownerOf`) and shows as that team; a player on no team is a **pickup side** named `"<Name> Team"`. The whole team sees its rows; only its captains/managers, or the player who made one, can change it (`manages`).
+- **Current teams (`currentTeamSeasons`):** a team counts from the moment it is approved, before its season is marked active: the running league season first, then the next one. `/subs` uses the same rule.
+- **Overlap protection (`src/lib/server/scrims/overlap.ts`):** a side cannot post a window that overlaps one of its own open requests or booked scrims, including its teammates'.
 - **Single move path (`src/lib/server/scrims/moves.ts`):** both the `/scrims` web actions and Discord `#scrims` thread buttons call the same atomic move functions, so state transitions, limits, and thread status stay consistent.
 - **Privacy:** open requests on `/scrims` are public without login; offers, booked scrims, chat, and thread links are private to the two participating sides (and admins). Never leak private fields into the public board payload.
 - **Chat transport (`docs/discord-bot.md#website-chat-on-vercel`):** production Vercel polls the Discord thread (2s cadence while active, pauses after 1m idle) because serverless functions cannot hold a persistent Discord Gateway socket; local dev may use the Gateway (`src/lib/server/scrims/live-chat.ts`) for instant updates.
@@ -50,3 +51,8 @@ Non-obvious business rules enforced across the codebase. Check these before edit
 - The first visitor of a Central day creates that day's row in `rivalsdle_puzzles`, with every player's clue values stored in it. A later stat import must not change a running game, so never recompute a stored day.
 - Players with 10 or more career maps can be guessed. A missing value is an unknown clue, never a wrong one, and an answer has at most one.
 - Guests play from their browser's storage. Their games don't count toward streaks or points until they log in on the same day.
+
+## 8. Queued Teams
+
+- **Rule (`src/lib/server/teams/queued.ts`):** an approved team is only in the event once it is announced in #team-creation (its first `team_roster_announcements` row). From the season's `starts_on` (Central Time), public pages leave unannounced teams out, along with matches they have yet to play. Before that date every approved team shows. Any new public list of teams must filter with `loadQueuedTeams()`.
+- **Exceptions:** admin pages show every team, and admins can open a queued team's page. External events, seasons without a start date, and seasons that started before announcements existed (2026-11-25) are never filtered. Played matches stay visible.

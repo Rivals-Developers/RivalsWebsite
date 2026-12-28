@@ -536,6 +536,7 @@
         name: '',
         tag: '',
         status: 'active',
+        discordRoleId: '',
       } as const)
     teamEditForm = {
       ...teamEditForm,
@@ -554,6 +555,7 @@
         name: team.name ?? '',
         tag: team.tag ?? '',
         status: team.status ?? 'active',
+        discordRoleId: team.discord_role_id ?? '',
       }
       nextLogos[team.id] = teamLogoFileById[team.id] ?? null
     }
@@ -1064,6 +1066,7 @@
       form.set('name', state.name ?? '')
       form.set('tag', state.tag ?? '')
       form.set('status', state.status ?? 'active')
+      form.set('discordRoleId', state.discordRoleId)
       if (teamLogoFileById[teamId]) form.set('logo', await shrinkLogo(teamLogoFileById[teamId]!))
 
       await adminFormRequest(`/api/admin/teams/${teamId}`, {
@@ -1811,7 +1814,7 @@
     {/if}
 
     {#if activeTab === 'users' && tabComponents.users}
-      {@const AdminUsersTab = tabComponents.users}
+      {const AdminUsersTab = $derived(tabComponents.users)}
       <AdminUsersTab
         {users}
         {displayedUsers}
@@ -1829,7 +1832,7 @@
     {/if}
 
     {#if activeTab === 'teams' && tabComponents.teams}
-      {@const AdminTeamsTab = tabComponents.teams}
+      {const AdminTeamsTab = $derived(tabComponents.teams)}
       <AdminTeamsTab
         {teamsSearch}
         {createTeamName}
@@ -1867,7 +1870,7 @@
     {/if}
 
     {#if activeTab === 'matches' && tabComponents.matches}
-      {@const AdminMatchesTab = tabComponents.matches}
+      {const AdminMatchesTab = $derived(tabComponents.matches)}
       <AdminMatchesTab
         {approvedTeamOptions}
         {approvedTeams}
@@ -1938,7 +1941,7 @@
     {/if}
 
     {#if activeTab === 'seasons' && tabComponents.seasons}
-      {@const AdminSeasonsTab = tabComponents.seasons}
+      {const AdminSeasonsTab = $derived(tabComponents.seasons)}
       <AdminSeasonsTab
         {seasons}
         {seasonTeams}
@@ -1977,7 +1980,7 @@
     {/if}
 
     {#if activeTab === 'pickems' && tabComponents.pickems && pickemTab}
-      {@const AdminPickemsTab = tabComponents.pickems}
+      {const AdminPickemsTab = $derived(tabComponents.pickems)}
       <AdminPickemsTab
         {seasons}
         {seasonTeams}
@@ -1989,7 +1992,7 @@
     {/if}
 
     {#if activeTab === 'accolades' && tabComponents.accolades}
-      {@const AdminAccoladesTab = tabComponents.accolades}
+      {const AdminAccoladesTab = $derived(tabComponents.accolades)}
       <AdminAccoladesTab
         accolades={accoladesAdmin.accolades}
         accoladesLoaded={accoladesAdmin.accoladesLoaded}
@@ -2036,7 +2039,7 @@
     {/if}
 
     {#if activeTab === 'hall-of-fame' && tabComponents['hall-of-fame']}
-      {@const AdminHallOfFameTab = tabComponents['hall-of-fame']}
+      {const AdminHallOfFameTab = $derived(tabComponents['hall-of-fame'])}
       <AdminHallOfFameTab
         entries={hallOfFameEntries}
         entriesLoaded={hallOfFameLoaded}
@@ -2053,7 +2056,7 @@
     {/if}
 
     {#if activeTab === 'moderation' && tabComponents.moderation}
-      {@const AdminModerationTab = tabComponents.moderation}
+      {const AdminModerationTab = $derived(tabComponents.moderation)}
       <AdminModerationTab
         reports={moderationAdmin.commentReports}
         reportsLoaded={moderationAdmin.commentReportsLoaded}
@@ -2084,7 +2087,7 @@
     {/if}
 
     {#if activeTab === 'signups' && tabComponents.signups}
-      {@const AdminSignupsTab = tabComponents.signups}
+      {const AdminSignupsTab = $derived(tabComponents.signups)}
       <AdminSignupsTab
         signups={signupsAdmin.playerSignups}
         signupsLoaded={signupsAdmin.signupsLoaded}

@@ -7,8 +7,7 @@
 <!-- Site-wide: flipping it here flips it on every page. -->
 <button
   type="button"
-  class="ext-switch"
-  class:ext-switch-on={externalEvents.show}
+  class={['ext-switch', { 'ext-switch-on': externalEvents.show }]}
   aria-pressed={externalEvents.show}
   title="External events like Shitter League are hidden by default"
   onclick={() => externalEvents.toggle()}

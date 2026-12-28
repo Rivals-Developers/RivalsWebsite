@@ -90,12 +90,12 @@
       style:--map-columns={snap.pool.length}
     >
       {#each snap.pool as map, index (map)}
-        {@const action = actionsByMap.get(map)}
-        {@const actor = teams.find((team) => team.id === action?.teamId)}
-        {@const startingSide = sidesByMap.get(map)}
-        {@const sidePicker = teams.find((team) => team.id === startingSide?.teamId)}
-        {@const logo = action?.kind !== 'decider' ? actor?.logo : null}
-        {@const bannedArt = action?.kind === 'ban' ? art[map] : null}
+        {const action = $derived(actionsByMap.get(map))}
+        {const actor = $derived(teams.find((team) => team.id === action?.teamId))}
+        {const startingSide = $derived(sidesByMap.get(map))}
+        {const sidePicker = $derived(teams.find((team) => team.id === startingSide?.teamId))}
+        {const logo = $derived(action?.kind !== 'decider' ? actor?.logo : null)}
+        {const bannedArt = $derived(action?.kind === 'ban' ? art[map] : null)}
         <li>
           {#snippet mapResult()}
             {#if art[map]}
@@ -109,8 +109,7 @@
             {/if}
             {#if bannedArt || logo}
               <span
-                class="scouting-result-art"
-                class:scouting-art-reveal={revealedMaps.has(map)}
+                class={['scouting-result-art', { 'scouting-art-reveal': revealedMaps.has(map) }]}
                 aria-hidden="true"
               >
                 {#if bannedArt}
@@ -126,7 +125,7 @@
                 {/if}
               </span>
             {/if}
-            <span class="scouting-map-name" class:scouting-map-banned={bannedArt}>{map}</span>
+            <span class={['scouting-map-name', { 'scouting-map-banned': bannedArt }]}>{map}</span>
             {#if action?.kind === 'decider'}
               <small>Decider</small>
             {:else if action && actor}
@@ -180,17 +179,17 @@
     </details>
   {:else}
     {@render mapPool()}
-    {@const unchosen = !focusChosen && v.current?.kind !== 'side'}
-    <div class="arena" class:arena-empty={unchosen} id="vp-map-dossier">
+    {const unchosen = $derived(!focusChosen && v.current?.kind !== 'side')}
+    <div class={['arena', { 'arena-empty': unchosen }]} id="vp-map-dossier">
       {#if unchosen}
-        <h4>Pick a map</h4>
+        <h4>{v.current?.kind === 'ban' ? 'Ban' : 'Pick'} a map</h4>
         <p class="arena-hint">
           Choose one from the pool to {v.current?.kind === 'ban' ? 'ban' : 'pick'}.
         </p>
       {:else}
         <h4>{focusMap}</h4>
         {#key focusMap}
-          {@const scene = scenes[focusMap] ?? art[focusMap]}
+          {const scene = $derived(scenes[focusMap] ?? art[focusMap])}
           {#if scene}<img class="arena-scene" src={scene} alt="" fetchpriority="high" />{/if}
           {#if plans[focusMap]}
             <div class="arena-plan">

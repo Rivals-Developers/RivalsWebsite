@@ -5,6 +5,7 @@ const http = vi.hoisted(() => ({
   requests: [] as URL[],
   matches: [] as unknown[],
   down: '',
+  queued: new Map<string, string>(),
 }))
 
 // The real query builder over a stubbed fetch, so reads can be counted.
@@ -27,6 +28,10 @@ vi.mock('#lib/supabase/admin.ts', () => ({
       },
     },
   }),
+}))
+vi.mock('#lib/server/teams/queued.ts', async (original) => ({
+  ...(await original<typeof import('#lib/server/teams/queued.ts')>()),
+  loadQueuedTeams: async () => http.queued,
 }))
 vi.mock('#lib/server/teams/logo.ts', () => ({
   getTeamLogoUrl: (team: { logo_path: string | null }) =>
@@ -62,6 +67,7 @@ describe('/matches load', () => {
     http.requests = []
     http.matches = [match]
     http.down = ''
+    http.queued = new Map()
     // A fresh page cache for each test.
     vi.resetModules()
     ;({ load } = await import('./+page.server'))
@@ -107,6 +113,13 @@ describe('/matches load', () => {
     expect(matches[1].team_b).toBe(matches[0].team_a)
     const reads = http.requests.filter((url) => url.pathname.endsWith('/teams'))
     expect(reads.map((url) => url.searchParams.get('id'))).toEqual(['in.(a,b)'])
+  })
+
+  it('hides matches a queued team has yet to play, and keeps the ones it played', async () => {
+    http.queued = new Map([['a', 's5']])
+    http.matches = [match, { ...match, id: 'm2', status: 'scheduled' }]
+    const { matches } = await load(as())
+    expect(matches.map((m) => m.id)).toEqual(['m1'])
   })
 
   it.each(['matches', 'teams'])('does not keep a load whose %s read failed', async (table) => {

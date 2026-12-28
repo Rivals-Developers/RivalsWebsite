@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 // Keep a developer's local .env (a real forum id, say) out of these tests.
-vi.mock('$env/dynamic/private', () => ({ env: {} }))
+vi.mock('#lib/server/env.ts', () => ({ env: {} }))
 vi.mock('#lib/supabase/admin.ts', () => ({
   supabaseAdmin: {
     from: () => ({

@@ -64,7 +64,7 @@
   }
 </script>
 
-<section class="panel" class:open={expanded}>
+<section class={['panel', { open: expanded }]}>
   <button
     type="button"
     class="panel-head"
@@ -87,11 +87,11 @@
 
     <div class="rows">
       {#each players as p (keyFor(p))}
-        {@const mode = modeFor(p)}
+        {const mode = $derived(modeFor(p))}
         <div class="row">
           <div class="row-main">
             <span class="name">{p.profileName ?? p.playerName}</span>
-            <span class="status" class:is-sub={p.isSub}>{p.isSub ? 'Sub' : 'Starter'}</span>
+            <span class={['status', { 'is-sub': p.isSub }]}>{p.isSub ? 'Sub' : 'Starter'}</span>
             {#if mode === 'auto'}<span class="auto-tag">auto</span>{/if}
           </div>
 
@@ -99,8 +99,7 @@
             {#each [{ value: 'auto', label: 'Auto' }, { value: 'sub', label: 'Sub' }, { value: 'starter', label: 'Starter' }] as opt (opt.value)}
               <button
                 type="button"
-                class="seg-btn"
-                class:active={mode === opt.value}
+                class={['seg-btn', { active: mode === opt.value }]}
                 disabled={busyKey === keyFor(p)}
                 onclick={() => setMode(p, opt.value as 'auto' | 'sub' | 'starter')}
               >

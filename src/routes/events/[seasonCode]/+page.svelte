@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
+  import { page } from '$app/state'
   import type { PageProps } from './$types'
   import PageContainer from '#lib/components/PageContainer.svelte'
   import ArchiveBracket from '#lib/components/ArchiveBracket.svelte'
@@ -48,7 +50,8 @@
   const externalLinks = $derived(data.profile.links ?? [])
 
   type TabId = 'overview' | 'bracket' | 'standings' | 'matches' | 'teams' | 'maps'
-  let activeTab = $state<TabId>('overview')
+  // `?tab=teams` opens a tab directly; team pages link back that way.
+  let requestedTab = $state(untrack(() => page.url.searchParams.get('tab')))
 
   const showBracket = $derived(sections.bracket && bracket.slots.length > 0)
   // A season whose playoffs the bracket cannot draw shows its final places instead.
@@ -72,6 +75,17 @@
     if (showMaps) items.push({ id: 'maps', label: 'Map Pool' })
     return items
   })
+  /** Overview when the URL names a tab this event doesn't have. */
+  const activeTab = $derived<TabId>(tabs.find((t) => t.id === requestedTab)?.id ?? 'overview')
+
+  function showTab(tab: TabId) {
+    requestedTab = tab
+    // Keep the choice in the URL, so Back from a team or match returns to it.
+    const url = new URL(window.location.href)
+    if (tab === 'overview') url.searchParams.delete('tab')
+    else url.searchParams.set('tab', tab)
+    window.history.replaceState(window.history.state, '', url)
+  }
 
   function placeLabel(n: number) {
     const tens = n % 100
@@ -225,10 +239,9 @@
               <button
                 type="button"
                 role="tab"
-                class="tab-item"
-                class:tab-active={activeTab === tab.id}
+                class={['tab-item', { 'tab-active': activeTab === tab.id }]}
                 aria-selected={activeTab === tab.id}
-                onclick={() => (activeTab = tab.id)}
+                onclick={() => showTab(tab.id)}
               >
                 {tab.label}
                 {#if tab.count != null}<span class="tab-count">{tab.count}</span>{/if}
@@ -379,7 +392,7 @@
         {/if}
 
         {#if showStandings || showTeams}
-          <div class="ev-pair sheet-section" class:ev-pair-both={showStandings && showTeams}>
+          <div class={['ev-pair sheet-section', { 'ev-pair-both': showStandings && showTeams }]}>
             {#if showStandings}
               <section class="ev-pair-cell">
                 <div class="sheet-head">
@@ -541,8 +554,7 @@
     {#each sortedTeams as team (team.id)}
       <a
         href={resolve(`teams/${team.id}`)}
-        class="team-item"
-        class:team-item-disbanded={team.disbanded}
+        class={['team-item', { 'team-item-disbanded': team.disbanded }]}
       >
         {#if team.logo_url}
           <img src={team.logo_url} alt="" class="team-item-logo" />
@@ -569,7 +581,7 @@
 {#snippet mapStrip()}
   <div class="map-strip">
     {#each mapPool as map (map.name)}
-      <div class="map-item" class:map-item-retired={map.retired}>
+      <div class={['map-item', { 'map-item-retired': map.retired }]}>
         {#if map.image}
           <img src={map.image} alt="" class="map-thumb" loading="lazy" />
         {:else}
@@ -598,7 +610,7 @@
       </thead>
       <tbody>
         {#each leaderboard as row, i (row.team?.id ?? i)}
-          <tr class:row-disbanded={isDisbanded(row.team?.id)}>
+          <tr class={{ 'row-disbanded': isDisbanded(row.team?.id) }}>
             <td class="col-rank tabular">{row.rank || i + 1}</td>
             <td>
               {#if row.team}
@@ -639,9 +651,13 @@
         </span>
         <div class="match-body">
           <span
-            class="match-team match-team-a"
-            class:match-winner={match.winner_team_id === match.team_a?.id}
-            class:match-team-disbanded={isDisbanded(match.team_a?.id)}
+            class={[
+              'match-team match-team-a',
+              {
+                'match-winner': match.winner_team_id === match.team_a?.id,
+                'match-team-disbanded': isDisbanded(match.team_a?.id),
+              },
+            ]}
             title={isDisbanded(match.team_a?.id) ? 'Disbanded during this event' : undefined}
           >
             <span class="match-team-name">{match.team_a?.name ?? 'TBD'}</span>
@@ -650,9 +666,9 @@
           <span class="match-mid">
             {#if match.status === 'completed'}
               <span class="match-score tabular">
-                <span class:score-winner={match.winner_team_id === match.team_a?.id}
+                <span class={{ 'score-winner': match.winner_team_id === match.team_a?.id }}
                   >{match.team_a_score}</span
-                >–<span class:score-winner={match.winner_team_id === match.team_b?.id}
+                >–<span class={{ 'score-winner': match.winner_team_id === match.team_b?.id }}
                   >{match.team_b_score}</span
                 >
               </span>
@@ -661,9 +677,13 @@
             {/if}
           </span>
           <span
-            class="match-team match-team-b"
-            class:match-winner={match.winner_team_id === match.team_b?.id}
-            class:match-team-disbanded={isDisbanded(match.team_b?.id)}
+            class={[
+              'match-team match-team-b',
+              {
+                'match-winner': match.winner_team_id === match.team_b?.id,
+                'match-team-disbanded': isDisbanded(match.team_b?.id),
+              },
+            ]}
             title={isDisbanded(match.team_b?.id) ? 'Disbanded during this event' : undefined}
           >
             <TeamSeed seed={bracket.seeds?.[match.team_b?.id ?? ''] ?? null} />

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { env } from '$env/dynamic/private'
+import { env } from '#lib/server/env.ts'
 
 let cached: SupabaseClient | null = null
 

@@ -7,6 +7,8 @@ import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { cacheForNonAdmins, publicDataCache } from '#lib/server/cache.ts'
 import { loadContinuesOptions, loadTeamHistory } from '#lib/server/teams/history.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { isQueuedMatch, loadQueuedTeams } from '#lib/server/teams/queued.ts'
+import { loadSeasonTeams } from '#lib/server/teams/season-teams.ts'
 import { getSeasonSeeds } from '#lib/server/seasons/seeds.ts'
 import { isShortStint } from '#lib/server/matches/subs.ts'
 import { riotNamesByProfile } from '#lib/server/players/directory.ts'
@@ -48,23 +50,25 @@ async function loadTeam({ params, locals }: LoadInput) {
   const viewerRole = locals.user?.role ?? null
   const isAdmin = viewerRole === 'admin'
 
+  const queued = await loadQueuedTeams()
   const { data: team, error: teamError } = await supabaseAdmin
     .from('teams')
     .select(
-      'id, name, tag, logo_path, approval_status, status, metadata, created_at, season_id, season:seasons!teams_season_id_fkey (name)'
+      'id, name, tag, logo_path, approval_status, status, metadata, created_at, season_id, season:seasons!teams_season_id_fkey (name, code)'
     )
     .eq('id', teamId)
     .maybeSingle()
 
   if (teamError || !team) throw error(404, 'Team not found')
-  if (!isAdmin && team.approval_status !== 'approved') throw error(404, 'Team not found')
+  if (!isAdmin && (team.approval_status !== 'approved' || queued.has(teamId))) {
+    throw error(404, 'Team not found')
+  }
 
   const teamSeasonIdRaw = (team as { season_id?: string | null }).season_id ?? null
-  const teamSeasonRel = (
-    team as { season?: { name?: string | null } | Array<{ name?: string | null }> | null }
-  ).season
-  const teamSeasonName =
-    (Array.isArray(teamSeasonRel) ? teamSeasonRel[0]?.name : teamSeasonRel?.name) ?? null
+  type SeasonRel = { name?: string | null; code?: string | null }
+  const teamSeason =
+    [(team as { season?: SeasonRel | SeasonRel[] | null }).season].flat()[0] ?? null
+  const teamSeasonName = teamSeason?.name ?? null
 
   /*
    * Everything below depends only on the team, so it goes out in one round
@@ -74,13 +78,14 @@ async function loadTeam({ params, locals }: LoadInput) {
   const [
     { data: membershipRows, error: membershipError },
     { data: completedMatches },
-    { data: upcomingMatches },
+    { data: scheduledMatches },
     { data: leaderboardBatches },
     { data: activeSeason },
     teamSeeds,
     { data: vetoRuns },
     history,
     continuesOptions,
+    seasonTeams,
   ] = await Promise.all([
     supabaseAdmin
       .from('team_memberships')
@@ -168,11 +173,15 @@ async function loadTeam({ params, locals }: LoadInput) {
           return []
         })
       : [],
+    loadSeasonTeams(teamSeasonIdRaw, teamId),
   ])
 
   if (membershipError) throw error(500, 'Failed to load team roster')
 
   const matchHistory = (completedMatches ?? []).slice(0, 20)
+  const upcomingMatches = (scheduledMatches ?? []).filter(
+    (m) => isAdmin || !isQueuedMatch(m, queued)
+  )
 
   // The team's season's calculated standings when it has them; otherwise the
   // newest import, as before.
@@ -427,6 +436,11 @@ async function loadTeam({ params, locals }: LoadInput) {
       about: team.metadata?.about ?? null,
       created_at: team.created_at,
     },
+    /** The event this team plays in, and its teams, to get back to or switch between them. */
+    event: teamSeason?.code
+      ? { code: teamSeason.code, name: teamSeason.name ?? teamSeason.code }
+      : null,
+    seasonTeams,
     seed: teamSeeds[team.id] ?? null,
     roster: roster.map((player, index) => ({
       ...player,
@@ -437,7 +451,7 @@ async function loadTeam({ params, locals }: LoadInput) {
     continuesOptions,
     seeds: teamSeeds,
     matchHistory: withTeamLogos(matchHistory ?? []),
-    upcomingMatches: withTeamLogos(upcomingMatches ?? []),
+    upcomingMatches: withTeamLogos(upcomingMatches),
     activeSeason: activeSeason
       ? { id: activeSeason.id, name: activeSeason.name, code: activeSeason.code }
       : null,

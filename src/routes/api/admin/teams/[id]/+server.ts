@@ -5,6 +5,7 @@ import { logAdminAction } from '#lib/server/audit/admin-actions.ts'
 import { uploadLogo } from '#lib/server/logo-upload.ts'
 import { invalidateFinalPlacements } from '#lib/server/seasons/finalPlacementsCache.ts'
 import { inBackground, postTeamLogo } from '#lib/server/discord/announce.ts'
+import { isRoleId } from '#lib/server/discord/team-pings.ts'
 
 function normalizeOptional(value: unknown): string | null {
   if (typeof value !== 'string') return null
@@ -20,7 +21,7 @@ export const PATCH: RequestHandler = async ({ locals, request, params }) => {
 
   const { data: existing, error: existingError } = await supabaseAdmin
     .from('teams')
-    .select('id, name, tag, logo_path, metadata, status, approval_status')
+    .select('id, name, tag, logo_path, metadata, status, approval_status, discord_role_id')
     .eq('id', teamId)
     .maybeSingle()
 
@@ -51,6 +52,14 @@ export const PATCH: RequestHandler = async ({ locals, request, params }) => {
     throw error(400, 'Invalid team status')
   }
 
+  // Absent leaves the role alone; empty clears it.
+  const discordRoleId = form.has('discordRoleId')
+    ? normalizeOptional(form.get('discordRoleId'))
+    : existing.discord_role_id
+  if (discordRoleId !== null && !isRoleId(discordRoleId)) {
+    throw error(400, 'The Discord role ID must be the number from Copy Role ID')
+  }
+
   let logoPath = clearLogo ? null : existing.logo_path
   if (logo instanceof File && logo.size > 0) {
     logoPath = await uploadLogo('admin', logo)
@@ -72,9 +81,10 @@ export const PATCH: RequestHandler = async ({ locals, request, params }) => {
       status,
       logo_path: logoPath,
       metadata,
+      discord_role_id: discordRoleId,
     })
     .eq('id', teamId)
-    .select('id, name, tag, status, logo_path, metadata')
+    .select('id, name, tag, status, logo_path, metadata, discord_role_id')
     .single()
 
   if (updateError || !updated) {
@@ -85,7 +95,7 @@ export const PATCH: RequestHandler = async ({ locals, request, params }) => {
   }
 
   // The database keeps the public history of names, tags and logos; this records who did it.
-  const fields = ['name', 'tag', 'status', 'logo_path'] as const
+  const fields = ['name', 'tag', 'status', 'logo_path', 'discord_role_id'] as const
   const changed = fields.filter((field) => updated[field] !== existing[field])
   if (changed.length > 0) {
     const pick = (row: typeof existing | typeof updated) =>

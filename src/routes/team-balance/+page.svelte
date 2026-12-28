@@ -366,14 +366,12 @@
           <div class="tb-stat">
             <span class="tb-stat-label">Total rating</span>
             <span
-              class="tb-stat-value"
-              class:tb-over={totalOver || totalUnder}
-              class:tb-ok={isEligible}
+              class={['tb-stat-value', { 'tb-over': totalOver || totalUnder, 'tb-ok': isEligible }]}
             >
               {matchedRoster.length > 0 ? fmt(totalValue) : '—'}{cap ? ` / ${maxTotal}` : ''}
             </span>
             {#if cap}
-              <span class="tb-stat-room" class:tb-over={totalOver}>
+              <span class={['tb-stat-room', { 'tb-over': totalOver }]}>
                 {totalRoom}{totalFloor ? ` · ${totalFloor}` : ''}
               </span>
             {/if}
@@ -385,17 +383,15 @@
                 title="Players who peaked Immortal 2 or higher, have a performance score of {highThreshold} or more, or were set to count by an admin"
                 >Immortal-level limit</span
               >
-              <span class="tb-stat-value" class:tb-over={highOver} class:tb-muted={!highOver}>
+              <span class={['tb-stat-value', { 'tb-over': highOver, 'tb-muted': !highOver }]}>
                 {fmt(highTotal)} / {maxHighTotal}
               </span>
-              <span class="tb-stat-room" class:tb-over={highOver}>{highRoom}</span>
+              <span class={['tb-stat-room', { 'tb-over': highOver }]}>{highRoom}</span>
             </div>
             <div class="tb-stat">
               <span class="tb-stat-label">Immortal peaks</span>
               <span
-                class="tb-stat-value"
-                class:tb-over={immortalsOver}
-                class:tb-muted={!immortalsOver}
+                class={['tb-stat-value', { 'tb-over': immortalsOver, 'tb-muted': !immortalsOver }]}
               >
                 {immortalCount} / {maxImmortals}
               </span>
@@ -410,9 +406,7 @@
         <!-- A full five gets a verdict; a partial one only once it already breaks a rule. -->
         {#if cap && (allFilled || problems.length > 0)}
           <div
-            class="tb-verdict"
-            class:tb-verdict-ok={isEligible}
-            class:tb-verdict-bad={!isEligible}
+            class={['tb-verdict', { 'tb-verdict-ok': isEligible, 'tb-verdict-bad': !isEligible }]}
           >
             {#if isEligible}
               <CheckCircle size={16} />
@@ -447,10 +441,10 @@
         <div class="sheet-body">
           <div class="tb-rows">
             {#each names as name, i (i)}
-              {@const matched = matchedPlayer(name)}
-              {@const unknown = isUnknown(i)}
-              {@const suggestions = openSlot === i ? suggestionsFor(i) : []}
-              <div class="tb-row" class:tb-row-matched={matched} class:tb-row-unknown={unknown}>
+              {const matched = $derived(matchedPlayer(name))}
+              {const unknown = $derived(isUnknown(i))}
+              {const suggestions = $derived(openSlot === i ? suggestionsFor(i) : [])}
+              <div class={['tb-row', { 'tb-row-matched': matched, 'tb-row-unknown': unknown }]}>
                 <span class="tb-row-num">{i + 1}</span>
 
                 <div class="tb-row-name">
@@ -478,12 +472,11 @@
                   {#if suggestions.length > 0}
                     <div class="tb-suggestions" id="player-options-{i}" role="listbox">
                       {#each suggestions as player, s (player.profileId)}
-                        {@const tag = capTag(player)}
+                        {const tag = $derived(capTag(player))}
                         <button
                           type="button"
                           id="player-option-{i}-{s}"
-                          class="tb-suggestion"
-                          class:tb-suggestion-active={s === highlighted}
+                          class={['tb-suggestion', { 'tb-suggestion-active': s === highlighted }]}
                           role="option"
                           aria-selected={s === highlighted}
                           tabindex="-1"
@@ -503,8 +496,7 @@
                           </span>
                           <span class="tb-suggestion-value"
                             >{#if tag}<span
-                                class="tb-high-tag"
-                                class:tb-tag-muted={!tag.high}
+                                class={['tb-high-tag', { 'tb-tag-muted': !tag.high }]}
                                 title={tag.title}>{tag.text}</span
                               >{/if}{fmt(player.value)}</span
                           >
@@ -522,13 +514,14 @@
 
                 <div class="tb-row-value">
                   {#if matched}
-                    {@const tag = capTag(matched)}
+                    {const tag = $derived(capTag(matched))}
                     <span class="tb-value-num">{fmt(matched.value)}</span>
                     {#if tag}
                       <span
-                        class="tb-value-src"
-                        class:tb-imm-src={tag.high}
-                        class:tb-imm-muted={!tag.high}
+                        class={[
+                          'tb-value-src',
+                          { 'tb-imm-src': tag.high, 'tb-imm-muted': !tag.high },
+                        ]}
                         title={tag.title}>{tag.text}</span
                       >
                     {/if}

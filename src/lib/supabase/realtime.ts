@@ -1,5 +1,5 @@
 import { RealtimeClient } from '@supabase/realtime-js'
-import { env } from '$env/dynamic/public'
+import { env } from '#lib/env-public.ts'
 
 let cached: RealtimeClient | null = null
 

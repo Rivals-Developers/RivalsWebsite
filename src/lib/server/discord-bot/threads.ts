@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto'
 import { extractVetoLogLines, normalizeVetoLines } from '#lib/matches/vetoLog.ts'
+import {
+  rolePings,
+  teamMention,
+  teamRoleIds,
+  type PingTeam,
+} from '#lib/server/discord/team-pings.ts'
 import { parseShorthandVeto, type ShorthandContext } from './shorthand-veto'
 
 /**
@@ -346,9 +352,6 @@ export function filterMatchChoices(matches: ThreadMatch[], query: string): Threa
 /** How long a deleted match's thread waits for a replacement before it closes. */
 export const ORPHAN_GRACE_MS = 14 * 24 * 60 * 60 * 1000
 
-/** A team as the thread messages need it: who to ping. */
-export type PingTeam = { id: string; name: string; discord_role_id?: string | null }
-
 export type NewThreadMatch = ThreadMatch & {
   best_of?: number | null
   team_a: PingTeam | null
@@ -359,19 +362,6 @@ export type NewThreadMatch = ThreadMatch & {
 export function threadTitle(match: Pick<ThreadMatch, 'team_a' | 'team_b'>): string {
   const title = `${match.team_a?.name ?? 'TBD'} vs ${match.team_b?.name ?? 'TBD'}`
   return title.length <= 100 ? title : `${title.slice(0, 99)}…`
-}
-
-/** `<@&role>`, or the team's name in bold when it has no role yet. */
-function teamMention(team: PingTeam | null): string {
-  if (!team) return '**TBD**'
-  return team.discord_role_id ? `<@&${team.discord_role_id}>` : `**${team.name}**`
-}
-
-function rolePings(teams: Array<PingTeam | null>): { parse: string[]; roles: string[] } {
-  const roles = teams
-    .map((t) => t?.discord_role_id)
-    .filter((id): id is string => typeof id === 'string' && /^\d+$/.test(id))
-  return { parse: [], roles: [...new Set(roles)] }
 }
 
 /**
@@ -394,13 +384,15 @@ export function opponentChangedMessage(
   }
 }
 
-/** Posted when the thread's match is deleted from the site. */
-export function matchRemovedMessage(): BotMessage {
+/** Posted when the thread's match is deleted from the site. Pings the teams that have a role. */
+export function matchRemovedMessage(teams: PingTeam[] = []): BotMessage {
+  const pinged = teamRoleIds(teams).length > 0
   return {
     content:
+      (pinged ? `${teams.map(teamMention).join(' ')}\n` : '') +
       '⚠️ This match was removed from the schedule. To play it, run `/create-match` here to set up a replacement; ' +
       'otherwise the thread closes in two weeks.',
-    allowed_mentions: NO_PINGS,
+    allowed_mentions: pinged ? rolePings(teams) : NO_PINGS,
   }
 }
 

@@ -54,6 +54,9 @@ select pg_temp.sid(2, (n - 1) / 5 + 1), p.id, p.display_name, 'sandbox-puuid-' |
 from generate_series(1, 20) n
 join profiles p on p.id = pg_temp.sid(1, n);
 
+-- Announced in Discord: once a season starts, public pages hide teams that are not.
+insert into team_roster_announcements (team_id, kind) select id, 'initial' from teams;
+
 -- Four played matches (the lower-numbered team wins 2-1), one tomorrow, one next week.
 insert into matches (
   id, season_id, stage, status, approval_status, approved_at, best_of, scheduled_at, started_at,

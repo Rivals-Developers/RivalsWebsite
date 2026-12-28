@@ -1,7 +1,7 @@
 // A side can't post a window over time it has already posted or booked: the board would show it
-// free during its own scrim, and opponents could book it twice.
+// free during its own scrim, and opponents could book it twice. A player on a team shares its time.
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
-import type { Side } from './sides'
+import { leagueTeamOf, playersOf, type Side } from './sides'
 
 const HOUR = 3_600_000
 /** The longest a booked scrim runs, so older bookings can't reach `start`. */
@@ -25,17 +25,22 @@ export async function findOwnOverlap(
 ): Promise<OwnOverlap> {
   const span = { start: +start, end: +end }
   const since = new Date(+now - MAX_SCRIM_MS).toISOString()
+  const teamId = await leagueTeamOf(side)
+  const players = new Set([side.profileId, ...(teamId ? await playersOf(teamId) : [])])
+  const ours = [teamId && `team_id.eq.${teamId}`, `profile_id.in.(${[...players].join(',')})`]
+    .filter(Boolean)
+    .join(',')
   const [{ data: requests, error: re }, { data: sent, error: se }] = await Promise.all([
     supabaseAdmin
       .from('scrim_requests')
       .select('id, status, window_start, window_end, map_count, accepted_offer_id')
-      .eq(side.column, side.id)
+      .or(ours)
       .in('status', ['open', 'booked'])
       .gt('window_end', since),
     supabaseAdmin
       .from('scrim_offers')
       .select('proposed_at, block_count, request_id')
-      .eq(side.column, side.id)
+      .or(ours)
       .eq('status', 'accepted')
       .gt('proposed_at', since),
   ])
@@ -98,7 +103,12 @@ export async function findOwnOverlap(
   return clash ? 'booked' : null
 }
 
-export function overlapMessage(kind: Exclude<OwnOverlap, null>): string {
+/** `teamOnly`: the time may be a teammate's, which this player can't edit. */
+export function overlapMessage(kind: Exclude<OwnOverlap, null>, teamOnly = false): string {
+  if (teamOnly)
+    return kind === 'open'
+      ? 'Your team already has a request open at that time.'
+      : 'Your team has a scrim booked at that time.'
   return kind === 'open'
     ? 'You already have a request open at that time. Edit it instead of posting another.'
     : 'You have a scrim booked at that time.'

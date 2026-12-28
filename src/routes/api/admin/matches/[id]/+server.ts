@@ -18,6 +18,7 @@ import {
   notifyMatchCancelled,
   notifyMatchResult,
   notifyMatchScheduled,
+  notifyMatchUnscheduled,
 } from '#lib/server/notifications/events.ts'
 import { inBackground, refreshMatchPosts } from '#lib/server/discord/announce.ts'
 
@@ -130,6 +131,8 @@ export const PATCH: RequestHandler = async ({ locals, request, params, url }) =>
         await notifyMatchCancelled(matchId, admin.id)
       } else if (scheduleChanged && after.status !== 'completed') {
         await notifyMatchScheduled(matchId, admin.id)
+      } else if (before?.scheduled_at && !after.scheduled_at && after.status === 'scheduled') {
+        notifyMatchUnscheduled(matchId)
       } else {
         // A corrected score or a new VOD link updates what Discord already shows.
         inBackground('match refresh', () => refreshMatchPosts(matchId))

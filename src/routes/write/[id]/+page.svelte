@@ -495,7 +495,7 @@
       <div class="min-w-0">
         <h1 class="admin-import-title flex items-center gap-2">
           {isNew ? 'New article' : 'Edit article'}
-          <span class="ed-status" class:ed-status-live={status === 'published'}>
+          <span class={['ed-status', { 'ed-status-live': status === 'published' }]}>
             {status === 'published' ? 'Published' : 'Draft'}
           </span>
         </h1>
@@ -714,24 +714,21 @@
             type="button"
             role="tab"
             aria-selected={mode === 'write'}
-            class="ed-mode"
-            class:ed-mode-on={mode === 'write'}
+            class={['ed-mode', { 'ed-mode-on': mode === 'write' }]}
             onclick={() => (mode = 'write')}><PenLine size={14} /> Write</button
           >
           <button
             type="button"
             role="tab"
             aria-selected={mode === 'split'}
-            class="ed-mode ed-mode-split"
-            class:ed-mode-on={mode === 'split'}
+            class={['ed-mode ed-mode-split', { 'ed-mode-on': mode === 'split' }]}
             onclick={() => (mode = 'split')}><Columns2 size={14} /> Side by side</button
           >
           <button
             type="button"
             role="tab"
             aria-selected={mode === 'preview'}
-            class="ed-mode"
-            class:ed-mode-on={mode === 'preview'}
+            class={['ed-mode', { 'ed-mode-on': mode === 'preview' }]}
             onclick={() => (mode = 'preview')}><Eye size={14} /> Preview</button
           >
         </div>
@@ -827,9 +824,9 @@
         </form>
       {/if}
 
-      <div class="ed-panes" class:ed-panes-split={mode === 'split'}>
+      <div class={['ed-panes', { 'ed-panes-split': mode === 'split' }]}>
         {#if mode !== 'preview'}
-          <div class="ed-write" class:ed-write-drop={dragging}>
+          <div class={['ed-write', { 'ed-write-drop': dragging }]}>
             <textarea
               bind:this={textarea}
               bind:value={draft.body}

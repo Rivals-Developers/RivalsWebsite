@@ -3,6 +3,7 @@ import { cardVersion, joinDescription, type PageMeta } from '#lib/meta.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { cachePublicPage } from '#lib/server/cache.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { isQueuedMatch, loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { loadTeamsById, type TeamSummary } from '#lib/server/teams/lookup.ts'
 import {
   buildPickemSlots,
@@ -74,6 +75,7 @@ export const load = async ({ params, locals, depends }: LoadInput) => {
  * import *belonging to this season* so in-progress seasons still show a table.
  */
 async function loadFinalTable(seasonId: string, pinnedBatchId: string | null) {
+  const queued = await loadQueuedTeams()
   let leaderboard: Array<{
     rank: number
     points: number
@@ -117,8 +119,9 @@ async function loadFinalTable(seasonId: string, pinnedBatchId: string | null) {
       .order('rank', { ascending: true, nullsFirst: false })
       .order('points', { ascending: false })
 
-    leaderboard = (entries ?? []).map((entry) => {
+    leaderboard = (entries ?? []).flatMap((entry) => {
       const team = firstRel(entry.teams as TeamRel | TeamRel[] | null)
+      if (team && queued.has(team.id)) return []
       return {
         rank: safeNumber(entry.rank),
         points: safeNumber(entry.points),
@@ -180,13 +183,14 @@ async function loadEvent(seasonCode: string, isAdmin: boolean) {
 
   // Everything that needs only the season goes out together.
   const [
-    { data: teamRows, error: teamsError },
-    { data: matchRows, error: matchesError },
+    { data: allTeamRows, error: teamsError },
+    { data: allMatchRows, error: matchesError },
     pickemCtx,
     { leaderboard, leaderboardLabel },
     comments,
     guide,
     mapLookup,
+    queued,
   ] = await Promise.all([
     supabaseAdmin
       .from('teams')
@@ -225,9 +229,12 @@ async function loadEvent(seasonCode: string, isAdmin: boolean) {
     loadSeasonGuide(season, { isAdmin }),
     // The map art is only needed when a pool is actually set.
     mapPoolNames.length > 0 ? getValorantMapLookup() : null,
+    loadQueuedTeams(),
   ])
+  const teamRows = (allTeamRows ?? []).filter((team) => !queued.has(team.id))
+  const matchRows = (allMatchRows ?? []).filter((m) => !isQueuedMatch(m, queued))
 
-  const teams = (teamRows ?? []).map((team) => ({
+  const teams = teamRows.map((team) => ({
     id: team.id,
     name: team.name,
     tag: team.tag ?? null,
@@ -318,7 +325,7 @@ async function loadEvent(seasonCode: string, isAdmin: boolean) {
   const slotTeamIds = bracketSlots
     .flatMap((slot) => [slot.teamAId, slot.teamBId])
     .concat(fixedPlacementRows.map((row) => row.teamId))
-  const matchTeamIds = (matchRows ?? []).flatMap((m) => [m.team_a_id, m.team_b_id])
+  const matchTeamIds = matchRows.flatMap((m) => [m.team_a_id, m.team_b_id])
   const extraTeams = await loadTeamsById(
     [...slotTeamIds, ...matchTeamIds].filter((id) => !teamMap[id!])
   )
@@ -333,7 +340,7 @@ async function loadEvent(seasonCode: string, isAdmin: boolean) {
     const team = teamMap[id] ?? extraTeams.get(id)
     if (team) matchTeams.set(id, { id, name: team.name, tag: team.tag, logo_url: team.logo_url })
   }
-  const matches = (matchRows ?? []).map((match) => ({
+  const matches = matchRows.map((match) => ({
     id: match.id,
     status: match.status,
     best_of: match.best_of,
@@ -374,7 +381,7 @@ async function loadEvent(seasonCode: string, isAdmin: boolean) {
       )
       if (!match) continue
       used.add(match.id)
-      const row = (matchRows ?? []).find((r) => r.id === match.id)
+      const row = matchRows.find((r) => r.id === match.id)
       const aIsA = match.team_a?.id === a
       bracketMatchIds[slot.id] = match.id
       bracketSeries[slot.id] = {

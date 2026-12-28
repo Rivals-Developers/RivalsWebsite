@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { publicDataCache } from '#lib/server/cache.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
+import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import type { MatchStreamRow } from '#lib/server/db-rows.ts'
 import { isUnreachableError } from '#lib/server/supabase/unreachable.ts'
 import { getSeasonStandingsRanks } from '#lib/server/leaderboard/ranks.ts'
@@ -82,6 +83,7 @@ async function loadHome() {
     signupSeason,
     { data: externalSeasons },
     latestArticles,
+    queued,
   ] = await Promise.all([
     supabaseAdmin
       .from('seasons')
@@ -91,7 +93,9 @@ async function loadHome() {
     loadSignupSeason(),
     supabaseAdmin.from('seasons').select('id').eq('kind', 'external'),
     loadPublishedArticles(SIDEBAR_ARTICLES),
+    loadQueuedTeams(),
   ])
+  const queuedIds = queued.size > 0 ? `(${[...queued.keys()].join(',')})` : null
   const externalSeasonIds = (externalSeasons ?? []).map((s) => s.id as string)
 
   if (seasonError) console.error('Failed to load active season:', seasonError)
@@ -120,6 +124,7 @@ async function loadHome() {
       .not('status', 'in', '(completed,cancelled)')
       .order('scheduled_at', { ascending: true, nullsFirst: false })
       .limit(UPCOMING_LIMIT + 5)
+    if (queuedIds) q = q.not('team_a_id', 'in', queuedIds).not('team_b_id', 'in', queuedIds)
     if (seasonId) q = q.eq('season_id', seasonId)
     else if (excludeExternal) q = q.not('season_id', 'in', `(${externalSeasonIds.join(',')})`)
     return q
@@ -135,6 +140,15 @@ async function loadHome() {
     if (seasonId) q = q.eq('season_id', seasonId)
     else if (excludeExternal) q = q.not('season_id', 'in', `(${externalSeasonIds.join(',')})`)
     return q
+  }
+
+  const playersQuery = (season: string) => {
+    const q = supabaseAdmin
+      .from('team_memberships')
+      .select('id', { count: 'exact', head: true })
+      .eq('season_id', season)
+      .eq('is_active', true)
+    return queuedIds ? q.not('team_id', 'in', queuedIds) : q
   }
 
   // With no active season the feed spans every season, and external events
@@ -174,13 +188,7 @@ async function loadHome() {
           .eq('approval_status', 'approved')
           .eq('status', 'completed')
       : Promise.resolve({ count: 0, error: null }),
-    seasonId
-      ? supabaseAdmin
-          .from('team_memberships')
-          .select('id', { count: 'exact', head: true })
-          .eq('season_id', seasonId)
-          .eq('is_active', true)
-      : Promise.resolve({ count: 0, error: null }),
+    seasonId ? playersQuery(seasonId) : Promise.resolve({ count: 0, error: null }),
     seasonId ? getSeasonStandingsRanks(seasonId) : Promise.resolve({} as Record<string, number>),
   ])
 
@@ -215,10 +223,9 @@ async function loadHome() {
     }
   }
 
-  const teams = ((teamsRes.data ?? []) as TeamRef[]).map((t) => ({
-    ...t,
-    logo_url: getTeamLogoUrl(t),
-  }))
+  const teams = ((teamsRes.data ?? []) as TeamRef[])
+    .filter((t) => !queued.has(t.id))
+    .map((t) => ({ ...t, logo_url: getTeamLogoUrl(t) }))
 
   return {
     season: season

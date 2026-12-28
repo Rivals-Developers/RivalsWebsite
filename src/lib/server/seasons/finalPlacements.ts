@@ -5,6 +5,7 @@ import { FIXED_PLAYOFF_PLACEMENTS } from '#lib/server/seasons/fixedPlacements.ts
 import { bracketPlacement } from '#lib/server/leaderboard/playoff-placement.ts'
 import { getSeasonStandingsRanks } from '#lib/server/leaderboard/ranks.ts'
 import { finalPlacementsCache as cache } from '#lib/server/seasons/finalPlacementsCache.ts'
+import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { buildTeamMatcher, getApprovedTeamsForImports } from '#lib/server/imports/matching.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
@@ -116,7 +117,7 @@ async function fillUnmatchedRanks(
 }
 
 async function compute(seasonId: string): Promise<SeasonFinalPlacements> {
-  const [{ data: season }, { data: teams }] = await Promise.all([
+  const [{ data: season }, { data: teams }, queued] = await Promise.all([
     supabaseAdmin
       .from('seasons')
       .select(
@@ -129,9 +130,10 @@ async function compute(seasonId: string): Promise<SeasonFinalPlacements> {
       .select('id, status')
       .eq('season_id', seasonId)
       .eq('approval_status', 'approved'),
+    loadQueuedTeams(),
   ])
   const teamIds = ((teams ?? []) as Array<{ id: string; status: string | null }>)
-    .filter((t) => t.status !== 'disbanded')
+    .filter((t) => t.status !== 'disbanded' && !queued.has(t.id))
     .map((t) => t.id)
   const empty: SeasonFinalPlacements = {
     seasonId,
