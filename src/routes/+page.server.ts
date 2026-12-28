@@ -133,14 +133,16 @@ async function loadHome() {
           .maybeSingle()
       : Promise.resolve({ data: null })
 
-  // Unfinished matches, soonest first. Anything past its start time is treated
-  // as live on the client, same as the /matches feed.
+  // Unfinished matches, soonest first. The client decides which are live, same as
+  // the /matches feed. Ones left without a result for a day must not use up the limit.
+  const dayAgo = new Date(Date.now() - 86_400_000).toISOString()
   const openQuery = (excludeExternal: boolean) => {
     let q = supabaseAdmin
       .from('matches')
       .select(MATCH_COLUMNS)
       .eq('approval_status', 'approved')
       .not('status', 'in', '(completed,cancelled)')
+      .or(`status.eq.live,scheduled_at.is.null,scheduled_at.gte.${dayAgo}`)
       .order('scheduled_at', { ascending: true, nullsFirst: false })
       .limit(UPCOMING_LIMIT + 5)
     if (seasonId) q = q.eq('season_id', seasonId)

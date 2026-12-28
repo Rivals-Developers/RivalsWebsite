@@ -60,10 +60,6 @@ describe('/matches/+page.svelte', () => {
       day: 'numeric',
     })
     await expect.element(page.getByRole('heading', { level: 2, name: day })).toBeInTheDocument()
-    await expect
-      .element(page.getByRole('heading', { level: 2, name: /Week of/ }))
-      .toBeInTheDocument()
-
     const upcomingMeta = page.getByRole('link').filter({ hasText: 'Alpha' })
     await expect
       .element(upcomingMeta)
@@ -71,9 +67,14 @@ describe('/matches/+page.svelte', () => {
         tomorrow.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
       )
     await expect.element(upcomingMeta).toMatchTextContent(/8:00/)
+
+    await page.getByRole('button', { name: /Completed/ }).click()
+    await expect
+      .element(page.getByRole('heading', { level: 2, name: /Week of/ }))
+      .toBeInTheDocument()
   })
 
-  it('starts the All tab with the next match, then undated matches, then newest results', async () => {
+  it('opens on upcoming soonest first, with live matches on top and past ones newest first', async () => {
     const team = (name: string) => ({ id: name, name, tag: null, logo_url: null })
     const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()
     const match = (name: string, status: string, scheduled_at: string | null) => ({
@@ -93,6 +94,8 @@ describe('/matches/+page.svelte', () => {
         matches: [
           match('Older', 'completed', inDays(-20)),
           match('Undated', 'scheduled', null),
+          match('Playing', 'scheduled', inDays(-1 / 24)),
+          match('Unscored', 'scheduled', inDays(-2)),
           match('Later', 'scheduled', inDays(9)),
           match('Newer', 'completed', inDays(-3)),
           match('Next', 'scheduled', inDays(2)),
@@ -100,11 +103,21 @@ describe('/matches/+page.svelte', () => {
       },
     } as never)
 
-    await expect.element(page.getByRole('link', { name: /Next opponent/ })).toBeInTheDocument()
-    const hrefs = [...document.querySelectorAll('a[href^="/matches/"]')].map((a) =>
-      a.getAttribute('href')!.replace('/matches/', '')
-    )
-    expect(hrefs).toEqual(['Next', 'Later', 'Undated', 'Newer', 'Older'])
+    const live = page.getByRole('region', { name: 'Live now' })
+    await expect.element(live.getByRole('link', { name: /Playing/ })).toBeInTheDocument()
+    const listed = () =>
+      [...document.querySelectorAll('.match-list a')].map((a) =>
+        a.getAttribute('href')!.replace('/matches/', '')
+      )
+    expect(listed()).toEqual(['Next', 'Later', 'Undated'])
+    await expect.element(page.getByRole('button', { name: /^All/ })).not.toBeInTheDocument()
+
+    await page.getByRole('button', { name: /Completed/ }).click()
+    await expect.poll(listed).toEqual(['Unscored', 'Newer', 'Older'])
+    await expect
+      .element(page.getByRole('link', { name: /Unscored/ }))
+      .toMatchTextContent(/No score yet/)
+    await expect.element(live).toBeInTheDocument()
   })
 
   it('draws a long feed in steps as the reader scrolls, with complete counts', async () => {
@@ -125,7 +138,8 @@ describe('/matches/+page.svelte', () => {
     await render(Page, { data: { ...emptyData, matches } } as never)
     const cards = () => document.querySelectorAll('a.match-card').length
 
-    expect(cards()).toBe(40)
+    await page.getByRole('button', { name: /Completed/ }).click()
+    await expect.poll(cards).toBe(40)
     await expect.element(page.getByText('100 matches')).toBeInTheDocument()
 
     await expect

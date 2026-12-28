@@ -9,6 +9,7 @@
   import MatchCard from '#lib/components/MatchCard.svelte'
   import LatestArticles from '#lib/components/articles/LatestArticles.svelte'
   import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
+  import { isMatchLive, isMatchUpcoming } from '#lib/matches/live.ts'
   import { externalEvents } from '#lib/stores/external-events.svelte.ts'
 
   let { data }: PageProps = $props()
@@ -34,31 +35,21 @@
     return () => clearInterval(id)
   })
 
-  function isLive(match: { status: string; scheduled_at: string | null }) {
-    if (match.status === 'live') return true
-    return match.scheduled_at != null && Date.parse(match.scheduled_at) <= now
-  }
+  type OpenMatch = (typeof upcoming)[number]
+  const isLive = (match: OpenMatch) => isMatchLive(match, now)
+  const isUpcoming = (match: OpenMatch) => isMatchUpcoming(match, now)
 
-  /** Longer than any series runs, late start included. */
-  const LONGEST_SERIES_MS = 12 * 60 * 60 * 1000
-
-  /**
-   * Admins don't always mark a match live or finished, so one from days ago can
-   * still look underway. Prefer a match marked live with a stream, then any marked
-   * live, then the latest to pass its start time, unless that was too long ago.
-   */
+  /** Prefer a match marked live with a stream, then any marked live, then the latest to start. */
   const liveMatch = $derived.by(() => {
     const marked = upcoming.filter((m) => m.status === 'live')
     return (
       marked.find((m) => m.streams.some((s) => s.stream_url)) ??
       marked[0] ??
-      upcoming.findLast(
-        (m) => isLive(m) && now - Date.parse(m.scheduled_at!) < LONGEST_SERIES_MS
-      ) ??
+      upcoming.findLast(isLive) ??
       null
     )
   })
-  const nextMatch = $derived(upcoming.find((m) => !isLive(m)) ?? null)
+  const nextMatch = $derived(upcoming.find(isUpcoming) ?? null)
 
   const featured = $derived(liveMatch ?? nextMatch ?? recentResults[0] ?? null)
   const featuredKind = $derived(liveMatch ? 'live' : nextMatch ? 'next' : 'result')
@@ -75,7 +66,7 @@
 
   /** Live first, then the soonest few, without the match already in the hero. */
   const upNext = $derived(
-    [...upcoming.filter(isLive), ...upcoming.filter((m) => !isLive(m))]
+    [...upcoming.filter(isLive), ...upcoming.filter(isUpcoming)]
       .filter((m) => !leadWithMatch || m.id !== featured?.id)
       .slice(0, 5)
   )
