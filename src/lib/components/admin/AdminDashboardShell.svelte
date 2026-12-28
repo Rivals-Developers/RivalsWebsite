@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowRight, Calculator, FileText, RefreshCw } from '@lucide/svelte'
+  import { ArrowRight, Calculator, FileText, RefreshCw, Upload } from '@lucide/svelte'
   import { resolve } from '$app/paths'
 
   import type { AdminTabId } from '#lib/admin/types.ts'
@@ -73,9 +73,12 @@
   )
 
   const imports = [
-    { href: '/admin/standings', label: 'Standings' },
-    { href: '/admin/matches-import', label: 'Matches' },
-    { href: '/admin/stats-import', label: 'Stats' },
+    { href: '/admin/standings', label: 'Standings', variant: 'admin-btn-warn' },
+    { href: '/admin/matches-import', label: 'Matches', variant: 'admin-btn-accent' },
+    { href: '/admin/stats-import', label: 'Stats', variant: 'admin-btn-info' },
+  ] as const
+
+  const dataTools = [
     { href: '/admin/riot-identities', label: 'Identities' },
     { href: '/admin/stat-aliases', label: 'Stat Aliases' },
   ] as const
@@ -87,44 +90,72 @@
       <h1 class="admin-title">Admin Dashboard</h1>
 
       <div class="admin-masthead-actions">
-        <!-- Import links read as one group so they are not mistaken for tabs. -->
-        <div class="admin-import-group">
-          <span class="admin-import-label">Import</span>
-          {#each imports as item (item.href)}
-            <a href={resolve(item.href)} class="admin-btn admin-btn-sm admin-btn-neutral">
-              {item.label}
-            </a>
-          {/each}
+        <!-- Import links sit under an overhead caption in their own framed tray, separated from non-import tools. -->
+        <div class="admin-action-col">
+          <span class="admin-group-caption" aria-hidden="true">
+            <Upload size={11} /> Import
+          </span>
+          <div class="admin-import-group" role="group" aria-label="Import">
+            {#each imports as item (item.href)}
+              <a href={resolve(item.href)} class="admin-btn admin-btn-sm {item.variant}">
+                {item.label}
+              </a>
+            {/each}
+          </div>
         </div>
-        <a
-          href={resolve('/admin/content')}
-          class="admin-btn admin-btn-neutral admin-refresh"
-          title="Edit the rulebook and FAQ"
-        >
-          <FileText size={16} />
-          <span class="admin-refresh-text">Rulebook & FAQ</span>
-        </a>
-        <!-- Admins can reach this page even while it is hidden from the header. -->
-        <a
-          href={resolve('/team-balance')}
-          class="admin-btn admin-btn-neutral admin-refresh"
-          title="Open the team calculator"
-          aria-label="Team calculator"
-        >
-          <Calculator size={16} />
-          <span class="admin-refresh-text">Calculator</span>
-        </a>
-        <button
-          type="button"
-          class="admin-btn admin-btn-neutral admin-refresh"
-          onclick={onRefresh}
-          disabled={isLoading}
-          title="Refresh data"
-          aria-label="Refresh data"
-        >
-          <RefreshCw size={16} class={isLoading ? 'animate-spin' : ''} />
-          <span class="admin-refresh-text">Refresh</span>
-        </button>
+
+        <span class="admin-actions-divider" aria-hidden="true"></span>
+
+        <div class="admin-action-col">
+          <span class="admin-group-caption admin-group-caption-muted" aria-hidden="true">
+            Manage
+          </span>
+          <div class="admin-tools-group" role="group" aria-label="Tools">
+            {#each dataTools as item (item.href)}
+              <a href={resolve(item.href)} class="admin-btn admin-btn-sm admin-btn-muted">
+                {item.label}
+              </a>
+            {/each}
+            <a
+              href={resolve('/admin/content')}
+              class="admin-btn admin-btn-sm admin-btn-muted admin-refresh"
+              title="Edit the rulebook and FAQ"
+              aria-label="Rulebook & FAQ"
+            >
+              <FileText size={15} />
+              <span class="admin-refresh-text">Rulebook & FAQ</span>
+            </a>
+            <!-- Admins can reach this page even while it is hidden from the header. -->
+            <a
+              href={resolve('/team-balance')}
+              class="admin-btn admin-btn-sm admin-btn-muted admin-refresh"
+              title="Open the team calculator"
+              aria-label="Team calculator"
+            >
+              <Calculator size={15} />
+              <span class="admin-refresh-text">Calculator</span>
+            </a>
+          </div>
+        </div>
+
+        <span class="admin-actions-divider" aria-hidden="true"></span>
+
+        <div class="admin-action-col admin-action-col-refresh">
+          <span class="admin-group-caption admin-group-caption-spacer" aria-hidden="true"
+            >&nbsp;</span
+          >
+          <button
+            type="button"
+            class="admin-btn admin-btn-sm admin-btn-muted admin-refresh"
+            onclick={onRefresh}
+            disabled={isLoading}
+            title="Refresh data"
+            aria-label="Refresh data"
+          >
+            <RefreshCw size={15} class={isLoading ? 'animate-spin' : ''} />
+            <span class="admin-refresh-text">Refresh</span>
+          </button>
+        </div>
       </div>
     </header>
 

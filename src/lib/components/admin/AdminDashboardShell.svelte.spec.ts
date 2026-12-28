@@ -31,4 +31,24 @@ describe('AdminDashboardShell', () => {
 
     await expect.element(page.getByRole('button', { name: /to review/ })).not.toBeInTheDocument()
   })
+
+  it('separates import links from non-import tools', async () => {
+    await render(AdminDashboardShellTestHost)
+
+    const importGroup = page.getByRole('group', { name: 'Import' })
+    const toolsGroup = page.getByRole('group', { name: 'Tools' })
+
+    await expect.element(importGroup.getByRole('link', { name: 'Standings' })).toBeInTheDocument()
+    await expect.element(importGroup.getByRole('link', { name: 'Matches' })).toBeInTheDocument()
+    await expect.element(importGroup.getByRole('link', { name: 'Stats' })).toBeInTheDocument()
+
+    await expect.element(toolsGroup.getByRole('link', { name: 'Identities' })).toBeInTheDocument()
+    await expect.element(toolsGroup.getByRole('link', { name: 'Stat Aliases' })).toBeInTheDocument()
+    await expect
+      .element(toolsGroup.getByRole('link', { name: 'Rulebook & FAQ' }))
+      .toBeInTheDocument()
+    await expect
+      .element(toolsGroup.getByRole('link', { name: 'Team calculator' }))
+      .toBeInTheDocument()
+  })
 })
