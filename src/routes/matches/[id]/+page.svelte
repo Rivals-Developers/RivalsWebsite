@@ -148,8 +148,6 @@
   const showScore = $derived(
     isComplete || (match.status === 'live' && Boolean(match.team_a_score || match.team_b_score))
   )
-  /** Whoever runs the veto gets it before the preview; for everyone else it follows. */
-  const vetoFirst = $derived(!isComplete && (isAdmin || Boolean(data.vetoTeamId)))
 
   /**
    * Which side the series is credited to. A forfeit can hand the series to the
@@ -729,7 +727,7 @@
           </div>
         {/if}
       </header>
-      {#if vetoFirst}{@render mapVeto()}{/if}
+      {@render mapVeto()}
 
       <!-- Captains of either team paste the veto and tracker links here once
            the match has been played. -->
@@ -757,8 +755,6 @@
           teamBLogo={teamLogo(match.team_b)}
         />
       {/if}
-
-      {#if !vetoFirst}{@render mapVeto()}{/if}
 
       <!-- Stats: only shown once a real import exists; until then the preview
            above stands in for them. -->

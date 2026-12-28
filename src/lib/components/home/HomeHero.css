@@ -4,7 +4,8 @@
   overflow: hidden;
   width: 100%;
   border-radius: var(--surface-radius);
-  background: #140e22;
+  border: 1px solid rgba(236, 228, 248, 0.12);
+  background: rgba(16, 6, 32, 0.36);
   padding: clamp(1.5rem, 4vw, 3.25rem);
 }
 
@@ -61,7 +62,7 @@
   font-weight: 700;
   line-height: 1.02;
   letter-spacing: -0.01em;
-  color: var(--title);
+  color: var(--heading);
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
@@ -71,7 +72,7 @@
   max-width: 34rem;
   font-size: clamp(0.9375rem, 1.4vw, 1.0625rem);
   line-height: 1.55;
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--text-muted);
 }
 
 .hero-actions {
@@ -90,29 +91,30 @@
   font-size: var(--fs-lead);
   font-weight: 700;
   text-decoration: none;
-  transition: background 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
 }
 
-/* The one place the cut corners are used. The cut would hide an outer focus ring. */
 .btn-primary {
-  background: var(--main);
+  background: color-mix(in srgb, var(--main) 84%, var(--secondary-background));
   color: var(--main-ink);
-  clip-path: var(--clip);
-  outline-color: var(--main-ink);
-  outline-offset: -5px;
 }
 
 .btn-primary:hover {
-  background: var(--main-hover);
+  background: var(--main);
 }
 
 .btn-ghost {
-  color: var(--text);
-  background: #1f1733;
+  color: var(--heading);
+  border: 1px solid rgba(236, 228, 248, 0.15);
+  background: rgba(236, 228, 248, 0.05);
 }
 
 .btn-ghost:hover {
-  background: #3a2e55;
+  border-color: rgba(236, 228, 248, 0.26);
+  background: rgba(236, 228, 248, 0.11);
 }
 
 .hero-chips {
@@ -154,12 +156,10 @@
   gap: var(--sp-xs);
   padding: 0.125rem 0.5rem;
   border-radius: var(--r-sm);
-  background: #12301f;
-  color: var(--good);
-  letter-spacing: 0.04em;
-  font-size: var(--fs-micro);
+  background: var(--good-soft);
+  color: var(--good-text);
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
 }
 
 .live-dot {
@@ -176,20 +176,29 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+}
+
 /* Featured match card */
 .feature-card {
   display: block;
   padding: 1.25rem 1.5rem 1.5rem;
   border-radius: var(--surface-radius);
-  border: 1px solid transparent;
-  background: #241a3a;
-  color: var(--text);
+  border: 1px solid var(--surface-border);
+  background: rgba(236, 228, 248, 0.04);
+  color: var(--heading);
   text-decoration: none;
-  transition: background 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
 
 .feature-card:hover {
-  background: #2f2348;
+  border-color: var(--surface-border-hover);
+  background: rgba(236, 228, 248, 0.08);
 }
 
 .feature-live {
@@ -280,13 +289,13 @@
   gap: var(--sp-sm);
   margin-top: 1.25rem;
   font-size: var(--fs-label);
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(236, 228, 248, 0.58);
 }
 
 .hero-numbers {
   margin-top: clamp(1.75rem, 4vw, 2.75rem);
   padding-top: var(--sp-lg);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(236, 228, 248, 0.09);
 }
 
 /* ---------- The match is the hero ---------- */
@@ -333,7 +342,7 @@
   justify-content: center;
   gap: var(--sp-2xs) var(--sp-md);
   font-size: var(--fs-small);
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--text-muted);
 }
 
 .poster .feature-teams {
@@ -341,7 +350,7 @@
   align-items: start;
   gap: var(--sp-lg);
   margin: 0 0 var(--sp-2xs);
-  color: var(--title);
+  color: var(--heading);
   padding-top: var(--sp-md);
 }
 
@@ -380,14 +389,14 @@
   height: clamp(5rem, 10vw, 9rem);
 }
 
-/* Solid, so the number reads on any map. */
+/* Solid enough that the number reads on any map without clashing. */
 .poster :global(.seed-chip) {
-  background: #2b2142;
-  color: #fff;
+  background: rgba(34, 20, 62, 0.84);
+  color: var(--heading);
 }
 
 .poster .feature-score-win {
-  color: var(--title);
+  color: var(--heading);
 }
 
 /* Map art runs to the edges of the hero, under the teams and buttons only: the

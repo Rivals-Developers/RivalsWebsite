@@ -127,17 +127,6 @@
   --r-lg: 0.5rem;
   --r-pill: 999px;
 
-  /* Two opposite corners cut, as in the game's menus. Only for the home hero's button. */
-  --cut: 0.75rem;
-  --clip: polygon(
-    0 0,
-    calc(100% - var(--cut)) 0,
-    100% var(--cut),
-    100% 100%,
-    var(--cut) 100%,
-    0 calc(100% - var(--cut))
-  );
-
   /*
    * The main button: the one thing a screen wants you to do.
    */

@@ -1,5 +1,5 @@
 <!--
-  Map art filling its parent, under a flat wash that keeps text readable. The parent needs
+  Map art filling its parent, under a radial wash that keeps text readable. The parent needs
   `position: relative` and `isolation: isolate`. An unknown map draws nothing.
 -->
 <script lang="ts">
@@ -30,6 +30,10 @@
   }
 
   .map-wash {
-    background: rgba(20, 8, 42, 0.74);
+    background: radial-gradient(
+      ellipse at center,
+      rgba(28, 16, 52, 0.48) 0%,
+      rgba(24, 12, 46, 0.88) 100%
+    );
   }
 </style>
