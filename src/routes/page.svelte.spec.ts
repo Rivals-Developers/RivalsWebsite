@@ -68,7 +68,7 @@ it('leads with the streamed live match and lists the rest once', async () => {
   expect(title()).toContain('Streamed')
   expect(title()).toContain('1–0')
   expect(document.querySelector('a[href="https://example.com/live"]')).not.toBeNull()
-  expect(listed()).toEqual(['Stale', 'Marked', 'Next'])
+  expect(listed()).toEqual(['Marked', 'Next'])
 })
 
 it('shows a match past its start time over the next one, without a 0–0 score', async () => {
@@ -77,10 +77,10 @@ it('shows a match past its start time over the next one, without a 0–0 score',
   expect(title()).toContain('vs')
 })
 
-it('leads with the next match, not one left unfinished days ago', async () => {
+it('shows the next match and leaves out one left unfinished days ago', async () => {
   await show({ upcoming: [match('Stale', -48), match('Next', 24)] })
   expect(title()).toContain('Next')
-  expect(listed()).toEqual(['Stale'])
+  expect(listed()).toEqual([])
 })
 
 it('keeps the signup hero while the next season takes signups', async () => {
