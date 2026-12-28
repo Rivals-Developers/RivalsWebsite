@@ -50,6 +50,10 @@ const show = (data: object) =>
   } as never)
 
 const title = () => document.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()
+const card = () => {
+  const el = document.querySelector('a.feature-card')
+  return { href: el?.getAttribute('href'), text: el?.textContent?.replace(/\s+/g, ' ').trim() }
+}
 const listed = () =>
   [...document.querySelectorAll('a.match-card')].map((a) =>
     a.getAttribute('href')!.replace('/matches/', '')
@@ -65,21 +69,23 @@ it('leads with the streamed live match and lists the rest once', async () => {
       match('Next', 24),
     ],
   })
-  expect(title()).toContain('Streamed')
-  expect(title()).toContain('1–0')
+  expect(title()).toBe('Streamed vs Streamed opponent')
+  expect(card().text).toContain('1–0')
   expect(document.querySelector('a[href="https://example.com/live"]')).not.toBeNull()
   expect(listed()).toEqual(['Marked', 'Next'])
 })
 
 it('shows a match past its start time over the next one, without a 0–0 score', async () => {
   await show({ upcoming: [match('Stale', -48), match('Tonight', -1), match('Next', 24)] })
-  expect(title()).toContain('Tonight')
-  expect(title()).toContain('vs')
+  expect(title()).toBe('The race for Season One is on')
+  expect(card().href).toBe('/matches/Tonight')
+  expect(card().text).toContain('vs')
+  expect(card().text).not.toContain('0–0')
 })
 
 it('shows the next match and leaves out one left unfinished days ago', async () => {
   await show({ upcoming: [match('Stale', -48), match('Next', 24)] })
-  expect(title()).toContain('Next')
+  expect(card().href).toBe('/matches/Next')
   expect(listed()).toEqual([])
 })
 
@@ -89,7 +95,7 @@ it('keeps the signup hero while the next season takes signups', async () => {
     upcomingSignup: { id: 's2', code: 's2', name: 'Season Two', startsOn: null, logoUrl: null },
   })
   expect(title()).toBe('Season Two signups are open')
-  expect(document.querySelector('a.feature-card')?.getAttribute('href')).toBe('/matches/Next')
+  expect(card().href).toBe('/matches/Next')
 })
 
 const standings = [

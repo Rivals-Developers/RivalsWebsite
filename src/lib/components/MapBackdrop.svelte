@@ -32,7 +32,7 @@
   .map-wash {
     background: radial-gradient(
       ellipse at center,
-      rgba(28, 16, 52, 0.48) 0%,
+      rgba(28, 16, 52, 0.66) 0%,
       rgba(24, 12, 46, 0.88) 100%
     );
   }

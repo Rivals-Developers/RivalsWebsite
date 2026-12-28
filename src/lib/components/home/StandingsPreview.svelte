@@ -1,16 +1,12 @@
-<!-- The top of the active season's standings, with the season totals underneath. -->
+<!-- The top of the active season's standings. -->
 <script lang="ts">
   import { resolve } from '$app/paths'
 
   let {
     teams,
-    stats,
   }: {
     teams: Array<{ id: string; name: string; logo_url: string | null; rank: number }>
-    stats: { teams: number; players: number; matchesPlayed: number }
   } = $props()
-
-  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 </script>
 
 <div class="ruled">
@@ -29,10 +25,6 @@
       </li>
     {/each}
   </ol>
-  <p class="totals">
-    {count(stats.teams, 'team', 'teams')} · {count(stats.players, 'player', 'players')} ·
-    {count(stats.matchesPlayed, 'match', 'matches')} played
-  </p>
 </div>
 
 <style>
@@ -85,11 +77,5 @@
     font-size: var(--fs-body);
     font-weight: 600;
     overflow-wrap: anywhere;
-  }
-
-  .totals {
-    padding: 0.5rem 1rem;
-    font-size: var(--fs-label);
-    color: rgba(255, 255, 255, 0.65);
   }
 </style>

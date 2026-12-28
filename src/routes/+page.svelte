@@ -53,27 +53,19 @@
 
   const featured = $derived(liveMatch ?? nextMatch ?? recentResults[0] ?? null)
   const featuredKind = $derived(liveMatch ? 'live' : nextMatch ? 'next' : 'result')
-  /** During signups the hero is about the next season, unless there is a match to watch. */
-  const leadWithMatch = $derived(
-    Boolean(
-      liveMatch?.streams.some((s) => s.stream_url) ||
-      (featured && data.season && !data.upcomingSignup)
-    )
-  )
-
   /** Below this many upcoming matches, recent results fill out the column. */
   const MIN_UPCOMING = 3
 
   /** Live first, then the soonest few, without the match already in the hero. */
   const upNext = $derived(
     [...upcoming.filter(isLive), ...upcoming.filter(isUpcoming)]
-      .filter((m) => !leadWithMatch || m.id !== featured?.id)
+      .filter((m) => m.id !== featured?.id)
       .slice(0, 5)
   )
-  const results = $derived(recentResults.filter((m) => !leadWithMatch || m.id !== featured?.id))
+  const results = $derived(recentResults.filter((m) => m.id !== featured?.id))
   const showResults = $derived(upNext.length < MIN_UPCOMING)
-  /** The other heroes are about the season already, or about the next one. */
-  const showStandings = $derived(leadWithMatch && !data.upcomingSignup && data.standings.length > 0)
+  /** During signups the page is about the next season. */
+  const showStandings = $derived(!data.upcomingSignup && data.standings.length > 0)
 </script>
 
 <svelte:head>
@@ -99,7 +91,6 @@
       hasActivePickem={data.hasActivePickem ?? false}
       {featured}
       {featuredKind}
-      {leadWithMatch}
       {seeds}
       logos={data.heroLogos}
       stats={data.stats}
@@ -146,7 +137,7 @@
         {:else if upNext.length === 0}
           <EmptyState
             size="sm"
-            title="No matches scheduled yet"
+            title={featured ? 'No other matches yet' : 'No matches scheduled yet'}
             text="The next matches show up here once they're set."
           />
         {/if}
@@ -163,7 +154,7 @@
                   Full table <ArrowRight size={14} />
                 </a>
               </header>
-              <StandingsPreview teams={data.standings} stats={data.stats} />
+              <StandingsPreview teams={data.standings} />
             </section>
           {/if}
           {#if data.latestArticles.length > 0}
