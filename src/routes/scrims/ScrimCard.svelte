@@ -386,7 +386,6 @@
     border: 1px solid var(--pick-border);
     background: var(--brand-soft);
     color: var(--heading);
-    clip-path: none;
   }
   .foot .btn-primary:focus-visible {
     outline-color: var(--you);

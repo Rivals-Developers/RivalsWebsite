@@ -355,9 +355,6 @@
   border: none;
   background-color: var(--main);
   color: var(--main-ink);
-  clip-path: var(--clip);
-  outline-color: var(--main-ink);
-  outline-offset: -5px;
 }
 
 .search-tray-go:hover:not(:disabled) {

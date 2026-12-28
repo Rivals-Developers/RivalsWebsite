@@ -5,7 +5,7 @@
   import { AlertTriangle, ArrowRight } from '@lucide/svelte'
   import PageContainer from '#lib/components/PageContainer.svelte'
   import HomeHero from '#lib/components/home/HomeHero.svelte'
-  import SeasonNumbers from '#lib/components/home/SeasonNumbers.svelte'
+  import StandingsPreview from '#lib/components/home/StandingsPreview.svelte'
   import MatchCard from '#lib/components/MatchCard.svelte'
   import LatestArticles from '#lib/components/articles/LatestArticles.svelte'
   import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
@@ -81,6 +81,8 @@
   )
   const results = $derived(recentResults.filter((m) => !leadWithMatch || m.id !== featured?.id))
   const showResults = $derived(upNext.length < MIN_UPCOMING)
+  /** The other heroes are about the season already, or about the next one. */
+  const showStandings = $derived(leadWithMatch && !data.upcomingSignup && data.standings.length > 0)
 </script>
 
 <svelte:head>
@@ -113,7 +115,12 @@
       {now}
     />
 
-    <div class={['home-grid', { 'home-grid-solo': data.latestArticles.length === 0 }]}>
+    <div
+      class={[
+        'home-grid',
+        { 'home-grid-solo': data.latestArticles.length === 0 && !showStandings },
+      ]}
+    >
       <section class="home-section home-schedule">
         <header class="section-head">
           <h2>
@@ -155,18 +162,17 @@
       </section>
 
       <!-- Recent Discussion lives on /matches; the home sidebar is for the season and articles. -->
-      {#if data.latestArticles.length > 0 || (leadWithMatch && data.season && !data.upcomingSignup)}
+      {#if data.latestArticles.length > 0 || showStandings}
         <aside class="home-side">
-          {#if leadWithMatch && data.season && !data.upcomingSignup}
+          {#if showStandings}
             <section>
               <header class="section-head">
-                <h2>The race for {data.season.name} is on</h2>
+                <h2>Standings</h2>
                 <a href={resolve('/leaderboard')} class="section-link">
-                  Standings <ArrowRight size={14} />
+                  Full table <ArrowRight size={14} />
                 </a>
               </header>
-              <p class="season-lede">Matches, live stats, and standings all season long.</p>
-              <SeasonNumbers stats={data.stats} logos={data.heroLogos} />
+              <StandingsPreview teams={data.standings} stats={data.stats} />
             </section>
           {/if}
           {#if data.latestArticles.length > 0}

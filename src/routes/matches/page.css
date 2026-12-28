@@ -168,3 +168,8 @@
     width: auto;
   }
 }
+
+/* The slot sits between the panel and the card, so pass the panel's corners on. */
+.match-slot > :global(.match-card) {
+  border-radius: inherit;
+}

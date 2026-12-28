@@ -206,58 +206,66 @@
 {/snippet}
 
 {#if mode === 'match' && featured}
-  <section class="hero poster" aria-labelledby="hero-title">
-    <div class="poster-top">
-      <img
-        src={season?.logoUrl ?? tcRivalsLogo}
-        alt="{season?.name ?? 'Rivals'} logo"
-        fetchpriority="high"
-        class="poster-logo"
-      />
-      <div class="hero-eyebrow">
-        <span>{season?.name ?? 'NA community Valorant league'}</span>
-        {#if phaseLabel}
-          <span class="phase-chip">{phaseLabel}</span>
-        {:else if season}
-          {@render weekPlaceholder()}
+  <div class="poster-frame">
+    <section class="hero poster" aria-labelledby="hero-title">
+      <div class="poster-top">
+        <img
+          src={season?.logoUrl ?? tcRivalsLogo}
+          alt="{season?.name ?? 'Rivals'} logo"
+          fetchpriority="high"
+          class="poster-logo"
+        />
+        <div class="hero-eyebrow">
+          <span>{season?.name ?? 'NA community Valorant league'}</span>
+          {#if phaseLabel}
+            <span class="phase-chip">{phaseLabel}</span>
+          {:else if season}
+            {@render weekPlaceholder()}
+          {/if}
+        </div>
+      </div>
+
+      <div class="poster-when">
+        {#if featuredKind === 'live'}
+          <span class="live-pill"><span class="live-dot"></span>Live now</span>
+        {:else}
+          <span class="feature-label">{featuredKind === 'next' ? 'Up next' : 'Latest result'}</span>
+        {/if}
+        <!-- A live match has started, so only its length still matters. -->
+        <span>
+          {featuredKind === 'live'
+            ? `BO${featured.best_of}`
+            : `BO${featured.best_of} · ${formatWhen(featured.scheduled_at)}`}
+        </span>
+        {#if featuredKind === 'next' && featured.scheduled_at}
+          <span class="feature-countdown">{countdown(featured.scheduled_at)}</span>
         {/if}
       </div>
-      <div class="hero-chips">{@render chips()}</div>
-    </div>
 
-    <div class="poster-when">
-      {#if featuredKind === 'live'}
-        <span class="live-pill"><span class="live-dot"></span>Live now</span>
-      {:else}
-        <span class="feature-label">{featuredKind === 'next' ? 'Up next' : 'Latest result'}</span>
-      {/if}
-      <span>BO{featured.best_of} · {formatWhen(featured.scheduled_at)}</span>
-      {#if featuredKind === 'next' && featured.scheduled_at}
-        <span class="feature-countdown">{countdown(featured.scheduled_at)}</span>
-      {/if}
-    </div>
+      <div class="poster-stage">
+        <MapBackdrop map={featured.map} />
+        <h1 id="hero-title" class="feature-teams">{@render teams(featured)}</h1>
 
-    <div class="poster-stage">
-      <MapBackdrop map={featured.map} />
-      <h1 id="hero-title" class="feature-teams">{@render teams(featured)}</h1>
-
-      <div class="hero-actions">
-        {#if streamUrl}
-          <a href={streamUrl} target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-            <Radio size={17} /> Watch live
+        <div class="hero-actions">
+          {#if streamUrl}
+            <a href={streamUrl} target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+              <Radio size={17} /> Watch live
+            </a>
+          {/if}
+          <a
+            href={resolve(`matches/${featured.id}`)}
+            class="btn"
+            class:btn-primary={!streamUrl}
+            class:btn-ghost={streamUrl}
+          >
+            Match page <ArrowRight size={16} />
           </a>
-        {/if}
-        <a
-          href={resolve(`matches/${featured.id}`)}
-          class="btn"
-          class:btn-primary={!streamUrl}
-          class:btn-ghost={streamUrl}
-        >
-          Match page <ArrowRight size={16} />
-        </a>
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
+    <!-- In the poster's top corner on wide screens, under it on narrow ones. -->
+    <div class="hero-chips">{@render chips()}</div>
+  </div>
 {:else}
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-inner">

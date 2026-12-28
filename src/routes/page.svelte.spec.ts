@@ -40,6 +40,7 @@ const show = (data: object) =>
       upcomingAll: null,
       recentResultsAll: null,
       seeds: {},
+      standings: [],
       heroLogos: [],
       stats: { teams: 4, players: 20, matchesPlayed: 3 },
       latestArticles: [],
@@ -89,4 +90,29 @@ it('keeps the signup hero while the next season takes signups', async () => {
   })
   expect(title()).toBe('Season Two signups are open')
   expect(document.querySelector('a.feature-card')?.getAttribute('href')).toBe('/matches/Next')
+})
+
+const standings = [
+  { id: 't1', name: 'Timber', logo_url: null, rank: 1 },
+  { id: 't2', name: 'Units', logo_url: null, rank: 2 },
+]
+const ranked = () =>
+  [...document.querySelectorAll('.home-side ol a')].map((a) =>
+    a.textContent?.replace(/\s+/g, ' ').trim()
+  )
+
+it('lists the standings beside the matches, in order', async () => {
+  await show({ upcoming: [match('Next', 24)], standings })
+  expect(ranked()).toEqual(['1 Timber', '2 Units'])
+})
+
+it('leaves the standings out before the season has any, and during signups', async () => {
+  await show({ upcoming: [match('Next', 24)] })
+  expect(document.querySelector('.home-side')).toBeNull()
+  await show({
+    upcoming: [match('Next', 24)],
+    standings,
+    upcomingSignup: { id: 's2', code: 's2', name: 'Season Two', startsOn: null, logoUrl: null },
+  })
+  expect(ranked()).toEqual([])
 })

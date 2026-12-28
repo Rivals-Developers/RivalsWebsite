@@ -283,12 +283,6 @@
 .admin-btn-primary {
   background: var(--main);
   color: var(--main-ink);
-  clip-path: var(--clip);
-}
-
-.admin-btn-primary:focus-visible {
-  outline-color: var(--main-ink);
-  outline-offset: -5px;
 }
 
 .admin-btn-primary:hover:not(:disabled) {

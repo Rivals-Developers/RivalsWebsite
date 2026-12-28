@@ -137,12 +137,6 @@
   background: var(--main);
   color: var(--main-ink);
   font-weight: 700;
-  clip-path: var(--clip);
-}
-.proto .btn-primary:focus-visible,
-.post-dialog .btn-primary:focus-visible {
-  outline-color: var(--main-ink);
-  outline-offset: -5px;
 }
 @media (hover: hover) {
   .proto .btn-primary:hover:not(:disabled),

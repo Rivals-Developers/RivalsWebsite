@@ -3,6 +3,7 @@
   isolation: isolate;
   overflow: hidden;
   width: 100%;
+  border-radius: var(--surface-radius);
   background: #140e22;
   padding: clamp(1.5rem, 4vw, 3.25rem);
 }
@@ -85,13 +86,14 @@
   align-items: center;
   gap: var(--sp-sm);
   padding: 0.75rem 1.25rem;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-lg);
   font-size: var(--fs-lead);
   font-weight: 700;
   text-decoration: none;
   transition: background 0.15s;
 }
 
+/* The one place the cut corners are used. The cut would hide an outer focus ring. */
 .btn-primary {
   background: var(--main);
   color: var(--main-ink);
@@ -129,7 +131,7 @@
   align-items: center;
   gap: var(--sp-xs);
   padding: 0.3125rem 0.75rem;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   font-size: var(--fs-label);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.9);
@@ -178,7 +180,7 @@
 .feature-card {
   display: block;
   padding: 1.25rem 1.5rem 1.5rem;
-  border-radius: var(--r-sm);
+  border-radius: var(--surface-radius);
   border: 1px solid transparent;
   background: #241a3a;
   color: var(--text);
@@ -288,13 +290,15 @@
 }
 
 /* ---------- The match is the hero ---------- */
-/* The cut corner marks the featured match. */
+.poster-frame {
+  position: relative;
+}
+
 .poster {
   --pad: var(--sp-xl);
 
   padding: var(--pad);
   text-align: center;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1.5rem), calc(100% - 1.5rem) 100%, 0 100%);
 }
 
 .poster-top {
@@ -309,15 +313,17 @@
   margin: 0;
 }
 
-.poster-top .hero-chips {
-  justify-content: flex-end;
-  margin: 0 0 0 auto;
+.poster-frame .hero-chips {
+  position: absolute;
+  top: var(--sp-xl);
+  right: var(--sp-xl);
+  margin: 0;
 }
 
 .poster-logo {
-  width: 3rem;
+  width: 3.5rem;
   height: auto;
-  border-radius: var(--r-lg);
+  rotate: -6deg;
 }
 
 .poster-when {
@@ -331,6 +337,8 @@
 }
 
 .poster .feature-teams {
+  /* Logos stay level when one name wraps. */
+  align-items: start;
   gap: var(--sp-lg);
   margin: 0 0 var(--sp-2xs);
   color: var(--title);
@@ -342,6 +350,10 @@
   line-height: 1.1;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+.poster .feature-vs {
+  align-self: center;
 }
 
 .poster .feature-vs,
@@ -396,31 +408,45 @@
   .hero-inner {
     grid-template-columns: minmax(0, 1fr);
   }
-}
 
-@media (max-width: 480px) {
-  .hero-actions {
-    gap: var(--sp-sm);
-    width: 100%;
-  }
-
-  .btn {
-    flex: 1 1 100%;
-    justify-content: center;
+  .poster-frame .hero-chips {
+    position: static;
+    margin-top: var(--sp-sm);
   }
 }
 
 @media (max-width: 640px) {
+  /* The match is also first in the list below, and the season has its own pages. */
+  .feature-card,
+  .hero-lede,
+  .hero-numbers {
+    display: none;
+  }
+
+  .hero-logo {
+    width: 4.5rem;
+    margin-bottom: var(--sp-sm);
+  }
+
+  .hero-actions {
+    gap: var(--sp-sm);
+    margin-top: var(--sp-lg);
+  }
+
   .poster {
     --pad: var(--sp-lg);
   }
 
-  .poster-top {
-    margin-bottom: var(--sp-sm);
+  /* The header right above already has the logo. */
+  .poster-logo,
+  .feature-countdown,
+  .poster :global(.seed-chip) {
+    display: none;
   }
 
-  .poster-logo {
-    width: 2.25rem;
+  .poster-top {
+    justify-content: center;
+    margin-bottom: var(--sp-2xs);
   }
 
   .poster-when {
@@ -430,5 +456,9 @@
   .poster .feature-teams {
     gap: var(--sp-sm);
     margin-bottom: var(--sp-lg);
+  }
+
+  .poster-frame .hero-chips {
+    justify-content: center;
   }
 }

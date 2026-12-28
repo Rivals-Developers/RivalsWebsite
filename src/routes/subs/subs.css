@@ -12,6 +12,7 @@
   isolation: isolate;
   padding-block: 0;
   margin-block: 1.5rem 3rem;
+  border-radius: var(--surface-radius);
   background: var(--panel);
   color: var(--heading);
   font-family: var(--font-body);
@@ -25,6 +26,7 @@
     position: absolute;
     inset: 0 0 auto;
     height: 14rem;
+    border-radius: inherit;
     z-index: -1;
     background:
       linear-gradient(rgba(42, 22, 80, 0.45), rgba(42, 22, 80, 0.72) 55%, var(--panel)),
@@ -85,7 +87,7 @@
     width: 100%;
     min-height: 2.75rem;
     border: 1px solid var(--line);
-    border-radius: 0;
+    border-radius: var(--r-lg);
     background-color: rgba(12, 4, 28, 0.62);
     color: var(--title);
     font: 500 0.9375rem var(--font-display);
@@ -110,6 +112,7 @@
     gap: var(--sp-sm);
     min-height: 2.75rem;
     padding: 0 1rem;
+    border-radius: var(--r-lg);
     background: rgba(255, 255, 255, 0.09);
     color: var(--heading);
     font: 500 0.9375rem var(--font-display);
@@ -156,12 +159,12 @@
     min-height: 2.75rem;
     padding: 0 1.25rem;
     font: 600 0.9375rem var(--font-display);
+    border-radius: var(--r-lg);
     cursor: pointer;
     transition: background-color 150ms;
   }
 
   .primary {
-    clip-path: var(--clip);
     background: var(--teal);
     color: var(--on-teal);
   }
@@ -181,17 +184,6 @@
     background: rgba(255, 255, 255, 0.14);
     color: var(--dim);
     cursor: not-allowed;
-  }
-
-  /* The cut corners would hide an outline, so focus goes inside. */
-  .primary:focus-visible,
-  .chip:focus-visible {
-    outline: 3px solid var(--accent);
-    outline-offset: -5px;
-  }
-
-  .chip:focus-visible {
-    outline-color: var(--title);
   }
 
   .quiet {
@@ -232,6 +224,7 @@
   .tabs button {
     min-height: 2.75rem;
     padding: 0 1rem;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
     color: var(--heading);
     font: 600 1.0625rem var(--font-display);
     cursor: pointer;
@@ -360,6 +353,7 @@
     gap: var(--sp-2xs);
     flex: 1 1 4.75rem;
     min-height: 3.75rem;
+    border-radius: var(--r-lg);
     background: var(--deep);
     font-size: var(--fs-body);
     cursor: pointer;
@@ -611,6 +605,7 @@
     display: grid;
     gap: var(--sp-lg);
     padding: 1.5rem;
+    border-radius: var(--surface-radius);
     background: var(--deep);
   }
 
@@ -699,6 +694,7 @@
     display: grid;
     gap: var(--sp-xs);
     padding: 1rem 1.25rem;
+    border-radius: var(--surface-radius);
     background: var(--deep);
   }
 
@@ -899,7 +895,8 @@
     width: 100%;
     min-height: 4rem;
     padding-right: 0.875rem;
-    clip-path: var(--clip);
+    overflow: hidden;
+    border-radius: var(--r-lg);
     background: rgba(12, 4, 28, 0.45);
     text-align: left;
     cursor: pointer;
@@ -1001,6 +998,7 @@
   .me {
     padding: 2rem var(--pad) 2.25rem;
     background: var(--deep);
+    border-radius: 0 0 var(--surface-radius) var(--surface-radius);
   }
 
   .page-header + .me {
@@ -1020,12 +1018,6 @@
 
   .tile {
     min-height: 6rem;
-    clip-path: var(--clip);
-  }
-
-  .tile:has(:focus-visible) {
-    outline-color: var(--accent-text);
-    outline-offset: -5px;
   }
 
   fieldset .hint {
@@ -1035,6 +1027,7 @@
   .week {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
+    gap: var(--sp-2xs);
     max-width: 44rem;
   }
 
@@ -1056,8 +1049,13 @@
     gap: var(--sp-md);
   }
 
+  .me:has(+ .hint) {
+    border-radius: 0;
+  }
+
   .me + .hint {
     padding: 0 var(--pad) 2rem;
+    border-radius: 0 0 var(--surface-radius) var(--surface-radius);
     background: var(--deep);
   }
 
@@ -1241,10 +1239,6 @@
 
     .tile:nth-child(n + 4) {
       grid-column: span 3;
-    }
-
-    .week {
-      gap: var(--sp-2xs);
     }
 
     .row,
