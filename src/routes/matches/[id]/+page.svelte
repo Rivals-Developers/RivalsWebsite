@@ -533,16 +533,8 @@
           {#if match.designation}
             <span class="sb-designation">{match.designation}</span>
           {/if}
-          {#if !isComplete}
-            <span
-              class={[
-                'sb-status',
-                {
-                  'sb-status-live': match.status === 'live',
-                  'sb-status-cancelled': match.status === 'cancelled',
-                },
-              ]}
-            >
+          {#if !isComplete && match.status !== 'live'}
+            <span class={['sb-status', { 'sb-status-cancelled': match.status === 'cancelled' }]}>
               {formatStatus(match.status)}
             </span>
           {/if}
@@ -574,7 +566,14 @@
         <div class="sb-stage">
           {#each [match.team_a, match.team_b] as team, i (i)}
             {#if teamLogo(team)}
-              <img src={teamLogo(team)} alt="" class="sb-ghost" class:sb-ghost-b={i === 1} />
+              <img
+                src={teamLogo(team)}
+                alt=""
+                class={[
+                  'sb-ghost',
+                  { 'sb-ghost-b': i === 1, 'sb-ghost-lost': winnerId && teamId(team) !== winnerId },
+                ]}
+              />
             {/if}
           {/each}
           <div class="sb-row">
@@ -594,7 +593,10 @@
               {:else}
                 <div class="sb-vs">vs</div>
               {/if}
-              <div class="sb-format">BO{match.best_of}{isComplete ? ' · Final' : ''}</div>
+              {#if match.status === 'live'}
+                <span class="sb-live"><span class="live-dot"></span>Live</span>
+              {/if}
+              <div class="sb-format">Best of {match.best_of}</div>
             </div>
 
             {@render teamSide(match.team_b, 'b')}
