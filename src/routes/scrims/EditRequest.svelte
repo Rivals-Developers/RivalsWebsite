@@ -185,12 +185,11 @@
   }
   .edit-dialog::backdrop {
     background: rgb(6 5 12 / 70%);
-    backdrop-filter: blur(3px);
   }
   form {
     display: flex;
     flex-direction: column;
-    gap: 0.875rem;
+    gap: var(--sp-md);
   }
   .head {
     display: flex;
@@ -199,7 +198,7 @@
   }
   h2 {
     margin: 0;
-    font-size: 1.125rem;
+    font-size: var(--fs-title);
     font-weight: 700;
     color: var(--text);
   }
@@ -207,11 +206,11 @@
   fieldset {
     display: flex;
     flex-direction: column;
-    gap: 0.375rem;
+    gap: var(--sp-xs);
     margin: 0;
     padding: 0;
     border: 0;
-    font-size: 0.8125rem;
+    font-size: var(--fs-small);
     font-weight: 600;
     color: var(--heading);
   }
@@ -222,7 +221,7 @@
   .times {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-    gap: 0.75rem;
+    gap: var(--sp-md);
   }
   input,
   select,
@@ -233,17 +232,17 @@
   .chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.375rem;
+    gap: var(--sp-xs);
   }
   .chip {
     min-height: 2.25rem;
     padding: 0.25rem 0.75rem;
     border: 1px solid var(--line-strong);
-    border-radius: 6px;
+    border-radius: var(--r-md);
     background: var(--scrim-surface);
     color: var(--heading);
     font: inherit;
-    font-size: 0.8125rem;
+    font-size: var(--fs-small);
     cursor: pointer;
   }
   .chip[aria-pressed='true'] {
@@ -253,10 +252,8 @@
   }
   .group-label {
     margin: 0.25rem 0 0;
-    font-size: 0.6875rem;
+    font-size: var(--fs-label);
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--accent-text);
   }
   .group-label.out {
@@ -280,20 +277,20 @@
   .warn {
     margin: 0;
     padding: 0.5rem 0.75rem;
-    border-radius: 6px;
+    border-radius: var(--r-md);
     background: var(--gold-soft);
     color: var(--gold-text);
-    font-size: 0.8125rem;
+    font-size: var(--fs-small);
   }
   .error {
     margin: 0;
     color: var(--bad-text);
-    font-size: 0.8125rem;
+    font-size: var(--fs-small);
   }
   .actions {
     display: flex;
     justify-content: flex-end;
-    gap: 0.5rem;
+    gap: var(--sp-sm);
   }
   .sr-only {
     position: absolute;
@@ -308,7 +305,7 @@
     input,
     select,
     textarea {
-      font-size: 1rem;
+      font-size: var(--fs-lead);
     }
   }
 </style>

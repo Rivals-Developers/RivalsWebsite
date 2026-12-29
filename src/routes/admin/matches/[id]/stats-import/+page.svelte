@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { PageProps } from './$types'
   import PageContainer from '#lib/components/PageContainer.svelte'
-  import { Upload, Swords, ArrowLeft, Link2 } from '@lucide/svelte'
+  import { Upload, ArrowLeft, Link2 } from '@lucide/svelte'
   import { resolve } from '$app/paths'
 
   let { data }: PageProps = $props()
@@ -40,7 +40,6 @@
     <div class="w-full max-w-4xl min-w-0">
       <header class="admin-import-head">
         <div class="flex min-w-0 items-center gap-3">
-          <Swords size={30} style="color: rgba(255,255,255,0.72); flex-shrink: 0;" />
           <div class="min-w-0">
             <h1 class="admin-import-title">Import Map Stats</h1>
             <p class="admin-hint mt-1">
@@ -59,10 +58,7 @@
       </header>
 
       <section class="admin-card admin-card-pad">
-        <h2
-          class="mb-3 text-sm font-semibold tracking-wide uppercase"
-          style="color: rgba(255,255,255,0.8);"
-        >
+        <h2 class="mb-3 text-base leading-5 font-semibold" style="color: rgba(255,255,255,0.8);">
           Upload One Map CSV
         </h2>
 
@@ -176,10 +172,7 @@
       </section>
 
       <section class="admin-card admin-card-pad mt-4">
-        <h2
-          class="mb-3 text-sm font-semibold tracking-wide uppercase"
-          style="color: rgba(255,255,255,0.8);"
-        >
+        <h2 class="mb-3 text-base leading-5 font-semibold" style="color: rgba(255,255,255,0.8);">
           Imported Maps ({existingMaps.length})
         </h2>
 

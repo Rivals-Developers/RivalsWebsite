@@ -34,7 +34,7 @@
     display: grid;
     place-items: center;
     background: var(--tertiary-background);
-    font-size: 0.625rem;
+    font-size: var(--fs-micro);
     font-weight: 700;
     color: var(--heading);
   }

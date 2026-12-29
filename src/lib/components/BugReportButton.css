@@ -5,26 +5,24 @@
   z-index: 60;
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--sp-xs);
   padding: 0.55rem 0.85rem;
-  font-size: 0.82rem;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--text, #fff);
   background: var(--tertiary-background, rgba(30, 30, 40, 0.95));
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 999px;
+  border-radius: var(--r-sm);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
   cursor: pointer;
   transition:
     background 0.15s ease,
-    border-color 0.15s ease,
-    transform 0.15s ease;
+    border-color 0.15s ease;
 }
 
 .bug-fab:hover {
   background: var(--hover, rgba(60, 60, 75, 0.95));
   border-color: rgba(255, 255, 255, 0.28);
-  transform: translateY(-1px);
 }
 
 .bug-backdrop {
@@ -32,7 +30,6 @@
   inset: 0;
   z-index: 70;
   background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(1px);
   border: none;
 }
 
@@ -46,7 +43,7 @@
   background: var(--secondary-background, #16161d);
   color: var(--text, #fff);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 0.75rem;
+  border-radius: var(--surface-radius);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
 }
 
@@ -54,15 +51,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   margin-bottom: 0.5rem;
 }
 
 .bug-panel-title {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  font-size: 0.95rem;
+  gap: var(--sp-xs);
+  font-size: var(--fs-lead);
   font-weight: 700;
   color: var(--title, #fff);
   margin: 0;
@@ -74,7 +71,7 @@
   justify-content: center;
   width: 1.75rem;
   height: 1.75rem;
-  border-radius: 0.4rem;
+  border-radius: var(--r-md);
   border: none;
   background: transparent;
   color: rgba(255, 255, 255, 0.6);
@@ -90,7 +87,7 @@
 }
 
 .bug-panel-hint {
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   line-height: 1.4;
   color: rgba(255, 255, 255, 0.62);
   margin: 0 0 0.75rem;
@@ -99,12 +96,12 @@
 .bug-textarea {
   width: 100%;
   padding: 0.6rem 0.7rem;
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   line-height: 1.4;
   color: var(--text, #fff);
   background: rgba(0, 0, 0, 0.25);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 0.5rem;
+  border-radius: var(--r-lg);
   resize: vertical;
   outline: none;
   transition: border-color 0.15s ease;
@@ -118,12 +115,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--sp-md);
   margin-top: 0.75rem;
 }
 
 .bug-path {
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.4);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -131,7 +128,7 @@
 }
 
 .bug-notice {
-  font-size: 0.76rem;
+  font-size: var(--fs-label);
   color: var(--good-text);
 }
 
@@ -144,13 +141,13 @@
   display: inline-flex;
   align-items: center;
   padding: 0.45rem 0.85rem;
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   font-weight: 600;
-  color: #fff;
+  color: var(--main-ink);
   text-decoration: none;
-  background: rgba(59, 130, 246, 0.85);
-  border: 1px solid rgba(147, 197, 253, 0.4);
-  border-radius: 0.5rem;
+  background: var(--main);
+  border: none;
+  border-radius: var(--r-lg);
   cursor: pointer;
   transition:
     background 0.15s ease,
@@ -158,7 +155,7 @@
 }
 
 .bug-submit:hover:not(:disabled) {
-  background: rgba(59, 130, 246, 1);
+  background: var(--main-hover);
 }
 
 .bug-submit:disabled {

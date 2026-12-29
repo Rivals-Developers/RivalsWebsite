@@ -34,7 +34,7 @@ a:hover {
 .champ {
   display: flex;
   flex-direction: column;
-  gap: 0.625rem;
+  gap: var(--sp-sm);
   min-width: 0;
   padding: 0.25rem 1.25rem;
 }
@@ -71,26 +71,24 @@ a:hover {
 .champ-season {
   display: flex;
   flex-direction: column;
-  gap: 0.125rem;
+  gap: var(--sp-3xs);
 }
 
 .champ-season a {
-  font-size: 0.6875rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: rgba(255, 255, 255, 0.62);
 }
 
 .champ-season span {
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.48);
 }
 
 .champ-team {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--sp-md);
   min-width: 0;
 }
 
@@ -98,7 +96,7 @@ a:hover {
   width: 2.5rem;
   height: 2.5rem;
   flex-shrink: 0;
-  border-radius: 0.5rem;
+  border-radius: var(--r-lg);
   object-fit: contain;
   padding: 0.1875rem;
   box-sizing: border-box;
@@ -112,7 +110,7 @@ a:hover {
 
 .champ-name {
   min-width: 0;
-  font-size: 0.9375rem;
+  font-size: var(--fs-lead);
   font-weight: 600;
   line-height: 1.25;
   color: rgba(255, 255, 255, 0.82);
@@ -125,15 +123,14 @@ a:hover {
 }
 
 .champ-mvp {
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   color: rgba(255, 255, 255, 0.82);
 }
 
 .champ-mvp-label {
   margin-right: 0.375rem;
-  font-size: 0.6875rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  letter-spacing: 0.08em;
   color: rgba(255, 255, 255, 0.5);
 }
 
@@ -143,16 +140,16 @@ a:hover {
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.5rem 1rem;
+  gap: var(--sp-sm) var(--sp-lg);
 }
 
 .track-seg {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.125rem;
+  gap: var(--sp-3xs);
   padding: 0.125rem;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 0.5625rem;
+  border-radius: var(--r-lg);
   /* The global nav style adds a shadow; this sits flat on the sheet. */
   box-shadow: none;
 }
@@ -162,8 +159,8 @@ a:hover {
   align-items: center;
   min-height: 2.125rem;
   padding: 0 0.75rem;
-  border-radius: 0.4375rem;
-  font-size: 0.8125rem;
+  border-radius: var(--r-md);
+  font-size: var(--fs-small);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.6);
   transition:
@@ -183,13 +180,13 @@ a:hover {
 .records-note {
   display: block;
   margin-bottom: 0.875rem;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   color: rgba(255, 255, 255, 0.55);
 }
 
 .empty-line {
   padding: 1rem 0 0.25rem;
-  font-size: 0.875rem;
+  font-size: var(--fs-body);
   color: rgba(255, 255, 255, 0.6);
 }
 
@@ -197,44 +194,41 @@ a:hover {
 .record-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
-  gap: 0.75rem;
+  gap: var(--sp-2xl) var(--sp-xl);
 }
 
 .rec {
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
+  gap: var(--sp-xs);
   min-width: 0;
-  padding: 1rem;
-  border-radius: 0.625rem;
-  background: rgba(255, 255, 255, 0.035);
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--surface-border);
 }
 
 .rec-top {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
 }
 
 .rec-label {
-  font-size: 0.6875rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: rgba(255, 255, 255, 0.6);
 }
 
 .rec-match {
   flex-shrink: 0;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.55);
   white-space: nowrap;
 }
 
 .rec-value {
   margin-top: 0.125rem;
-  font-size: 1.875rem;
+  font-size: var(--fs-figure);
   font-weight: 700;
   line-height: 1.05;
   color: rgba(255, 255, 255, 0.95);
@@ -243,7 +237,7 @@ a:hover {
 
 .rec-unit {
   margin-left: 0.375rem;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 400;
   color: rgba(255, 255, 255, 0.5);
 }
@@ -262,18 +256,18 @@ a:hover {
 
 .rec-ctx {
   margin-left: 0.375rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.5);
 }
 
 .rec-line {
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.62);
   font-variant-numeric: tabular-nums;
 }
 
 .rec-desc {
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   line-height: 1.5;
   color: rgba(255, 255, 255, 0.5);
 }
@@ -281,7 +275,7 @@ a:hover {
 .podium {
   display: flex;
   flex-direction: column;
-  gap: 0.4375rem;
+  gap: var(--sp-xs);
   margin-top: 0.5rem;
   padding-top: 0.625rem;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
@@ -291,9 +285,9 @@ a:hover {
   display: grid;
   grid-template-columns: 1rem minmax(0, 1fr) auto;
   align-items: baseline;
-  column-gap: 0.5rem;
-  row-gap: 0.1875rem;
-  font-size: 0.75rem;
+  column-gap: var(--sp-sm);
+  row-gap: var(--sp-3xs);
+  font-size: var(--fs-label);
 }
 
 .pod-rank {
@@ -371,7 +365,7 @@ a:hover {
 .rec-ties {
   margin-top: auto;
   padding-top: 0.375rem;
-  font-size: 0.6875rem;
+  font-size: var(--fs-micro);
   color: rgba(255, 255, 255, 0.5);
 }
 
@@ -385,7 +379,7 @@ a:hover {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--sp-md);
   padding: 0.75rem 0;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
@@ -398,7 +392,7 @@ a:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.25rem 0.625rem;
+  gap: var(--sp-2xs) var(--sp-sm);
   min-width: 0;
 }
 
@@ -419,17 +413,15 @@ a:hover {
 
 .plain-desc {
   flex-basis: 100%;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   line-height: 1.5;
   color: rgba(255, 255, 255, 0.5);
 }
 
 .plain-season {
   flex-shrink: 0;
-  font-size: 0.6875rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
   color: rgba(255, 255, 255, 0.5);
 }
 
@@ -437,7 +429,7 @@ a:hover {
 .moment-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
-  gap: 1.25rem;
+  gap: var(--sp-lg);
 }
 
 .moment {
@@ -453,15 +445,15 @@ a:hover {
 .moment-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: var(--sp-2xs);
   margin-top: 0.125rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.55);
 }
 
 .moment-desc {
   margin-top: 0.375rem;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   line-height: 1.55;
   color: rgba(255, 255, 255, 0.65);
 }
@@ -469,7 +461,7 @@ a:hover {
 @media (max-width: 1200px) {
   .champions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 1rem;
+    row-gap: var(--sp-lg);
   }
 
   .champ:nth-child(4n + 1) {
@@ -494,8 +486,8 @@ a:hover {
   .champ:nth-child(2n + 1) {
     display: grid;
     grid-template-columns: 4.75rem minmax(0, 1fr);
-    column-gap: 0.75rem;
-    row-gap: 0.375rem;
+    column-gap: var(--sp-md);
+    row-gap: var(--sp-xs);
     padding: 0.75rem 0;
     border-left: 0;
   }
@@ -522,6 +514,6 @@ a:hover {
   }
 
   .rec-value {
-    font-size: 1.625rem;
+    font-size: var(--fs-heading);
   }
 }

@@ -4,9 +4,9 @@
 .scrim-page,
 .proto,
 .post-dialog {
-  --scrim-text-heading: 1.125rem;
-  --scrim-text-body: 0.9375rem;
-  --scrim-text-sm: 0.8125rem;
+  --scrim-text-heading: var(--fs-title);
+  --scrim-text-body: var(--fs-lead);
+  --scrim-text-sm: var(--fs-small);
   --scrim-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   --num: var(--font-display);
@@ -35,15 +35,10 @@
   --scrim-surface-raised: rgba(255, 255, 255, 0.05);
   --scrim-surface-deep: rgba(0, 0, 0, 0.3);
   --scrim-radius: var(--surface-radius);
-  --brand: var(--hover);
-  --brand-hover: color-mix(in oklab, var(--hover) 82%, white);
-  --brand-edge: var(--accent);
   --brand-soft: rgba(192, 132, 252, 0.16);
   /* A picked chip: clearly on, but a tint rather than a solid fill. */
   --pick-bg: rgba(120, 67, 145, 0.5);
   --pick-border: rgba(192, 132, 252, 0.45);
-  --cut: none;
-  --cut-sm: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
 }
 .proto .num,
 .scrim-page .num {
@@ -60,7 +55,7 @@
 .post-dialog textarea {
   padding: 0.5rem 0.75rem;
   border: 1px solid rgba(236, 228, 248, 0.12);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: var(--scrim-surface-deep);
   color: var(--text);
   font-size: var(--scrim-text-sm);
@@ -93,7 +88,7 @@
 @media (pointer: coarse) {
   .proto :is(input, select, textarea),
   .post-dialog :is(input, select, textarea) {
-    font-size: 1rem;
+    font-size: var(--fs-lead);
   }
 }
 .proto :is(input, select, textarea, button, a):focus-visible,
@@ -106,10 +101,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.375rem;
+  gap: var(--sp-xs);
   padding: 0.5rem 1rem;
   border: 1px solid rgba(236, 228, 248, 0.14);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: rgba(236, 228, 248, 0.08);
   color: var(--heading);
   font-family: inherit;
@@ -139,20 +134,15 @@
 .proto .btn-primary,
 .post-dialog .btn-primary {
   border-color: transparent;
-  background: var(--brand);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%);
-  color: #fff;
+  background: var(--main);
+  color: var(--main-ink);
   font-weight: 700;
-}
-.proto .btn-primary:focus-visible,
-.post-dialog .btn-primary:focus-visible {
-  outline-color: var(--you);
 }
 @media (hover: hover) {
   .proto .btn-primary:hover:not(:disabled),
   .post-dialog .btn-primary:hover:not(:disabled) {
     border-color: transparent;
-    background: var(--brand-hover);
+    background: var(--main-hover);
   }
 }
 .proto .btn:disabled,

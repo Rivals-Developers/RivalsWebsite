@@ -47,7 +47,8 @@
     report: ReportState
   } = $props()
 
-  // Open by default while the match is still waiting on results. Only the
+  // Open by default while the match is still waiting on results. Not tied to a
+  // completed status: captains usually report before anyone has set it. Only the
   // first render decides; after that it is the captain's toggle.
   let expanded = $state(untrack(() => !hasStats && !report.latest))
 

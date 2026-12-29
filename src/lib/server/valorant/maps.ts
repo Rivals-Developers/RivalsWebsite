@@ -186,9 +186,12 @@ const VETO_TEAM_RE = /^(.+?)\s+(?:bans?|banned|picks?|picked)\b/i
 const VETO_SIDE_RE = /·\s*(.+?)\s+starts\s+(Attack(?:er)?|Defen(?:der|ce|se))\b/i
 
 /** Find the longest known map name in a free-form or normalized veto line. */
-export function parseVetoLine(line: string, lookup: MapLookup): VetoStep {
+export function parseVetoLine(
+  line: string,
+  lookup: Map<string, Pick<ValorantMapArt, 'displayName' | 'listViewIcon'>>
+): VetoStep {
   const text = line.trim()
-  let best: ValorantMapArt | null = null
+  let best: Pick<ValorantMapArt, 'displayName' | 'listViewIcon'> | null = null
   for (const art of lookup.values()) {
     const re = new RegExp(`\\b${escapeRegExp(art.displayName)}\\b`, 'i')
     if (!re.test(text)) continue

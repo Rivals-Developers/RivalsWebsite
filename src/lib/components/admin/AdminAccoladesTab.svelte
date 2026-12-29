@@ -92,11 +92,8 @@
 </script>
 
 <div class="grid grid-cols-1 gap-4">
-  <section class="admin-bordered p-3">
-    <h3
-      class="mb-3 text-sm font-semibold tracking-wide uppercase"
-      style="color: rgba(255,255,255,0.8);"
-    >
+  <section class="admin-section">
+    <h3 class="mb-3 text-base font-semibold" style="color: rgba(255,255,255,0.8);">
       Create Accolade
     </h3>
     <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -131,14 +128,9 @@
     </div>
   </section>
 
-  <section class="admin-bordered p-3">
+  <section class="admin-section">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h3
-        class="text-sm font-semibold tracking-wide uppercase"
-        style="color: rgba(255,255,255,0.8);"
-      >
-        Accolades ({accolades.length})
-      </h3>
+      <h3 class="text-base font-semibold" style="color: rgba(255,255,255,0.8);">Accolades</h3>
       <button
         type="button"
         class="admin-btn admin-btn-sm admin-btn-info"
@@ -154,15 +146,12 @@
     {:else if accolades.length === 0}
       <p class="text-sm" style="color: rgba(255,255,255,0.72);">No accolades created yet.</p>
     {:else}
-      <div class="space-y-3">
+      <div class="admin-list">
         {#each accolades as accolade (accolade.id)}
           {const iconSrc = $derived(
             accolade.icon_key ? builtInAccoladeIcons[accolade.icon_key] : null
           )}
-          <article
-            class="rounded-md border p-3"
-            style="border-color: rgba(255,255,255,0.10); background: rgba(0,0,0,0.18);"
-          >
+          <article>
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div class="flex min-w-0 items-center gap-3">
                 {#if iconSrc || accolade.logo_url}

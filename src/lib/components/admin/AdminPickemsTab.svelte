@@ -422,14 +422,9 @@
 </script>
 
 <div class="grid grid-cols-1 gap-4">
-  <section class="admin-bordered p-3">
+  <section class="admin-section">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <div
-        class="text-sm font-semibold tracking-wide uppercase"
-        style="color: rgba(255,255,255,0.8);"
-      >
-        Pick'em
-      </div>
+      <div class="text-base font-semibold" style="color: rgba(255,255,255,0.8);">Pick'em</div>
       <div class="w-full sm:w-auto sm:min-w-[220px]">
         <CustomSelect
           options={seasonOptions}
@@ -503,10 +498,7 @@
       {#if form.format === 'bracket'}
         <!-- Top seeds and their picked opponents -->
         <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
-          <div
-            class="text-xs font-semibold tracking-wide uppercase"
-            style="color: rgba(255,255,255,0.68);"
-          >
+          <div class="text-xs font-semibold" style="color: rgba(255,255,255,0.68);">
             Quarter-finals — top 4 seeds pick their opponent
           </div>
           {#if hasStandings}
@@ -519,12 +511,9 @@
             </button>
           {/if}
         </div>
-        <div class="mt-2 grid grid-cols-1 gap-2 lg:grid-cols-2">
+        <div class="mt-2 grid grid-cols-1 gap-x-6 gap-y-3 lg:grid-cols-2">
           {#each DE8_TOP_SEEDS as seed (seed)}
-            <div
-              class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2 rounded-md border p-2"
-              style="border-color: rgba(255,255,255,0.08); background: rgba(0,0,0,0.15);"
-            >
+            <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
               <div>
                 <div class="mb-1 text-xs font-semibold" style="color: rgba(255,255,255,0.68);">
                   Seed {seed}
@@ -575,8 +564,7 @@
           <div class="mt-2 grid grid-cols-1 gap-2">
             {#each bracketSlots as match (match.slotKey)}
               <div
-                class="grid grid-cols-1 items-center gap-2 rounded-md border p-2 sm:grid-cols-[13rem_minmax(0,1fr)_minmax(0,1fr)]"
-                style="border-color: rgba(255,255,255,0.08); background: rgba(0,0,0,0.15);"
+                class="grid grid-cols-1 items-center gap-2 sm:grid-cols-[13rem_minmax(0,1fr)_minmax(0,1fr)]"
               >
                 <div class="text-xs">
                   <div class="font-semibold" style="color: rgba(255,255,255,0.7);">
@@ -612,12 +600,7 @@
       {:else}
         <!-- Weekly matchups -->
         <div class="mt-4 flex items-center justify-between gap-2">
-          <div
-            class="text-xs font-semibold tracking-wide uppercase"
-            style="color: rgba(255,255,255,0.68);"
-          >
-            Weeks
-          </div>
+          <div class="text-xs font-semibold" style="color: rgba(255,255,255,0.68);">Weeks</div>
           <button type="button" class="admin-btn admin-btn-sm admin-btn-neutral" onclick={addWeek}>
             <Plus size={13} /> Add week
           </button>
@@ -651,8 +634,7 @@
             <div class="grid grid-cols-1 gap-2">
               {#each week.matches as match (match.slotKey)}
                 <div
-                  class="grid grid-cols-1 gap-2 rounded-md border p-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_4.5rem_auto]"
-                  style="border-color: rgba(255,255,255,0.08); background: rgba(0,0,0,0.15);"
+                  class="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_4.5rem_auto]"
                 >
                   <CustomSelect
                     options={teamOptions}

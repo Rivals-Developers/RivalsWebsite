@@ -67,7 +67,7 @@
   .examples {
     display: grid;
     grid-template-columns: 4rem 1fr;
-    gap: 0.625rem 0.875rem;
+    gap: var(--sp-sm) var(--sp-md);
     align-items: center;
     margin-top: 1rem;
   }
@@ -79,7 +79,7 @@
   dl {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 0.4375rem 0.875rem;
+    gap: var(--sp-xs) var(--sp-md);
   }
   .notes {
     margin-top: 1rem;

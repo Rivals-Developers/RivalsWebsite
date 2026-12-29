@@ -87,9 +87,9 @@
     class="admin-input mb-3"
     oninput={(e) => onUsersSearchChange((e.currentTarget as HTMLInputElement).value)}
   />
-  <div class="space-y-3 md:hidden">
+  <div class="admin-list md:hidden">
     {#each displayedUsers as user (user.id)}
-      <article class="admin-card p-3">
+      <article>
         <div class="mb-2">
           {@render identity(user)}
         </div>

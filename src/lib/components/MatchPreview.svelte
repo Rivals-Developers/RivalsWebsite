@@ -3,6 +3,7 @@
   import type { MatchPreview } from '#lib/server/matches/preview.ts'
   import { formatMatchDay } from '#lib/format/match-time.ts'
   import { agentIconUrl } from '#lib/icons.ts'
+  import { teamAbbreviation } from './vetoPresentation.ts'
 
   interface Props {
     preview: MatchPreview
@@ -39,7 +40,7 @@
     <div class="sheet-pair sides">
       {#each sides as { key, name, logo, team } (key)}
         <div class="side">
-          <div class="team-bar team-bar-{key}">
+          <div class="team-bar">
             {#if logo}<img src={logo} alt="" />{/if}
             <h3 class="team-bar-name">{name}</h3>
             {#if team.form.length > 0}
@@ -133,9 +134,13 @@
               {#each sides as { key, name, logo } (key)}
                 {const own = $derived(m[key])}
                 {const other = $derived(m[key === 'a' ? 'b' : 'a'])}
-                <span class={[`map-side map-side-${key}`, { lead: rate(own) > rate(other) }]}>
+                <span class={['map-side', { lead: rate(own) > rate(other) }]}>
                   <span class="map-record">
-                    {#if logo}<img src={logo} alt="" />{/if}
+                    {#if logo}
+                      <img src={logo} alt="" />
+                    {:else}
+                      <span aria-hidden="true">{teamAbbreviation(name)}</span>
+                    {/if}
                     <span class="sr-only">{name}</span>
                     {record(own)}
                   </span>
@@ -189,7 +194,7 @@
 
   .form {
     display: flex;
-    gap: 0.25rem;
+    gap: var(--sp-2xs);
     margin-left: auto;
   }
 
@@ -198,10 +203,10 @@
     place-items: center;
     width: 1.5rem;
     height: 1.5rem;
-    border-radius: 0.25rem;
+    border-radius: var(--r-sm);
     background: var(--bad-soft);
     color: var(--bad-text);
-    font-size: 0.6875rem;
+    font-size: var(--fs-micro);
     font-weight: 700;
     text-decoration: none;
   }
@@ -213,17 +218,21 @@
 
   .label,
   th {
-    font-size: 0.65625rem;
+    font-size: var(--fs-label);
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
     color: rgba(255, 255, 255, 0.62);
+  }
+
+  th {
+    font-size: var(--fs-micro);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
   }
 
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.8125rem;
+    font-size: var(--fs-small);
     font-variant-numeric: tabular-nums;
   }
 
@@ -264,13 +273,13 @@
 
   .agents {
     display: flex;
-    gap: 0.1875rem;
+    gap: var(--sp-3xs);
   }
 
   .agents img {
     width: 1.375rem;
     height: 1.375rem;
-    border-radius: 0.3125rem;
+    border-radius: var(--r-sm);
     object-fit: contain;
     background: rgba(255, 255, 255, 0.06);
   }
@@ -302,7 +311,7 @@
     flex-direction: column;
     justify-content: space-between;
     min-height: 5.5rem;
-    border-radius: 0.375rem;
+    border-radius: var(--r-md);
     background: rgba(255, 255, 255, 0.05);
   }
 
@@ -326,7 +335,7 @@
 
   .map-name {
     padding: 0.5rem 0.625rem;
-    font-size: 0.9375rem;
+    font-size: var(--fs-lead);
     font-weight: 700;
     color: var(--text);
   }
@@ -343,17 +352,12 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.125rem;
+    gap: var(--sp-3xs);
     padding: 0.375rem 0.25rem;
-    border-top: 2px solid rgba(147, 197, 253, 0.65);
     background: rgba(20, 9, 36, 0.6);
-    font-size: 0.8125rem;
+    font-size: var(--fs-small);
     font-variant-numeric: tabular-nums;
     color: rgba(255, 255, 255, 0.78);
-  }
-
-  .map-side-b {
-    border-top-color: rgba(252, 165, 165, 0.6);
   }
 
   .map-side img {
@@ -365,13 +369,13 @@
   .map-record {
     display: flex;
     align-items: center;
-    gap: 0.375rem;
+    gap: var(--sp-xs);
   }
 
   .map-veto {
     display: flex;
-    gap: 0.375rem;
-    font-size: 0.6875rem;
+    gap: var(--sp-xs);
+    font-size: var(--fs-micro);
     font-weight: 600;
     color: rgba(255, 255, 255, 0.55);
   }
@@ -388,7 +392,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0 1rem;
+    gap: 0 var(--sp-lg);
     margin: 1.5rem 0 0.5rem;
   }
 
@@ -399,13 +403,13 @@
   .legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 1rem;
-    font-size: 0.75rem;
+    gap: 0 var(--sp-lg);
+    font-size: var(--fs-label);
     color: rgba(255, 255, 255, 0.62);
   }
 
   .lead .map-record {
-    font-weight: 800;
+    font-weight: 700;
     color: var(--good);
   }
 
@@ -427,7 +431,7 @@
   @media (max-width: 640px) {
     .map-name {
       padding: 0.375rem;
-      font-size: 0.8125rem;
+      font-size: var(--fs-small);
     }
 
     :is(th, td) {
@@ -450,10 +454,10 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 0.25rem 1.5rem;
+    gap: var(--sp-2xs) var(--sp-xl);
     padding: 0.5rem 0.625rem;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    font-size: 0.875rem;
+    font-size: var(--fs-body);
   }
 
   .meetings b {
@@ -467,7 +471,7 @@
   }
 
   .muted {
-    font-size: 0.875rem;
+    font-size: var(--fs-body);
     color: rgba(255, 255, 255, 0.62);
   }
 </style>

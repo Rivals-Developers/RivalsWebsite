@@ -17,7 +17,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-color: var(--line-strong) var(--scrim-surface);
-  gap: 12px;
+  gap: var(--sp-md);
   font-size: var(--scrim-text-sm);
   color: var(--heading);
 }
@@ -42,11 +42,11 @@
   --tier: var(--teal);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-xs);
   padding: 12px;
   margin-bottom: 12px;
   border: 1px solid var(--scrim-border);
-  border-radius: 7px;
+  border-radius: var(--r-md);
   background:
     linear-gradient(
       100deg,
@@ -69,18 +69,16 @@
 .rc .rc-tab {
   color: var(--tier);
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: var(--fs-small);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 
 .rc .rc-hero-label {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
+  gap: var(--sp-xs);
+  font-size: var(--fs-small);
   font-weight: 700;
   color: var(--heading);
   margin: 0;
@@ -88,14 +86,14 @@
 
 .rc .rc-hero-sub {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .rc .rc-hero-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: var(--sp-xs) var(--sp-sm);
   margin-top: 2px;
 }
 /* Cancelling is the rare move: pinned in the card's bottom-right corner, beside the last row
@@ -116,9 +114,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-xs);
   color: var(--heading);
-  font-size: 12.5px;
+  font-size: var(--fs-small);
 }
 /* Chat and Discord thread buttons share a row, sized to their labels. */
 .rc .rc-thread > :is(.btn, button) {
@@ -133,9 +131,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-xs);
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: var(--fs-lead);
   color: var(--title);
 }
 
@@ -143,7 +141,7 @@
 .rc .rc-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-xs);
 }
 
 .rc .rc-desk-head {
@@ -155,7 +153,7 @@
 
 .rc .rc-desk h2 {
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: var(--fs-title);
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--heading);
@@ -165,40 +163,39 @@
 .rc .rc-n {
   margin-left: 6px;
   color: var(--gold-text);
-  font-size: 15px;
+  font-size: var(--fs-lead);
 }
 
 .rc .rc-zero {
   color: var(--text-muted);
 }
 
-.rc .rc-empty-desk,
 .rc .rc-limit-note {
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .rc .rc-ask {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 6px 10px;
+  gap: var(--sp-xs) var(--sp-sm);
   padding: 10px;
   margin-bottom: 8px;
-  border-radius: 6px;
+  border-radius: var(--r-md);
   border: 1px solid rgba(252, 211, 77, 0.143);
   background: rgba(252, 211, 77, 0.039);
 }
 
 .rc .rc-ask-time {
   grid-column: 1 / -1;
-  font-size: 16px;
+  font-size: var(--fs-lead);
   line-height: 1.15;
   white-space: nowrap;
   color: var(--gold-text);
 }
 
 .rc .rc-ask-time small {
-  font-size: 11px;
+  font-size: var(--fs-micro);
   opacity: 0.85;
 }
 
@@ -210,13 +207,13 @@
   grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--sp-3xs);
   min-width: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-small);
 }
 
 .rc .rc-ask-main b {
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: var(--title);
 }
 
@@ -225,10 +222,8 @@
   border-top: 1px solid var(--line);
   padding-top: 10px;
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: var(--fs-small);
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--text-muted);
 }
 
@@ -236,10 +231,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-sm);
   padding: 7px 0;
   border-bottom: 1px solid rgba(236, 228, 248, 0.08);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 
 .rc .rc-line:last-of-type {
@@ -261,7 +256,7 @@
 }
 
 .rc .rc-note {
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   color: var(--heading);
   opacity: 0.85;
   overflow-wrap: anywhere;
@@ -269,7 +264,7 @@
 
 .rc .rc-offer-hint {
   display: block;
-  font-size: 12px;
+  font-size: var(--fs-label);
 }
 
 /* Toast feedback */
@@ -281,14 +276,13 @@
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: var(--sp-sm);
   width: max-content;
   max-width: calc(100% - 2rem);
   padding: 0.625rem 0.875rem;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: rgba(25, 23, 42, 0.96);
-  backdrop-filter: blur(8px);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
   color: var(--heading);
   font-size: var(--scrim-text-sm);
@@ -310,21 +304,20 @@
   padding: 1.5rem;
   border: 1px solid var(--line);
   border-radius: var(--scrim-radius);
-  background: var(--scrim-surface);
+  background: #1d1233;
   color: var(--heading);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
 }
 
 .rc .rc-confirm::backdrop {
   background: rgb(6 5 12 / 72%);
-  backdrop-filter: blur(4px);
 }
 
 .rc .rc-confirm-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
 }
 
 .rc .rc-confirm-head h2 {
@@ -337,14 +330,14 @@
 
 .rc .rc-confirm form {
   display: grid;
-  gap: 0.875rem;
+  gap: var(--sp-md);
 }
 
 .rc .rc-request-summary {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--sp-2xs);
   padding: 0.75rem 0.875rem;
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: var(--scrim-surface-deep);
   color: var(--heading);
   font-size: var(--scrim-text-sm);
@@ -355,7 +348,7 @@
   display: flex;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
 }
 
 .rc .rc-warning {

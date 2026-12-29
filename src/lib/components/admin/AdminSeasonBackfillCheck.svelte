@@ -34,12 +34,9 @@
   )
 </script>
 
-<section class="admin-bordered p-3">
+<section class="admin-section">
   <div class="mb-3 flex items-center justify-between gap-2">
-    <div
-      class="text-sm font-semibold tracking-wide uppercase"
-      style="color: rgba(255,255,255,0.8);"
-    >
+    <div class="text-base font-semibold" style="color: rgba(255,255,255,0.8);">
       Past season backfill check
       {#if audits && blockingCount > 0}
         <span class="ml-2 text-xs normal-case" style="color: rgb(251,191,36);">
@@ -65,12 +62,9 @@
   {:else if audits.length === 0}
     <p class="text-sm" style="color: rgba(255,255,255,0.6);">No past seasons yet.</p>
   {:else}
-    <div class="grid grid-cols-1 gap-2">
+    <div class="admin-list">
       {#each audits as season (season.id)}
-        <div
-          class="rounded-md border px-3 py-2"
-          style="border-color: rgba(255,255,255,0.08); background: rgba(0,0,0,0.14);"
-        >
+        <div>
           <div class="flex items-center gap-2 text-sm font-medium" style="color: #fff;">
             {#if season.issues.some((i) => i.level === 'blocking')}
               <AlertTriangle size={14} style="color: rgb(251,191,36);" />

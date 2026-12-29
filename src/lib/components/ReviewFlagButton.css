@@ -2,20 +2,20 @@
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
 }
 
 .review-flag-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--sp-xs);
   padding: 0.3rem 0.6rem;
-  font-size: 0.78rem;
+  font-size: var(--fs-label);
   font-weight: 600;
   color: rgba(255, 255, 255, 0.6);
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 0.4rem;
+  border-radius: var(--r-md);
   cursor: pointer;
   transition:
     color 0.15s ease,
@@ -35,7 +35,7 @@
 }
 
 .review-flag-notice {
-  font-size: 0.78rem;
+  font-size: var(--fs-label);
   color: var(--good-text);
 }
 

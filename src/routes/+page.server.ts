@@ -9,6 +9,9 @@ import { loadPublishedArticles } from '#lib/server/articles/index.ts'
 import { loadSignupSeason } from '#lib/server/signups/season.ts'
 import { getSeasonLogoUrl } from '#lib/server/seasons/logo.ts'
 import { resolveSeasonSchedule } from '#lib/seasons/schedule.ts'
+import { currentMap } from '#lib/matches/current-map.ts'
+import type { VetoRun } from '#lib/matches/veto.ts'
+import { pickedMaps } from '#lib/server/matches/picked-maps.ts'
 
 const MATCH_COLUMNS = `
   id,
@@ -19,6 +22,9 @@ const MATCH_COLUMNS = `
   team_a_score,
   team_b_score,
   designation:metadata->>designation,
+  veto_run,
+  map_vetoes:metadata->map_vetoes,
+  match_maps (map_order, map_name, is_voided),
   team_a:teams!matches_team_a_id_fkey (id, name, tag, logo_path),
   team_b:teams!matches_team_b_id_fkey (id, name, tag, logo_path)
 `
@@ -31,6 +37,9 @@ const SIDEBAR_ARTICLES = 8
 /** How many upcoming matches the "Up next" strip shows. */
 const UPCOMING_LIMIT = 5
 const RECENT_RESULTS_LIMIT = 3
+
+/** How many teams the home standings show. */
+const STANDINGS_LIMIT = 5
 
 type TeamRef = { id: string; name: string; tag: string | null; logo_path: string | null }
 
@@ -49,11 +58,25 @@ type RawMatch = {
   designation: string | null
   team_a: unknown
   team_b: unknown
+  veto_run: VetoRun | null
+  /** The veto log a captain or the Discord bot saved, when there was no veto on the site. */
+  map_vetoes: string[] | null
+  match_maps: Array<{ map_order: number; map_name: string | null; is_voided: boolean | null }>
 }
 
-function normalizeMatch(match: RawMatch) {
+function normalizeMatch(raw: RawMatch) {
+  const { veto_run: _run, map_vetoes: _log, match_maps: maps, ...match } = raw
+  const played = maps
+    .filter((map) => !map.is_voided)
+    .sort((a, b) => a.map_order - b.map_order)
+    .flatMap((map) => map.map_name ?? [])
   return {
     ...match,
+    map: currentMap({
+      completed: match.status === 'completed',
+      picks: match.status === 'completed' ? [] : pickedMaps(raw),
+      played,
+    }),
     designation: match.designation ?? null,
     team_a: withLogo(match.team_a as TeamRef | TeamRef[] | null),
     team_b: withLogo(match.team_b as TeamRef | TeamRef[] | null),
@@ -114,14 +137,16 @@ async function loadHome() {
           .maybeSingle()
       : Promise.resolve({ data: null })
 
-  // Unfinished matches, soonest first. Anything past its start time is treated
-  // as live on the client, same as the /matches feed.
+  // Unfinished matches, soonest first. The client decides which are live, same as
+  // the /matches feed. Ones left without a result for a day must not use up the limit.
+  const dayAgo = new Date(Date.now() - 86_400_000).toISOString()
   const openQuery = (excludeExternal: boolean) => {
     let q = supabaseAdmin
       .from('matches')
       .select(MATCH_COLUMNS)
       .eq('approval_status', 'approved')
       .not('status', 'in', '(completed,cancelled)')
+      .or(`status.eq.live,scheduled_at.is.null,scheduled_at.gte.${dayAgo}`)
       .order('scheduled_at', { ascending: true, nullsFirst: false })
       .limit(UPCOMING_LIMIT + 5)
     if (queuedIds) q = q.not('team_a_id', 'in', queuedIds).not('team_b_id', 'in', queuedIds)
@@ -195,13 +220,12 @@ async function loadHome() {
   if (openRes.error) console.error('Failed to load upcoming matches:', openRes.error)
   if (recentRes.error) console.error('Failed to load recent results:', recentRes.error)
 
-  const upcoming = ((openRes.data ?? []) as RawMatch[]).map(normalizeMatch)
-  const recentResults = ((recentRes.data ?? []) as RawMatch[]).map(normalizeMatch)
-  const upcomingAll = splitExternal
-    ? ((openAllRes.data ?? []) as RawMatch[]).map(normalizeMatch)
-    : null
+  const normalizeAll = (rows: RawMatch[] | null) => (rows ?? []).map(normalizeMatch)
+  const upcoming = normalizeAll(openRes.data as RawMatch[] | null)
+  const recentResults = normalizeAll(recentRes.data as RawMatch[] | null)
+  const upcomingAll = splitExternal ? normalizeAll(openAllRes.data as RawMatch[] | null) : null
   const recentResultsAll = splitExternal
-    ? ((recentAllRes.data ?? []) as RawMatch[]).map(normalizeMatch)
+    ? normalizeAll(recentAllRes.data as RawMatch[] | null)
     : null
 
   // Streams only matter for a match that might be live right now.
@@ -256,6 +280,11 @@ async function loadHome() {
     upcomingAll: upcomingAll?.map((m) => ({ ...m, streams: streamsByMatch[m.id] ?? [] })) ?? null,
     recentResultsAll,
     seeds: ranks,
+    standings: teams
+      .filter((t) => ranks[t.id] != null)
+      .map((t) => ({ id: t.id, name: t.name, logo_url: t.logo_url, rank: ranks[t.id] }))
+      .sort((a, b) => a.rank - b.rank)
+      .slice(0, STANDINGS_LIMIT),
     heroLogos: teams.map((t) => t.logo_url).filter((url): url is string => Boolean(url)),
     stats: {
       teams: teams.length,

@@ -11,11 +11,12 @@
     HelpCircle,
   } from '@lucide/svelte'
   import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
+  import MapBackdrop from '#lib/components/MapBackdrop.svelte'
   import TeamSeed from '#lib/components/TeamSeed.svelte'
   import tcRivalsLogo from '#lib/assets/img/tcrivals.webp'
   import { localDateKey, seasonPhaseLabel, type SeasonSchedule } from '#lib/seasons/schedule.ts'
 
-  type HeroTeam = { id: string; name: string; logo_url: string | null } | null
+  type HeroTeam = { id: string; name: string; tag: string | null; logo_url: string | null } | null
   type HeroMatch = {
     id: string
     status: string
@@ -26,6 +27,8 @@
     team_a: HeroTeam
     team_b: HeroTeam
     streams?: Array<{ stream_url: string | null }>
+    /** The map in the background. */
+    map?: string | null
   }
 
   interface Props {
@@ -54,10 +57,8 @@
     /** The team calculator is open: the signup hero turns into the season-info hero. */
     calculatorOpen: boolean
     hasActivePickem: boolean
-    liveMatch: HeroMatch | null
-    nextMatch: HeroMatch | null
-    /** Shown in the feature slot when nothing is live or scheduled. */
-    latestResult: HeroMatch | null
+    featured: HeroMatch | null
+    featuredKind: 'live' | 'next' | 'result'
     seeds: Record<string, number>
     logos: string[]
     stats: { teams: number; players: number; matchesPlayed: number }
@@ -72,9 +73,8 @@
     faqPublished,
     calculatorOpen,
     hasActivePickem,
-    liveMatch,
-    nextMatch,
-    latestResult,
+    featured,
+    featuredKind,
     seeds,
     logos,
     stats,
@@ -95,31 +95,30 @@
   /** A season other than the active one taking signups — the next season. */
   const nextSeasonSignups = $derived(upcomingSignup)
 
-  const streamUrl = $derived(liveMatch?.streams?.find((s) => s.stream_url)?.stream_url ?? null)
+  const streamUrl = $derived(
+    featuredKind === 'live'
+      ? (featured?.streams?.find((s) => s.stream_url)?.stream_url ?? null)
+      : null
+  )
 
-  /**
-   * A live match only takes over the hero when there is a stream to send people
-   * to — scores don't update live and most matches aren't streamed, so without
-   * one the season display stays and the feature card just reads "Live".
-   */
+  /** Scores don't update live, so a live match reads "vs" until a map is won. */
+  const showScore = $derived(
+    featuredKind === 'result' ||
+      (featuredKind === 'live' && Boolean(featured?.team_a_score || featured?.team_b_score))
+  )
+
+  /** A live match takes over the headline only when there is a stream to send people to. */
   const mode = $derived<'live' | 'signups' | 'season' | 'offseason'>(
-    liveMatch && streamUrl
-      ? 'live'
-      : nextSeasonSignups
-        ? 'signups'
-        : season
-          ? 'season'
-          : 'offseason'
+    streamUrl ? 'live' : nextSeasonSignups ? 'signups' : season ? 'season' : 'offseason'
   )
 
-  const featured = $derived(liveMatch ?? nextMatch ?? latestResult)
-  const featuredKind = $derived<'live' | 'next' | 'result'>(
-    liveMatch ? 'live' : nextMatch ? 'next' : 'result'
-  )
+  /** Left out when the main button already goes to signups. */
+  const showSignupsChip = $derived(signupsOpen && (mode !== 'signups' || calculatorOpen))
+
   /** Enough copies of the logo strip to cover wide screens before it loops. */
   const marquee = $derived.by(() => {
     if (logos.length === 0) return []
-    const copies = Math.max(1, Math.ceil(12 / logos.length))
+    const copies = Math.ceil(24 / logos.length)
     return Array.from({ length: copies }, () => logos).flat()
   })
 
@@ -197,11 +196,11 @@
         {#if mode === 'signups' && nextSeasonSignups}
           <span>{nextSeasonSignups.name}</span>
           <span class="eyebrow-sep">·</span>
-          <span class="phase-chip">
-            {nextSeasonSignups.startsOn
-              ? `Starts ${formatDay(nextSeasonSignups.startsOn)}`
-              : 'Signups open'}
-          </span>
+          {#if nextSeasonSignups.startsOn}
+            <span class="phase-chip">Starts {formatDay(nextSeasonSignups.startsOn)}</span>
+          {:else if !showSignupsChip}
+            <span class="phase-chip">Signups open</span>
+          {/if}
         {:else if season}
           <span>{season.name}</span>
           <span class="eyebrow-sep">·</span>
@@ -215,12 +214,17 @@
         {:else}
           <span>NA community Valorant league</span>
         {/if}
+        {#if showSignupsChip}
+          <a href={resolve('/signup')} class="chip">
+            <ClipboardList size={14} /> Signups open
+          </a>
+        {/if}
       </div>
 
       <h1 id="hero-title" class="hero-title">
         {#if mode === 'live'}
-          {liveMatch?.team_a?.name ?? 'TBD'} <span class="title-vs">vs</span>
-          {liveMatch?.team_b?.name ?? 'TBD'}
+          {featured?.team_a?.name ?? 'TBD'} <span class="title-vs">vs</span>
+          {featured?.team_b?.name ?? 'TBD'}
         {:else if mode === 'signups' && calculatorOpen}
           {nextSeasonSignups?.name} info is out
         {:else if mode === 'signups'}
@@ -248,11 +252,11 @@
       </p>
 
       <div class="hero-actions">
-        {#if mode === 'live' && liveMatch && streamUrl}
+        {#if mode === 'live' && featured}
           <a href={streamUrl} target="_blank" rel="noopener noreferrer" class="btn btn-primary">
             <Radio size={17} /> Watch live
           </a>
-          <a href={resolve(`matches/${liveMatch.id}`)} class="btn btn-ghost">
+          <a href={resolve(`matches/${featured.id}`)} class="btn btn-ghost">
             Match page <ArrowRight size={16} />
           </a>
         {:else if mode === 'signups' && calculatorOpen}
@@ -294,25 +298,20 @@
         {/if}
       </div>
 
-      <div class="hero-chips">
-        {#if hasActivePickem}
-          <a href={resolve('/pickems')} class="chip chip-pickem">
-            <Target size={14} /> Pick'ems are open
-          </a>
-        {/if}
-        {#if signupsOpen && (mode !== 'signups' || calculatorOpen)}
-          <a href={resolve('/signup')} class="chip">
-            <ClipboardList size={14} /> Signups open
-          </a>
-        {/if}
-      </div>
+      {#if hasActivePickem}
+        <a href={resolve('/pickems')} class="chip chip-pickem">
+          <Target size={14} /> Pick'ems are open
+        </a>
+      {/if}
     </div>
 
     {#if featured}
       <a
         href={resolve(`matches/${featured.id}`)}
-        class={['feature-card', { 'feature-live': featuredKind === 'live' }]}
+        class="feature-card"
+        class:feature-live={featuredKind === 'live'}
       >
+        <MapBackdrop map={featured.map} />
         <div class="feature-head">
           {#if featuredKind === 'live'}
             <span class="live-pill"><span class="live-dot"></span>Live</span>
@@ -326,26 +325,27 @@
 
         <div class="feature-teams">
           {#each [featured.team_a, featured.team_b] as team, i (i)}
-            <div class="feature-team">
+            <span class="feature-team">
               {#if team?.logo_url}
                 <img src={team.logo_url} alt="" class="feature-logo" />
               {:else}
-                <div class="feature-logo feature-logo-blank"></div>
+                <span class="feature-logo feature-logo-blank"></span>
               {/if}
-              <strong class="feature-name">{team?.name ?? 'TBD'}</strong>
+              <strong class="feature-name">
+                <span class="name-full">{team?.name ?? 'TBD'}</span>
+                <span class="name-short">{team?.tag || team?.name || 'TBD'}</span>
+              </strong>
               <TeamSeed seed={seedOf(team)} label="Leaderboard rank" />
-            </div>
+            </span>
             {#if i === 0}
               <span class="feature-vs">
-                {#if featuredKind === 'result'}
-                  {const a = $derived(featured.team_a_score ?? 0)}
-                  {const b = $derived(featured.team_b_score ?? 0)}
+                {#if showScore}
+                  {@const a = featured.team_a_score ?? 0}
+                  {@const b = featured.team_b_score ?? 0}
                   <span class="feature-score">
-                    <span class={{ 'feature-score-win': featuredKind === 'result' && a > b }}
-                      >{a}</span
-                    ><span class="feature-score-sep">–</span><span
-                      class={{ 'feature-score-win': featuredKind === 'result' && b > a }}>{b}</span
-                    >
+                    <span class:feature-score-win={a > b}>{a}</span><span class="feature-score-sep"
+                      >–</span
+                    ><span class:feature-score-win={b > a}>{b}</span>
                   </span>
                 {:else}
                   vs
@@ -381,18 +381,17 @@
         <dd>{stats.matchesPlayed}</dd>
       </div>
     </dl>
-  {/if}
-
-  {#if marquee.length > 0 && mode !== 'signups'}
-    <div class="hero-marquee" aria-hidden="true">
-      <div class="hero-marquee-track">
-        {#each [0, 1] as half (half)}
-          {#each marquee as logo, i (`${half}-${i}`)}
-            <img src={logo} alt="" class="hero-marquee-logo" loading="lazy" />
+    {#if marquee.length > 0}
+      <div class="hero-marquee" aria-hidden="true">
+        <div class="hero-marquee-track">
+          {#each [0, 1] as half (half)}
+            {#each marquee as logo, i (`${half}-${i}`)}
+              <img src={logo} alt="" class="hero-marquee-logo" loading="lazy" />
+            {/each}
           {/each}
-        {/each}
+        </div>
       </div>
-    </div>
+    {/if}
   {/if}
 </section>
 

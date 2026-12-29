@@ -121,10 +121,8 @@
   })
 </script>
 
-<section class="admin-bordered p-3">
-  <div class="text-sm font-semibold tracking-wide uppercase" style="color: rgba(255,255,255,0.8);">
-    Add Moment
-  </div>
+<section class="admin-section">
+  <div class="text-base font-semibold" style="color: rgba(255,255,255,0.8);">Add Moment</div>
   <p class="mt-1 text-xs" style="color: rgba(255,255,255,0.6);">
     YouTube, Twitch and Streamable links play right on the Hall of Fame; anything else shows as a
     link. Pick the match it happened in and the card links back to it.

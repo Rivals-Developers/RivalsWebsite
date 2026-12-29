@@ -60,7 +60,6 @@
 
 <section class={['activity', { 'activity-fill': fill }]}>
   <div class="activity-head">
-    <MessageSquare size={16} />
     <h2 class="activity-title">Recent Discussion</h2>
   </div>
 

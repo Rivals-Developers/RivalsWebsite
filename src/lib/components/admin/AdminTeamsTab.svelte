@@ -190,13 +190,8 @@
   />
 </div>
 
-<div class="admin-bordered mb-6 p-3">
-  <h3
-    class="mb-1 text-sm font-semibold tracking-wide uppercase"
-    style="color: rgba(255,255,255,0.8);"
-  >
-    Create Team
-  </h3>
+<section class="mb-5">
+  <h3 class="mb-1 text-base font-semibold" style="color: rgba(255,255,255,0.8);">Create Team</h3>
   <p class="mb-3 text-xs" style="color: rgba(255,255,255,0.55);">
     Filed under <strong
       style="color: {targetSeasonIsPast ? 'var(--gold)' : 'rgba(255,255,255,0.8)'};"
@@ -257,13 +252,10 @@
       {isCreatingTeam ? 'Creating...' : 'Create Team'}
     </button>
   </div>
-</div>
+</section>
 
-<div class="admin-bordered p-3">
-  <h3
-    class="mb-3 text-sm font-semibold tracking-wide uppercase"
-    style="color: rgba(255,255,255,0.8);"
-  >
+<section class="admin-rule pt-5">
+  <h3 class="mb-3 text-base font-semibold" style="color: rgba(255,255,255,0.8);">
     Approved Teams ({displayedApprovedTeams.length})
   </h3>
   {#if displayedApprovedTeams.length === 0}
@@ -319,11 +311,8 @@
             <div>Captain: {profileLabel(team.captain_profile)}</div>
           </div>
 
-          <div class="admin-bordered mt-3 p-3">
-            <div
-              class="mb-2 text-[11px] font-semibold tracking-wide uppercase"
-              style="color: rgba(255,255,255,0.7);"
-            >
+          <div class="admin-rule mt-3 pt-3">
+            <div class="mb-2 text-xs font-semibold" style="color: rgba(255,255,255,0.7);">
               Team Details
             </div>
             <div class="grid grid-cols-1 gap-2 md:grid-cols-2">
@@ -406,9 +395,9 @@
           </div>
 
           {#if (team.roster ?? []).length > 0}
-            <div class="admin-bordered mt-3 p-2">
+            <div class="admin-rule mt-3 pt-3">
               <div
-                class="mb-2 flex items-center gap-2 text-[11px] font-semibold tracking-wide uppercase"
+                class="mb-2 flex items-center gap-2 text-xs font-semibold"
                 style="color: rgba(255,255,255,0.7);"
               >
                 <span>Team Players</span>
@@ -426,7 +415,7 @@
                       <span class="opacity-75"> - {profileLabel(player)}</span>
                       {#if notableRoles(player.roles)}
                         <span
-                          class="ml-2 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap uppercase"
+                          class="ml-2 inline-block rounded px-1.5 py-0.5 text-[11px] font-bold whitespace-nowrap capitalize"
                           style={player.role === 'captain'
                             ? 'background: rgba(250,204,21,0.2); color: var(--gold-text);'
                             : 'background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.75);'}
@@ -458,11 +447,8 @@
             </div>
           {/if}
 
-          <div class="admin-bordered mt-3 p-2">
-            <div
-              class="mb-2 text-[11px] font-semibold tracking-wide uppercase"
-              style="color: rgba(255,255,255,0.7);"
-            >
+          <div class="admin-rule mt-3 pt-3">
+            <div class="mb-2 text-xs font-semibold" style="color: rgba(255,255,255,0.7);">
               Add Player
             </div>
 
@@ -529,11 +515,11 @@
                   </ul>
                 {/if}
                 {#if addState.profileId}
-                  <p class="mt-1 text-[10px]" style="color: var(--good-text);">
+                  <p class="mt-1 text-[11px]" style="color: var(--good-text);">
                     Linked to an existing player.
                   </p>
                 {/if}
-                <p class="mt-1 text-[10px]" style="color: rgba(255,255,255,0.45);">
+                <p class="mt-1 text-[11px]" style="color: rgba(255,255,255,0.45);">
                   Enter the full Riot ID (name#tag) so the slot links to the player's account —
                   that's what lets their match stats and sub status be detected automatically.
                 </p>
@@ -553,7 +539,7 @@
                     </button>
                   {/each}
                 </div>
-                <p class="mt-1 text-[10px]" style="color: rgba(255,255,255,0.45);">
+                <p class="mt-1 text-[11px]" style="color: rgba(255,255,255,0.45);">
                   Coach can be added to any other role.
                 </p>
               </div>
@@ -604,4 +590,4 @@
       {/each}
     </div>
   {/if}
-</div>
+</section>

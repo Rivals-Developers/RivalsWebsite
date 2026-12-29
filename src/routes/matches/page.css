@@ -1,29 +1,73 @@
+/* Matches being played: centered above everything else on the page. */
+.live-now {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 46rem;
+  margin: 0 auto 2rem;
+}
+
+.live-now h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--good);
+}
+
+.live-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.live-cards > .ruled {
+  flex: 0 1 100%;
+  min-width: 0;
+}
+
+.live-cards :global(.match-card) {
+  padding-block: 1.75rem;
+}
+
+/* Several at once sit two to a row, so they don't push the schedule off the screen. */
+.live-now.has-several {
+  max-width: none;
+}
+
+.has-several .live-cards > .ruled {
+  flex-basis: calc(50% - 0.375rem);
+}
+
+.has-several .live-cards :global(.match-card) {
+  padding-block: 1.25rem;
+}
+
 /* Tab bar: shared .seg-tabs strip on the left, search on the right. */
 .tab-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--sp-lg);
   margin-bottom: 1rem;
   flex-wrap: wrap;
-}
-
-.tab-live {
-  color: var(--good);
 }
 
 .tab-search {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--sp-md);
 }
 
 /* Feed layout: discussion pinned on the left, matches filling the rest. */
 .feed-layout {
   display: grid;
   grid-template-columns: 20rem minmax(0, 1fr);
-  gap: 1.5rem;
+  gap: var(--sp-xl);
   align-items: start;
 }
 
@@ -41,28 +85,28 @@
 .match-list {
   display: flex;
   flex-direction: column;
-  gap: 1.375rem;
+  gap: var(--sp-xl);
 }
 
 .day-group {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
 }
 
 .show-more {
   display: none;
   align-items: center;
   justify-content: center;
-  gap: 0.375rem;
+  gap: var(--sp-xs);
   width: 100%;
   margin-top: 0.5rem;
   padding: 0.625rem 1rem;
-  border-radius: 0.5rem;
+  border-radius: var(--r-lg);
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(0, 0, 0, 0.2);
   color: rgba(255, 255, 255, 0.75);
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 600;
   cursor: pointer;
 }
@@ -75,22 +119,22 @@
 .error-state {
   display: flex;
   align-items: center;
-  gap: 0.875rem;
+  gap: var(--sp-md);
   padding: 1.25rem;
-  border-radius: 0.625rem;
+  border-radius: var(--r-lg);
   border: 1px solid rgba(248, 113, 113, 0.28);
   background: rgba(248, 113, 113, 0.07);
   color: var(--bad-text);
 }
 
 .error-title {
-  font-size: 0.875rem;
+  font-size: var(--fs-body);
   font-weight: 700;
   color: #fecaca;
 }
 
 .error-text {
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   color: rgba(255, 255, 255, 0.55);
   margin-top: 0.125rem;
   line-height: 1.45;
@@ -100,11 +144,11 @@
   margin-left: auto;
   flex-shrink: 0;
   padding: 0.4375rem 1rem;
-  border-radius: 0.4375rem;
+  border-radius: var(--r-md);
   border: 1px solid rgba(248, 113, 113, 0.3);
   background: transparent;
   color: var(--bad-text);
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s;
@@ -118,7 +162,7 @@
 @media (max-width: 1200px) {
   .feed-layout {
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.25rem;
+    gap: var(--sp-lg);
   }
 
   /* Stacked, the matches come first and the discussion sits underneath. */
@@ -146,6 +190,14 @@
 
 /* Mobile */
 @media (max-width: 640px) {
+  .has-several .live-cards > .ruled {
+    flex-basis: 100%;
+  }
+
+  .has-several .live-cards :global(.match-card) {
+    padding-block: 0.875rem;
+  }
+
   .tab-bar {
     flex-direction: column;
     align-items: stretch;
@@ -167,4 +219,9 @@
     min-width: 0;
     width: auto;
   }
+}
+
+/* The slot sits between the panel and the card, so pass the panel's corners on. */
+.match-slot > :global(.match-card) {
+  border-radius: inherit;
 }

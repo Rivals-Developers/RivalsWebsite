@@ -96,7 +96,7 @@
     width: 5.75rem;
     height: 5.75rem;
     margin: 0 auto 0.625rem;
-    border-radius: 0.75rem;
+    border-radius: var(--surface-radius);
     background: var(--background);
     outline: 1px solid rgb(255 255 255 / 12%);
     outline-offset: -1px;
@@ -118,7 +118,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 0.5rem;
+    gap: var(--sp-sm);
     margin: 0.875rem 0 0.75rem;
   }
   .primary,
@@ -127,12 +127,14 @@
     align-items: center;
     min-height: 2.75rem;
     padding: 0 1.25rem;
-    border-radius: 0.5rem;
-    background: var(--accent);
-    color: var(--title);
+    border-radius: var(--r-lg);
     font: 700 0.9375rem var(--font-display);
     cursor: pointer;
     transition: background-color 150ms ease;
+  }
+  .primary {
+    background: var(--main);
+    color: var(--main-ink);
   }
   .secondary {
     border: 1px solid var(--surface-border);
@@ -141,7 +143,7 @@
   }
   @media (hover: hover) {
     .primary:hover {
-      background: var(--hover);
+      background: var(--main-hover);
     }
     .secondary:hover {
       background: rgb(236 228 248 / 18%);
@@ -162,9 +164,9 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem 1rem;
+    gap: var(--sp-sm) var(--sp-lg);
     margin-top: 0.5rem;
-    font-size: 0.9375rem;
+    font-size: var(--fs-lead);
   }
   .timer {
     font-variant-numeric: tabular-nums;
@@ -181,7 +183,7 @@
     margin-top: 0.5rem;
     padding: 0.75rem 1rem;
     overflow-x: auto;
-    border-radius: 0.5rem;
+    border-radius: var(--r-lg);
     background: var(--background);
     color: var(--text);
     text-align: left;

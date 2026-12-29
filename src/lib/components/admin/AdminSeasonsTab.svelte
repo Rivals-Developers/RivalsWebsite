@@ -240,11 +240,8 @@
 </script>
 
 <div class="grid grid-cols-1 gap-4">
-  <section class="admin-bordered p-3">
-    <div
-      class="mb-3 text-sm font-semibold tracking-wide uppercase"
-      style="color: rgba(255,255,255,0.8);"
-    >
+  <section class="admin-section">
+    <div class="mb-3 text-base font-semibold" style="color: rgba(255,255,255,0.8);">
       Create Season
     </div>
     <div class="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-6">
@@ -302,20 +299,15 @@
 
   <AdminSeasonBackfillCheck />
 
-  <section class="admin-bordered p-3">
-    <div
-      class="mb-3 text-sm font-semibold tracking-wide uppercase"
-      style="color: rgba(255,255,255,0.8);"
-    >
-      Seasons ({seasons.length})
-    </div>
+  <section class="admin-section">
+    <div class="mb-3 text-base font-semibold" style="color: rgba(255,255,255,0.8);">Seasons</div>
 
     {#if seasons.length === 0}
       <div class="py-10 text-center text-sm" style="color: rgba(255,255,255,0.72);">
         No seasons found.
       </div>
     {:else}
-      <div class="grid grid-cols-1 gap-3">
+      <div class="admin-list">
         {#each seasons as season (season.id)}
           {const state = $derived(
             seasonEditForm[season.id] ?? {
@@ -349,10 +341,7 @@
           )}
           {const isResultsExpanded = $derived(expandedResultsSeasonId === season.id)}
           {const calcStatus = $derived(calculatorStatus(season.calculator_opens_at))}
-          <article
-            class="rounded-md border p-3"
-            style="border-color: rgba(255,255,255,0.10); background: rgba(0,0,0,0.18);"
-          >
+          <article>
             <div class="mb-2 flex items-center justify-between gap-2">
               <div class="flex min-w-0 items-center gap-2">
                 {#if season.logo_url}
@@ -364,7 +353,7 @@
                   />
                 {:else}
                   <div
-                    class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded text-[9px] font-bold"
+                    class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded text-[11px] font-bold"
                     style="background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.56);"
                   >
                     {season.code?.slice(0, 3).toUpperCase() ?? '—'}
@@ -374,7 +363,7 @@
               </div>
               {#if season.is_active}
                 <span
-                  class="rounded-full px-2 py-1 text-xs font-bold"
+                  class="rounded px-2 py-1 text-xs font-bold"
                   style="background: rgba(74,222,128,0.18); color: var(--good-text);"
                 >
                   Active
@@ -382,7 +371,7 @@
               {/if}
               {#if season.signups_open}
                 <span
-                  class="rounded-full px-2 py-1 text-xs font-bold"
+                  class="rounded px-2 py-1 text-xs font-bold"
                   style="background: rgba(96,165,250,0.18); color: var(--info);"
                 >
                   Signups open
@@ -390,7 +379,7 @@
               {/if}
               {#if calcStatus}
                 <span
-                  class="rounded-full px-2 py-1 text-xs font-bold"
+                  class="rounded px-2 py-1 text-xs font-bold"
                   style={calcStatus.open
                     ? 'background: rgba(74,222,128,0.18); color: var(--good-text);'
                     : 'background: rgba(250,204,21,0.16); color: var(--gold);'}
@@ -442,7 +431,7 @@
 
             <!-- Stage schedule: drives the "Week N" / "Play-ins" / "Playoffs"
                  label in the home page hero. -->
-            <div class="admin-bordered mt-2 p-2">
+            <div class="admin-rule mt-2 pt-2">
               <div class="mb-2 text-xs font-semibold" style="color: rgba(255,255,255,0.82);">
                 Stage Schedule
               </div>
@@ -601,10 +590,7 @@
             </div>
 
             <!-- Season results — feeds /events and the Hall of Fame -->
-            <div
-              class="mt-3 rounded-md border"
-              style="border-color: rgba(255,255,255,0.10); background: rgba(255,255,255,0.03);"
-            >
+            <div class="admin-rule mt-3">
               <button
                 type="button"
                 class="flex w-full items-center gap-2 p-3"
@@ -763,7 +749,7 @@
                     </span>
                   </div>
 
-                  <div class="admin-bordered mt-2 p-2">
+                  <div class="admin-rule mt-2 pt-2">
                     <div class="mb-2 text-xs font-semibold" style="color: rgba(255,255,255,0.82);">
                       Season Logo
                     </div>
@@ -777,7 +763,7 @@
                         />
                       {:else}
                         <div
-                          class="flex h-12 w-12 items-center justify-center rounded text-[10px]"
+                          class="flex h-12 w-12 items-center justify-center rounded text-[11px]"
                           style="background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.56);"
                         >
                           None
@@ -826,7 +812,7 @@
                         })}></textarea>
                   </label>
 
-                  <div class="admin-bordered mt-2 p-2">
+                  <div class="admin-rule mt-2 pt-2">
                     <div
                       class="mb-2 flex items-center gap-2 text-xs font-semibold"
                       style="color: rgba(255,255,255,0.82);"
@@ -963,7 +949,7 @@
                   <!-- Event page profile: which sections show + outbound links.
                        Most useful for external events that host their rulebook /
                        signup / FAQ elsewhere and don't run a full bracket. -->
-                  <div class="admin-bordered mt-2 p-2">
+                  <div class="admin-rule mt-2 pt-2">
                     <div class="mb-2 text-xs font-semibold" style="color: rgba(255,255,255,0.82);">
                       Event Page Sections
                     </div>

@@ -223,11 +223,11 @@
               <span class="identity-note">Unclaimed stats</span>
               {#if base}
                 <span class="identity-divider"></span>
-                <span class="identity-note">base: {base}</span>
+                <span class="identity-note">Base name: {base}</span>
               {/if}
               {#if selected?.profile_id}
                 <span class="identity-divider"></span>
-                <span class="identity-note">linked</span>
+                <span class="identity-note">Linked</span>
               {/if}
             </div>
           </div>

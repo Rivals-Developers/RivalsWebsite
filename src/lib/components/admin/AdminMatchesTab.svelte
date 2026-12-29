@@ -1,6 +1,7 @@
 <script lang="ts">
   import CustomSelect from '#lib/components/CustomSelect.svelte'
   import { resolve } from '$app/paths'
+  import { untrack } from 'svelte'
 
   import {
     bestOfOptions,
@@ -118,6 +119,9 @@
     onToggleMapVoided,
   }: Props = $props()
 
+  // Reopens on a half-filled form, which the page keeps while other tabs are open.
+  let createOpen = $state(untrack(() => Boolean(createMatchTeamAId || createMatchTeamBId)))
+
   // Approving a Discord-thread review only clears a flag, so the row updates
   // here rather than reloading the whole list.
   let reviewedIds = $state(new Set<string>())
@@ -163,17 +167,24 @@
   )
 </script>
 
+{#snippet team(value: AdminMatch['team_a'])}
+  {@const logo = (Array.isArray(value) ? value[0] : value)?.logo_url}
+  {#if logo}<img
+      src={logo}
+      alt=""
+      class="mr-1 inline-block size-5.5 object-contain sm:size-7"
+      loading="lazy"
+    />{/if}
+  <strong>{teamName(value)}</strong>
+{/snippet}
+
 <div class="grid grid-cols-1 gap-4">
-  <section class="admin-bordered p-3">
-    <div class="mb-1 flex items-center gap-2">
-      <h3
-        class="text-sm font-semibold tracking-wide uppercase"
-        style="color: rgba(255,255,255,0.8);"
-      >
-        Create Match
-      </h3>
-    </div>
-    <p class="mb-3 text-xs" style="color: rgba(255,255,255,0.55);">
+  <!-- Closed at first: most visits are to find a match, not to add one. -->
+  <details class="admin-section" bind:open={createOpen}>
+    <summary class="cursor-pointer text-base font-semibold" style="color: rgba(255,255,255,0.8);">
+      Create match
+    </summary>
+    <p class="mt-2 mb-3 text-xs" style="color: rgba(255,255,255,0.55);">
       Filed under <strong
         style="color: {targetSeasonIsPast ? 'var(--gold)' : 'rgba(255,255,255,0.8)'};"
         >{targetSeasonLabel}</strong
@@ -254,16 +265,11 @@
         </button>
       </div>
     </div>
-  </section>
+  </details>
 
-  <section class="admin-bordered p-3">
+  <section class="admin-section">
     <div class="mb-3 flex items-center gap-2">
-      <h3
-        class="text-sm font-semibold tracking-wide uppercase"
-        style="color: rgba(255,255,255,0.8);"
-      >
-        Matches ({matches.length})
-      </h3>
+      <h3 class="text-base font-semibold" style="color: rgba(255,255,255,0.8);">Matches</h3>
     </div>
 
     <div class="mb-3 space-y-3">
@@ -303,7 +309,7 @@
         {matches.length === 0 ? 'No matches found.' : 'No matches match the current filters.'}
       </p>
     {:else}
-      <div class="flex flex-col gap-2">
+      <div class="admin-list">
         {#each filteredAdminMatches as match (match.id)}
           {const state = $derived(
             finalizeForm[match.id] ?? {
@@ -338,7 +344,7 @@
             }
           )}
           {const maps = $derived(matchMapsCache[match.id] ?? [])}
-          <article id="admin-match-{match.id}" class="admin-card scroll-mt-24 p-3">
+          <article id="admin-match-{match.id}" class="scroll-mt-24">
             <button
               type="button"
               class="flex w-full flex-wrap items-center justify-between gap-2 text-left"
@@ -349,8 +355,9 @@
             >
               <div>
                 <div class="text-sm" style="color: var(--text);">
-                  <strong>{teamName(match.team_a)}</strong> vs
-                  <strong>{teamName(match.team_b)}</strong>
+                  {@render team(match.team_a)}
+                  <span class="mx-1.5">vs</span>
+                  {@render team(match.team_b)}
                 </div>
                 <div class="mt-1 text-xs" style="color: rgba(255,255,255,0.68);">
                   BO{match.best_of}
@@ -365,7 +372,7 @@
               <div class="flex items-center gap-2">
                 {#if reviewLabel(match.discord_review) && !reviewedIds.has(match.id)}
                   <span
-                    class="rounded-full px-2 py-1 text-xs font-bold"
+                    class="rounded px-2 py-1 text-xs font-bold"
                     style="background: rgba(96,165,250,0.16); color: #93c5fd;"
                     title="{reviewLabel(
                       match.discord_review
@@ -376,7 +383,7 @@
                 {/if}
                 {#if match.metadata?.out_of_group === true}
                   <span
-                    class="rounded-full px-2 py-1 text-xs font-bold"
+                    class="rounded px-2 py-1 text-xs font-bold"
                     style="background: rgba(252,211,77,0.16); color: var(--gold);"
                     title="Out-of-group game: left out of the calculated standings"
                   >
@@ -385,7 +392,7 @@
                 {/if}
                 {#if resolveMatchStageKey(match.stage, match.metadata?.designation) === null}
                   <span
-                    class="rounded-full px-2 py-1 text-xs font-bold"
+                    class="rounded px-2 py-1 text-xs font-bold"
                     style="background: rgba(248,113,113,0.16); color: var(--bad);"
                     title="Not assigned to a stage, so stage-filtered stat batches leave it out"
                   >
@@ -393,8 +400,10 @@
                   </span>
                 {/if}
                 <span
-                  class="rounded-full px-2 py-1 text-xs font-bold"
-                  style="background: rgba(255,255,255,0.12); color: var(--text);"
+                  class="rounded px-2 py-1 text-xs font-bold capitalize"
+                  style={match.status === 'live'
+                    ? 'background: var(--good-soft); color: #e6fdee;'
+                    : 'background: rgba(255,255,255,0.12); color: var(--text);'}
                 >
                   {match.status}
                 </span>
@@ -478,11 +487,8 @@
                 </div>
               </div>
 
-              <div class="admin-bordered mt-3 p-3">
-                <div
-                  class="mb-2 text-[11px] font-semibold tracking-wide uppercase"
-                  style="color: rgba(255,255,255,0.7);"
-                >
+              <div class="admin-rule mt-3 pt-3">
+                <div class="mb-2 text-xs font-semibold" style="color: rgba(255,255,255,0.7);">
                   Edit Match
                 </div>
                 <div class="grid grid-cols-1 gap-2 md:grid-cols-2">
@@ -650,11 +656,8 @@
                 </div>
               </div>
 
-              <div class="admin-bordered mt-3 p-3">
-                <div
-                  class="mb-2 text-[11px] font-semibold tracking-wide uppercase"
-                  style="color: rgba(255,255,255,0.7);"
-                >
+              <div class="admin-rule mt-3 pt-3">
+                <div class="mb-2 text-xs font-semibold" style="color: rgba(255,255,255,0.7);">
                   Maps - Void / FF
                 </div>
                 {#if maps.length > 0}
@@ -696,11 +699,8 @@
                 {/if}
               </div>
 
-              <div class="admin-bordered mt-3 p-3">
-                <div
-                  class="mb-2 text-[11px] font-semibold tracking-wide uppercase"
-                  style="color: rgba(255,255,255,0.7);"
-                >
+              <div class="admin-rule mt-3 pt-3">
+                <div class="mb-2 text-xs font-semibold" style="color: rgba(255,255,255,0.7);">
                   Map Vetoes
                 </div>
                 <textarea
@@ -730,11 +730,8 @@ Decider: Pearl
                 </div>
               </div>
 
-              <div class="admin-bordered mt-3 p-3">
-                <div
-                  class="mb-2 text-[11px] font-semibold tracking-wide uppercase"
-                  style="color: rgba(255,255,255,0.7);"
-                >
+              <div class="admin-rule mt-3 pt-3">
+                <div class="mb-2 text-xs font-semibold" style="color: rgba(255,255,255,0.7);">
                   Streams
                 </div>
                 {#if (match.streams ?? []).length > 0}
@@ -748,7 +745,7 @@ Decider: Pearl
                           isPrimary: stream.is_primary,
                         }
                       )}
-                      <div class="admin-subcard rounded-md border px-2 py-2 text-xs">
+                      <div class="admin-subcard px-2 py-2 text-xs">
                         <div class="min-w-0">
                           <div style="color: var(--text);">
                             {stream.metadata?.display_name || stream.platform}
@@ -914,10 +911,7 @@ Decider: Pearl
                 </div>
 
                 <div class="admin-divide mt-4 border-t pt-4">
-                  <div
-                    class="mb-2 text-[11px] font-semibold tracking-wide uppercase"
-                    style="color: rgba(255,255,255,0.7);"
-                  >
+                  <div class="mb-2 text-xs font-semibold" style="color: rgba(255,255,255,0.7);">
                     YouTube VOD
                   </div>
                   <div class="flex flex-col gap-2 md:flex-row">

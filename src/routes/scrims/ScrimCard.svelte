@@ -355,14 +355,13 @@
 <style>
   /* Schedule-board card: the window is the headline, so it gets its own column. */
   .card {
-    --stripe: var(--line);
     --edge: var(--scrim-border);
     --when-bg: var(--scrim-surface-deep);
     display: grid;
     /* The team name keeps room; a long row of actions wraps instead of squeezing it. */
     grid-template-columns: 150px minmax(10rem, 1fr) minmax(0, max-content);
     container: scrim-card / inline-size;
-    column-gap: 18px;
+    column-gap: var(--sp-lg);
     padding: 16px 18px 16px 0;
     border: 1px solid var(--edge);
     border-radius: var(--scrim-radius);
@@ -372,7 +371,6 @@
       var(--scrim-border) 149px 150px,
       var(--scrim-panel) 150px
     );
-    box-shadow: inset 3px 0 0 var(--stripe);
     scroll-margin-top: 5rem;
     transition: border-color 160ms ease;
   }
@@ -387,8 +385,11 @@
   .foot .btn-primary {
     border: 1px solid var(--pick-border);
     background: var(--brand-soft);
-    box-shadow: none;
     color: var(--heading);
+  }
+  .foot .btn-primary:focus-visible {
+    outline-color: var(--you);
+    outline-offset: 2px;
   }
   @media (hover: hover) {
     .foot .btn-primary:hover {
@@ -420,9 +421,8 @@
       --edge: var(--surface-border-hover);
     }
   }
-  /* Today: teal edge and a teal-tinted time column. Live and your own cards override the stripe. */
+  /* Today: teal border and a teal-tinted time column. */
   .card.today {
-    --stripe: var(--teal);
     --edge: rgba(94, 234, 212, 0.32);
     --when-bg: rgba(94, 234, 212, 0.08);
   }
@@ -436,13 +436,12 @@
   }
   .t-soon {
     margin-top: 4px;
-    font-size: 13px;
+    font-size: var(--fs-small);
     font-weight: 600;
     color: var(--teal-text);
   }
   /* Open right now: the same green as a live match card. */
   .card.live {
-    --stripe: var(--good);
     --edge: rgba(74, 222, 128, 0.35);
   }
   @media (hover: hover) {
@@ -450,21 +449,18 @@
       --edge: rgba(74, 222, 128, 0.55);
     }
   }
-  .card.own {
-    --stripe: var(--accent-text);
-  }
   .when-col {
     grid-column: 1;
     grid-row: 1 / span 20;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: var(--sp-3xs);
     padding-left: 18px;
     font-variant-numeric: tabular-nums;
   }
   .t-start {
     font-family: var(--font-display);
-    font-size: 25px;
+    font-size: var(--fs-heading);
     line-height: 1.05;
     color: var(--heading);
     white-space: nowrap;
@@ -473,7 +469,7 @@
     color: var(--good-text);
   }
   .t-end {
-    font-size: 13px;
+    font-size: var(--fs-small);
     color: var(--scrim-muted);
   }
   .t-end b {
@@ -483,12 +479,12 @@
   }
   .t-local {
     margin-top: 4px;
-    font-size: 13px;
+    font-size: var(--fs-small);
     color: var(--scrim-muted);
   }
   .card.own {
     background: linear-gradient(90deg, var(--scrim-surface-deep) 0 150px, var(--scrim-panel) 150px);
-    --edge: var(--line-strong);
+    --edge: rgba(192, 132, 252, 0.6);
   }
   .card.target {
     outline: 2px solid var(--accent-text);
@@ -498,7 +494,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 10px;
+    gap: var(--sp-xs) var(--sp-sm);
   }
   /* Room for the name before the badge; when tight, the badge drops below it. */
   .who {
@@ -508,7 +504,7 @@
   h3 {
     margin: 0;
     font-family: var(--font-display);
-    font-size: 19px;
+    font-size: var(--fs-title);
     font-weight: 700;
     line-height: 1.2;
     color: var(--heading);
@@ -521,18 +517,18 @@
   }
   .you {
     font-family: inherit;
-    font-size: 13px;
-    font-weight: 500;
+    font-size: var(--fs-small);
+    font-weight: 600;
   }
   .standing {
     margin: 2px 0 0;
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
   .badge {
     padding: 2px 8px;
-    border-radius: 4px;
+    border-radius: var(--r-sm);
     font-family: var(--font-display);
-    font-size: 13px;
+    font-size: var(--fs-small);
     font-weight: 700;
     white-space: nowrap;
   }
@@ -540,9 +536,8 @@
   .badge.live {
     display: inline-flex;
     align-items: center;
-    gap: 0.375rem;
+    gap: var(--sp-xs);
     border: 1px solid rgba(74, 222, 128, 0.4);
-    border-radius: 999px;
     background: rgba(74, 222, 128, 0.12);
     color: var(--good);
   }
@@ -552,7 +547,7 @@
   }
   .map-choice {
     margin: 10px 0 0;
-    font-size: 13px;
+    font-size: var(--fs-small);
     color: var(--text-muted);
   }
   .map-choice + .maps {
@@ -561,7 +556,7 @@
   .maps {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--sp-sm);
     margin-top: 10px;
   }
   figure,
@@ -571,9 +566,9 @@
     margin: 0;
     padding: 5px 10px;
     background: var(--scrim-surface-raised);
-    border-radius: 4px;
+    border-radius: var(--r-sm);
     font-family: var(--font-display);
-    font-size: 14px;
+    font-size: var(--fs-body);
     font-weight: 600;
     color: #fff;
   }
@@ -585,7 +580,6 @@
     min-height: 56px;
     align-items: end;
     isolation: isolate;
-    clip-path: var(--cut-sm);
   }
   .illustrated img,
   .illustrated::before {
@@ -608,7 +602,7 @@
     position: absolute;
     right: 10px;
     top: 0;
-    font-size: 36px;
+    font-size: var(--fs-figure);
     font-weight: 700;
     color: var(--line-strong);
     z-index: -1;
@@ -616,15 +610,14 @@
   .crunch {
     margin: 6px 0 0;
     padding: 6px 10px;
-    border-left: 3px solid var(--gold);
-    border-radius: 4px;
+    border-radius: var(--r-sm);
     background: rgb(252 211 77 / 0.12);
-    font-size: 14px;
+    font-size: var(--fs-body);
     color: var(--gold-text);
   }
   .note {
     margin: 4px 0 0;
-    font-size: 14px;
+    font-size: var(--fs-body);
     color: var(--scrim-muted);
   }
 
@@ -633,11 +626,11 @@
   }
   .picker {
     display: grid;
-    gap: 8px;
+    gap: var(--sp-sm);
     margin-top: 14px;
     padding-top: 12px;
     border-top: 1px solid var(--scrim-border);
-    font-size: 14px;
+    font-size: var(--fs-body);
   }
   .choices {
     display: grid;
@@ -651,17 +644,17 @@
   .chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--sp-xs);
   }
   .chip {
     min-height: 38px;
     padding: 6px 11px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--r-md);
     background: var(--scrim-surface-deep);
     color: var(--text-muted);
     font-family: var(--font-display);
-    font-size: 14px;
+    font-size: var(--fs-body);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
@@ -692,11 +685,11 @@
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 8px 12px;
+    gap: var(--sp-sm) var(--sp-md);
     margin-top: 12px;
   }
   .hint {
-    font-size: 13px;
+    font-size: var(--fs-small);
   }
   .hint.ok {
     color: var(--teal);
@@ -705,7 +698,7 @@
   .actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--sp-sm);
     margin-left: auto;
   }
   .foot > :last-child {
@@ -716,7 +709,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: var(--sp-sm);
     margin-top: 12px;
     padding-top: 12px;
     border-top: 1px solid rgba(236, 228, 248, 0.12);
@@ -724,10 +717,10 @@
   .when {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--sp-sm);
     flex-wrap: wrap;
     width: 100%;
-    font-size: 13px;
+    font-size: var(--fs-small);
     font-weight: 600;
     color: var(--teal);
   }
@@ -738,7 +731,7 @@
   .warn {
     width: 100%;
     margin: 6px 0 0;
-    font-size: 13px;
+    font-size: var(--fs-small);
     color: var(--gold-text, var(--gold));
   }
 
@@ -763,7 +756,7 @@
       flex-direction: row;
       flex-wrap: wrap;
       align-items: baseline;
-      gap: 4px 8px;
+      gap: var(--sp-2xs) var(--sp-sm);
       margin: 0 -12px 12px;
       padding: 10px 12px;
       border-radius: var(--scrim-radius) var(--scrim-radius) 0 0;
@@ -773,7 +766,7 @@
       background: var(--when-bg);
     }
     .t-start {
-      font-size: 20px;
+      font-size: var(--fs-title);
     }
     .t-local,
     .t-soon {
@@ -784,7 +777,7 @@
     .chip {
       min-height: 40px;
       padding-inline: 7px;
-      font-size: 13px;
+      font-size: var(--fs-small);
     }
     .actions,
     .foot > :last-child {

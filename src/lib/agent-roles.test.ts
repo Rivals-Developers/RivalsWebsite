@@ -4,7 +4,7 @@ import { agentRole } from './agent-roles'
 
 it('knows the role of every agent the site has a portrait for', () => {
   const files = readdirSync(new URL('./assets/portraits', import.meta.url))
-  const agents = files.filter((f) => f.endsWith('.webp')).map((f) => f.replace('.webp', ''))
+  const agents = files.filter((f) => f.endsWith('.avif')).map((f) => f.replace('.avif', ''))
   expect(agents.length).toBeGreaterThan(25)
   expect(agents.filter((agent) => !agentRole(agent))).toEqual([])
 })

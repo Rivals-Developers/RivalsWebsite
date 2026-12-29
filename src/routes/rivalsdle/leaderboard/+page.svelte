@@ -18,7 +18,6 @@
     <PageHeading
       title="Rivalsdle leaderboard"
       subtitle="Solve in 1 to 6 guesses for 10, 8, 6, 5, 4 or 3 points. A miss earns 1. Points reset on the 1st."
-      icon={Puzzle}
     >
       {#snippet actions()}<a class="play" href={resolve('/rivalsdle')}>Play today</a>{/snippet}
     </PageHeading>
@@ -94,7 +93,7 @@
   .tables {
     display: grid;
     grid-template-columns: 3fr 2fr;
-    gap: 1.25rem;
+    gap: var(--sp-lg);
     align-items: start;
   }
   table {
@@ -104,7 +103,7 @@
     font-variant-numeric: tabular-nums;
   }
   th {
-    font-size: 0.875rem;
+    font-size: var(--fs-body);
     font-weight: 600;
     text-align: left;
   }
@@ -128,8 +127,7 @@
     font-weight: 600;
   }
   .me {
-    background: var(--row-hover);
-    box-shadow: inset 3px 0 0 var(--accent-text);
+    background: rgb(192 132 252 / 18%);
   }
   .me td a {
     color: var(--accent-text);
@@ -139,9 +137,9 @@
     align-items: center;
     min-height: 2.75rem;
     padding: 0 1.125rem;
-    border-radius: 0.5rem;
-    background: var(--accent);
-    color: var(--title);
+    border-radius: var(--r-lg);
+    background: var(--main);
+    color: var(--main-ink);
     font-weight: 700;
     transition: background-color 150ms ease;
   }
@@ -153,7 +151,7 @@
       text-decoration: underline;
     }
     .play:hover {
-      background: var(--hover);
+      background: var(--main-hover);
     }
   }
   @media (prefers-reduced-motion: no-preference) {

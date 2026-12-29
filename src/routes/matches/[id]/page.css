@@ -12,33 +12,29 @@
 
 /* ---------- Header / scoreboard ---------- */
 .sb {
-  background: linear-gradient(135deg, rgba(120, 67, 145, 0.3), rgba(0, 0, 0, 0.1));
+  background: #140e22;
 }
 
 .sb-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.625rem;
+  gap: var(--sp-sm);
   padding: 1rem 1.5rem 0;
 }
 
 .sb-designation {
-  font-size: 0.6875rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
   color: var(--gold);
 }
 
 .sb-status,
 .sb-no-stage {
-  font-size: 0.625rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  padding: 0.1875rem 0.5rem;
-  border-radius: 999px;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--r-sm);
   background: rgba(255, 255, 255, 0.09);
   color: rgba(255, 255, 255, 0.7);
 }
@@ -49,9 +45,18 @@
   color: var(--teal-text);
 }
 
-.sb-status-live {
-  background: rgba(74, 222, 128, 0.16);
+.sb-live {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  padding: 0.1875rem 0.625rem;
+  border-radius: var(--r-sm);
+  background: #12301f;
   color: var(--good);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .sb-status-cancelled {
@@ -64,28 +69,51 @@
   color: var(--bad);
 }
 
-.sb-actions {
+.sb-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-top: var(--sp-xs);
+}
+
+/* Each team's logo, huge and faint, fills its half behind the score. */
+.sb-ghost {
+  position: absolute;
+  top: 50%;
+  left: 25%;
+  z-index: -1;
+  width: 24rem;
+  height: 24rem;
+  object-fit: contain;
+  opacity: 0.12;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  pointer-events: none;
+}
+
+.sb-ghost-b {
+  left: 75%;
+  transform: translate(-50%, -50%) rotate(12deg);
+}
+
+/* Straight under the score: who is ahead, then where to watch it. */
+.watch {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-left: auto;
+  justify-content: center;
+  gap: var(--sp-sm);
+  padding: 0 1.5rem var(--sp-lg);
 }
 
 .watch-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 2.25rem;
+  gap: var(--sp-md);
   max-width: 100%;
-  padding: 0 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(0, 0, 0, 0.22);
+  padding: 0.5rem 1rem 0.5rem 0.5rem;
+  border-radius: var(--r-lg);
+  border: 1px solid rgba(192, 132, 252, 0.3);
+  background: #2b2142;
   color: var(--text);
-  font-size: 0.75rem;
-  font-weight: 600;
   text-decoration: none;
   transition:
     background 0.15s,
@@ -93,34 +121,79 @@
 }
 
 .watch-btn:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.24);
+  border-color: rgba(192, 132, 252, 0.6);
+  background: #3a2e55;
 }
 
-:global(.watch-icon) {
+.watch-icon {
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--r-md);
+  background: rgba(192, 132, 252, 0.18);
   color: var(--accent-text);
 }
 
-.watch-name {
-  white-space: nowrap;
+.watch-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
 }
 
+.watch-name,
 .watch-meta {
-  font-size: 0.625rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: rgba(255, 255, 255, 0.6);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.watch-name {
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+.watch-meta {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  color: #d9d0e6;
+}
+
+.watch-status {
+  text-transform: capitalize;
+}
+
+.watch-btn :global(.watch-go) {
+  flex-shrink: 0;
+  margin-left: var(--sp-xs);
+  opacity: 0.7;
+}
+
+.watch-live .watch-btn {
+  border-color: transparent;
+  background: var(--main);
+  color: var(--main-ink);
+}
+
+.watch-live .watch-btn:hover {
+  background: var(--main-hover);
+}
+
+.watch-live .watch-icon {
+  background: rgba(0, 0, 0, 0.14);
+  color: inherit;
+}
+
+.watch-live .watch-meta {
+  color: inherit;
+}
+
 :global(.sb-admin) {
-  border-radius: 0.375rem;
+  margin-left: auto;
+  border-radius: var(--r-md);
   padding: 0.3125rem 0.6875rem;
-  font-size: 0.6875rem;
+  font-size: var(--fs-micro);
   font-weight: 600;
 }
 
@@ -128,14 +201,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 1.25rem;
-  padding: 1.125rem 1.5rem 0.5rem;
+  gap: var(--sp-lg);
+  padding: var(--sp-md) 1.5rem;
 }
 
 .sb-team {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--sp-lg);
   min-width: 0;
   text-decoration: none;
   color: var(--text);
@@ -146,13 +219,19 @@
   text-align: right;
 }
 
-/* The losing side recedes so the result reads at a glance. */
+/* The losing side turns gray, so the result reads without a label. */
 .sb-loser .sb-name {
-  color: rgba(255, 255, 255, 0.78);
+  color: #948da0;
 }
 
 .sb-loser .sb-logo {
-  opacity: 0.8;
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.sb-ghost-lost {
+  filter: grayscale(1);
+  opacity: 0.06;
 }
 
 .sb-team:hover .sb-name {
@@ -160,9 +239,9 @@
 }
 
 .sb-logo {
-  width: clamp(3.5rem, 5.5vw, 5.5rem);
-  height: clamp(3.5rem, 5.5vw, 5.5rem);
-  border-radius: 0.625rem;
+  width: clamp(4rem, 7.5vw, 7rem);
+  height: clamp(4rem, 7.5vw, 7rem);
+  border-radius: var(--r-lg);
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -179,7 +258,7 @@
 .sb-name-block {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   min-width: 0;
 }
 
@@ -189,7 +268,7 @@
 }
 
 .sb-name {
-  font-size: clamp(1.125rem, 2vw, 1.875rem);
+  font-size: clamp(1.25rem, 2.2vw, 2rem);
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -198,63 +277,70 @@
   transition: color 0.15s;
 }
 
+.name-short {
+  display: none;
+}
+
 .sb-center {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--sp-2xs);
   flex-shrink: 0;
 }
 
 .sb-score {
   display: flex;
-  align-items: baseline;
-  gap: 0.875rem;
-  line-height: 1;
+  align-items: center;
+  gap: var(--sp-md);
+  line-height: 0.85;
 }
 
 .sb-num {
-  font-size: 4rem;
+  font-size: clamp(4rem, 8vw, 7rem);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: rgba(255, 255, 255, 0.7);
+  color: #948da0;
 }
 
+/* The winner, or both sides while there is no winner yet. */
 .sb-num-win {
   color: var(--text);
 }
 
+/* Solid, so the number reads over any logo. */
+.sb-stage :global(.seed-chip) {
+  background: #2b2142;
+  color: #fff;
+}
+
 .sb-dash {
-  font-size: 2rem;
-  color: rgba(255, 255, 255, 0.5);
+  font-size: var(--fs-figure);
+  color: #d9d0e6;
 }
 
 .sb-vs {
-  font-size: 1.25rem;
+  font-size: var(--fs-title);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: rgba(255, 255, 255, 0.5);
+  letter-spacing: 0.04em;
+  color: #d9d0e6;
 }
 
 .sb-format {
-  font-size: 0.6875rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: rgba(255, 255, 255, 0.6);
+  color: #d9d0e6;
 }
 
 .sb-when {
-  padding: 0 1.5rem 1.125rem;
-  text-align: center;
-  font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.62);
+  font-size: var(--fs-small);
+  color: rgba(255, 255, 255, 0.75);
 }
 
 .sb-when-sep {
   margin: 0 0.25rem;
-  color: rgba(255, 255, 255, 0.35);
+  color: rgba(255, 255, 255, 0.5);
 }
 
 /* ---------- Map strip ---------- */
@@ -268,12 +354,10 @@
   position: relative;
   flex: 1 1 7rem;
   min-width: 0;
-  min-height: 4.75rem;
+  min-height: 5.5rem;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.1875rem;
+  display: grid;
+  gap: var(--sp-3xs) var(--sp-lg);
   padding: 0.75rem 1rem;
   border: 0;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
@@ -281,6 +365,8 @@
   color: var(--text);
   font: inherit;
   text-align: left;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
 }
 
 .seg:last-child {
@@ -296,10 +382,11 @@ button.seg:hover {
   background: rgba(255, 255, 255, 0.04);
 }
 
+/* The open map: lighter than the rest, with a line under it. */
 .seg-on,
 button.seg-on:hover {
   background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 -3px 0 var(--accent-text);
+  box-shadow: inset 0 -3px var(--accent-text);
 }
 
 .seg-off {
@@ -312,22 +399,21 @@ button.seg-on:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.28;
+  opacity: 0.85;
   pointer-events: none;
 }
 
-/* Darkens the art toward the text side so labels stay readable. */
+/* A flat wash over the art, so the text reads on any map. */
 .seg::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    rgba(30, 14, 52, 0.92) 0%,
-    rgba(30, 14, 52, 0.55) 70%,
-    rgba(30, 14, 52, 0.35) 100%
-  );
+  background: rgba(20, 8, 42, 0.7);
   pointer-events: none;
+}
+
+.seg-on::after {
+  background: rgba(20, 8, 42, 0.45);
 }
 
 .seg > span {
@@ -336,19 +422,18 @@ button.seg-on:hover {
 }
 
 .seg-label {
-  font-size: 0.625rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: rgba(255, 255, 255, 0.62);
+  color: #efe9f8;
+  white-space: nowrap;
 }
 
 .seg-name {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   min-width: 0;
-  font-size: 0.9375rem;
+  font-size: 1.25rem;
   font-weight: 700;
 }
 
@@ -364,25 +449,34 @@ button.seg-on:hover {
 }
 
 .seg-ff {
-  font-size: 0.625rem;
-  font-weight: 800;
+  font-size: var(--fs-micro);
+  font-weight: 700;
   padding: 0.0625rem 0.3125rem;
-  border-radius: 0.25rem;
+  border-radius: var(--r-sm);
   background: rgba(248, 113, 113, 0.18);
   color: var(--bad-text);
 }
 
 .seg-score {
-  font-size: 0.8125rem;
+  font-size: var(--fs-figure);
   font-variant-numeric: tabular-nums;
-  color: rgba(255, 255, 255, 0.82);
+  color: var(--text);
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* "Not played" at score size runs over the map name. */
+.seg-off .seg-score {
+  font-size: var(--fs-lead);
 }
 
 /* ---------- Veto ---------- */
 .veto {
   display: flex;
   align-items: center;
-  gap: 0.875rem;
+  gap: var(--sp-md);
   padding: 0.75rem 1.5rem;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
   background: rgba(0, 0, 0, 0.14);
@@ -391,28 +485,26 @@ button.seg-on:hover {
 
 .veto-title {
   flex-shrink: 0;
-  font-size: 0.65625rem;
+  font-size: var(--fs-small);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   color: rgba(255, 255, 255, 0.6);
 }
 
 .veto-list {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   list-style: none;
 }
 
 .veto-step {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sp-sm);
   padding: 0.25rem 0.625rem 0.25rem 0.25rem;
-  border-radius: 0.5rem;
+  border-radius: var(--r-lg);
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(0, 0, 0, 0.18);
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   white-space: nowrap;
   /* Keep each chip its natural width; the row scrolls instead of squashing. */
   flex-shrink: 0;
@@ -421,7 +513,7 @@ button.seg-on:hover {
 .veto-img {
   width: 2.75rem;
   height: 1.5rem;
-  border-radius: 0.3125rem;
+  border-radius: var(--r-sm);
   object-fit: cover;
 }
 
@@ -438,7 +530,7 @@ button.seg-on:hover {
 
 .veto-n {
   align-self: flex-start;
-  font-size: 0.625rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: rgba(255, 255, 255, 0.5);
@@ -454,18 +546,16 @@ button.seg-on:hover {
 .veto-side {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  font-size: 0.625rem;
+  gap: var(--sp-2xs);
+  font-size: var(--fs-micro);
   color: var(--text);
 }
 
 .veto-action {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  font-size: 0.625rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  gap: var(--sp-2xs);
+  font-size: var(--fs-micro);
   color: rgba(255, 255, 255, 0.62);
 }
 
@@ -490,7 +580,7 @@ button.seg-on:hover {
 .notice {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: var(--sp-md);
   padding: 0.875rem 1.5rem;
   border-top: 1px solid rgba(251, 191, 36, 0.3);
   background: rgba(251, 191, 36, 0.07);
@@ -501,18 +591,18 @@ button.seg-on:hover {
   margin-bottom: 0.75rem;
   padding: 0.625rem 0.875rem;
   border: 1px solid rgba(251, 191, 36, 0.3);
-  border-radius: 0.5rem;
+  border-radius: var(--r-lg);
 }
 
 .notice-title {
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   font-weight: 700;
   color: var(--gold);
 }
 
 .notice-body {
   margin-top: 0.1875rem;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
   line-height: 1.55;
   color: rgba(255, 255, 255, 0.8);
 }
@@ -524,13 +614,39 @@ button.seg-on:hover {
 
 .notice-sub {
   margin-top: 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.6);
 }
 
 /* ---------- Stats ---------- */
 .stats-flag {
   margin-left: auto;
+}
+
+/* On phones the round total drops under the title, so the flag button keeps its row. */
+.stats-heading {
+  flex: 1 1 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2xs) var(--sp-sm);
+}
+
+.stats-rounds {
+  font-size: var(--fs-small);
+  color: rgba(255, 255, 255, 0.7);
+  white-space: nowrap;
+}
+
+.stats-rounds b {
+  margin-left: 0.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.stats-scope {
+  padding: 0.5rem 1.5rem;
 }
 
 .stat-block {
@@ -540,10 +656,8 @@ button.seg-on:hover {
 .team-result {
   margin-left: auto;
   flex-shrink: 0;
-  font-size: 0.6875rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--bad-text);
 }
 
@@ -560,16 +674,16 @@ button.seg-on:hover {
   width: max-content;
   min-width: 100%;
   border-collapse: collapse;
-  font-size: 0.8125rem;
+  font-size: var(--fs-small);
 }
 
 .stat-table th {
   padding: 0.5rem 0.625rem;
   text-align: right;
-  font-size: 0.65625rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   color: rgba(255, 255, 255, 0.6);
   white-space: nowrap;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -621,12 +735,12 @@ button.seg-on:hover {
   display: inline-block;
   margin-left: 0.375rem;
   padding: 0 0.3125rem;
-  border-radius: 0.25rem;
+  border-radius: var(--r-sm);
   background: rgba(251, 191, 36, 0.16);
   color: #fbbf24;
   border: 1px solid rgba(251, 191, 36, 0.35);
-  font-size: 0.5625rem;
-  font-weight: 800;
+  font-size: var(--fs-micro);
+  font-weight: 700;
   letter-spacing: 0.06em;
   vertical-align: middle;
   line-height: 1.4;
@@ -634,21 +748,21 @@ button.seg-on:hover {
 
 .agents {
   display: flex;
-  gap: 0.1875rem;
+  gap: var(--sp-3xs);
 }
 
 .agent-icon {
   flex: none;
   width: 1.375rem;
   height: 1.375rem;
-  border-radius: 0.3125rem;
+  border-radius: var(--r-sm);
   object-fit: contain;
   background: rgba(255, 255, 255, 0.06);
 }
 
 .agent-text {
   flex: none;
-  font-size: 0.6875rem;
+  font-size: var(--fs-micro);
   color: rgba(255, 255, 255, 0.6);
 }
 
@@ -660,12 +774,12 @@ button.seg-on:hover {
 .admin-tools-summary {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: var(--sp-sm);
   min-height: 3rem;
   padding: 0 1.5rem;
   cursor: pointer;
   list-style: none;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   color: rgba(255, 255, 255, 0.75);
 }
 
@@ -684,8 +798,6 @@ button.seg-on:hover {
 
 .admin-tools-title {
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 
 .admin-tools-note {
@@ -693,12 +805,25 @@ button.seg-on:hover {
 }
 
 /* ---------- Responsive ---------- */
+/* Five or more tiles are too narrow for a score beside the map name. */
+@media (min-width: 901px) and (max-width: 1200px) {
+  .map-strip:has(.seg:nth-child(5)) .seg {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .map-strip:has(.seg:nth-child(5)) .seg-score {
+    grid-area: auto;
+    justify-self: start;
+    font-size: var(--fs-title);
+  }
+}
+
 /* The header stacks before the rest of the page: side by side, a long team
  * name has no room beside its logo and rank below ~800px. */
 @media (max-width: 900px) {
   .sb-row {
-    gap: 0.625rem;
-    padding: 1rem 0.875rem 0.5rem;
+    gap: var(--sp-sm);
+    padding: var(--sp-2xs) 0.875rem var(--sp-sm);
     /* A name that wraps to two lines must not shove its logo out of line. */
     align-items: start;
   }
@@ -706,7 +831,7 @@ button.seg-on:hover {
   .sb-team,
   .sb-team-b {
     flex-direction: column;
-    gap: 0.4375rem;
+    gap: var(--sp-xs);
     text-align: center;
   }
 
@@ -724,12 +849,12 @@ button.seg-on:hover {
   }
 
   .sb-logo {
-    width: 3.25rem;
-    height: 3.25rem;
+    width: 3.5rem;
+    height: 3.5rem;
   }
 
   .sb-name {
-    font-size: 1rem;
+    font-size: var(--fs-lead);
     white-space: normal;
     /*
      * As a flex item the name would otherwise refuse to shrink below its
@@ -741,40 +866,92 @@ button.seg-on:hover {
   }
 
   .sb-num {
-    font-size: 2.5rem;
+    font-size: 3.75rem;
+  }
+
+  .sb-score {
+    gap: var(--sp-2xs);
+  }
+
+  .sb-dash {
+    font-size: 1.25rem;
+  }
+
+  /* The logos stack over the names here, so the faint ones move out to the edges. */
+  .sb-ghost {
+    left: 4%;
+    width: 13rem;
+    height: 13rem;
+  }
+
+  .sb-ghost-b {
+    left: 96%;
+  }
+
+  /* One slim row per map on narrow screens, so an odd map never stretches across two columns. */
+  .seg {
+    flex-basis: 100%;
+    grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: 3rem;
+    padding: 0.375rem 0.875rem;
+    border-right: 0;
+  }
+
+  .seg + .seg {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .seg-name {
+    font-size: var(--fs-lead);
+  }
+
+  .seg-score {
+    grid-area: auto;
+    font-size: var(--fs-lead);
   }
 }
 
 @media (max-width: 640px) {
   .match-page {
-    padding: 1rem 0.75rem 2rem;
+    padding: 0 0.75rem 2rem;
   }
 
   .sb-top {
-    padding: 0.875rem 0.875rem 0;
+    justify-content: center;
+    padding: 0.375rem 0.875rem 0;
   }
 
-  .sb-actions {
-    margin-left: 0;
-    justify-content: flex-start;
-    width: 100%;
+  .name-full {
+    display: none;
   }
 
-  .sb-when {
-    padding: 0 0.875rem 0.875rem;
+  .name-short {
+    display: inline;
   }
 
-  /* Two maps per row on a phone instead of one squeezed strip. */
-  .seg {
-    flex-basis: 50%;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    padding: 0.625rem 0.875rem;
+  /* A team without a tag shows its full name. A long name may run a little under the score, which ends above it. */
+  .sb-name-block,
+  .sb-team-b .sb-name-block {
+    /* The rank goes underneath, so the tag stays centered under its logo. */
+    flex-direction: column;
+    gap: var(--sp-xs);
+    max-width: none;
+    margin-inline: -0.5rem;
+  }
+
+  .watch {
+    padding: 0 0.875rem var(--sp-md);
   }
 
   .veto,
   .notice {
     padding-left: 0.875rem;
     padding-right: 0.875rem;
+  }
+
+  .stats-scope {
+    padding-inline: 0.875rem;
   }
 
   .admin-tools-summary {
@@ -789,6 +966,6 @@ button.seg-on:hover {
 /* Long single-word names would split mid-word at 1rem on the narrowest phones. */
 @media (max-width: 350px) {
   .sb-name {
-    font-size: 0.875rem;
+    font-size: var(--fs-body);
   }
 }

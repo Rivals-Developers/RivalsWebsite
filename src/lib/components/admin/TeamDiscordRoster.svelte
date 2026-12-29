@@ -125,13 +125,8 @@
       .replace(/\\([\\*_~`|>[\]])/g, '$1')
 </script>
 
-<div class="admin-bordered mt-3 p-2">
-  <div
-    class="mb-2 text-[11px] font-semibold tracking-wide uppercase"
-    style="color: rgba(255,255,255,0.7);"
-  >
-    Discord Roster
-  </div>
+<div class="admin-rule mt-3 pt-3">
+  <div class="mb-2 text-xs font-semibold" style="color: rgba(255,255,255,0.7);">Discord Roster</div>
 
   {#if loadError}
     <p class="text-xs" style="color: var(--bad-text, #f87171);">{loadError}</p>
@@ -237,7 +232,7 @@
         {#each [info.preview.update?.embeds[0], info.preview.creation.embeds[0]] as embed, i (i)}
           {#if embed}
             <div class="mt-2 rounded border-l-4 border-white/30 bg-white/5 p-2">
-              <div class="mb-1 text-[10px] uppercase opacity-60">
+              <div class="mb-1 text-xs opacity-60">
                 {i === 0
                   ? '#team-updates (new post)'
                   : info.announced

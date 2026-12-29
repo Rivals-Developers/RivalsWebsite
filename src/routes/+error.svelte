@@ -67,7 +67,7 @@
     width: 100%;
     max-width: 28rem;
     padding: 2rem 1.75rem;
-    border-radius: 1rem;
+    border-radius: var(--surface-radius);
     border: 1px solid rgba(255, 255, 255, 0.08);
     background: rgba(20, 10, 36, 0.55);
     text-align: center;
@@ -76,18 +76,17 @@
   .err-code {
     display: inline-block;
     padding: 0.125rem 0.625rem;
-    border-radius: 999px;
+    border-radius: var(--r-sm);
     background: rgba(192, 132, 252, 0.14);
     color: var(--accent-text);
-    font-size: 0.75rem;
+    font-size: var(--fs-label);
     font-weight: 700;
-    letter-spacing: 0.08em;
     font-variant-numeric: tabular-nums;
   }
 
   .err-title {
     margin: 0.875rem 0 0.5rem;
-    font-size: 1.375rem;
+    font-size: var(--fs-heading);
     font-weight: 700;
     color: var(--text);
   }
@@ -95,7 +94,7 @@
   .err-text {
     margin: 0 auto;
     max-width: 34ch;
-    font-size: 0.875rem;
+    font-size: var(--fs-body);
     line-height: 1.6;
     color: rgba(255, 255, 255, 0.65);
   }
@@ -104,21 +103,21 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 0.5rem;
+    gap: var(--sp-sm);
     margin-top: 1.5rem;
   }
 
   .err-btn {
     display: inline-flex;
     align-items: center;
-    gap: 0.375rem;
+    gap: var(--sp-xs);
     min-height: 2.5rem;
     padding: 0 1rem;
-    border-radius: 0.625rem;
+    border-radius: var(--r-lg);
     border: 1px solid rgba(255, 255, 255, 0.14);
     background: transparent;
     color: rgba(255, 255, 255, 0.85);
-    font-size: 0.875rem;
+    font-size: var(--fs-body);
     font-weight: 600;
     cursor: pointer;
     transition: background-color 0.15s;
@@ -129,12 +128,12 @@
   }
 
   .err-btn-primary {
-    border-color: rgba(192, 132, 252, 0.45);
-    background: rgba(192, 132, 252, 0.18);
-    color: #fff;
+    border-color: transparent;
+    background: var(--main);
+    color: var(--main-ink);
   }
 
   .err-btn-primary:hover {
-    background: rgba(192, 132, 252, 0.28);
+    background: var(--main-hover);
   }
 </style>

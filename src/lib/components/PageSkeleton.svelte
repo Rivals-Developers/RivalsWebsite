@@ -159,7 +159,7 @@
   .bone {
     display: block;
     flex-shrink: 0;
-    border-radius: 0.375rem;
+    border-radius: var(--r-md);
     background: rgba(255, 255, 255, 0.09);
     animation: skeleton-pulse 1.6s ease-in-out infinite;
   }
@@ -167,7 +167,7 @@
   .stack {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--sp-sm);
     width: 100%;
   }
 
@@ -182,7 +182,7 @@
   .row-numbers {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--sp-md);
   }
 
   .side-end {
@@ -194,7 +194,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    gap: 1rem;
+    gap: var(--sp-lg);
     padding: 1.875rem 1.25rem;
   }
 
@@ -222,7 +222,7 @@
   .cell {
     display: flex;
     flex-direction: column;
-    gap: 0.625rem;
+    gap: var(--sp-sm);
     padding: 1rem 1.5rem;
   }
 
@@ -238,13 +238,13 @@
 
   .row-numbers {
     margin-left: auto;
-    gap: 1.25rem;
+    gap: var(--sp-lg);
   }
 
   .block {
     display: flex;
     flex-direction: column;
-    gap: 0.875rem;
+    gap: var(--sp-md);
     margin-top: 1.25rem;
     padding: 1.5rem;
   }
@@ -262,7 +262,7 @@
   @media (max-width: 640px) {
     .card,
     .score {
-      gap: 0.5rem;
+      gap: var(--sp-sm);
       padding: 1.25rem 1rem;
     }
 

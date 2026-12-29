@@ -232,15 +232,10 @@
   onMount(load)
 </script>
 
-<section class="admin-bordered p-3">
+<section class="admin-section">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
-      <div
-        class="text-sm font-semibold tracking-wide uppercase"
-        style="color: rgba(255,255,255,0.8);"
-      >
-        Stat Records
-      </div>
+      <div class="text-base font-semibold" style="color: rgba(255,255,255,0.8);">Stat Records</div>
       <p class="mt-1 text-xs" style="color: rgba(255,255,255,0.6);">
         The top 5 in each category, pulled from match stats and rebuilt after every import. Edits
         are kept separately, so a rebuild never undoes them. Leave a field empty to use the stats.
@@ -278,7 +273,7 @@
             No records yet. They appear once matches with stats are imported.
           </p>
         {:else}
-          <div class="grid grid-cols-1 gap-1.5">
+          <div class="admin-list">
             {#each track.categories as cat (cat.category)}
               {const cKey = $derived(categoryKey(track.key, cat.category))}
               {const isOpen = $derived(openCategory === cKey)}
@@ -287,7 +282,7 @@
               {const editedCount = $derived(
                 cat.top.filter((e) => e.override).length + (cat.categoryOverride ? 1 : 0)
               )}
-              <article class="record-row">
+              <article class="!p-0">
                 <button
                   type="button"
                   class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 p-2.5 text-left text-sm"

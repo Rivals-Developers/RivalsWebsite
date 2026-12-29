@@ -2,7 +2,6 @@
   import type { PageProps } from './$types'
   import PageContainer from '#lib/components/PageContainer.svelte'
   import PageHeading from '#lib/components/PageHeading.svelte'
-  import { User } from '@lucide/svelte'
   import { resolve } from '$app/paths'
 
   import { fromAction } from 'svelte/attachments'
@@ -23,7 +22,6 @@
         <PageHeading
           title="Link your Riot account"
           subtitle="Your Riot ID links match stats to you. Pick a different name to show on the site if you like."
-          icon={User}
         />
       </div>
 
@@ -47,7 +45,7 @@
 
           <label
             for="riot-id"
-            class="block text-xs font-semibold tracking-wide uppercase"
+            class="block text-xs font-semibold"
             style="color: rgba(255,255,255,0.72);"
           >
             Riot ID
@@ -68,7 +66,7 @@
 
           <label
             for="display-name"
-            class="mt-5 block text-xs font-semibold tracking-wide uppercase"
+            class="mt-5 block text-xs font-semibold"
             style="color: rgba(255,255,255,0.72);"
           >
             Display name <span style="text-transform: none; font-weight: 400;">(optional)</span>
@@ -99,7 +97,7 @@
             type="submit"
             disabled={submitting}
             class="mt-4 w-full rounded-md px-4 py-3 text-base font-bold transition-opacity hover:opacity-90 disabled:opacity-60"
-            style="background: var(--accent); color: var(--text);"
+            style="background: var(--main); color: var(--main-ink);"
           >
             {submitting ? 'Checking with Riot…' : 'Save'}
           </button>

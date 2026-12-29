@@ -10,15 +10,15 @@
 .h2h-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
 }
 
 .perf-table th,
 .h2h-table th {
-  font-size: 0.5625rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   color: rgba(255, 255, 255, 0.5);
   padding: 0.25rem 0.375rem;
   text-align: right;
@@ -51,10 +51,8 @@
 }
 
 .perf-table .total-row .col-player {
-  font-size: 0.5625rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: rgba(255, 255, 255, 0.62);
 }
 
@@ -99,7 +97,7 @@
 .h2h-table {
   width: 80%;
   margin: 0 auto;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   line-height: 1.2;
 }
 
@@ -113,13 +111,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.875rem;
+  gap: var(--sp-2xs) var(--sp-md);
 }
 
 .legend-key {
   display: inline-flex;
   align-items: center;
-  gap: 0.3125rem;
+  gap: var(--sp-2xs);
 }
 
 .key {
@@ -138,8 +136,7 @@
 
 .h2h-table th {
   padding: 0.3125rem 0.5rem;
-  font-size: 0.5625rem;
-  letter-spacing: 0.08em;
+  font-size: var(--fs-micro);
   color: rgba(255, 255, 255, 0.6);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
@@ -171,7 +168,7 @@
 
 /* Column player names read the same as the row player names down the side. */
 .h2h-table .h2h-head:not(.h2h-total) {
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   font-weight: 600;
   text-transform: none;
   letter-spacing: 0;
@@ -184,7 +181,7 @@
   white-space: nowrap;
   text-align: left;
   padding-right: 0.75rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-label);
   font-weight: 600;
   text-transform: none;
   letter-spacing: 0;
@@ -205,13 +202,13 @@
 /* Score and difference share one line, which halves each row's height. */
 /* Same soft white and weight as the tables above, so this stays supporting. */
 .cell-score {
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text);
 }
 
 .cell-diff {
   margin-left: 0.3125rem;
-  font-size: 0.625rem;
+  font-size: var(--fs-micro);
   color: rgba(255, 255, 255, 0.55);
 }
 
@@ -235,10 +232,8 @@
 }
 
 .h2h-table .h2h-foot .h2h-side {
-  font-size: 0.5625rem;
+  font-size: var(--fs-label);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: rgba(255, 255, 255, 0.62);
 }
 
