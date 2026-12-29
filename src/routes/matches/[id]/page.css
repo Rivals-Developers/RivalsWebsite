@@ -417,6 +417,11 @@ button.seg-on:hover {
   white-space: nowrap;
 }
 
+/* "Not played" at score size runs over the map name. */
+.seg-off .seg-score {
+  font-size: var(--fs-lead);
+}
+
 /* ---------- Veto ---------- */
 .veto {
   display: flex;
