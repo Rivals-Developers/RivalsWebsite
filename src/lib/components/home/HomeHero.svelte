@@ -16,7 +16,7 @@
   import tcRivalsLogo from '#lib/assets/img/tcrivals.webp'
   import { localDateKey, seasonPhaseLabel, type SeasonSchedule } from '#lib/seasons/schedule.ts'
 
-  type HeroTeam = { id: string; name: string; logo_url: string | null } | null
+  type HeroTeam = { id: string; name: string; tag: string | null; logo_url: string | null } | null
   type HeroMatch = {
     id: string
     status: string
@@ -112,6 +112,9 @@
     streamUrl ? 'live' : nextSeasonSignups ? 'signups' : season ? 'season' : 'offseason'
   )
 
+  /** Left out when the main button already goes to signups. */
+  const showSignupsChip = $derived(signupsOpen && (mode !== 'signups' || calculatorOpen))
+
   /** Enough copies of the logo strip to cover wide screens before it loops. */
   const marquee = $derived.by(() => {
     if (logos.length === 0) return []
@@ -193,11 +196,11 @@
         {#if mode === 'signups' && nextSeasonSignups}
           <span>{nextSeasonSignups.name}</span>
           <span class="eyebrow-sep">·</span>
-          <span class="phase-chip">
-            {nextSeasonSignups.startsOn
-              ? `Starts ${formatDay(nextSeasonSignups.startsOn)}`
-              : 'Signups open'}
-          </span>
+          {#if nextSeasonSignups.startsOn}
+            <span class="phase-chip">Starts {formatDay(nextSeasonSignups.startsOn)}</span>
+          {:else if !showSignupsChip}
+            <span class="phase-chip">Signups open</span>
+          {/if}
         {:else if season}
           <span>{season.name}</span>
           <span class="eyebrow-sep">·</span>
@@ -210,6 +213,11 @@
           {/if}
         {:else}
           <span>NA community Valorant league</span>
+        {/if}
+        {#if showSignupsChip}
+          <a href={resolve('/signup')} class="chip">
+            <ClipboardList size={14} /> Signups open
+          </a>
         {/if}
       </div>
 
@@ -290,18 +298,11 @@
         {/if}
       </div>
 
-      <div class="hero-chips">
-        {#if hasActivePickem}
-          <a href={resolve('/pickems')} class="chip chip-pickem">
-            <Target size={14} /> Pick'ems are open
-          </a>
-        {/if}
-        {#if signupsOpen && (mode !== 'signups' || calculatorOpen)}
-          <a href={resolve('/signup')} class="chip">
-            <ClipboardList size={14} /> Signups open
-          </a>
-        {/if}
-      </div>
+      {#if hasActivePickem}
+        <a href={resolve('/pickems')} class="chip chip-pickem">
+          <Target size={14} /> Pick'ems are open
+        </a>
+      {/if}
     </div>
 
     {#if featured}
@@ -330,7 +331,10 @@
               {:else}
                 <span class="feature-logo feature-logo-blank"></span>
               {/if}
-              <strong class="feature-name">{team?.name ?? 'TBD'}</strong>
+              <strong class="feature-name">
+                <span class="name-full">{team?.name ?? 'TBD'}</span>
+                <span class="name-short">{team?.tag || team?.name || 'TBD'}</span>
+              </strong>
               <TeamSeed seed={seedOf(team)} label="Leaderboard rank" />
             </span>
             {#if i === 0}

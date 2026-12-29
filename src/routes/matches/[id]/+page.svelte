@@ -7,7 +7,7 @@
   import MatchPerformance from '#lib/components/MatchPerformance.svelte'
   import MatchPreview from '#lib/components/MatchPreview.svelte'
   import TeamSeed from '#lib/components/TeamSeed.svelte'
-  import { ChevronRight, RadioTower, Video, AlertTriangle } from '@lucide/svelte'
+  import { ChevronRight, ExternalLink, RadioTower, Video, AlertTriangle } from '@lucide/svelte'
   import { resolve } from '$app/paths'
   import { scrollFade } from '#lib/attachments/scroll-fade.ts'
   import { latest } from '#lib/latest.svelte.ts'
@@ -78,6 +78,11 @@
     if (!value) return 'Team'
     if (Array.isArray(value)) return (value[0] as { name?: string } | undefined)?.name ?? 'Team'
     return (value as { name?: string }).name ?? 'Team'
+  }
+
+  function teamTag(value: unknown) {
+    const team = Array.isArray(value) ? value[0] : value
+    return (team as { tag?: string | null } | null | undefined)?.tag ?? null
   }
 
   function teamLogo(value: unknown) {
@@ -367,11 +372,31 @@
     {/if}
     <span class="sb-name-block">
       <!-- <wbr> after each "." so a long name wraps there, not mid-word. -->
-      <span class="sb-name"
-        >{#each wrapPoints(teamName(team)) as part, i (i)}{#if i > 0}<wbr />{/if}{part}{/each}</span
-      >
+      <span class="sb-name">
+        <span class="name-full"
+          >{#each wrapPoints(teamName(team)) as part, i (i)}{#if i > 0}<wbr
+              />{/if}{part}{/each}</span
+        >
+        <span class="name-short">{teamTag(team) || teamName(team)}</span>
+      </span>
       <TeamSeed seed={teamSeed(team)} label="Leaderboard rank" />
     </span>
+  </a>
+{/snippet}
+
+{#snippet watchLink(url: string, name: string, status?: string | null)}
+  <!-- An external URL; resolve() only accepts internal paths -->
+  <a href={url} target="_blank" rel="noopener noreferrer" class="watch-btn" title={url}>
+    <span class="watch-icon">
+      {#if name === 'VOD'}<Video size={18} />{:else}<RadioTower size={18} />{/if}
+    </span>
+    <span class="watch-text">
+      <span class="watch-name">{name}</span>
+      <span class="watch-meta">
+        {hostName(url)}{status ? ' · ' : ''}<span class="watch-status">{status}</span>
+      </span>
+    </span>
+    <ExternalLink size={16} class="watch-go" />
   </a>
 {/snippet}
 
@@ -578,34 +603,14 @@
           {#if (match.streams?.length ?? 0) > 0 || match.vod_url}
             <div class="watch" class:watch-live={match.status === 'live'}>
               {#each match.streams ?? [] as stream (stream.stream_url)}
-                <!-- stream_url is an external URL; resolve() only accepts internal paths -->
-                <a
-                  href={stream.stream_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="watch-btn"
-                  title={stream.stream_url}
-                >
-                  <RadioTower size={15} class="watch-icon" />
-                  <span class="watch-name">{stream.metadata?.display_name || stream.platform}</span>
-                  <span class="watch-meta">
-                    {hostName(stream.stream_url)}{stream.status ? ` · ${stream.status}` : ''}
-                  </span>
-                </a>
+                {@render watchLink(
+                  stream.stream_url,
+                  stream.metadata?.display_name || stream.platform,
+                  stream.status
+                )}
               {/each}
               {#if match.vod_url}
-                <!-- vod_url is an external URL; resolve() only accepts internal paths -->
-                <a
-                  href={match.vod_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="watch-btn"
-                  title={match.vod_url}
-                >
-                  <Video size={15} class="watch-icon" />
-                  <span class="watch-name">VOD</span>
-                  <span class="watch-meta">{hostName(match.vod_url)}</span>
-                </a>
+                {@render watchLink(match.vod_url, 'VOD')}
               {/if}
             </div>
           {/if}
