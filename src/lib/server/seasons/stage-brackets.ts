@@ -1,6 +1,10 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
+import { getPickemTeamsByIds } from '#lib/server/pickems.ts'
+import type { PickemTeam } from '#lib/pickems.ts'
+import { seasonGroupNames } from '#lib/seasons/groups.ts'
 import {
   buildStageBrackets,
+  stageSlots,
   type StageBracketData,
   type StageMatchInput,
 } from '#lib/seasons/stage-brackets.ts'
@@ -57,7 +61,8 @@ export function toStageMatch(row: MatchRow): StageMatchInput {
  */
 export async function loadStageBrackets(
   seasonId: string,
-  teamCount: number
+  teamCount: number,
+  { all = false }: { all?: boolean } = {}
 ): Promise<StageBracketData[]> {
   const { data, error } = await supabaseAdmin
     .from('matches')
@@ -71,5 +76,34 @@ export async function loadStageBrackets(
     console.error('Failed to load the stage brackets:', error)
     return []
   }
-  return buildStageBrackets(((data ?? []) as MatchRow[]).map(toStageMatch), { teamCount })
+  return buildStageBrackets(((data ?? []) as MatchRow[]).map(toStageMatch), {
+    teamCount,
+    all,
+  })
+}
+
+/** Groups in a season whose teams reach playoffs through the Swiss stages and the LCQ. */
+export const STAGE_GROUPS = 4
+/** Until every team is in, the LCQ is drawn at the size the rulebook gives it. */
+const FULL_SEASON_TEAMS = 24
+
+export type PickemStages = { brackets: StageBracketData[]; teams: Record<string, PickemTeam> }
+
+/** Every stage for the pick'em page, empty ones included; null for a season without them. */
+export async function loadPickemStages(seasonId: string): Promise<PickemStages | null> {
+  const { data: season } = await supabaseAdmin
+    .from('seasons')
+    .select('metadata')
+    .eq('id', seasonId)
+    .maybeSingle()
+  if (seasonGroupNames(season?.metadata).length !== STAGE_GROUPS) return null
+
+  const brackets = await loadStageBrackets(seasonId, FULL_SEASON_TEAMS, { all: true })
+  if (brackets.length === 0) return null
+  const ids = brackets
+    .flatMap(stageSlots)
+    .flatMap((slot) => [slot.teamAId, slot.teamBId])
+    .filter((id): id is string => id !== null)
+  const teams = await getPickemTeamsByIds([...new Set(ids)])
+  return { brackets, teams: Object.fromEntries(teams.map((team) => [team.id, team])) }
 }

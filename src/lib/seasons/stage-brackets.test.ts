@@ -94,6 +94,18 @@ describe('buildStageBrackets', () => {
     expect(stages.map((s) => s.key)).toEqual(['swiss-1-4', 'lcq', 'grudge'])
   })
 
+  it('draws every stage with TBD teams when asked for all of them', () => {
+    const stages = buildStageBrackets([], { teamCount: 24, all: true })
+    expect(stages.map((s) => [s.key, stageSlots(s).length])).toEqual([
+      ['swiss-1-4', 4],
+      ['swiss-5-8', 3],
+      ['lcq', 15],
+      ['grudge', 1],
+    ])
+    const slots = stages.flatMap(stageSlots)
+    expect(slots.every((s) => !s.matchId && !s.teamAId && !s.teamBId)).toBe(true)
+  })
+
   it('hides the default 0-0 score of a match that has not started', () => {
     const stage = build([match('Grudge Match', 'a', 'b', upcoming)], 'grudge')
     expect(stageSlots(stage)[0]).toMatchObject({ scoreA: null, scoreB: null, winnerId: null })

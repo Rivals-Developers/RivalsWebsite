@@ -431,16 +431,18 @@ function lcqRounds(matches: Parsed[], teamCount: number): StageRound[] {
 
 /**
  * The season's stage brackets in the order they are played. Only stages with a match on the
- * site are returned, so an empty stage never gets a tab.
+ * site are returned, unless `all` asks for the empty ones too, drawn with TBD teams.
  */
 export function buildStageBrackets(
   matches: StageMatchInput[],
   options: {
     /** Teams in the season; everyone outside the two Swiss stages plays the LCQ. */
     teamCount: number
+    all?: boolean
   }
 ): StageBracketData[] {
   const byStage = new Map<StageKey, Parsed[]>()
+  if (options.all) for (const key of STAGE_KEYS) byStage.set(key, [])
   for (const match of matches) {
     if (match.status === 'cancelled') continue
     const place = parseStageDesignation(match.designation)
@@ -489,7 +491,7 @@ export function buildStageBrackets(
   // The pairing is known once both feeders are, even before anyone creates the match.
   const grudge = [...(byStage.get('grudge') ?? [])].sort(byTime)
   const swissTeam = lowerOutcomes.at(-1)?.teamId ?? null
-  if (grudge.length > 0 || (swissTeam && lcqWinner.teamId)) {
+  if (options.all || grudge.length > 0 || (swissTeam && lcqWinner.teamId)) {
     const label = 'Best of 5'
     const slots = grudge.map((m, i) => slotFrom(m, i ? `grudge-${i + 1}` : 'grudge', label))
     if (slots.length === 0) slots.push(emptySlot('grudge', label, swissTeam, lcqWinner.teamId))

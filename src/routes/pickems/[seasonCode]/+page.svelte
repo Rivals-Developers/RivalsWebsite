@@ -3,49 +3,48 @@
 
   import { page } from '$app/state'
   import PageContainer from '#lib/components/PageContainer.svelte'
-  import type { PickemFormat } from '#lib/pickems.ts'
+  import { STAGE_LABELS, type StageKey } from '#lib/seasons/stage-brackets.ts'
   import PickemDisplay from './PickemDisplay.svelte'
+  import StageDisplay from './StageDisplay.svelte'
   import type { PageProps } from './$types'
 
   let { data }: PageProps = $props()
 
   const hasBoth = $derived(Boolean(data.playoffs && data.weekly))
 
-  // `?view=playoffs|weekly` picks the display; otherwise the one taking picks.
-  function viewFromUrl(): PickemFormat | null {
-    const view = page.url.searchParams.get('view')
-    if (view === 'weekly') return 'matchups'
-    if (view === 'playoffs') return 'bracket'
-    return null
-  }
-  let view = $state<PickemFormat>(untrack(() => viewFromUrl() ?? data.defaultView))
-  const activeView = $derived<PickemFormat>(
-    view === 'matchups'
-      ? data.weekly
-        ? 'matchups'
-        : 'bracket'
-      : data.playoffs
-        ? 'bracket'
-        : 'matchups'
-  )
+  type View = 'weekly' | StageKey | 'playoffs'
+  const stages = $derived(data.stages?.brackets ?? [])
+  /** Everything on the menu, in playing order. */
+  const views = $derived<Array<{ key: View; label: string }>>([
+    ...(data.weekly ? [{ key: 'weekly' as const, label: 'Weekly' }] : []),
+    ...stages.map((s) => ({ key: s.key, label: STAGE_LABELS[s.key] })),
+    ...(data.playoffs ? [{ key: 'playoffs' as const, label: 'Playoffs' }] : []),
+  ])
+  const hasMenu = $derived(views.length > 1)
 
-  function show(next: PickemFormat) {
-    view = next
+  // `?view=` picks the display; otherwise the one taking picks.
+  const defaultView = $derived<View>(data.defaultView === 'matchups' ? 'weekly' : 'playoffs')
+  let chosen = $state<string | null>(untrack(() => page.url.searchParams.get('view')))
+  const activeView = $derived<View>(views.find((v) => v.key === chosen)?.key ?? defaultView)
+  const activeStage = $derived(stages.find((s) => s.key === activeView) ?? null)
+
+  function show(next: View) {
+    chosen = next
     // Keep the choice in the URL (shareable, survives reload) without a navigation.
     const url = new URL(window.location.href)
-    url.searchParams.set('view', next === 'matchups' ? 'weekly' : 'playoffs')
+    url.searchParams.set('view', next)
     window.history.replaceState(window.history.state, '', url)
   }
 
   function headingFor(title: string | undefined) {
-    return hasBoth ? "Pick'em" : title || "Pick'em"
+    return hasMenu ? "Pick'em" : title || "Pick'em"
   }
 </script>
 
 <PageContainer class="pickem-page">
   <!-- Both stay mounted so unsaved picks survive switching displays. -->
   {#if data.playoffs}
-    <div hidden={activeView !== 'bracket'}>
+    <div hidden={activeView !== 'playoffs'}>
       <PickemDisplay
         display={data.playoffs}
         season={data.season}
@@ -53,12 +52,13 @@
         seasonBoard={data.seasonBoard}
         seasonChampionId={data.seasonChampionId}
         me={data.me}
-        tabs={hasBoth ? displayTabs : undefined}
+        combined={hasBoth}
+        tabs={hasMenu ? displayTabs : undefined}
       />
     </div>
   {/if}
   {#if data.weekly}
-    <div hidden={activeView !== 'matchups'}>
+    <div hidden={activeView !== 'weekly'}>
       <PickemDisplay
         display={data.weekly}
         season={data.season}
@@ -66,32 +66,35 @@
         seasonBoard={data.seasonBoard}
         seasonChampionId={data.seasonChampionId}
         me={data.me}
-        tabs={hasBoth ? displayTabs : undefined}
+        combined={hasBoth}
+        tabs={hasMenu ? displayTabs : undefined}
       />
     </div>
+  {/if}
+  {#if activeStage && data.stages}
+    <StageDisplay
+      stage={activeStage}
+      teams={data.stages.teams}
+      season={data.season}
+      heading={headingFor(undefined)}
+      tabs={hasMenu ? displayTabs : undefined}
+    />
   {/if}
 </PageContainer>
 
 {#snippet displayTabs()}
   <div class="pk-tabs" role="tablist" aria-label="Pick'em displays">
-    <button
-      type="button"
-      role="tab"
-      class={['pk-tab', { 'pk-tab-on': activeView === 'bracket' }]}
-      aria-selected={activeView === 'bracket'}
-      onclick={() => show('bracket')}
-    >
-      Playoffs
-    </button>
-    <button
-      type="button"
-      role="tab"
-      class={['pk-tab', { 'pk-tab-on': activeView === 'matchups' }]}
-      aria-selected={activeView === 'matchups'}
-      onclick={() => show('matchups')}
-    >
-      Weekly
-    </button>
+    {#each views as { key, label } (key)}
+      <button
+        type="button"
+        role="tab"
+        class={['pk-tab', { 'pk-tab-on': activeView === key }]}
+        aria-selected={activeView === key}
+        onclick={() => show(key)}
+      >
+        {label}
+      </button>
+    {/each}
   </div>
 {/snippet}
 

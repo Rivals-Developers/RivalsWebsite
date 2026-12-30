@@ -125,6 +125,38 @@ describe('/pickems/[seasonCode] load', () => {
     expect(reads('pickem_events')).toHaveLength(1)
   })
 
+  it('adds every stage before playoffs, but only to a season of four groups', async () => {
+    expect((await open()).stages).toBeNull()
+
+    vi.resetModules()
+    const { load } = await import('./+page.server')
+    http.tables.seasons[0].metadata = { groups: ['A', 'B', 'C', 'D'] }
+    http.tables.matches = [
+      {
+        id: 'm1',
+        designation: '1-4 Swiss R1',
+        status: 'scheduled',
+        team_a_id: 'a',
+        team_b_id: 'b',
+      },
+    ]
+    const page = (await load({
+      params: { seasonCode: 's5' },
+      locals: { user: null },
+    } as unknown as Parameters<typeof load>[0])) as Page
+    expect(page.stages?.brackets.map((s: { key: string }) => s.key)).toEqual([
+      'swiss-1-4',
+      'swiss-5-8',
+      'lcq',
+      'grudge',
+    ])
+    expect(page.stages?.brackets[0]?.rounds[0]?.slots[0]).toMatchObject({
+      matchId: 'm1',
+      teamAId: 'a',
+    })
+    expect(page.stages?.teams.a?.name).toBe('Alpha')
+  })
+
   it('answers 404 when the season has only a draft, or does not exist', async () => {
     http.tables.pickem_events = [event('playoffs', 'bracket', 'draft')]
     await expect(open()).rejects.toMatchObject({ status: 404 })

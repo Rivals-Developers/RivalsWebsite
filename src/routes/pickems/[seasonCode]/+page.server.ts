@@ -10,6 +10,7 @@ import {
   listPickemPublicSubmissions,
   type PickemContext,
 } from '#lib/server/pickems.ts'
+import { loadPickemStages } from '#lib/server/seasons/stage-brackets.ts'
 import { getSeasonStandingsRanks } from '#lib/server/leaderboard/ranks.ts'
 import {
   bracketSeedsWithOpponents,
@@ -113,7 +114,8 @@ async function loadSharedPage(seasonCode: string, includeDrafts: boolean) {
   const contexts = { bracket: visible(bracketCtx), matchups: visible(matchupsCtx) }
   if (!contexts.bracket && !contexts.matchups) throw error(404, 'Pickem not available')
 
-  const [playoffs, weekly] = await Promise.all([
+  const [stages, playoffs, weekly] = await Promise.all([
+    loadPickemStages(bracketCtx.season.id),
     contexts.bracket ? loadSharedDisplay(contexts.bracket) : null,
     contexts.matchups ? loadSharedDisplay(contexts.matchups) : null,
   ])
@@ -134,6 +136,7 @@ async function loadSharedPage(seasonCode: string, includeDrafts: boolean) {
 
   return {
     season: bracketCtx.season,
+    stages,
     playoffs,
     weekly,
     seasonBoard,
@@ -192,6 +195,7 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
 
   return {
     season: shared.season,
+    stages: shared.stages,
     playoffs,
     weekly,
     seasonBoard: shared.seasonBoard,
