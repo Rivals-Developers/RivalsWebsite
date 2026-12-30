@@ -607,7 +607,7 @@ button.seg-on:hover {
 .stat-table {
   /*
    * Grow to fit the columns' natural widths and let .table-scroll scroll
-   * when that exceeds the viewport. Plain width:100% compresses the 10
+   * when that exceeds the viewport. Plain width:100% compresses the 11
    * columns until the fixed-size agent icons overflow into the ACS cell.
    */
   width: max-content;
@@ -656,6 +656,15 @@ button.seg-on:hover {
 .num-strong {
   font-weight: 700;
   color: var(--text);
+}
+
+/* Scoped to the table so they beat the cell colour in .stat-table td. */
+.stat-table .diff-up {
+  color: var(--good-text);
+}
+
+.stat-table .diff-down {
+  color: var(--bad-text);
 }
 
 .player-link {
