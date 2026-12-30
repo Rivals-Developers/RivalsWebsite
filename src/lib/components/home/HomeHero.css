@@ -106,6 +106,13 @@
     color 0.15s;
 }
 
+/* Four buttons: slimmer, so they share one row on desktop. */
+.btn-primary:nth-last-child(4),
+.btn-primary:nth-last-child(4) ~ .btn {
+  padding-inline: 1rem;
+  font-size: var(--fs-body);
+}
+
 .btn-primary {
   background: color-mix(in srgb, var(--main) 84%, var(--secondary-background));
   color: var(--main-ink);
@@ -409,6 +416,16 @@
 
   .btn-primary:nth-last-child(3) ~ .btn {
     flex-basis: 0;
+  }
+
+  /* Four buttons: two rows of two. */
+  .btn-primary:nth-last-child(4),
+  .btn-primary:nth-last-child(4) ~ .btn {
+    flex-basis: calc(50% - var(--sp-sm));
+    gap: var(--sp-xs);
+    min-width: 0;
+    padding-inline: var(--sp-xs);
+    font-size: var(--fs-small);
   }
 
   .name-full {

@@ -113,7 +113,7 @@
   )
 
   /** Left out when the main button already goes to signups. */
-  const showSignupsChip = $derived(signupsOpen && (mode !== 'signups' || calculatorOpen))
+  const showSignupsButton = $derived(signupsOpen && (mode !== 'signups' || calculatorOpen))
 
   /** Enough copies of the logo strip to cover wide screens before it loops. */
   const marquee = $derived.by(() => {
@@ -160,6 +160,14 @@
   }
 </script>
 
+{#snippet signupsButton()}
+  {#if showSignupsButton}
+    <a href={resolve('/signup')} class="btn btn-ghost">
+      <ClipboardList size={16} /> Signups open
+    </a>
+  {/if}
+{/snippet}
+
 <section class="hero" aria-labelledby="hero-title">
   <div class="hero-inner">
     <div class="hero-copy">
@@ -195,10 +203,11 @@
         {/if}
         {#if mode === 'signups' && nextSeasonSignups}
           <span>{nextSeasonSignups.name}</span>
-          <span class="eyebrow-sep">·</span>
           {#if nextSeasonSignups.startsOn}
+            <span class="eyebrow-sep">·</span>
             <span class="phase-chip">Starts {formatDay(nextSeasonSignups.startsOn)}</span>
-          {:else if !showSignupsChip}
+          {:else if !showSignupsButton}
+            <span class="eyebrow-sep">·</span>
             <span class="phase-chip">Signups open</span>
           {/if}
         {:else if season}
@@ -213,11 +222,6 @@
           {/if}
         {:else}
           <span>NA community Valorant league</span>
-        {/if}
-        {#if showSignupsChip}
-          <a href={resolve('/signup')} class="chip">
-            <ClipboardList size={14} /> Signups open
-          </a>
         {/if}
       </div>
 
@@ -263,6 +267,7 @@
           <a href={resolve('/team-balance')} class="btn btn-primary">
             <Calculator size={17} /> Team calculator
           </a>
+          {@render signupsButton()}
           {#if rulebookPublished}
             <a href={resolve('/rulebook')} class="btn btn-ghost"><BookOpen size={16} /> Rulebook</a>
           {/if}
@@ -295,6 +300,9 @@
           <a href={resolve('/events')} class="btn btn-ghost">
             Past seasons <ArrowRight size={16} />
           </a>
+        {/if}
+        {#if mode !== 'signups'}
+          {@render signupsButton()}
         {/if}
       </div>
 
