@@ -54,3 +54,20 @@ it('says signups are open once, whether or not the start date is set', async () 
   await rerender({ upcomingSignup: { ...props.upcomingSignup, startsOn: null } })
   expect(page.getByText('Signups open').elements()).toHaveLength(1)
 })
+
+it('wraps the signups button in with the other hero buttons on phones', async () => {
+  await page.viewport(390, 844)
+  await render(HomeHero, props)
+  const box = (name: string) =>
+    page.getByRole('link', { name, exact: true }).element().getBoundingClientRect()
+  await expect.element(page.getByRole('link', { name: 'Signups open' })).toBeVisible()
+  // Two rows of two: calculator and signups, then rulebook and FAQ.
+  expect(box('Signups open').top).toBe(box('Team calculator').top)
+  expect(box('Signups open').left).toBeGreaterThan(box('Team calculator').left)
+  expect(box('FAQ').top).toBe(box('Rulebook').top)
+  expect(box('Rulebook').top).toBeGreaterThan(box('Signups open').top)
+
+  // One row on desktop.
+  await page.viewport(1280, 800)
+  expect(box('FAQ').top).toBe(box('Team calculator').top)
+})
