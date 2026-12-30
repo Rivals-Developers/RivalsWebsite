@@ -4,6 +4,14 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # typescript-eslint does not support TypeScript 7 yet (its peer range is <6.1.0),
+      # so this bump makes `npm install` fail. TypeScript 7 is installed as @typescript/native.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # Keep the Node types on the major version the site runs (.nvmrc).
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       dev-dependencies:
         dependency-type: development
