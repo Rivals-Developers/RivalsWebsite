@@ -1,5 +1,8 @@
 /**
- * Rolling pick'em: regular-season picks when teams schedule their own matches.
+ * Rolling pick'em: the matches of a season whose teams schedule their own.
+ *
+ * Regular season matches take points instead of picks (`predictions.ts`). Swiss, LCQ and Grudge
+ * Match picks are made on their brackets and score one point each. Both read the slots built here.
  *
  * There is no weekly slate. Every assigned matchup (each team against each team of its sister
  * group) can be picked from the start, and a free schedule match can be picked once it is on the
@@ -8,7 +11,8 @@
  * Pure and client-safe; `src/lib/server/rolling-pickems.ts` loads and saves.
  */
 
-import { centralClock } from './central-time.ts'
+import { leagueDay } from './central-time.ts'
+import { GRUDGE_SLOT_KEY } from './grudge-picks.ts'
 import type { StageKey } from './seasons/stage-brackets.ts'
 import { regularSeasonWeek, type SeasonSchedule } from './seasons/schedule.ts'
 
@@ -75,11 +79,6 @@ export type RollingPayload = {
 
 export type RollingScore = { score: number; decided: number }
 
-export type RollingBoardEntry = RollingScore & {
-  rank: number
-  user: { id: string; name: string }
-}
-
 const ms = (iso: string | null | undefined) => (iso ? Date.parse(iso) : NaN)
 
 function stringMap(value: unknown): Record<string, string> {
@@ -137,12 +136,6 @@ export function buildSisterFixtures(
       }))
     )
   )
-}
-
-/** The league's calendar day at an instant, as `YYYY-MM-DD`. */
-function leagueDay(at: number): string {
-  const { year, month, day } = centralClock(new Date(at))
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
 /**
@@ -242,11 +235,16 @@ export function buildRollingSlots(
   }
 
   // Swiss, LCQ and Grudge matches, picked on their brackets once they are on the site.
-  for (const match of matches) {
-    if (!match.bracket || match.status === 'cancelled') continue
-    const { teamAId, teamBId, bracket: groupKey } = match
+  const staged = matches.filter((m) => m.bracket && m.status !== 'cancelled')
+  // The Grudge Match can be picked before it is posted, so its key can't come from the match.
+  const [grudge] = staged
+    .filter((m) => m.bracket === 'grudge')
+    .sort((a, b) => time(a) - time(b) || a.id.localeCompare(b.id))
+  for (const match of staged) {
+    const { teamAId, teamBId } = match
+    const key = match === grudge ? GRUDGE_SLOT_KEY : `m_${match.id}`
     slots.push(
-      slotFrom({ key: `m_${match.id}`, kind: 'stage', groupKey, teamAId, teamBId }, match, context)
+      slotFrom({ key, kind: 'stage', groupKey: match.bracket!, teamAId, teamBId }, match, context)
     )
   }
   return slots
@@ -301,37 +299,4 @@ export function scoreRolling(slots: RollingSlot[], payload: RollingPayload): Rol
     if (result === 'correct' || result === 'wrong') decided += 1
   }
   return { score, decided }
-}
-
-/** Most correct first; on equal points, the better accuracy. Still equal shares the rank. */
-export function rankRolling(
-  entries: Array<RollingScore & { user: { id: string; name: string } }>
-): RollingBoardEntry[] {
-  // With equal points, fewer decided picks is the better accuracy.
-  const sorted = [...entries].sort(
-    (a, b) =>
-      b.score - a.score ||
-      (a.score > 0 ? a.decided - b.decided : 0) ||
-      a.user.name.localeCompare(b.user.name, undefined, { sensitivity: 'base' })
-  )
-  let rank = 1
-  return sorted.map((entry, i) => {
-    const above = sorted[i - 1]
-    const tied =
-      above && above.score === entry.score && (entry.score === 0 || above.decided === entry.decided)
-    if (!tied) rank = i + 1
-    return { ...entry, rank }
-  })
-}
-
-/** Someone's picks with the matches that haven't started left out. */
-export function revealedPicks(slots: RollingSlot[], payload: RollingPayload): RollingPayload {
-  const picks: Record<string, string> = {}
-  const pickedAt: Record<string, string> = {}
-  for (const slot of slots) {
-    if (slot.state === 'open' || !payload.picks[slot.key]) continue
-    picks[slot.key] = payload.picks[slot.key]!
-    if (payload.pickedAt[slot.key]) pickedAt[slot.key] = payload.pickedAt[slot.key]!
-  }
-  return { picks, pickedAt }
 }

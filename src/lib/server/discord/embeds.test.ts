@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   adminAlertPayload,
+  bracketPickemTitle,
   discordTimestamp,
   escapeMarkdown,
   leagueDate,
@@ -84,6 +85,11 @@ describe('formatting helpers', () => {
     expect(vodStageLine('Playoffs', null)).toBe('Playoffs')
     expect(vodStageLine(null, 'Grand Final')).toBe('Grand Final')
     expect(vodStageLine(null, null)).toBeNull()
+    // Season 5 files these under Playoffs; the designation says which stage it is.
+    expect(vodStageLine('Playoffs', 'LCQ Quarterfinal 2')).toBe('LCQ Quarterfinal 2')
+    expect(vodStageLine('Playoffs', '5-8 Swiss R2')).toBe('5-8 Swiss R2')
+    expect(vodStageLine('Playoffs', 'Grudge Match')).toBe('Grudge Match')
+    expect(vodStageLine('Playoffs', 'Upper Final')).toBe('Playoffs Upper Final')
   })
 })
 
@@ -310,9 +316,29 @@ describe("pick'ems", () => {
     expect(e.description).toContain(`<t:${UNIX}:F>`)
   })
 
-  it('says each match locks by itself in a rolling pick’em', () => {
-    const e = embed(pickemOpenedPayload({ ...ref, lockAt: null, rolling: true }))
-    expect(e.description).toContain('Each one locks when it starts.')
+  it('explains the points when predictions open', () => {
+    const e = embed(
+      pickemOpenedPayload({ ...ref, title: 'Season 5 Predictions', lockAt: null, rolling: true })
+    )
+    expect(e.title).toBe('Season 5 Predictions are open')
+    expect(e.description).toContain('1,000 points')
+    expect(e.description).toContain('Each match locks when it starts.')
+  })
+
+  it('mentions the stage brackets only when the season has them', () => {
+    const rolling = { ...ref, lockAt: null, rolling: true }
+    expect(embed(pickemOpenedPayload({ ...rolling, stages: true })).description).toContain(
+      'Swiss, LCQ and Grudge Match'
+    )
+    expect(embed(pickemOpenedPayload(rolling)).description).not.toContain('Swiss')
+    expect(embed(pickemOpenedPayload({ ...ref, stages: true })).description).not.toContain('Swiss')
+  })
+
+  it('names the playoff bracket pick’em and links to its display', () => {
+    expect(bracketPickemTitle('Playoffs')).toBe('Playoffs Pick’em')
+    expect(bracketPickemTitle('Season 5 Pick’em')).toBe('Season 5 Pick’em')
+    const e = embed(pickemOpenedPayload({ ...ref, view: 'playoffs' }))
+    expect(e.url).toBe(`${SITE}/pickems/s5?view=playoffs`)
   })
 
   it('warns before locking and says when it locked', () => {

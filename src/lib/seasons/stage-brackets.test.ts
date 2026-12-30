@@ -7,6 +7,7 @@ import {
   isPlayoffBracketMatch,
   parseStageDesignation,
   stageSlots,
+  topSeedsFromSwiss,
   type StageKey,
   type StageMatchInput,
 } from './stage-brackets'
@@ -181,6 +182,42 @@ describe('1-4 Swiss', () => {
       ['Seed 2–3', 'b'],
       ['Seed 2–3', 'd'],
     ])
+  })
+})
+
+describe('topSeedsFromSwiss', () => {
+  const seeds = (matches: StageMatchInput[]) =>
+    topSeedsFromSwiss(buildStageBrackets(matches, { teamCount: 24 })).map((s) => [s.seed, s.teamId])
+  const played = (rounds: Partial<StageMatchInput> = {}) => [
+    match('1-4 Swiss R1', 'a', 'd', rounds),
+    match('1-4 Swiss R1', 'b', 'c', rounds),
+    match('1-4 Swiss R2', 'a', 'b', rounds),
+    match('1-4 Swiss R2', 'd', 'c', rounds),
+  ]
+
+  it('gives the finishing order', () => {
+    const matches = played()
+    matches[3] = match('1-4 Swiss R2', 'd', 'c', { roundsA: 26, roundsB: 0 })
+    expect(seeds(matches)).toEqual([
+      [1, 'a'],
+      [2, 'd'],
+      [3, 'b'],
+      [4, 'c'],
+    ])
+  })
+
+  it('leaves out seeds that are open or shared', () => {
+    expect(seeds([])).toEqual([])
+    expect(seeds(played().slice(0, 2))).toEqual([])
+    expect(seeds(played().slice(0, 3))).toEqual([[1, 'a']])
+    expect(seeds(played({ roundsA: null, roundsB: null }))).toEqual([
+      [1, 'a'],
+      [4, 'c'],
+    ])
+  })
+
+  it('ignores the 5-8 Swiss', () => {
+    expect(seeds([match('5-8 Swiss R1', 'a', 'd'), match('5-8 Swiss R2', 'a', 'b')])).toEqual([])
   })
 })
 

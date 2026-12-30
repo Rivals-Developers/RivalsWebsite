@@ -221,9 +221,10 @@ export function clearPageCaches() {
   clearEdgePages()
 }
 
-/** Drop cached pick'em pages after a player submits or updates picks. */
+/** Drop cached pick'em pages and match odds after a player saves picks or predictions. */
 export function clearPickemCaches() {
   publicDataCache.deleteByPrefix('pickem-shared:')
+  publicDataCache.delete('prediction-odds')
   guestPageCache.deleteByPrefix('guest:pickem:')
   guestPageCache.deleteByPrefix('shared:pickem:')
   clearEdgeTags('pickems')

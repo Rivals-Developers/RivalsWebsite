@@ -44,7 +44,12 @@ beforeEach(() => {
   h.listAdminMatches.mockResolvedValue([{ id: 'm1' }])
   h.listSeasonTeams.mockResolvedValue([])
   h.listAdminUsers.mockResolvedValue([{ id: 'u1' }])
-  h.loadPickemTab.mockResolvedValue({ pickems: [], standings: {}, seasonMatches: [] })
+  h.loadPickemTab.mockResolvedValue({
+    pickems: [],
+    standings: {},
+    swissSeeds: {},
+    seasonMatches: [],
+  })
   h.getAdminTabCounts.mockResolvedValue({ users: 9, pickems: 1 })
   h.getAdminPendingCounts.mockResolvedValue({ moderation: 0, signups: 0 })
 })

@@ -1,12 +1,10 @@
 import { error } from '@sveltejs/kit'
 
+import { GRUDGE_SLOT_KEY, predictedGrudgeSlot } from '#lib/grudge-picks.ts'
 import {
   normalizeRollingPayload,
-  rankRolling,
-  revealedPicks,
   rollingPickProblem,
   scoreRolling,
-  type RollingBoardEntry,
   type RollingPayload,
   type RollingSlot,
 } from '#lib/rolling-pickems.ts'
@@ -16,10 +14,14 @@ import {
   type PickemPublicSubmission,
 } from '#lib/server/pickems.ts'
 import { loadRollingSlots } from '#lib/server/rolling-fixtures.ts'
+import { loadPickemStages } from '#lib/server/seasons/stage-brackets.ts'
 import { fetchAllRowsByKeyResult } from '#lib/server/supabase/fetch-all.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
-/** Loading, scoring and saving for a rolling pick'em. The rules are in `#lib/rolling-pickems.ts`. */
+/**
+ * Loading, scoring and saving the stage picks of a rolling pick'em. The rules are in
+ * `#lib/rolling-pickems.ts`; its regular season matches are in `predictions.ts`.
+ */
 
 type Entry = {
   id: string
@@ -37,7 +39,7 @@ type EntryRow = {
 }
 
 /** Everyone holding at least one pick. */
-async function loadEntries(eventId: string): Promise<Entry[]> {
+export async function loadEntries(eventId: string): Promise<Entry[]> {
   const { data, error: loadError } = await fetchAllRowsByKeyResult<EntryRow>(
     () =>
       supabaseAdmin
@@ -63,50 +65,25 @@ async function loadEntries(eventId: string): Promise<Entry[]> {
   })
 }
 
-export type RollingBoards = {
-  total: RollingBoardEntry[]
-  /** Newest week first; only people who had a pick decided that week. */
-  weeks: Array<{ week: number; entries: RollingBoardEntry[] }>
-}
-
-export function buildRollingBoards(slots: RollingSlot[], entries: Entry[]): RollingBoards {
-  const board = (within: RollingSlot[]) =>
-    entries.map((e) => ({ user: e.user, ...scoreRolling(within, e.payload) }))
-  const weeks = [...new Set(slots.map((s) => s.week))]
-    .filter((w): w is number => w !== null)
-    .sort((a, b) => b - a)
-  return {
-    total: rankRolling(board(slots)),
-    weeks: weeks.map((week) => ({
-      week,
-      entries: rankRolling(
-        board(slots.filter((s) => s.week === week)).filter((e) => e.decided > 0)
-      ),
-    })),
-  }
-}
-
-/** The matchups and boards everyone sees. Nobody's picks are in it: those load one person at a time. */
-export async function loadRollingDisplay(ctx: PickemContext) {
-  const [slots, entries] = await Promise.all([loadRollingSlots(ctx), loadEntries(ctx.event!.id)])
-  return { slots, boards: buildRollingBoards(slots, entries), submissions: scored(slots, entries) }
-}
-
-function scored(slots: RollingSlot[], entries: Entry[]): PickemPublicSubmission[] {
-  return entries.map((e) => ({
-    id: e.id,
-    score: scoreRolling(slots, e.payload).score,
-    submittedAt: e.submittedAt,
-    payload: { picks: {} },
-    user: e.user,
-  }))
-}
-
-/** Everyone's score, in the shape the season total and the final post read. */
+/**
+ * Everyone's score on the Swiss, LCQ and Grudge Match brackets, in the shape the season total
+ * reads. Regular season matches are left out: those are played for points.
+ */
 export async function listRollingSubmissions(
-  ctx: PickemContext
+  ctx: PickemContext,
+  slotsRequest: RollingSlot[] | Promise<RollingSlot[]> = loadRollingSlots(ctx)
 ): Promise<PickemPublicSubmission[]> {
-  return (await loadRollingDisplay(ctx)).submissions
+  const [slots, entries] = await Promise.all([slotsRequest, loadEntries(ctx.event!.id)])
+  const stage = slots.filter((s) => s.kind === 'stage')
+  return entries
+    .filter((e) => stage.some((s) => e.payload.picks[s.key]))
+    .map((e) => ({
+      id: e.id,
+      score: scoreRolling(stage, e.payload).score,
+      submittedAt: e.submittedAt,
+      payload: { picks: {} },
+      user: e.user,
+    }))
 }
 
 export async function loadRollingPicks(
@@ -124,23 +101,10 @@ export async function loadRollingPicks(
 }
 
 /** The published rolling pick'em of a season, or a 404. */
-async function requireRolling(seasonId: string): Promise<PickemContext> {
+export async function requireRolling(seasonId: string): Promise<PickemContext> {
   const ctx = await getPickemContextBySeasonId(seasonId, 'matchups')
   if (!ctx.event?.rolling || ctx.event.status === 'draft') throw error(404, 'Pick’em not found')
   return ctx
-}
-
-/** Someone's picks on matches that have started. The rest stay hidden, even from admins. */
-export async function loadRevealedPicks(
-  seasonId: string,
-  profileId: string
-): Promise<RollingPayload> {
-  const ctx = await requireRolling(seasonId)
-  const [slots, payload] = await Promise.all([
-    loadRollingSlots(ctx),
-    loadRollingPicks(ctx.event!.id, profileId),
-  ])
-  return revealedPicks(slots, payload)
 }
 
 /** The teams of this season someone is rostered on. */
@@ -154,6 +118,19 @@ export async function loadOwnTeamIds(seasonId: string, profileId: string): Promi
     .eq('team.season_id', seasonId)
   if (loadError) throw error(500, 'Failed to load your team')
   return (data ?? []).map((row) => row.team_id as string)
+}
+
+/** The Grudge Match someone's saved picks lead to, while the real one isn't posted. */
+async function loadPredictedGrudge(eventId: string, seasonId: string, profileId: string) {
+  const [stages, { picks }] = await Promise.all([
+    loadPickemStages(seasonId),
+    loadRollingPicks(eventId, profileId),
+  ])
+  const slot = stages && predictedGrudgeSlot(stages.brackets, picks)
+  if (!slot) {
+    throw error(400, 'Pick the 5-8 Swiss 0–1 match and the LCQ final before the Grudge Match')
+  }
+  return slot
 }
 
 /** Save or clear (null) one pick, checked against the matches as they are right now. */
@@ -171,7 +148,13 @@ export async function saveRollingPick(input: {
     loadRollingSlots(ctx),
     loadOwnTeamIds(input.seasonId, input.profileId),
   ])
-  const slot = slots.find((s) => s.key === input.slotKey)
+  let slot = slots.find((s) => s.key === input.slotKey)
+  if (!slot && input.slotKey === GRUDGE_SLOT_KEY) {
+    slot = await loadPredictedGrudge(event.id, input.seasonId, input.profileId)
+  }
+  if (slot && slot.kind !== 'stage') {
+    throw error(400, 'Reload the page: regular season matches take points now')
+  }
   const problem = rollingPickProblem(slot, input.teamId, ownTeamIds)
   if (problem) throw error(400, problem)
 
@@ -188,21 +171,4 @@ export async function saveRollingPick(input: {
     throw error(500, 'Failed to save your pick')
   }
   return normalizeRollingPayload(data)
-}
-
-/** Who plays along but has no pick on this match, while it can still be picked. */
-export async function loadMissingPickers(
-  seasonId: string,
-  matchId: string
-): Promise<{ seasonCode: string; view: string; profileIds: string[] } | null> {
-  const ctx = await getPickemContextBySeasonId(seasonId, 'matchups')
-  if (!ctx.event?.rolling || ctx.event.status !== 'open') return null
-  const [slots, entries] = await Promise.all([loadRollingSlots(ctx), loadEntries(ctx.event.id)])
-  const slot = slots.find((s) => s.matchId === matchId)
-  if (slot?.state !== 'open' || !slot.counts) return null
-  return {
-    seasonCode: ctx.season.code,
-    view: slot.kind === 'stage' ? slot.groupKey : 'weekly',
-    profileIds: entries.filter((e) => !e.payload.picks[slot.key]).map((e) => e.user.id),
-  }
 }

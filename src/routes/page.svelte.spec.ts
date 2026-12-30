@@ -40,6 +40,7 @@ const show = (data: object) =>
       upcomingAll: null,
       recentResultsAll: null,
       seeds: {},
+      odds: {},
       standings: [],
       stats: { teams: 4, players: 20, matchesPlayed: 3 },
       latestArticles: [],

@@ -1,16 +1,26 @@
-<script lang="ts">
+<script lang="ts" module>
   import { STAGE_LABELS, type StageTabKey } from '#lib/seasons/stage-brackets.ts'
 
+  /** The brackets, plus the group standings once playoffs are live. */
+  export type LeaderboardTabKey = 'regular' | StageTabKey
+
+  export const TAB_LABELS: Record<LeaderboardTabKey, string> = {
+    regular: 'Regular season',
+    ...STAGE_LABELS,
+  }
+</script>
+
+<script lang="ts">
   interface Props {
     /** The stages with something to show, in playing order. */
-    stages: StageTabKey[]
-    active: StageTabKey
-    onSelect: (stage: StageTabKey) => void
+    stages: LeaderboardTabKey[]
+    active: LeaderboardTabKey
+    onSelect: (stage: LeaderboardTabKey) => void
   }
 
   let { stages, active, onSelect }: Props = $props()
 
-  function select(stage: StageTabKey) {
+  function select(stage: LeaderboardTabKey) {
     onSelect(stage)
     // Keep the choice in the URL (shareable, survives reload) without a navigation.
     const url = new URL(window.location.href)
@@ -27,8 +37,10 @@
         type="button"
         class={{ on: stage === active }}
         aria-pressed={stage === active}
-        onclick={() => select(stage)}>{STAGE_LABELS[stage]}</button
+        onclick={() => select(stage)}
       >
+        {TAB_LABELS[stage]}
+      </button>
     {/each}
   </div>
 {/if}

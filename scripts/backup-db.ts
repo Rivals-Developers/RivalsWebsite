@@ -35,6 +35,7 @@ const TABLES = [
   'pickem_events',
   'pickem_matches',
   'pickem_submissions',
+  'match_predictions',
   'player_match_map_stats',
   'player_match_stats',
   'player_registration',

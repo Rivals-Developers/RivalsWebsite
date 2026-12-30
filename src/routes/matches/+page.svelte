@@ -300,14 +300,17 @@
                     { 'is-today': group.byWeek ? group.key === thisWeek : group.key === today },
                   ]}
                 >
-                  {#if group.byWeek && group.key === thisWeek}<span class="feed-day-today"
-                      >This week</span
-                    >{:else if !group.byWeek && group.key === today}<span class="feed-day-today"
-                      >Today</span
-                    >{/if}{group.key}
-                  <span class="feed-day-n"
-                    >{group.items.length} {group.items.length === 1 ? 'match' : 'matches'}</span
-                  >
+                  {#if group.byWeek && group.key === thisWeek}<span class="feed-day-today">
+                      This week
+                    </span>{:else if !group.byWeek && group.key === today}<span
+                      class="feed-day-today"
+                    >
+                      Today
+                    </span>{/if}{group.key}
+                  <span class="feed-day-n">
+                    {group.items.length}
+                    {group.items.length === 1 ? 'match' : 'matches'}
+                  </span>
                 </h2>
                 <div class="ruled">
                   {#each group.items.slice(0, cardLimit - group.start) as { match, index } (match.id)}
@@ -316,6 +319,7 @@
                         {match}
                         {seeds}
                         live={isLive(match)}
+                        odds={data.odds?.[match.id]}
                         timeOnly={!group.byWeek && !group.live}
                       />
                     </div>

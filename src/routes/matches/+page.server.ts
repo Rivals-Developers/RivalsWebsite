@@ -5,16 +5,18 @@ import { loadTeamsById } from '#lib/server/teams/lookup.ts'
 import { isQueuedMatch, loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { isUnreachableError } from '#lib/server/supabase/unreachable.ts'
 import { getStandingsRanksForSeasons } from '#lib/server/leaderboard/ranks.ts'
+import { loadMatchOdds } from '#lib/server/predictions.ts'
 import { loadRecentComments } from '#lib/server/comments/recent.ts'
 
 export const load = async ({ locals }: { locals: App.Locals }) => {
-  const [feed, recentComments] = await Promise.all([
+  const [feed, recentComments, odds] = await Promise.all([
     // The feed is every match on record, so visitors share one copy of it.
     // A failed read must not outlast the outage.
     cachePublicPage(locals, 'matches', loadFeed, (page) => !page.loadFailed),
     loadRecentComments(8),
+    loadMatchOdds(),
   ])
-  return { ...feed, recentComments, viewer: { isAdmin: locals.user?.role === 'admin' } }
+  return { ...feed, recentComments, odds, viewer: { isAdmin: locals.user?.role === 'admin' } }
 }
 
 /** Every approved match, with only the fields the list shows: it goes to the browser whole. */

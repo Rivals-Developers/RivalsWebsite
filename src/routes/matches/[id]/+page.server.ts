@@ -10,6 +10,7 @@ import { loadCommentThread, loadViewerThread } from '#lib/server/comments/index.
 import { getViewerProfileId } from '#lib/server/auth/viewer.ts'
 import { getSeasonStandingsRanks } from '#lib/server/leaderboard/ranks.ts'
 import { getMatchReportState } from '#lib/server/matches/reports.ts'
+import { loadMatchOdds } from '#lib/server/predictions.ts'
 import { loadMatchPreview } from '#lib/server/matches/preview.ts'
 import { loadVeto, loadVetoMatch, loadVetoRosters, vetoActorFor } from '#lib/server/matches/veto.ts'
 import { importedVetoLines } from '#lib/matches/veto.ts'
@@ -50,7 +51,7 @@ export const load = async ({ params, locals, depends }: LoadInput) => {
 
   // The shared copy is loaded without knowing who asked. What belongs to the viewer, such as a
   // captain's stand-in roster, is read beside it and never cached.
-  const [page, viewer] = await Promise.all([
+  const [page, viewer, odds] = await Promise.all([
     cachePublicPage(
       locals,
       `match:${params.id}`,
@@ -59,9 +60,10 @@ export const load = async ({ params, locals, depends }: LoadInput) => {
       (page) => page.match.status === 'completed'
     ),
     loadMatchViewer(params.id, user),
+    loadMatchOdds(),
   ])
 
-  return { ...page, ...viewer, comments: comments ?? page.comments }
+  return { ...page, ...viewer, odds: odds[params.id] ?? null, comments: comments ?? page.comments }
 }
 
 /** What only this viewer may see: their team, its stand-in rosters, and their report. */

@@ -63,8 +63,10 @@
     seasonTeams?: SeasonTeamEntry[]
     seasonMatches?: SeasonMatchEntry[]
     pickems?: PickemData[]
-    /** Team id → standings rank, to prefill the top seeds. */
+    /** Team id → standings rank, to order the teams and prefill seeds without a Swiss. */
     standings?: Record<string, number>
+    /** Season id → the seeds its 1-4 Swiss has settled. Only seasons that play one are listed. */
+    swissSeeds?: Record<string, PickemSeed[]>
     onSavePickem: (seasonId: string, body: Record<string, unknown>) => void
   }
 
@@ -74,6 +76,7 @@
     seasonMatches = [],
     pickems = [],
     standings = {},
+    swissSeeds = {},
     onSavePickem,
   }: Props = $props()
 
@@ -156,8 +159,10 @@
       .sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name))
   }
 
-  /** Seeds 1–4 from the standings, when the season has any. */
-  function seedsFromStandings(seasonId: string): PickemSeed[] {
+  /** Seeds 1–4: from the 1-4 Swiss alone in a season that plays one, else from the standings. */
+  function topSeedsOf(seasonId: string): PickemSeed[] {
+    const fromSwiss = swissSeeds[seasonId]
+    if (fromSwiss) return fromSwiss
     return rankedTeams(seasonId)
       .filter((t) => standings[t.id] != null)
       .slice(0, DE8_TOP_SEEDS.length)
@@ -182,10 +187,10 @@
     if (!stored) {
       return {
         format,
-        title: format === 'bracket' ? 'Playoffs' : 'Regular season picks',
+        title: format === 'bracket' ? 'Playoffs' : 'Regular season predictions',
         status: 'draft',
         lockAt: '',
-        seeds: seedsFromStandings(seasonId),
+        seeds: topSeedsOf(seasonId),
         opponents: {},
         matches: [],
         sisters: format === 'matchups' ? defaultSisters(seasonId) : null,
@@ -316,9 +321,14 @@
     patchForm({ opponents })
   }
 
-  function fillSeedsFromStandings() {
+  function fillTopSeeds() {
     if (!selectedSeasonId || !form) return
-    const seeds = seedsFromStandings(selectedSeasonId)
+    const filled = topSeedsOf(selectedSeasonId)
+    // A seed the source hasn't settled keeps what was picked by hand.
+    const kept = form.seeds.filter(
+      (s) => !filled.some((f) => f.seed === s.seed || f.teamId === s.teamId)
+    )
+    const seeds = [...filled, ...kept].sort((a, b) => a.seed - b.seed)
     const seeded = new Set(seeds.map((s) => s.teamId))
     // An opponent that just became a seed can't be both.
     const opponents = Object.fromEntries(
@@ -327,7 +337,8 @@
     patchForm({ seeds, opponents })
   }
 
-  const hasStandings = $derived(seasonTeamList.some((t) => standings[t.id] != null))
+  const fromSwiss = $derived(selectedSeasonId in swissSeeds)
+  const fillableSeeds = $derived(topSeedsOf(selectedSeasonId).length)
 
   /**
    * The bracket's slots with their overrides. The server rebuilds the same
@@ -421,7 +432,7 @@
 
   const groups = $derived(groupsOf(selectedSeasonId))
   const lockModeOptions = [
-    { value: 'rolling', label: 'Each match locks when it starts' },
+    { value: 'rolling', label: 'Predictions with points, each match locks at its start' },
     { value: 'weeks', label: 'Fixed weeks, one lock time' },
   ]
   /** How many matchups the saved rolling pick'em has. */
@@ -537,7 +548,8 @@
       </div>
       <p class="admin-hint mt-2">
         A season can run a playoff bracket and weekly matchups at the same time; both show on the
-        pick'em page and their points add up to one season total. Entries close by themselves at
+        pick'em page. Fixed weeks add up with the playoffs to one season total; predictions have
+        their own leaderboard. Entries close by themselves at
         {form.sisters ? "each match's start" : 'the lock time'}. Results and scores come straight
         from the real matches as they finish, so you don't need to link games or press anything to
         score.
@@ -549,16 +561,23 @@
           <div class="text-xs font-semibold" style="color: rgba(255,255,255,0.68);">
             Quarter-finals — top 4 seeds pick their opponent
           </div>
-          {#if hasStandings}
+          {#if fromSwiss || fillableSeeds > 0}
             <button
               type="button"
               class="admin-btn admin-btn-sm admin-btn-neutral"
-              onclick={fillSeedsFromStandings}
+              disabled={fillableSeeds === 0}
+              onclick={fillTopSeeds}
             >
-              Fill top 4 from standings
+              Fill top 4 from {fromSwiss ? '1-4 Swiss' : 'standings'}
             </button>
           {/if}
         </div>
+        {#if fromSwiss && fillableSeeds < DE8_TOP_SEEDS.length}
+          <p class="admin-hint mt-2">
+            The 1-4 Swiss has settled {fillableSeeds} of 4 seeds so far. If two 1-1 teams stay level,
+            check that every map's round score is in, or pick them by hand.
+          </p>
+        {/if}
         <div class="mt-2 grid grid-cols-1 gap-x-6 gap-y-3 lg:grid-cols-2">
           {#each DE8_TOP_SEEDS as seed (seed)}
             <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
@@ -693,13 +712,13 @@
             <p class="admin-hint mt-2">
               Saving creates a matchup for every team against every team in its sister group{rollingSaved
                 ? ` (${rollingSaved} saved now)`
-                : ''}. Save again after moving a team to another group: picks on the other matchups
-              are kept. Free schedule matches join by themselves once they are on the site, and
-              count when they were there {FREE_MATCH_NOTICE_HOURS} hours before the start.
+                : ''}. Save again after moving a team to another group: predictions on the other
+              matchups are kept. Free schedule matches join by themselves once they are on the site,
+              and count when they were there {FREE_MATCH_NOTICE_HOURS} hours before the start.
             </p>
             <p class="admin-hint mt-2">
               Set the status to Final when the regular season is over. Matchups that were never
-              played score nothing.
+              played give their points back.
             </p>
           {/if}
         {:else}

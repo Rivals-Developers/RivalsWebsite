@@ -10,12 +10,12 @@ web
 
 Throw City Rivals is a community Valorant league site. Fans, players and team captains matter about equally.
 
-- Fans and players browse standings, matches, player stats, pickems and the rulebook.
+- Fans and players browse standings, matches, player stats and the rulebook, and predict matches.
 - Captains and managers of current-season teams run their team's logistics. For scrims, a captain is often posting or answering under time pressure, with Discord open alongside.
 
 ## Product Purpose
 
-The site runs the league: standings, match pages, pickems, player stats, team balance, and admin imports. The scrim finder (`/scrims`) replaces asking around in Discord for practice matches. Captains post availability windows, other captains offer an exact time, the poster accepts one, and a Discord thread is opened for the two teams.
+The site runs the league: standings, match pages, predictions, pick'ems, player stats, team balance, and admin imports. The scrim finder (`/scrims`) replaces asking around in Discord for practice matches. Captains post availability windows, other captains offer an exact time, the poster accepts one, and a Discord thread is opened for the two teams.
 
 Success for the scrim finder is booked scrims per week, with fewer "anyone scrim?" messages in Discord.
 

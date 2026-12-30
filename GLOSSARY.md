@@ -40,6 +40,12 @@ A team's past names, tags and logos (`team_identity_changes`, recorded by a trig
 **Match**:
 An official scheduled or completed league series (`BO1`, `BO3`, `BO5`) between two teams in a season. Never use "match" to mean a scrim.
 
+**Prediction**:
+Points a member puts on the winner of a regular season match. A win pays out by how everyone's points were split on that match (its **odds**, shown as a multiplier such as `2.40x`). Never "bet" in anything members read.
+
+**Pick'em**:
+Picking winners for a fixed score, with no points at stake: the Swiss, LCQ, Grudge Match and playoff brackets.
+
 **Stand-in / Sub**:
 A player who fills in for a team in a league match without being a regular starter on that team's roster; tracked via `match_player_subs` overrides and auto-detection.
 

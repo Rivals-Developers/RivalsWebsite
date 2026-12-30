@@ -1,13 +1,14 @@
-import { parseStageDesignation } from '#lib/seasons/stage-brackets.ts'
+import { hasStageBrackets, parseStageDesignation } from '#lib/seasons/stage-brackets.ts'
 import { runInBackground } from '#lib/server/background.ts'
 import { filterMatchDmOptIns } from './match-dms'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
-import { sectionLabel } from '#lib/stats/sections.ts'
+import { resolveMatchStageKey, sectionLabel, type SectionKey } from '#lib/stats/sections.ts'
 import type { PickemEvent } from '#lib/pickems.ts'
 import { loadPickemFinal } from '#lib/server/pickem-final.ts'
 import { loadStandings, saveAnnouncedOrder } from '#lib/server/leaderboard/standings.ts'
 import { loadSeasonReplay } from '#lib/server/leaderboard/history.ts'
+import { postSeasonWeek } from '#lib/server/leaderboard/post-season-week.ts'
 import { loadLeagueWeekPerformers } from '#lib/server/leaderboard/weekly-performers.ts'
 import { ranksAsOf, seriesPlayedBetween } from '#lib/server/leaderboard/rank-history.ts'
 import { cardVersion } from '#lib/meta.ts'
@@ -31,12 +32,14 @@ import {
   pickemLockWarningPayload,
   pickemLockedPayload,
   pickemOpenedPayload,
+  bracketPickemTitle,
   pickemFinalPayload,
   streamAddedPayload,
   streamEndedPayload,
   streamLivePayload,
   teamLogoPayload,
   vodPayload,
+  weeklyPostSeasonPayload,
   weeklyStandingsPayload,
   withRolePing,
   withUserPings,
@@ -45,6 +48,8 @@ import {
   type MatchRef,
   type PickemRef,
   type StreamInput,
+  type TeamRef,
+  type WeeklyPerformerLine,
   type WeeklyStandingsRow,
 } from './embeds'
 import {
@@ -123,6 +128,8 @@ export type LoadedMatch = MatchRef & {
   /** Both sides as the match thread pings them; null for a side still to be decided. */
   pingTeams: [PingTeam | null, PingTeam | null]
   stage: string | null
+  /** The section it is filed under, or guessed from its designation. */
+  stageKey: SectionKey | null
   designation: string | null
   vodUrl: string | null
   /** metadata.forfeit when the whole match was decided by forfeit. */
@@ -196,6 +203,7 @@ export async function loadAnnounceableMatch(matchId: string): Promise<LoadedMatc
     teamBId: (match.team_b_id as string | null) ?? null,
     pingTeams: [pingTeam(a), pingTeam(b)],
     stage: stageText,
+    stageKey: resolveMatchStageKey(match.stage, designation),
     designation,
     vodUrl: metadata?.youtube_vod_url?.trim() || null,
     forfeit: matchForfeit(metadata?.forfeit),
@@ -287,8 +295,8 @@ async function loadMvp(matchId: string) {
 
 // ── Matches ─────────────────────────────────────────────────────────────────
 
-/** Where to pick this season's matches, while a rolling pick'em is open. */
-async function rollingPickemUrl({ seasonId, designation }: LoadedMatch): Promise<string | null> {
+/** Where to predict this season's matches, while a rolling pick'em is open. */
+async function rollingPickemUrl(seasonId: string | null, view: string): Promise<string | null> {
   if (!seasonId) return null
   const { data } = await supabaseAdmin
     .from('pickem_events')
@@ -299,7 +307,15 @@ async function rollingPickemUrl({ seasonId, designation }: LoadedMatch): Promise
     .maybeSingle()
   const season = one(data?.season as { code: string } | Array<{ code: string }> | null)
   if (!season || !(data?.config as { rolling?: unknown } | null)?.rolling) return null
-  return `${siteUrl()}/pickems/${season.code}?view=${parseStageDesignation(designation)?.stage ?? 'weekly'}`
+  return `${siteUrl()}/pickems/${season.code}?view=${view}`
+}
+
+/** Where to pick this match, or null when the rolling pick'em doesn't take it. */
+async function matchPickemUrl(match: LoadedMatch): Promise<string | null> {
+  const stage = parseStageDesignation(match.designation)?.stage
+  // Playoff bracket series belong to the bracket pick'em, which locks as a whole.
+  if (!stage && match.stageKey !== null && match.stageKey !== 'regular') return null
+  return rollingPickemUrl(match.seasonId, stage ?? 'weekly')
 }
 
 /**
@@ -312,7 +328,7 @@ export async function postMatchScheduled(matchId: string) {
   if (!match?.scheduledAt) return
   const threadId = await matchThreadId(matchId)
   if (!threadId) return
-  const pickemUrl = await rollingPickemUrl(match)
+  const pickemUrl = await matchPickemUrl(match)
   const first = await post(
     'scheduling',
     'match_schedule',
@@ -599,44 +615,53 @@ type PickemSeason = { id: string; code: string; name: string }
 
 function pickemRef(
   season: PickemSeason,
-  event: Pick<PickemEvent, 'title' | 'lockAt' | 'rolling'>
+  event: Pick<PickemEvent, 'title' | 'lockAt' | 'rolling' | 'format'>
 ): PickemRef {
+  const title = event.title?.trim() || `${season.name} ${event.rolling ? 'Predictions' : 'Pick’em'}`
   return {
     siteUrl: siteUrl(),
     seasonCode: season.code,
-    title: event.title?.trim() || `${season.name} Pick’em`,
+    title: event.format === 'bracket' ? bracketPickemTitle(title) : title,
     lockAt: event.lockAt,
     rolling: Boolean(event.rolling),
+    // A rolling pick'em spans the season, so the page opens the stage being played.
+    view: event.format === 'bracket' ? 'playoffs' : event.rolling ? null : 'weekly',
   }
 }
 
-async function isActiveSeason(seasonId: string): Promise<boolean> {
+/** The season's settings while it is active, else null. */
+async function loadActiveSeason(seasonId: string): Promise<{ metadata: unknown } | null> {
   const { data } = await supabaseAdmin
     .from('seasons')
-    .select('is_active')
+    .select('is_active, metadata')
     .eq('id', seasonId)
     .maybeSingle()
-  return Boolean(data?.is_active)
+  return data?.is_active ? { metadata: data.metadata } : null
 }
 
 export async function postPickemOpened(
   season: PickemSeason,
-  event: Pick<PickemEvent, 'id' | 'title' | 'lockAt' | 'rolling'>
+  event: Pick<PickemEvent, 'id' | 'title' | 'lockAt' | 'rolling' | 'format'>
 ) {
-  if (!(await isActiveSeason(season.id))) return
+  const active = await loadActiveSeason(season.id)
+  if (!active) return
   await post(
     'announcements',
     'pickem_opened',
     event.id,
-    pickemOpenedPayload(pickemRef(season, event))
+    pickemOpenedPayload({
+      ...pickemRef(season, event),
+      stages: hasStageBrackets(active.metadata),
+    })
   )
 }
 
 export async function postPickemLocked(
   season: PickemSeason,
-  event: Pick<PickemEvent, 'id' | 'title' | 'lockAt'>
+  event: Pick<PickemEvent, 'id' | 'title' | 'lockAt' | 'format'> &
+    Partial<Pick<PickemEvent, 'rolling'>>
 ) {
-  if (!(await isActiveSeason(season.id))) return
+  if (!(await loadActiveSeason(season.id))) return
   await post(
     'announcements',
     'pickem_locked',
@@ -650,9 +675,10 @@ export async function postPickemLocked(
 
 export async function postPickemLockWarning(
   season: PickemSeason,
-  event: Pick<PickemEvent, 'id' | 'title' | 'lockAt'>
+  event: Pick<PickemEvent, 'id' | 'title' | 'lockAt' | 'format'> &
+    Partial<Pick<PickemEvent, 'rolling'>>
 ) {
-  if (!(await isActiveSeason(season.id))) return
+  if (!(await loadActiveSeason(season.id))) return
   await post(
     'announcements',
     'pickem_lock_warning',
@@ -668,7 +694,7 @@ export async function postPickemLockWarning(
  */
 export async function postPickemFinal(eventId: string, mode: UpsertMode = 'upsert') {
   const final = await loadPickemFinal(eventId)
-  if (!final || final.status !== 'scored' || !(await isActiveSeason(final.seasonId))) return
+  if (!final || final.status !== 'scored' || !(await loadActiveSeason(final.seasonId))) return
   const origin = siteUrl()
   // Changes with the standings, so Discord refetches the card after a correction.
   const version = final.board.map((e) => `${e.rank}.${e.score}`).join('_') || 'empty'
@@ -679,8 +705,9 @@ export async function postPickemFinal(eventId: string, mode: UpsertMode = 'upser
     pickemFinalPayload({
       siteUrl: origin,
       seasonCode: final.seasonCode,
-      title: final.title,
+      title: final.format === 'bracket' ? bracketPickemTitle(final.title) : final.title,
       lockAt: null,
+      view: final.format === 'bracket' ? 'playoffs' : 'weekly',
       board: final.board,
       imageUrl: `${origin}/og/pickem/${eventId}.png?v=${encodeURIComponent(version)}`,
     }),
@@ -695,6 +722,32 @@ const WEEK_MS = 7 * DAY_MS
 
 /** Ping @Rivals Player on the weekly standings, like every other announcement. */
 const WEEKLY_STANDINGS_PING = true
+
+/**
+ * The top performers of the league week that just ended (the post runs on its
+ * Monday), so a game on the last day is not lost when the page moves on.
+ * Best-effort: the Monday post still goes out if the stats fail to load.
+ */
+async function loadLastWeekPerformers(
+  seasonId: string,
+  now: number
+): Promise<WeeklyPerformerLine[]> {
+  try {
+    const week = await loadLeagueWeekPerformers(seasonId, new Date(now - DAY_MS))
+    return week.players.map((p) => ({
+      name: p.name,
+      teamTag: p.team?.tag ?? p.team?.name ?? null,
+      mapName: p.mapName,
+      acs: p.acs,
+      kills: p.kills,
+      deaths: p.deaths,
+      assists: p.assists,
+    }))
+  } catch (err) {
+    console.error('Failed to load the week’s top performers for the Monday post:', err)
+    return []
+  }
+}
 
 /**
  * The Monday standings post in #rivals-annoucements: the running season's
@@ -741,25 +794,7 @@ export async function postWeeklyStandings(weekKey: string, now: number = Date.no
     }
   })
 
-  // The top performers of the league week that just ended (the post runs on its
-  // Monday), so a game on the last day is not lost when the page moves on.
-  // Best-effort: the standings still post if the stats fail to load.
-  const topPerformers = await loadLeagueWeekPerformers(season.id, new Date(now - DAY_MS))
-    .then((week) =>
-      week.players.map((p) => ({
-        name: p.name,
-        teamTag: p.team?.tag ?? p.team?.name ?? null,
-        mapName: p.mapName,
-        acs: p.acs,
-        kills: p.kills,
-        deaths: p.deaths,
-        assists: p.assists,
-      }))
-    )
-    .catch((err) => {
-      console.error('Failed to load the week’s top performers for the standings post:', err)
-      return []
-    })
+  const topPerformers = await loadLastWeekPerformers(season.id, now)
 
   const origin = siteUrl()
   // Same version recipe as the /leaderboard page, so Discord shows this week's card.
@@ -784,6 +819,49 @@ export async function postWeeklyStandings(weekKey: string, now: number = Date.no
   // The /leaderboard page holds this order until the next weekly post.
   if (result === 'posted') await saveAnnouncedOrder(season.id, standings.rows)
   return result
+}
+
+/**
+ * The Monday post for the stages after the regular season, which move no
+ * standings: the past week's Swiss, LCQ, Grudge Match and playoff results, who
+ * advanced, and the week's matches. Skipped in a week without such a result.
+ * `withStandings` is a week where the two overlap: the standings post, sent
+ * just before, already pinged and listed the top performers.
+ */
+export async function postWeeklyPostSeason(
+  weekKey: string,
+  { withStandings = false, now = Date.now() }: { withStandings?: boolean; now?: number } = {}
+) {
+  const standings = await loadStandings()
+  const season = standings.season
+  if (!season?.id || !season.name) return 'skipped' as const
+
+  const week = postSeasonWeek(standings.stageBrackets, standings.bracket, now, WEEK_MS)
+  if (week.stages.length === 0) return 'skipped' as const
+
+  // The rolling pick'em takes the stages, not the playoff bracket.
+  const nextStage = week.upcoming.find((m) => m.key !== 'playoffs')?.key
+  const [pickemUrl, topPerformers] = await Promise.all([
+    nextStage ? rollingPickemUrl(season.id, nextStage) : null,
+    withStandings ? [] : loadLastWeekPerformers(season.id, now),
+  ])
+  const teams: Record<string, TeamRef> = { ...standings.bracket?.teams }
+  for (const { id, name, tag } of standings.rows) teams[id] = { name, tag }
+
+  return post(
+    'announcements',
+    'weekly_post_season',
+    `${season.id}:${weekKey}`,
+    weeklyPostSeasonPayload({
+      siteUrl: siteUrl(),
+      season: season.name.replace(/\s+/g, ' '),
+      week,
+      teams,
+      pickemUrl,
+      topPerformers,
+    }),
+    { mode: 'once', ping: WEEKLY_STANDINGS_PING && !withStandings }
+  )
 }
 
 // ── Admin alerts ────────────────────────────────────────────────────────────

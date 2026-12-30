@@ -157,7 +157,7 @@ describe('/pickems/[seasonCode] load', () => {
     expect(page.stages?.teams.a?.name).toBe('Alpha')
   })
 
-  it('scores a rolling pick’em without sending anyone’s picks to others', async () => {
+  it('pays out predictions without sending anyone’s to others', async () => {
     http.tables.seasons = [
       { id: 's1', code: 's5', name: 'Season 5', starts_on: '2026-11-02', metadata: {} },
     ]
@@ -180,21 +180,52 @@ describe('/pickems/[seasonCode] load', () => {
       },
     ]
     http.tables.team_memberships = []
-    http.tables.pickem_submissions[0].payload = {
-      picks: { w1: 'a', secret: 'b' },
-      picked_at: { w1: '2026-12-01T00:00:00Z', secret: '2026-12-01T00:00:00Z' },
-    }
+    http.tables.pickem_submissions = []
+    const placed = (id: string, slot: string, team: string, points: number) => ({
+      id: `${id}-${slot}`,
+      profile_id: id,
+      slot_key: slot,
+      team_id: team,
+      points,
+      placed_at: '2026-12-01T00:00:00Z',
+      profiles: { display_name: id },
+    })
+    http.tables.match_predictions = [
+      placed('p1', 'w1', 'a', 100),
+      placed('p1', 'secret', 'b', 50),
+      placed('p2', 'w1', 'b', 300),
+    ]
 
     const guest = await open()
     expect(guest.weekly).toBeNull()
     expect(guest.rolling?.slots).toMatchObject([{ key: 'w1', state: 'final', week: 5 }])
-    expect(guest.rolling?.boards.total).toMatchObject([{ rank: 1, score: 1, decided: 1 }])
-    expect(guest.seasonBoard).toMatchObject([{ score: 1 }])
+    // 600 points in the pool with the house's, and 200 of them on the winner.
+    expect(guest.rolling?.boards.weeks).toMatchObject([
+      {
+        week: 5,
+        entries: [
+          { points: 200, won: 1 },
+          { points: -300, won: 0 },
+        ],
+      },
+    ])
+    expect(
+      guest.rolling?.boards.total.map((e: { user: { id: string }; rank: number }) => [
+        e.user.id,
+        e.rank,
+      ])
+    ).toEqual([
+      ['p1', 1],
+      ['p2', 2],
+    ])
+    // Points don't mix with the one-point picks of the season total.
+    expect(guest.seasonBoard).toEqual([])
     // Matchups can go unplayed, so nobody is champion until an admin ends it.
     expect(guest.seasonChampionId).toBeNull()
     expect(JSON.stringify(guest)).not.toContain('secret')
 
-    expect((await open('me')).rolling?.myPicks.picks).toEqual({ w1: 'a', secret: 'b' })
+    const mine = (await open('me')).rolling?.myPredictions
+    expect(mine?.map((p: { slotKey: string }) => p.slotKey)).toEqual(['w1', 'secret'])
   })
 
   it('answers 404 when the season has only a draft, or does not exist', async () => {

@@ -340,6 +340,10 @@ a.former-name:hover {
   font-weight: 700;
 }
 
+.next-odds {
+  grid-column: 1 / -1;
+}
+
 .next-head > :first-child {
   color: var(--teal);
 }

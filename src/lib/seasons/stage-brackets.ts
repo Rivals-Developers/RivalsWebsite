@@ -15,6 +15,7 @@
 
 import { seasonGroupNames } from './groups.ts'
 import { resolveMatchStageKey } from '#lib/stats/sections.ts'
+import type { PickemSeed } from '#lib/pickems.ts'
 
 export const STAGE_KEYS = ['swiss-1-4', 'swiss-5-8', 'lcq', 'grudge'] as const
 export type StageKey = (typeof STAGE_KEYS)[number]
@@ -505,6 +506,18 @@ export function buildStageBrackets(
     })
   }
   return out
+}
+
+/**
+ * Playoff seeds 1-4 as the 1-4 Swiss has settled them so far. A seed still open, or shared by
+ * two teams the tiebreaks can't split, is left out.
+ */
+export function topSeedsFromSwiss(stages: StageBracketData[]): PickemSeed[] {
+  const outcomes = stages.find((stage) => stage.key === 'swiss-1-4')?.outcomes ?? []
+  return outcomes.flatMap(({ label, teamId }) => {
+    const seed = Number(label.match(/^Seed (\d)$/)?.[1])
+    return seed && teamId ? [{ seed, teamId }] : []
+  })
 }
 
 export function stageSlots(stage: Pick<StageBracketData, 'rounds'>): StageSlot[] {

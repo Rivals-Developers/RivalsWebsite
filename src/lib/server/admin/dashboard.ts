@@ -11,6 +11,9 @@ import { fetchCompetitiveMapRotation } from '#lib/server/riot/henrik.ts'
 import type { MatchStreamRow } from '#lib/server/db-rows.ts'
 import { NO_SEASON } from '#lib/admin/view.ts'
 import { savedSisterPairs } from '#lib/rolling-pickems.ts'
+import type { PickemSeed } from '#lib/pickems.ts'
+import { hasStageBrackets, topSeedsFromSwiss } from '#lib/seasons/stage-brackets.ts'
+import { loadStageBrackets } from '#lib/server/seasons/stage-brackets.ts'
 
 /*
  * Reads behind the admin dashboard, shared by the page's first load and the
@@ -239,6 +242,25 @@ async function pickemStandings(): Promise<Record<string, number>> {
 }
 
 /**
+ * Seeds 1–4 from the 1-4 Swiss, for every season that plays one. Such a season
+ * is listed even with no seed settled, so the tab never falls back to its standings.
+ */
+async function swissTopSeeds(): Promise<Record<string, PickemSeed[]>> {
+  const { data, error: loadError } = await supabaseAdmin.from('seasons').select('id, metadata')
+  if (loadError) fail('seasons for pick’em seeds', loadError)
+  const seasons = (data ?? []).filter((season) => hasStageBrackets(season.metadata))
+  return Object.fromEntries(
+    await Promise.all(
+      seasons.map(async ({ id }) => {
+        // The team count only sizes the LCQ, which isn't read here.
+        const stages = await loadStageBrackets(id as string, 0)
+        return [id as string, topSeedsFromSwiss(stages)] as const
+      })
+    )
+  )
+}
+
+/**
  * The real match auto-detected for each saved bracket slot, so the editor can
  * show what the results read from and an admin only overrides a misfiled one.
  */
@@ -297,12 +319,13 @@ async function listPickems() {
 
 /** Everything only the Pick'em tab shows. */
 export async function loadPickemTab() {
-  const [pickems, standings, seasonMatches] = await Promise.all([
+  const [pickems, standings, swissSeeds, seasonMatches] = await Promise.all([
     listPickems(),
     pickemStandings(),
+    swissTopSeeds(),
     listSeasonMatches(),
   ])
-  return { pickems, standings, seasonMatches }
+  return { pickems, standings, swissSeeds, seasonMatches }
 }
 
 export type PickemTabData = Awaited<ReturnType<typeof loadPickemTab>>

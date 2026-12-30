@@ -3,6 +3,7 @@
   import PageContainer from '#lib/components/PageContainer.svelte'
   import AdminEditLink from '#lib/components/AdminEditLink.svelte'
   import { Users, ChevronRight } from '@lucide/svelte'
+  import MatchOdds from '#lib/components/MatchOdds.svelte'
   import TeamSeed from '#lib/components/TeamSeed.svelte'
   import EmptyState from '#lib/components/EmptyState.svelte'
   import RankHistoryChart from '#lib/components/RankHistoryChart.svelte'
@@ -440,6 +441,11 @@
                       <strong>{entry?.name ?? 'TBD'}</strong>
                     </span>
                   {/each}
+                  {#if data.odds[nextMatch.id]?.players}
+                    <span class="next-odds">
+                      <MatchOdds odds={data.odds[nextMatch.id]} teamA={team} teamB={nextOpponent} />
+                    </span>
+                  {/if}
                 </a>
               {/if}
               {#if otherMatches.length > 0}
@@ -455,9 +461,9 @@
                       {#if opp?.logo_url}
                         <img src={opp.logo_url} alt="" class="row-logo" />
                       {:else}
-                        <span class="row-logo row-logo-empty" aria-hidden="true"
-                          >{opp?.tag ?? '?'}</span
-                        >
+                        <span class="row-logo row-logo-empty" aria-hidden="true">
+                          {opp?.tag ?? '?'}
+                        </span>
                       {/if}
                       <span class="row-main">
                         <span class="row-name">
@@ -498,9 +504,9 @@
                       {#if opp?.logo_url}
                         <img src={opp.logo_url} alt="" class="row-logo" />
                       {:else}
-                        <span class="row-logo row-logo-empty" aria-hidden="true"
-                          >{opp?.tag ?? '?'}</span
-                        >
+                        <span class="row-logo row-logo-empty" aria-hidden="true">
+                          {opp?.tag ?? '?'}
+                        </span>
                       {/if}
                       <span class="row-main">
                         <span class="row-name">
@@ -566,12 +572,16 @@
                       {#if hasVetoes}
                         <span
                           class={['num', { 'veto-pick': m.picks > 0 }]}
-                          title="Picked by this team">{count(m.picks)}</span
+                          title="Picked by this team"
                         >
+                          {count(m.picks)}
+                        </span>
                         <span
                           class={['num', { 'veto-ban': m.bans > 0 }]}
-                          title="Banned by this team">{count(m.bans)}</span
+                          title="Banned by this team"
                         >
+                          {count(m.bans)}
+                        </span>
                       {/if}
                       <span
                         class={[

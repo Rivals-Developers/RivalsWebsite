@@ -98,6 +98,7 @@
       hasActivePickem={data.hasActivePickem ?? false}
       {featured}
       {featuredKind}
+      odds={featured ? data.odds[featured.id] : undefined}
       {seeds}
       stats={data.stats}
       {now}
@@ -126,7 +127,7 @@
         {#if upNext.length > 0}
           <div class="ruled">
             {#each upNext as match (match.id)}
-              <MatchCard {match} {seeds} live={isLive(match)} />
+              <MatchCard {match} {seeds} live={isLive(match)} odds={data.odds[match.id]} />
             {/each}
           </div>
         {/if}

@@ -11,6 +11,8 @@
     HelpCircle,
   } from '@lucide/svelte'
   import DiscordIcon from '#lib/components/icons/DiscordIcon.svelte'
+  import MatchOdds from '#lib/components/MatchOdds.svelte'
+  import type { MatchOdds as Odds } from '#lib/predictions.ts'
   import MapBackdrop from '#lib/components/MapBackdrop.svelte'
   import TeamSeed from '#lib/components/TeamSeed.svelte'
   import tcRivalsLogo from '#lib/assets/img/tcrivals.webp'
@@ -59,6 +61,8 @@
     hasActivePickem: boolean
     featured: HeroMatch | null
     featuredKind: 'live' | 'next' | 'result'
+    /** How members predict the featured match, until it is played. */
+    odds?: Odds
     seeds: Record<string, number>
     stats: { teams: number; players: number; matchesPlayed: number }
     now: number
@@ -74,6 +78,7 @@
     hasActivePickem,
     featured,
     featuredKind,
+    odds,
     seeds,
     stats,
     now,
@@ -208,8 +213,9 @@
             <span class="phase-chip">{phaseLabel}</span>
           {:else}
             <!-- Stays visible until stage dates are set in Admin → Seasons. -->
-            <span class="week-placeholder" title="Set stage dates in Admin → Seasons">Week TBD</span
-            >
+            <span class="week-placeholder" title="Set stage dates in Admin → Seasons">
+              Week TBD
+            </span>
           {/if}
         {:else}
           <span>NA community Valorant league</span>
@@ -298,14 +304,14 @@
         <!-- Phones only: a button like the rest. Wider screens show the chip below. -->
         {#if hasActivePickem}
           <a href={resolve('/pickems')} class="btn btn-ghost btn-pickem">
-            <Target size={16} /> Pick'ems open
+            <Target size={16} /> Predictions
           </a>
         {/if}
       </div>
 
       {#if hasActivePickem}
         <a href={resolve('/pickems')} class="chip chip-pickem">
-          <Target size={14} /> Pick'ems are open
+          <Target size={14} /> Predictions are open
         </a>
       {/if}
     </div>
@@ -348,9 +354,9 @@
                   {@const a = featured.team_a_score ?? 0}
                   {@const b = featured.team_b_score ?? 0}
                   <span class="feature-score">
-                    <span class:feature-score-win={a > b}>{a}</span><span class="feature-score-sep"
-                      >–</span
-                    ><span class:feature-score-win={b > a}>{b}</span>
+                    <span class:feature-score-win={a > b}>{a}</span><span class="feature-score-sep">
+                      –
+                    </span><span class:feature-score-win={b > a}>{b}</span>
                   </span>
                 {:else}
                   vs
@@ -359,6 +365,12 @@
             {/if}
           {/each}
         </div>
+
+        {#if odds?.players && featuredKind !== 'result'}
+          <div class="feature-odds">
+            <MatchOdds {odds} teamA={featured.team_a} teamB={featured.team_b} />
+          </div>
+        {/if}
 
         <div class="feature-meta">
           <span>BO{featured.best_of}</span>

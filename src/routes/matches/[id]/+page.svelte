@@ -5,6 +5,7 @@
   import CommentThread from '#lib/components/CommentThread.svelte'
   import ReviewFlagButton from '#lib/components/ReviewFlagButton.svelte'
   import MatchPerformance from '#lib/components/MatchPerformance.svelte'
+  import MatchOdds from '#lib/components/MatchOdds.svelte'
   import MatchPreview from '#lib/components/MatchPreview.svelte'
   import TeamSeed from '#lib/components/TeamSeed.svelte'
   import WatchLink from '#lib/components/WatchLink.svelte'
@@ -370,10 +371,9 @@
     <span class="sb-name-block">
       <!-- <wbr> after each "." so a long name wraps there, not mid-word. -->
       <span class="sb-name">
-        <span class="name-full"
-          >{#each wrapPoints(teamName(team)) as part, i (i)}{#if i > 0}<wbr
-              />{/if}{part}{/each}</span
-        >
+        <span class="name-full">
+          {#each wrapPoints(teamName(team)) as part, i (i)}{#if i > 0}<wbr />{/if}{part}{/each}
+        </span>
         <span class="name-short">{teamTag(team) || teamName(team)}</span>
       </span>
       <TeamSeed seed={teamSeed(team)} label="Leaderboard rank" />
@@ -442,9 +442,12 @@
                 <!-- playerHref() returns a resolve()-built URL (may include a query string) -->
                 <a href={playerHref(row)} class="player-link">{playerLabel(row)}</a>
                 {#if row.is_sub}
-                  <span class="sub-badge" title="Played as a substitute — not on this team's roster"
-                    >SUB</span
+                  <span
+                    class="sub-badge"
+                    title="Played as a substitute — not on this team's roster"
                   >
+                    SUB
+                  </span>
                 {/if}
               </td>
               <td class="col-agent">
@@ -587,6 +590,31 @@
 
             {@render teamSide(match.team_b, 'b')}
           </div>
+
+          {#if data.odds && !isComplete && match.status !== 'cancelled'}
+            <div class="sb-odds">
+              <MatchOdds odds={data.odds} teamA={match.team_a} teamB={match.team_b} />
+              <p>
+                {#if data.odds.players > 0}
+                  {data.odds.points.toLocaleString('en-US')} points from
+                  {data.odds.players}
+                  {data.odds.players === 1 ? 'player' : 'players'}
+                {:else}
+                  No predictions yet
+                {/if}
+                {#if data.odds.open}
+                  ·
+                  <a
+                    href="{resolve('/pickems/[seasonCode]', {
+                      seasonCode: data.odds.seasonCode,
+                    })}?view=weekly"
+                  >
+                    Predict the winner
+                  </a>
+                {/if}
+              </p>
+            </div>
+          {/if}
 
           {#if (match.streams?.length ?? 0) > 0 || match.vod_url}
             <div class="watch">

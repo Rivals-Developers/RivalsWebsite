@@ -1,4 +1,7 @@
 import { LEAGUE_TIME_ZONE, SITE_NAME } from '#lib/meta.ts'
+import { START_POINTS, WEEKLY_POINTS } from '#lib/predictions.ts'
+import { parseStageDesignation, STAGE_LABELS } from '#lib/seasons/stage-brackets.ts'
+import type { PostSeasonWeek } from '#lib/server/leaderboard/post-season-week.ts'
 import { formatRoles, notableRoles } from '#lib/teams/roles.ts'
 import type { DiscordEmbed, WebhookPayload } from './webhook'
 import {
@@ -330,13 +333,14 @@ export function matchResultPayload(match: MatchResultInput): WebhookPayload {
 
 /**
  * "Play-ins R2" from the stage label and the match designation, without
- * repeating the stage when the designation already names it.
+ * repeating the stage when the designation already names it. The Swiss, LCQ and
+ * Grudge Match count as playoffs, but "LCQ Final" says more than "Playoffs LCQ Final".
  */
 export function vodStageLine(stageLabel: string | null, designation: string | null): string | null {
   const stage = stageLabel?.trim() || null
   const label = designation?.trim() || null
   if (!label) return stage
-  if (!stage) return label
+  if (!stage || parseStageDesignation(label)) return label
   const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
   return normalize(label).startsWith(normalize(stage)) ? label : `${stage} ${label}`
 }
@@ -686,26 +690,43 @@ export type PickemRef = {
   lockAt: string | null
   /** Each match locks at its own start, so there is no single lock time. */
   rolling?: boolean
+  /** A rolling pick'em that also takes picks on the Swiss, LCQ and Grudge Match brackets. */
+  stages?: boolean
+  /** The display to open; without one the page opens whichever is taking picks. */
+  view?: 'weekly' | 'playoffs' | null
 }
 
 function pickemUrl(p: PickemRef): string {
-  return `${p.siteUrl}/pickems/${p.seasonCode}`
+  return `${p.siteUrl}/pickems/${p.seasonCode}${p.view ? `?view=${p.view}` : ''}`
+}
+
+/**
+ * The bracket pick'em's title as a post names it. It is titled "Playoffs" for the site's menu,
+ * and "Playoffs is open" would read as the playoffs themselves.
+ */
+export function bracketPickemTitle(title: string): string {
+  return /pick/i.test(title) ? title : `${title} Pick’em`
 }
 
 export function pickemOpenedPayload(p: PickemRef): WebhookPayload {
   const lock = whenLine(p.lockAt)
   return payload({
-    title: `${p.title} is open`,
+    title: `${p.title} ${p.rolling ? 'are' : 'is'} open`,
     url: pickemUrl(p),
     color: COLORS.pickem,
     description: [
       p.rolling
-        ? 'Pick any match now. Each one locks when it starts.'
+        ? `Everyone starts with ${START_POINTS.toLocaleString('en-US')} points and gets ${WEEKLY_POINTS} more each week. Put them on who wins each regular season match: the fewer points on a team, the more it pays. Each match locks when it starts.`
         : lock
           ? `Picks lock ${lock}.`
           : 'Get your picks in before it locks.',
-      `Make your picks: ${pickemUrl(p)}`,
-    ].join('\n'),
+      p.rolling && p.stages
+        ? 'Swiss, LCQ and Grudge Match picks are made on their brackets here, once those matches are set.'
+        : null,
+      `${p.rolling ? 'Make your predictions' : 'Make your picks'}: ${pickemUrl(p)}`,
+    ]
+      .filter(Boolean)
+      .join('\n'),
   })
 }
 
@@ -726,10 +747,10 @@ export function pickemLockWarningPayload(p: PickemRef): WebhookPayload {
 
 export function pickemLockedPayload(p: PickemRef): WebhookPayload {
   return payload({
-    title: `${p.title} is locked`,
+    title: `${p.title} ${p.rolling ? 'are' : 'is'} locked`,
     url: pickemUrl(p),
     color: COLORS.pickem,
-    description: `Picks are in. Follow the standings as results come in: ${pickemUrl(p)}`,
+    description: `${p.rolling ? 'Predictions' : 'Picks'} are in. Follow the standings as results come in: ${pickemUrl(p)}`,
   })
 }
 
@@ -802,10 +823,6 @@ function moveLabel(move: number | null): string {
   return ''
 }
 
-/**
- * The Monday standings post: every team's rank, series record, map record and
- * round difference, with its movement over the week, and the standings card.
- */
 /** "**1.** Name (TAG) · 317 ACS · 21/11/5 on Ascent", one per performer. */
 function performerField(players: WeeklyPerformerLine[] | undefined) {
   if (!players?.length) return undefined
@@ -819,6 +836,10 @@ function performerField(players: WeeklyPerformerLine[] | undefined) {
   return [{ name: 'Top performers this week', value: truncate(lines.join('\n'), 1024) }]
 }
 
+/**
+ * The Monday standings post: every team's rank, series record, map record and
+ * round difference, with its movement over the week, and the standings card.
+ */
 export function weeklyStandingsPayload(input: {
   siteUrl: string
   season: string
@@ -863,6 +884,69 @@ export function weeklyStandingsPayload(input: {
     fields: performerField(input.topPerformers),
     image: input.imageUrl ? { url: input.imageUrl } : undefined,
     footer: { text: `${SITE_NAME} · Weekly standings` },
+  })
+}
+
+/**
+ * The Monday post once the regular season is over: the week's results in each
+ * stage (Swiss, LCQ, Grudge Match, playoff bracket), who they sent where, and
+ * the matches in the week ahead.
+ */
+export function weeklyPostSeasonPayload(input: {
+  siteUrl: string
+  season: string
+  week: PostSeasonWeek
+  teams: Record<string, TeamRef>
+  /** Where the coming matches can be picked, while a pick'em takes them. */
+  pickemUrl?: string | null
+  topPerformers?: WeeklyPerformerLine[]
+}): WebhookPayload {
+  const { stages, upcoming } = input.week
+  const url = `${input.siteUrl}/leaderboard`
+  const team = (id: string | null) => (id ? input.teams[id] : null) ?? { name: 'TBD', tag: null }
+  const name = (id: string | null) => escapeMarkdown(team(id).name || 'TBD')
+
+  const sections = stages.map(({ key, results, outcomes }) =>
+    [
+      `**[${STAGE_LABELS[key]}](${url}?stage=${key})**`,
+      ...results.map((r) => {
+        const side = (id: string | null, score: number | null, first: boolean) => {
+          const text = first ? `${name(id)} ${score ?? '–'}` : `${score ?? '–'} ${name(id)}`
+          return id === r.winnerId ? `**${text}**` : text
+        }
+        const score = `${side(r.teamAId, r.scoreA, true)} – ${side(r.teamBId, r.scoreB, false)}`
+        return [r.round, score, r.forfeit ? 'forfeit' : null].filter(Boolean).join(' · ')
+      }),
+      ...outcomes.map((o) => `→ ${o.label}: ${o.teamIds.map(name).join(', ')}`),
+    ].join('\n')
+  )
+
+  if (upcoming.length > 0) {
+    sections.push(
+      [
+        '**This week**',
+        ...upcoming.map((m) => {
+          // "Upper QF 1" already says which bracket it is.
+          const where = m.key === 'playoffs' ? m.round : [STAGE_LABELS[m.key], m.round]
+          const label = [where].flat().filter(Boolean).join(' ')
+          return `${label} · ${name(m.teamAId)} vs ${name(m.teamBId)} · ${discordTimestamp(m.at, 'f')}`
+        }),
+        ...(input.pickemUrl ? [`[Pick the winners](${input.pickemUrl}) before they start.`] : []),
+      ].join('\n')
+    )
+  }
+
+  const played = stages.reduce((n, s) => n + s.results.length, 0)
+  return payload({
+    title: `${input.season} playoffs`,
+    url,
+    color: COLORS.brand,
+    description: truncate(
+      [`${played} series played last week.`, ...sections, `Brackets: ${url}`].join('\n\n'),
+      4096
+    ),
+    fields: performerField(input.topPerformers),
+    footer: { text: `${SITE_NAME} · Weekly playoffs` },
   })
 }
 

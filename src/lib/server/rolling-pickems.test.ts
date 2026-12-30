@@ -1,9 +1,11 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createClient } from '@supabase/supabase-js'
 
 const http = vi.hoisted(() => ({
   tables: {} as Record<string, unknown[]>,
   saved: [] as unknown[],
+  /** What the database says to a prediction. */
+  accept: true,
 }))
 
 // The real query builder over a stubbed fetch.
@@ -12,8 +14,9 @@ vi.mock('#lib/supabase/admin.ts', () => ({
     global: {
       fetch: async (input, init) => {
         const table = new URL(String(input)).pathname.split('/').at(-1)!
+        if (table.startsWith('save_')) http.saved.push(JSON.parse(String(init?.body)))
+        if (table === 'save_match_prediction') return Response.json(http.accept)
         if (table === 'save_pickem_pick') {
-          http.saved.push(JSON.parse(String(init?.body)))
           return Response.json({ picks: { ab: 'a' }, picked_at: { ab: 'now' } })
         }
         const rows = http.tables[table] ?? []
@@ -24,9 +27,11 @@ vi.mock('#lib/supabase/admin.ts', () => ({
   }),
 }))
 
+import { clearPageCaches } from './cache'
 import { getPickemContextBySeasonId } from './pickems'
 import { planRollingFixtures } from './rolling-fixtures'
-import { loadMissingPickers, saveRollingPick } from './rolling-pickems'
+import { loadMissingPickers, loadMatchOdds, savePrediction } from './predictions'
+import { listRollingSubmissions, saveRollingPick } from './rolling-pickems'
 
 const entry = (id: string, picks: Record<string, string>) => ({
   id: `sub-${id}`,
@@ -60,14 +65,26 @@ const event = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
+const placed = (profile: string, slot: string, team: string, points: number, hours = -100) => ({
+  id: `${profile}-${slot}`,
+  profile_id: profile,
+  slot_key: slot,
+  team_id: team,
+  points,
+  placed_at: inHours(hours),
+  profiles: { display_name: profile },
+})
+
 beforeEach(() => {
   http.saved = []
+  http.accept = true
   http.tables = {
     seasons: [{ id: 's1', code: 's5', name: 'S5', starts_on: null, metadata: {} }],
     pickem_events: [event()],
     teams: [],
     matches: [match()],
     team_memberships: [],
+    match_predictions: [placed('predicted', 'ab', 'a', 50), placed('elsewhere', 'other', 'a', 50)],
     pickem_submissions: [
       entry('picked', { ab: 'a' }),
       entry('missing', { other: 'a' }),
@@ -76,11 +93,12 @@ beforeEach(() => {
   }
 })
 
-it('finds players who have not picked a match, leaving out people with no picks at all', async () => {
+it('finds who has nothing on a match, leaving out people who never took part', async () => {
   expect(await loadMissingPickers('s1', 'm1')).toEqual({
     seasonCode: 's5',
-    view: 'weekly',
-    profileIds: ['missing'],
+    stage: null,
+    // An old pick on a regular season match is not a prediction.
+    profileIds: ['picked', 'missing', 'elsewhere'],
   })
 })
 
@@ -96,7 +114,7 @@ it('takes picks on a stage match, and points reminders at its bracket', async ()
   ]
   // The same two teams as the regular season fixture, which must stay a separate pick.
   http.tables.matches = [match({ stage: 'playoffs', designation: 'LCQ Quarterfinal 1' })]
-  expect(await loadMissingPickers('s1', 'm1')).toMatchObject({ view: 'lcq' })
+  expect(await loadMissingPickers('s1', 'm1')).toMatchObject({ stage: 'lcq' })
   await saveRollingPick({ seasonId: 's1', profileId: 'p', slotKey: 'm_m1', teamId: 'a' })
   expect(http.saved).toMatchObject([{ p_slot_key: 'm_m1', p_team_id: 'a', p_kind: 'matchups' }])
 })
@@ -112,17 +130,77 @@ it('asks nobody about a match that started, scores nothing or belongs to a close
   expect(await loadMissingPickers('s1', 'm1')).toBeNull()
 })
 
-it('saves an open pick, and refuses one on a match that just started', async () => {
+it('no longer takes one-point picks on a regular season match', async () => {
   const pick = { seasonId: 's1', profileId: 'p1', slotKey: 'ab', teamId: 'a' }
-  await expect(saveRollingPick(pick)).resolves.toEqual({
-    picks: { ab: 'a' },
-    pickedAt: { ab: 'now' },
-  })
-  expect(http.saved).toMatchObject([{ p_slot_key: 'ab', p_team_id: 'a', p_kind: 'matchups' }])
-
-  http.tables.matches = [match({ status: 'live' })]
   await expect(saveRollingPick(pick)).rejects.toMatchObject({ status: 400 })
-  expect(http.saved).toHaveLength(1)
+  expect(http.saved).toEqual([])
+})
+
+it('leaves old regular season picks out of the season total', async () => {
+  const ctx = await getPickemContextBySeasonId('s1', 'matchups')
+  expect(await listRollingSubmissions(ctx)).toEqual([])
+})
+
+describe('saving a prediction', () => {
+  const input = { seasonId: 's1', profileId: 'p1', slotKey: 'ab', teamId: 'a', points: 200 }
+
+  it('sends the budget and the settled matchups, and returns the new pool', async () => {
+    http.tables.pickem_events = [
+      event({
+        pickem_matches: ['ab', 'cd'].map((key) => ({
+          slot_key: key,
+          group_key: '',
+          sort_order: 0,
+          team_a_id: key[0],
+          team_b_id: key[1],
+        })),
+      }),
+    ]
+    http.tables.matches = [
+      match(),
+      match({
+        id: 'm2',
+        team_a_id: 'c',
+        team_b_id: 'd',
+        status: 'completed',
+        winner_team_id: 'c',
+        scheduled_at: inHours(-5),
+      }),
+    ]
+    http.tables.match_predictions = [placed('p1', 'cd', 'd', 300), placed('p2', 'ab', 'b', 100)]
+    const saved = await savePrediction(input)
+    expect(http.saved).toMatchObject([{ p_points: 200, p_budget: 700, p_settled: ['cd'] }])
+    expect(saved).toMatchObject({
+      prediction: { slotKey: 'ab', teamId: 'a', points: 200 },
+      pool: { a: 200, b: 100, players: 2 },
+    })
+  })
+
+  it('refuses more points than are left, and what the database turns down', async () => {
+    await expect(savePrediction({ ...input, points: 1001 })).rejects.toMatchObject({ status: 400 })
+    expect(http.saved).toEqual([])
+    http.accept = false
+    await expect(savePrediction(input)).rejects.toMatchObject({ status: 400 })
+  })
+
+  it('refuses a match that started', async () => {
+    http.tables.matches = [match({ status: 'live' })]
+    await expect(savePrediction(input)).rejects.toMatchObject({ status: 400 })
+    expect(http.saved).toEqual([])
+  })
+})
+
+it('gives odds by match and team, and none when they can’t be read', async () => {
+  clearPageCaches()
+  expect((await loadMatchOdds()).m1).toMatchObject({
+    points: 50,
+    players: 1,
+    open: true,
+    teams: { a: { multiplier: 250 / 150 }, b: { multiplier: 2.5 } },
+  })
+  clearPageCaches()
+  http.tables.pickem_events = []
+  expect(await loadMatchOdds()).toEqual({})
 })
 
 it('keeps a started matchup when its team leaves the group, and drops the unplayed ones', async () => {
