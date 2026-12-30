@@ -93,6 +93,10 @@
     return (value as { logo_url?: string }).logo_url ?? null
   }
 
+  function vetoActionLabel(action: string | null | undefined) {
+    return action ? action[0].toUpperCase() + action.slice(1) : ''
+  }
+
   // Veto lines name teams as the Discord import wrote them (name or tag).
   function vetoCrest(who: string | null) {
     const key = who?.trim().toLowerCase()
@@ -696,12 +700,12 @@
                           />{/if}
                         {step.action === 'decider'
                           ? 'Decider'
-                          : `${step.action ?? ''} · ${step.team}`}
+                          : `${vetoActionLabel(step.action)} · ${step.team}`}
                       </span>
                     {:else if step.label}
                       <span class="veto-action">{step.label}</span>
                     {:else if step.action}
-                      <span class="veto-action">{step.action}</span>
+                      <span class="veto-action">{vetoActionLabel(step.action)}</span>
                     {/if}
                     {#if step.side}
                       <span class="veto-side">

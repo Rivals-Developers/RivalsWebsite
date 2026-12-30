@@ -142,6 +142,29 @@ describe('which matches are in', () => {
     // An assigned matchup was open all along.
     expect(slotOf([match({ createdAt: '2027-02-12T01:59:00Z' })]).counts).toBe(true)
   })
+
+  it('gives a repost the slot and the notice of the match it replaced', () => {
+    const from = { matchId: 'm1', createdAt: '2027-02-01T00:00:00Z', bracket: null }
+    const repost = match({
+      id: 'm2',
+      outOfGroup: true,
+      createdAt: '2027-02-11T20:00:00Z',
+      carriedFrom: from,
+    })
+    const keys = (matches: RollingMatch[]) =>
+      build(matches)
+        .filter((s) => s.kind !== 'assigned')
+        .map((s) => s.key)
+    const original = match({ outOfGroup: true, status: 'cancelled' })
+    expect(slotOf([original, repost], 'm_m1')).toMatchObject({ matchId: 'm2', counts: true })
+    // The original is back, or another match has its slot already.
+    expect(keys([{ ...original, status: 'scheduled' }, repost])).toEqual(['m_m1', 'm_m2'])
+    expect(keys([repost, { ...repost, id: 'm3' }])).toEqual(['m_m1', 'm_m3'])
+    // Swiss and LCQ picks stay within their stage.
+    const lcq = match({ ...repost, stage: 'playoffs', bracket: 'lcq' })
+    expect(keys([lcq])).toEqual(['m_m2'])
+    expect(keys([{ ...lcq, carriedFrom: { ...from, bracket: 'lcq' } }])).toEqual(['m_m1'])
+  })
 })
 
 describe('scoring', () => {

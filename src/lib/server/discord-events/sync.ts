@@ -1,6 +1,7 @@
 import { env } from '#lib/server/env.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { resolveTargetSeasonId } from '#lib/server/seasons/resolve.ts'
+import { dropOverspentPredictions } from '#lib/server/predictions.ts'
 import { notifyMatchCancelled, notifyMatchScheduled } from '#lib/server/notifications/events.ts'
 import {
   createEvent,
@@ -533,6 +534,7 @@ async function importEvent(
     return 'skipped'
   }
 
+  await dropOverspentPredictions(created.id as string)
   await notifyMatchScheduled(created.id as string, profileId)
   return 'imported'
 }

@@ -98,8 +98,10 @@
     class="vp-btn"
     aria-disabled={busy || undefined}
     onkeydown={cancelOnEscape}
-    onclick={cancelChoice}>Cancel</button
+    onclick={cancelChoice}
   >
+    Cancel
+  </button>
 {/snippet}
 
 {#if canAct && v?.current}

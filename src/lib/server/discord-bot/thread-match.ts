@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { resolveTargetSeasonId } from '#lib/server/seasons/resolve.ts'
+import { dropOverspentPredictions } from '#lib/server/predictions.ts'
 import { notifyMatchCancelled, notifyMatchScheduled } from '#lib/server/notifications/events.ts'
 import { matchUrl } from '#lib/server/discord-events/plan.ts'
 import { removeMatchFromDiscord, syncMatchToDiscord } from '#lib/server/discord-events/sync.ts'
@@ -127,6 +128,7 @@ export async function createThreadMatch(input: {
   if (error || !data) throw new Error(`Failed to create the match: ${error?.message}`)
   const matchId = data.id as string
 
+  await dropOverspentPredictions(matchId)
   await linkThreadToMatch(input.threadId, matchId)
   if (input.scheduledAt)
     await notifyMatchScheduled(matchId, input.creatorProfileId, { pingTeams: false })

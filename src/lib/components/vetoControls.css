@@ -4,8 +4,8 @@
   align-items: center;
   justify-content: center;
   gap: var(--sp-xs);
-  min-height: 2.75rem; /* 44px touch target */
-  padding: 0.4375rem 0.75rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
   border-radius: var(--r-lg);
   border: 1px solid var(--vp-line-strong);
   background: var(--vp-raised);
@@ -19,6 +19,11 @@
   transition:
     background-color 150ms ease,
     transform 100ms ease;
+}
+@media (pointer: coarse) {
+  .vp-btn {
+    min-height: 2.75rem; /* 44px touch target */
+  }
 }
 .vp-btn:hover:not(:disabled) {
   background: var(--vp-line);
