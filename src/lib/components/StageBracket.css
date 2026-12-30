@@ -1,0 +1,291 @@
+/* Matches ArchiveBracket.css and the pick'em bracket: faint boxes, thin connectors. */
+.scroll {
+  --conn: rgba(255, 255, 255, 0.1);
+  --conn-w: 1.125rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.flow {
+  display: flex;
+  gap: calc(var(--conn-w) * 2);
+}
+
+.elimination .flow {
+  min-width: 56rem;
+}
+
+.swiss .flow {
+  max-width: 56rem;
+}
+
+.single .flow {
+  max-width: 37rem;
+}
+
+.round {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.round-label {
+  margin: 0;
+  padding: 0 0.125rem 0.375rem;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.slots {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.1875rem 0;
+}
+
+/* Equal-height slots keep connectors centred; a Swiss has none, so its rounds start level. */
+.elimination .slot {
+  flex: 1;
+}
+
+.conn-merge > .slot::after,
+.linked .slot::before {
+  content: '';
+  position: absolute;
+  width: var(--conn-w);
+}
+
+.conn-merge > .slot::after {
+  right: calc(var(--conn-w) * -1);
+  border-right: 1px solid var(--conn);
+}
+
+.conn-merge > .slot:nth-child(odd)::after {
+  top: 50%;
+  bottom: 0;
+  border-top: 1px solid var(--conn);
+}
+
+.conn-merge > .slot:nth-child(even)::after {
+  top: 0;
+  bottom: 50%;
+  border-bottom: 1px solid var(--conn);
+}
+
+.linked .slot::before {
+  left: calc(var(--conn-w) * -1);
+  top: 50%;
+  border-top: 1px solid var(--conn);
+}
+
+.series {
+  display: block;
+  border-radius: var(--r-lg);
+  background: rgba(255, 255, 255, 0.025);
+  padding: 0.3125rem 0.3125rem 0.375rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.series:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+a.series:focus-visible,
+.pickable:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.5);
+  outline-offset: 1px;
+}
+
+/* The scroll box clips anything outside it, so the ring goes inside. */
+a.series:focus-visible {
+  outline-offset: -2px;
+}
+
+.series-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-xs);
+  padding: 0 0.3125rem 0.1875rem;
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+  white-space: nowrap;
+}
+
+.series-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.live {
+  color: var(--bad);
+}
+
+.team {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  width: 100%;
+  height: 1.875rem;
+  padding: 0 0.4375rem;
+  border-radius: var(--r-md);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-align: left;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.team + .team {
+  margin-top: 0.125rem;
+}
+
+.logo {
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: var(--r-sm);
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.logo-blank {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.score {
+  min-width: 0.875rem;
+  flex-shrink: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.team.win {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.team.win .score {
+  color: var(--good);
+  font-weight: 700;
+}
+
+.team.lose {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.team.lose .logo {
+  opacity: 0.55;
+}
+
+.team.lose .score {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.team.tbd {
+  color: rgba(255, 255, 255, 0.45);
+  font-style: italic;
+}
+
+.team.mine .name {
+  color: var(--accent-text);
+}
+
+.team.mine.lose .name {
+  color: rgba(192, 132, 252, 0.65);
+}
+
+.team.faded {
+  opacity: 0.25;
+}
+
+/* Picks: purple while pending, green when right, red when wrong. */
+.pickable {
+  cursor: pointer;
+}
+
+.pickable:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.blocked {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.is-pick,
+.is-pick:hover {
+  background: rgba(192, 132, 252, 0.1);
+  color: #e9d5ff;
+}
+
+.is-hit {
+  background: rgba(74, 222, 128, 0.07);
+}
+
+.is-miss {
+  background: rgba(248, 113, 113, 0.06);
+}
+
+.mark {
+  flex-shrink: 0;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.mk-pick {
+  color: var(--accent-text);
+  font-size: 0.5rem;
+}
+
+.mk-hit {
+  color: var(--good);
+}
+
+.mk-miss {
+  color: var(--bad);
+}
+
+/* Result: where each team goes next. No box, so it never reads as another match. */
+.outcomes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.elimination .outcomes {
+  justify-content: center;
+}
+
+.outcome {
+  padding: 0.375rem 0.3125rem;
+}
+
+.outcome + .outcome {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+@media (max-width: 640px) {
+  .swiss .flow,
+  .single .flow {
+    flex-direction: column;
+    gap: 0.875rem;
+  }
+}

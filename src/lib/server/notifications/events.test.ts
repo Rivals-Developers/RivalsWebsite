@@ -49,7 +49,7 @@ beforeEach(() => {
 })
 
 it('tells every member that a pick’em opened, past the 1,000-row cap', async () => {
-  await notifyPickemOpened(season, null)
+  await notifyPickemOpened(season, { lockAt: null })
   expect(db.state.notified).toEqual(ids)
 })
 

@@ -9,11 +9,14 @@ import { loadContinuesOptions, loadTeamHistory } from '#lib/server/teams/history
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { isQueuedMatch, loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { loadSeasonTeams } from '#lib/server/teams/season-teams.ts'
+import { loadTeamPlayoffResult } from '#lib/server/seasons/finalPlacements.ts'
 import { getSeasonSeeds } from '#lib/server/seasons/seeds.ts'
+import { topAgents } from '#lib/server/matches/preview.ts'
 import { isShortStint } from '#lib/server/matches/subs.ts'
 import { riotNamesByProfile } from '#lib/server/players/directory.ts'
 import { getValorantMapLookup, mapThumbFor } from '#lib/server/valorant/maps.ts'
 import { teamVetoStats, type VetoStatsMap, type VetoStatsMatch } from '#lib/matches/vetoStats.ts'
+import { fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 import {
   aggregateRoster,
   resolveSeasonStatBatchIds,
@@ -25,6 +28,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 type ProfileRow = {
   id: string
   display_name?: string | null
+  discord_id?: string | null
+  avatar_url?: string | null
 }
 
 type MembershipRow = {
@@ -54,7 +59,7 @@ async function loadTeam({ params, locals }: LoadInput) {
   const { data: team, error: teamError } = await supabaseAdmin
     .from('teams')
     .select(
-      'id, name, tag, logo_path, approval_status, status, metadata, created_at, season_id, season:seasons!teams_season_id_fkey (name, code)'
+      'id, name, tag, logo_path, approval_status, status, metadata, created_at, season_id, season:seasons!teams_season_id_fkey (id, name, code, metadata)'
     )
     .eq('id', teamId)
     .maybeSingle()
@@ -65,7 +70,12 @@ async function loadTeam({ params, locals }: LoadInput) {
   }
 
   const teamSeasonIdRaw = (team as { season_id?: string | null }).season_id ?? null
-  type SeasonRel = { name?: string | null; code?: string | null }
+  type SeasonRel = {
+    id: string
+    name?: string | null
+    code?: string | null
+    metadata?: { stat_batches?: unknown } | null
+  }
   const teamSeason =
     [(team as { season?: SeasonRel | SeasonRel[] | null }).season].flat()[0] ?? null
   const teamSeasonName = teamSeason?.name ?? null
@@ -86,6 +96,7 @@ async function loadTeam({ params, locals }: LoadInput) {
     history,
     continuesOptions,
     seasonTeams,
+    playoffResult,
   ] = await Promise.all([
     supabaseAdmin
       .from('team_memberships')
@@ -174,6 +185,13 @@ async function loadTeam({ params, locals }: LoadInput) {
         })
       : [],
     loadSeasonTeams(teamSeasonIdRaw, teamId),
+    // Without it the page still shows the regular-season rank.
+    teamSeasonIdRaw
+      ? loadTeamPlayoffResult(teamSeasonIdRaw, teamId).catch((err) => {
+          console.error('Error loading playoff result:', err)
+          return null
+        })
+      : null,
   ])
 
   if (membershipError) throw error(500, 'Failed to load team roster')
@@ -197,10 +215,9 @@ async function loadTeam({ params, locals }: LoadInput) {
     )
   )
 
-  // Roster numbers always describe the active season, regardless of which
-  // season the team itself belongs to. (Bracket seeds above still use the
-  // team's own season.)
-  const statsSeason = activeSeason ?? null
+  // Roster numbers cover the season the team played in, so a past team keeps the
+  // stats its players had then. Only a team without a season uses the active one.
+  const statsSeason: SeasonRel | null = teamSeason ?? activeSeason ?? null
   const statsSeasonId = statsSeason?.id ?? null
 
   // Week-by-week rank, replayed from matches. Only for calculated standings of
@@ -225,9 +242,13 @@ async function loadTeam({ params, locals }: LoadInput) {
     rankHistory,
     { data: playedMapRows },
     riotNames,
+    agentByProfile,
   ] = await Promise.all([
     profileIds.length > 0
-      ? supabaseAdmin.from('profiles').select('id, display_name').in('id', profileIds)
+      ? supabaseAdmin
+          .from('profiles')
+          .select('id, display_name, discord_id, avatar_url')
+          .in('id', profileIds)
       : Promise.resolve({ data: [] as ProfileRow[] }),
     leaderboardBatch
       ? supabaseAdmin
@@ -247,6 +268,7 @@ async function loadTeam({ params, locals }: LoadInput) {
           .in('match_id', [...completedTeamA.keys()])
       : Promise.resolve({ data: [] }),
     riotNamesByProfile(profileIds),
+    loadMainAgents(teamId, profileIds),
   ])
 
   const vetoStats = teamVetoStats(
@@ -283,6 +305,8 @@ async function loadTeam({ params, locals }: LoadInput) {
       role: m.role ?? 'player',
       roles: membershipRoles(m),
       display_name: p?.display_name ?? null,
+      // Same rule as the player page: only a linked Discord account's picture.
+      avatar_url: p?.discord_id ? (p.avatar_url ?? null) : null,
     }
   }
 
@@ -325,7 +349,7 @@ async function loadTeam({ params, locals }: LoadInput) {
   }
   const formerPlayers = [...formerByKey.values()].filter((p) => isAdmin || !p.hidden)
 
-  // Every event of the active season — for Season 4 that is Kickoff, the regular
+  // Every event of that season — for Season 4 that is Kickoff, the regular
   // season, play-ins and playoffs — summed into one line per player. The curated
   // list (or a season's `metadata.stat_batches` override) wins when present.
   let seasonBatchIds = resolveSeasonStatBatchIds(statsSeason)
@@ -333,7 +357,7 @@ async function loadTeam({ params, locals }: LoadInput) {
   // A season with no curated list (a newer one run off auto-generated match
   // batches, say) falls back to every generated stats batch scoped to *this*
   // season. Generated batches carry a real `season_id`; CSV imports leave it
-  // NULL, so this stays inside the active season instead of borrowing another
+  // NULL, so this stays inside that season instead of borrowing another
   // season's numbers the way the old coverage-based fallback did.
   if (seasonBatchIds.length === 0 && statsSeasonId) {
     const { data: seasonBatches } = await supabaseAdmin
@@ -420,6 +444,7 @@ async function loadTeam({ params, locals }: LoadInput) {
       wins,
       losses,
       rosterNames,
+      playoffResult?.label,
     ])}`,
     largeImage: true,
   }
@@ -445,6 +470,7 @@ async function loadTeam({ params, locals }: LoadInput) {
     roster: roster.map((player, index) => ({
       ...player,
       stats: rosterStats[index],
+      agent: agentByProfile.get(player.profile_id ?? '') ?? null,
     })),
     formerPlayers,
     history,
@@ -452,9 +478,6 @@ async function loadTeam({ params, locals }: LoadInput) {
     seeds: teamSeeds,
     matchHistory: withTeamLogos(matchHistory ?? []),
     upcomingMatches: withTeamLogos(upcomingMatches),
-    activeSeason: activeSeason
-      ? { id: activeSeason.id, name: activeSeason.name, code: activeSeason.code }
-      : null,
     /** The season the roster numbers cover, so the page can say so. */
     statsSeasonName: statsSeason?.name ?? null,
     /** Every event folded into those numbers, for the card's tooltip. */
@@ -468,9 +491,35 @@ async function loadTeam({ params, locals }: LoadInput) {
           },
         }
       : null,
+    /** Playoff place, beside the regular-season rank. Null for a team not in the bracket. */
+    playoffResult,
     rankHistory,
     vetoStats,
     mapArt,
     viewer: { isAdmin },
+  }
+}
+
+/** Each player's most played agent on this team, or anywhere if they haven't played for it. */
+async function loadMainAgents(teamId: string, profileIds: string[]): Promise<Map<string, string>> {
+  if (profileIds.length === 0) return new Map()
+  try {
+    const rows = await fetchAllRowsByKey<{
+      id: number
+      team_id: string | null
+      profile_id: string | null
+      agents: string | null
+    }>(() =>
+      supabaseAdmin
+        .from('player_match_map_stats')
+        .select('id, team_id, profile_id, agents')
+        .in('profile_id', profileIds)
+    )
+    const main = [...topAgents(rows), ...topAgents(rows.filter((r) => r.team_id === teamId))]
+    return new Map(main.flatMap(([id, agents]) => (agents[0] ? [[id, agents[0]] as const] : [])))
+  } catch (err) {
+    // The cards still work without the agent.
+    console.error('Error loading player agents:', err)
+    return new Map()
   }
 }

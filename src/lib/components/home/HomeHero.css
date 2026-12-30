@@ -106,11 +106,13 @@
     color 0.15s;
 }
 
-/* Four buttons: slimmer, so they share one row on desktop. */
-.btn-primary:nth-last-child(4),
-.btn-primary:nth-last-child(4) ~ .btn {
-  padding-inline: 1rem;
-  font-size: var(--fs-body);
+/* Four buttons: slimmer, so they share one row on desktop. The phone-only one doesn't count. */
+@media (min-width: 641px) {
+  .btn-primary:nth-last-child(4 of .btn:not(.btn-pickem)),
+  .btn-primary:nth-last-child(4 of .btn:not(.btn-pickem)) ~ .btn {
+    padding-inline: 1rem;
+    font-size: var(--fs-body);
+  }
 }
 
 .btn-primary {
@@ -131,6 +133,11 @@
 .btn-ghost:hover {
   border-color: rgba(236, 228, 248, 0.26);
   background: rgba(236, 228, 248, 0.11);
+}
+
+.btn-pickem {
+  display: none;
+  color: var(--gold);
 }
 
 .chip {
@@ -333,41 +340,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Drifting strip of this season's team logos along the bottom edge. */
-.hero-marquee {
-  margin: 1.25rem calc(-1 * var(--pad)) calc(-0.5 * var(--pad));
-  overflow: hidden;
-  opacity: 0.7;
-  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-}
-
-/* Space after each logo, not between, so half the track is exactly one loop. */
-.hero-marquee-track {
-  display: flex;
-  width: max-content;
-  animation: marquee 90s linear infinite;
-}
-
-.hero-marquee-logo {
-  width: 3rem;
-  height: 3rem;
-  margin-right: 1.5rem;
-  object-fit: contain;
-  border-radius: var(--r-lg);
-}
-
-@keyframes marquee {
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-marquee-track {
-    animation: none;
-  }
-}
-
 @media (max-width: 900px) {
   .hero-inner {
     grid-template-columns: minmax(0, 1fr);
@@ -384,7 +356,7 @@
   }
 }
 
-/* Phones keep the headline, buttons, match and logos. */
+/* Phones keep the headline, buttons and match. */
 @media (max-width: 640px) {
   .hero-lede,
   .hero-stats {
@@ -409,6 +381,14 @@
     font-size: var(--fs-body);
   }
 
+  .btn-pickem {
+    display: inline-flex;
+  }
+
+  .chip-pickem {
+    display: none;
+  }
+
   /* Three buttons: the main one takes a row and the other two split the next. */
   .btn-primary:nth-last-child(3) {
     flex-basis: 100%;
@@ -416,16 +396,24 @@
 
   .btn-primary:nth-last-child(3) ~ .btn {
     flex-basis: 0;
+    gap: var(--sp-xs);
+    padding-inline: var(--sp-xs);
+    font-size: var(--fs-small);
   }
 
-  /* Four buttons: two rows of two. */
+  /* Four buttons: two rows of two. Five: the main one takes a row above them. */
   .btn-primary:nth-last-child(4),
-  .btn-primary:nth-last-child(4) ~ .btn {
+  .btn-primary:nth-last-child(4) ~ .btn,
+  .btn-primary:nth-last-child(5) ~ .btn {
     flex-basis: calc(50% - var(--sp-sm));
     gap: var(--sp-xs);
     min-width: 0;
     padding-inline: var(--sp-xs);
     font-size: var(--fs-small);
+  }
+
+  .btn-primary:nth-last-child(5) {
+    flex-basis: 100%;
   }
 
   .name-full {
@@ -448,11 +436,5 @@
 
   .feature-meta {
     margin-top: var(--sp-md);
-  }
-
-  .hero-marquee-logo {
-    width: 2.25rem;
-    height: 2.25rem;
-    margin-right: 1.125rem;
   }
 }

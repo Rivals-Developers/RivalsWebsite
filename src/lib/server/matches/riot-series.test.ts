@@ -7,12 +7,16 @@ const h = vi.hoisted(() => ({
   upsert: vi.fn(async (..._args: unknown[]) => 1),
   queue: vi.fn(async (..._args: unknown[]) => {}),
   importSeries: vi.fn(),
+  saveStart: vi.fn(async (..._args: unknown[]) => ({ error: null })),
 }))
 
 vi.mock('#lib/supabase/admin.ts', () => ({
   supabaseAdmin: {
     from: () => ({
       select: () => ({ eq: () => ({ in: async () => ({ data: h.stored, error: null }) }) }),
+      update: (values: unknown) => ({
+        eq: (_column: string, id: string) => h.saveStart(id, values),
+      }),
     }),
   },
 }))
@@ -80,6 +84,15 @@ it('answers before the rank lookups finish, then fills the new ranks in', async 
     matchId: 'm1',
     adminProfileId: 'admin',
     seasonIds: [],
+  })
+})
+
+it('saves when the first map really started, for pick’ems', async () => {
+  h.refresh.mockResolvedValue(new Map())
+  await commit()
+  await Promise.all(h.background)
+  expect(h.saveStart).toHaveBeenCalledExactlyOnceWith('m1', {
+    started_at: '2026-12-01T00:00:00.000Z',
   })
 })
 

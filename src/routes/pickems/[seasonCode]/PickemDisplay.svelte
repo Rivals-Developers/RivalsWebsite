@@ -26,11 +26,22 @@
     me: PageData['me']
     /** Profile id of the season's pick'em champion, once every result is in. */
     seasonChampionId: string | null
-    /** The Playoffs | Weekly switch, docked under the header when both exist. */
+    /** The season runs both pick'ems, so its total differs from this one's board. */
+    combined: boolean
+    /** The menu of the season's pick'ems and stages, docked under the header. */
     tabs?: Snippet
   }
 
-  let { display: data, season, heading, seasonBoard, me, seasonChampionId, tabs }: Props = $props()
+  let {
+    display: data,
+    season,
+    heading,
+    seasonBoard,
+    me,
+    seasonChampionId,
+    combined,
+    tabs,
+  }: Props = $props()
 
   const isBracket = $derived(data.event.format === 'bracket')
   const entryNoun = $derived(isBracket ? 'bracket' : 'entry')
@@ -190,8 +201,6 @@
     viewedUserId ? (seasonBoard.find((e) => e.user.id === viewedUserId) ?? null) : null
   )
 
-  // Season vs this pick'em only differ when the season runs both (tabs are shown then).
-  const combined = $derived(Boolean(tabs))
   let chosenBoard = $state<'season' | 'event'>('season')
   const boardMode = $derived(combined ? chosenBoard : 'event')
   /** Leaderboard rows; each points at this pick'em's entry for that person, when they have one. */

@@ -2,6 +2,7 @@ import { page } from 'vitest/browser'
 import { expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import HomeHero from './HomeHero.svelte'
+import { resolveSeasonSchedule } from '#lib/seasons/schedule.ts'
 import '../../../routes/layout.css'
 
 const props = {
@@ -30,7 +31,6 @@ const props = {
   },
   featuredKind: 'result' as const,
   seeds: {},
-  logos: [],
   stats: { teams: 0, players: 0, matchesPlayed: 0 },
   now: Date.parse('2026-12-29T00:00:00Z'),
 }
@@ -70,4 +70,54 @@ it('wraps the signups button in with the other hero buttons on phones', async ()
   // One row on desktop.
   await page.viewport(1280, 800)
   expect(box('FAQ').top).toBe(box('Team calculator').top)
+})
+
+it("wraps Pick'ems in with the other hero buttons on phones, and keeps the chip on desktop", async () => {
+  const season = {
+    id: 's4',
+    code: 'S4',
+    name: 'Season 4',
+    startsOn: null,
+    endsOn: null,
+    logoUrl: null,
+    schedule: resolveSeasonSchedule(null),
+  }
+  // Button labels per row, top to bottom.
+  const rows = () => {
+    const byTop = new Map<number, string[]>()
+    for (const el of document.querySelectorAll('.hero-actions .btn')) {
+      const { top, width } = el.getBoundingClientRect()
+      if (width === 0) continue
+      // One line of text.
+      expect(el.clientHeight).toBeLessThan(56)
+      expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth)
+      const key = Math.round(top)
+      byTop.set(key, [...(byTop.get(key) ?? []), el.textContent!.trim()])
+    }
+    return [...byTop.values()]
+  }
+  const inSeason = { ...props, hasActivePickem: true, season, upcomingSignup: null }
+
+  // The hero's width on a 360px phone, inside the page padding.
+  await page.viewport(328, 844)
+  const { rerender } = await render(HomeHero, { ...inSeason, signupsOpen: false })
+  expect(rows()).toEqual([['Standings'], ['Full schedule', "Pick'ems open"]])
+  await expect.element(page.getByText("Pick'ems are open")).not.toBeVisible()
+
+  await rerender({ signupsOpen: true })
+  expect(rows()).toEqual([
+    ['Standings', 'Full schedule'],
+    ['Signups open', "Pick'ems open"],
+  ])
+
+  await rerender({ upcomingSignup: props.upcomingSignup })
+  expect(rows()).toEqual([
+    ['Team calculator'],
+    ['Signups open', 'Rulebook'],
+    ['FAQ', "Pick'ems open"],
+  ])
+
+  await page.viewport(1280, 800)
+  expect(rows()).toEqual([['Team calculator', 'Signups open', 'Rulebook', 'FAQ']])
+  await expect.element(page.getByText("Pick'ems are open")).toBeVisible()
 })

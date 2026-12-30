@@ -13,6 +13,8 @@
  * (`{ picks: Record<slotKey, teamId> }`) are identical across both formats.
  */
 
+import type { SisterPair } from './rolling-pickems.ts'
+
 export const PICKEM_FORMATS = ['bracket', 'matchups'] as const
 export type PickemFormat = (typeof PICKEM_FORMATS)[number]
 
@@ -58,6 +60,11 @@ export type PickemEvent = {
   lockAt: string | null
   /** Bracket seeds keyed by seed number; empty for matchups. */
   seeds: PickemSeed[]
+  /**
+   * Set on a `matchups` event whose matches are scheduled freely: each one locks at its own
+   * start instead of `lockAt`. See `rolling-pickems.ts`.
+   */
+  rolling?: { sisters: SisterPair[] } | null
 }
 
 export type PickemPayload = { picks: Record<string, string> }

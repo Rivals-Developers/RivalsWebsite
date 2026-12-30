@@ -100,6 +100,8 @@ export function inferSectionFromLabel(raw: unknown): SectionKey | null {
   if (!text) return null
 
   if (/all[\s-]?time/.test(text)) return 'alltime'
+  // Everything after Season 5's regular season counts as playoffs.
+  if (/\bswiss\b|\blcq\b|last[\s-]chance|\bgrudge\b/.test(text)) return 'playoffs'
   if (
     /play[\s-]?off|post[\s-]?season|grand[\s-]?final|semi[\s-]?final|quarter[\s-]?final|bracket|\bro(?:und)?\s?of\s?\d+\b|\bgf\b|\bufinal\b/.test(
       text

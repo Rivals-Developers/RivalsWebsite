@@ -1,4 +1,5 @@
 import { LEAGUE_TIME_ZONE } from '#lib/meta.ts'
+import type { PickemEvent } from '#lib/pickems.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { notifyMany } from '#lib/server/notifications/index.ts'
 import { fetchAllRowsByKeyResult, fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
@@ -9,6 +10,8 @@ import {
   postMatchResult,
   postMatchScheduled,
 } from '#lib/server/discord/announce.ts'
+import { runInBackground } from '#lib/server/background.ts'
+import { loadMissingPickers } from '#lib/server/rolling-pickems.ts'
 
 /*
  * Fan-out notifications for league events that concern more than one person:
@@ -122,6 +125,17 @@ function formatUtc(iso: string): string {
   })} UTC`
 }
 
+function formatCentral(date: Date): string {
+  return date.toLocaleString('en-US', {
+    timeZone: LEAGUE_TIME_ZONE,
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+}
+
 /** Tell both rosters their match time was set or moved. */
 export async function notifyMatchScheduled(
   matchId: string,
@@ -129,7 +143,10 @@ export async function notifyMatchScheduled(
   options: EventOptions = {}
 ) {
   const { announce = true, pingTeams = true } = options
-  if (announce) inBackground('match scheduled', () => postMatchScheduled(matchId))
+  if (announce) {
+    inBackground('match scheduled', () => postMatchScheduled(matchId))
+    runInBackground('Pick’em match notification', () => notifyMissingPicks(matchId))
+  }
   try {
     const loaded = await loadMatchSides(matchId)
     if (!loaded?.match.scheduled_at) return
@@ -158,6 +175,30 @@ export async function notifyMatchScheduled(
   } catch (err) {
     console.error('Failed to notify match schedule:', err)
   }
+}
+
+/**
+ * Tell everyone who plays the rolling pick'em but hasn't picked this match that it has a time,
+ * and so a lock. People who never made a pick are left alone.
+ */
+async function notifyMissingPicks(matchId: string) {
+  const match = await loadMatch(matchId)
+  if (!match?.season_id || !match.scheduled_at || !isLiveSeason(match)) return
+  const missing = await loadMissingPickers(match.season_id, matchId)
+  if (!missing || missing.profileIds.length === 0) return
+  const teamIds = [match.team_a_id, match.team_b_id].filter((id): id is string => Boolean(id))
+  const names = await loadTeamNames(teamIds)
+  const [a, b] = teamIds.map((id) => names.get(id) ?? 'TBD')
+  await notifyMany({
+    recipientProfileIds: missing.profileIds,
+    type: 'pickem_opened',
+    title: `Pick ${a} vs ${b}`,
+    body: `Your pick locks when the match starts: ${formatCentral(new Date(match.scheduled_at))} Central.`,
+    link: `/pickems/${missing.seasonCode}?view=${missing.view}`,
+    entityType: 'match',
+    entityId: matchId,
+    dedupeKey: `pickem_match:${matchId}`,
+  })
 }
 
 /** Tell both teams' Discord roles their match lost its time (postponed, or cleared by staff). */
@@ -249,14 +290,7 @@ export async function notifyScrimThreadOpened(scrim: {
   requester: ScrimSide
 }) {
   const { offerId, booked, offerer, requester } = scrim
-  const when = scrim.proposedAt.toLocaleString('en-US', {
-    timeZone: LEAGUE_TIME_ZONE,
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
+  const when = formatCentral(scrim.proposedAt)
   const tell = (side: ScrimSide, opponent: ScrimSide) =>
     notifyMany({
       recipientProfileIds: side.profileIds,
@@ -275,7 +309,10 @@ export async function notifyScrimThreadOpened(scrim: {
 type PickemSeason = { id: string; code: string; name: string }
 
 /** Announce a newly opened pick'em to every member who can take part. */
-export async function notifyPickemOpened(season: PickemSeason, lockAt: string | null) {
+export async function notifyPickemOpened(
+  season: PickemSeason,
+  { lockAt, rolling }: Pick<PickemEvent, 'lockAt' | 'rolling'>
+) {
   try {
     const { data, error } = await fetchAllRowsByKeyResult<{ id: string }>(() =>
       supabaseAdmin.from('profiles').select('id').or('role.is.null,role.not.in.(restricted,banned)')
@@ -289,7 +326,11 @@ export async function notifyPickemOpened(season: PickemSeason, lockAt: string | 
       recipientProfileIds: data.map((p) => p.id),
       type: 'pickem_opened',
       title: `${season.name} Pick’em is open`,
-      body: lock ? `Get your picks in before ${lock}.` : 'Get your picks in before it locks.',
+      body: rolling
+        ? 'Each match locks when it starts, so pick as many as you like now.'
+        : lock
+          ? `Get your picks in before ${lock}.`
+          : 'Get your picks in before it locks.',
       link: `/pickems/${season.code}`,
       entityType: 'season',
       entityId: season.id,

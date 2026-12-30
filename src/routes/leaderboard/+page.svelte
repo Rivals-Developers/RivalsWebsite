@@ -1,10 +1,16 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
+
+  import { page } from '$app/state'
   import type { PageProps } from './$types'
   import PageContainer from '#lib/components/PageContainer.svelte'
   import { Search, Lock, ListOrdered } from '@lucide/svelte'
   import EmptyState from '#lib/components/EmptyState.svelte'
   import ArchiveBracket from '#lib/components/ArchiveBracket.svelte'
+  import StageBracket from '#lib/components/StageBracket.svelte'
+  import StageSwitch from '#lib/components/StageSwitch.svelte'
   import { resolve } from '$app/paths'
+  import { chosenStage, STAGE_LABELS, type StageTabKey } from '#lib/seasons/stage-brackets.ts'
   import {
     EMPTY_STANDINGS_CONFIG,
     ZONE_TONE_COLORS,
@@ -127,7 +133,7 @@
       : [
           asOfLabel ? `Standings as of ${asOfLabel}` : 'Standings',
           allRanked.length ? `${allRanked.length} teams` : null,
-          bracket && !archived ? 'Playoffs in progress' : null,
+          data.currentStage === 'playoffs' && !archived ? 'Playoffs in progress' : null,
         ]
           .filter(Boolean)
           .join(' · ')
@@ -146,6 +152,17 @@
       .filter(Boolean)
       .join(' · ')
   })
+
+  const stageBrackets = $derived(data.stageBrackets ?? [])
+  const stageKeys = $derived<StageTabKey[]>([
+    ...stageBrackets.map((s) => s.key),
+    ...(bracket ? (['playoffs'] as const) : []),
+  ])
+  // `?stage=` picks the bracket; otherwise the one being played now.
+  let stageChoice = $state<string | null>(untrack(() => page.url.searchParams.get('stage')))
+  const activeStage = $derived(chosenStage(stageChoice, stageKeys, data.currentStage ?? null))
+  const activeStageBracket = $derived(stageBrackets.find((s) => s.key === activeStage) ?? null)
+  const teamsById = $derived(Object.fromEntries(rows.map((r) => [r.id, r])))
 
   /** Out-of-group series allowed per team in the regular season. */
   const OOG_LIMIT = 3
@@ -280,22 +297,36 @@
           </div>
         {/if}
 
-        {#if bracket}
-          <section class="sheet-section" aria-labelledby="playoffs-title">
+        {#if activeStage}
+          <section class="sheet-section" aria-labelledby="stage-title">
             <div class="sheet-head">
-              <h2 class="sheet-title" id="playoffs-title">Playoffs</h2>
-              <span class="sheet-note">{playoffNote}</span>
+              <h2 class="sheet-title" id="stage-title">{STAGE_LABELS[activeStage]}</h2>
+              <span class="sheet-note">{activeStageBracket?.note ?? playoffNote}</span>
             </div>
             <div class="sheet-body">
-              <ArchiveBracket
-                slots={bracket.slots}
-                teams={bracket.teams}
-                {seeds}
-                matchIds={bracket.matchIds}
-                series={bracket.series}
-                query={search}
-                myTeamId={myTeam?.id ?? null}
+              <StageSwitch
+                stages={stageKeys}
+                active={activeStage}
+                onSelect={(stage) => (stageChoice = stage)}
               />
+              {#if activeStageBracket}
+                <StageBracket
+                  stage={activeStageBracket}
+                  teams={teamsById}
+                  query={search}
+                  myTeamId={myTeam?.id ?? null}
+                />
+              {:else if bracket}
+                <ArchiveBracket
+                  slots={bracket.slots}
+                  teams={bracket.teams}
+                  {seeds}
+                  matchIds={bracket.matchIds}
+                  series={bracket.series}
+                  query={search}
+                  myTeamId={myTeam?.id ?? null}
+                />
+              {/if}
             </div>
           </section>
         {/if}

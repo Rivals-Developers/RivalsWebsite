@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { notableRoles } from '#lib/teams/roles.ts'
   import type { PageProps } from './$types'
   import PageContainer from '#lib/components/PageContainer.svelte'
   import AdminEditLink from '#lib/components/AdminEditLink.svelte'
@@ -7,6 +6,7 @@
   import TeamSeed from '#lib/components/TeamSeed.svelte'
   import EmptyState from '#lib/components/EmptyState.svelte'
   import RankHistoryChart from '#lib/components/RankHistoryChart.svelte'
+  import RosterLineup from './RosterLineup.svelte'
   import TeamHistory from './TeamHistory.svelte'
   import TeamNav from './TeamNav.svelte'
   import { resolve } from '$app/paths'
@@ -23,7 +23,7 @@
   const upcomingMatches = $derived(data.upcomingMatches ?? [])
   const matchHistory = $derived(data.matchHistory ?? [])
   const leaderboard = $derived(data.leaderboard ?? null)
-  const activeSeason = $derived(data.activeSeason ?? null)
+  const playoffResult = $derived(data.playoffResult ?? null)
   const seeds = $derived((data.seeds ?? {}) as Record<string, number>)
   const rankHistory = $derived(data.rankHistory ?? [])
   const vetoStats = $derived(data.vetoStats)
@@ -114,20 +114,15 @@
     return match?.team_a_id === teamId ? { us: a, them: b } : { us: b, them: a }
   }
 
-  function fmt(value: unknown, digits = 1) {
-    const num = Number(value)
-    return Number.isFinite(num) ? num.toFixed(digits) : '—'
-  }
-
   function playerName(player: { display_name?: string | null; player_name?: string | null }) {
     return player.display_name ?? player.player_name ?? 'Player'
   }
 
-  /** Captains and IGLs lead the list; everyone else keeps import order. */
+  /** Captains and IGLs lead, subs and staff come last; everyone else keeps import order. */
   const sortedRoster = $derived(
     [...roster].sort((a, b) => {
       const rank = (role: string | null | undefined) =>
-        role === 'captain' ? 0 : role === 'igl' ? 1 : 2
+        ['captain', 'igl', 'player', 'substitute', 'coach', 'manager'].indexOf(role ?? 'player')
       return rank(a.role) - rank(b.role)
     })
   )
@@ -173,6 +168,48 @@
     }).length
   )
 
+  /** The last five results, oldest first, so the newest sits at the end. */
+  const form = $derived(
+    matchHistory
+      .slice(0, 5)
+      .map((m) => {
+        const score = scoreFor(m, team.id)
+        return { id: m.id, won: score.us > score.them }
+      })
+      .reverse()
+  )
+
+  /** An overdue match with no result yet stays listed, but isn't "next" if another is coming. */
+  const nextMatch = $derived(
+    upcomingMatches.find((m) => m.status === 'live') ??
+      upcomingMatches.find((m) => m.scheduled_at && Date.parse(m.scheduled_at) > Date.now()) ??
+      upcomingMatches[0] ??
+      null
+  )
+  const nextLabel = $derived.by(() => {
+    if (nextMatch?.status === 'live') return 'Live now'
+    const overdue = nextMatch?.scheduled_at && Date.parse(nextMatch.scheduled_at) <= Date.now()
+    return overdue ? 'Awaiting result' : 'Next match'
+  })
+  const nextOpponent = $derived(opponentFor(nextMatch, team.id))
+  const otherMatches = $derived(upcomingMatches.filter((m) => m !== nextMatch))
+
+  /**
+   * Team history spans the page, unless the matches are well short of the maps and rank
+   * beside them: then it fills the space under the matches. Rough heights in rem.
+   */
+  const historyBesideMaps = $derived.by(() => {
+    const ROW = 3.25
+    const matches =
+      (nextMatch ? 14 : 8) +
+      (otherMatches.length > 0 ? 2 + otherMatches.length * ROW : 0) +
+      (matchHistory.length > 0 ? 2 + shownResults.length * ROW : 8) +
+      (matchHistory.length > RESULTS_SHOWN ? 3 : 0)
+    const maps = vetoMaps.length > 0 ? 8 + vetoMaps.length * ROW : 0
+    const rank = rankHistory.length >= 2 ? 14 : 0
+    return maps + rank - matches > 6
+  })
+
   const matchesNote = $derived.by(() => {
     const parts: string[] = []
     if (upcomingMatches.length > 0) parts.push(`${upcomingMatches.length} upcoming`)
@@ -185,6 +222,13 @@
 
 <svelte:head><title>{team.name}</title></svelte:head>
 
+<!-- Name, tag and logo changes, and the team's other seasons -->
+{#snippet teamHistory()}
+  {#if history && (isAdmin || history.changes.length > 0 || history.seasons.length > 0)}
+    <TeamHistory teamId={team.id} {history} {isAdmin} continuesOptions={data.continuesOptions} />
+  {/if}
+{/snippet}
+
 <PageContainer>
   <div class="team-page">
     {#if data.event}
@@ -196,8 +240,8 @@
         {#if team.logo_url}
           <img src={team.logo_url} alt="{team.name} logo" class="hero-logo" />
         {:else}
-          <div class="hero-logo hero-logo-empty">
-            <Users size={36} />
+          <div class="hero-logo hero-logo-empty" aria-hidden="true">
+            {team.tag ?? team.name.slice(0, 1)}
           </div>
         {/if}
 
@@ -232,24 +276,32 @@
         </div>
       </header>
 
-      <!-- Standings, docked to the hero -->
-      {#if leaderboard}
-        <div class="strip">
-          <dl class="strip-cells">
-            <div class="strip-cell">
-              <dt>Rank</dt>
-              <dd>#{leaderboard.rank}</dd>
+      <!-- Standings and form, docked to the hero -->
+      {#if playoffResult || leaderboard || form.length > 0}
+        <dl class="strip">
+          {#if playoffResult}
+            <div class="strip-cell strip-playoffs">
+              <dt>Playoffs</dt>
+              <dd class={{ 'stat-first': playoffResult.champion }}>{playoffResult.label}</dd>
             </div>
+          {/if}
+          {#if leaderboard}
             <div class="strip-cell">
-              <dt>Points</dt>
-              <dd>{leaderboard.points}</dd>
+              <dt>{playoffResult ? 'Regular season' : 'Rank'}</dt>
+              <dd class={{ 'stat-first': leaderboard.rank === 1 && !playoffResult }}>
+                #{leaderboard.rank}
+              </dd>
             </div>
             <div class="strip-cell">
               <dt>Series</dt>
               <dd>{record}</dd>
             </div>
             <div class="strip-cell">
-              <dt>Round Diff</dt>
+              <dt>Points</dt>
+              <dd>{leaderboard.points}</dd>
+            </div>
+            <div class="strip-cell">
+              <dt>Round diff</dt>
               <dd
                 class={{
                   'stat-pos': Number(leaderboard.round_diff) > 0,
@@ -259,142 +311,100 @@
                 {Number(leaderboard.round_diff) > 0 ? '+' : ''}{leaderboard.round_diff}
               </dd>
             </div>
-          </dl>
-        </div>
+          {/if}
+          {#if form.length > 0}
+            <div class="strip-cell strip-form">
+              <dt>Form</dt>
+              <dd class="form">
+                {#each form as result (result.id)}
+                  <span class={['row-badge', result.won ? 'row-win' : 'row-loss']}>
+                    {result.won ? 'W' : 'L'}
+                  </span>
+                {/each}
+              </dd>
+            </div>
+          {/if}
+        </dl>
       {/if}
 
-      <div class="cols">
-        <div class="col">
-          <!-- Roster -->
-          <section aria-labelledby="roster-title">
-            <div class="sheet-head">
-              <h2 class="sheet-title" id="roster-title">Roster</h2>
-              {#if statsSourceLabel}
-                <span class="sheet-note" title={statsSources.join(' · ')}>{statsSourceLabel}</span>
-              {/if}
-            </div>
+      <!-- Roster -->
+      <section class="roster-section" aria-labelledby="roster-title">
+        <div class="sheet-head">
+          <h2 class="sheet-title" id="roster-title">Roster</h2>
+          {#if statsSourceLabel}
+            <span class="sheet-note" title={statsSources.join(' · ')}>{statsSourceLabel}</span>
+          {/if}
+        </div>
 
-            <div class="sheet-body">
-              {#if roster.length === 0}
-                <EmptyState
-                  size="sm"
-                  icon={Users}
-                  title="No active players"
-                  text="Players show up here once they're on this team's roster."
-                />
-              {:else}
-                <div class="roster-head" aria-hidden="true">
-                  <span>Player</span>
-                  <span class="num">ACS</span>
-                  <span class="num">K/D</span>
-                  <span class="num">ADR</span>
-                </div>
-                <ul class="roster">
-                  {#each sortedRoster as player, pi (player.profile_id ?? pi)}
-                    <li class="player">
-                      <span class="player-head">
-                        {#if player.profile_id}
-                          <a href={resolve(`players/${player.profile_id}`)} class="player-name">
-                            {playerName(player)}
-                          </a>
-                        {:else}
-                          <span class="player-name">{playerName(player)}</span>
-                        {/if}
-                        {#if notableRoles(player.roles)}
-                          <span class="player-role">{notableRoles(player.roles)}</span>
+        {#if roster.length > 0}
+          <RosterLineup players={sortedRoster} />
+        {/if}
+        {#if roster.length === 0 || formerPlayers.length > 0 || !data.statsSeasonName}
+          <div class="sheet-body">
+            {#if roster.length === 0}
+              <EmptyState
+                size="sm"
+                icon={Users}
+                title="No active players"
+                text="Players show up here once they're on this team's roster."
+              />
+            {/if}
+
+            {#if formerPlayers.length > 0}
+              <details class="former">
+                <summary>
+                  <ChevronRight size={13} class="former-chev" />
+                  Former players · {formerPlayers.length}
+                </summary>
+                <ul class="former-list">
+                  {#each formerPlayers as player, fi (player.profile_id ?? `former-${fi}`)}
+                    <li class={['former-row', { 'former-hidden': player.hidden }]}>
+                      {#if player.profile_id}
+                        <a href={resolve(`players/${player.profile_id}`)} class="former-name">
+                          {playerName(player)}
+                        </a>
+                      {:else}
+                        <span class="former-name">{playerName(player)}</span>
+                      {/if}
+                      <span class="former-trail">
+                        <span class="former-dates">
+                          {player.hidden ? 'Hidden · ' : ''}Left {formatLeftDay(player.left_at)}
+                        </span>
+                        {#if isAdmin}
+                          <button
+                            type="button"
+                            class="former-action"
+                            disabled={formerBusy !== null}
+                            title={player.hidden
+                              ? 'Show this player in the list again'
+                              : 'Hide from this list (duplicate or mis-entered name)'}
+                            onclick={() => setFormerHidden(player.membership_ids, !player.hidden)}
+                          >
+                            {formerBusy === player.membership_ids.join(',')
+                              ? '…'
+                              : player.hidden
+                                ? 'Restore'
+                                : 'Hide'}
+                          </button>
                         {/if}
                       </span>
-                      <span class="num" title="ACS"
-                        >{player.stats ? fmt(player.stats.acs, 0) : '—'}</span
-                      >
-                      <span class="num" title="K/D"
-                        >{player.stats ? fmt(player.stats.kd, 2) : '—'}</span
-                      >
-                      <span class="num" title="ADR"
-                        >{player.stats ? fmt(player.stats.adr, 0) : '—'}</span
-                      >
                     </li>
                   {/each}
                 </ul>
-              {/if}
+                {#if formerError}<p class="former-error">{formerError}</p>{/if}
+              </details>
+            {/if}
 
-              {#if formerPlayers.length > 0}
-                <details class="former">
-                  <summary>
-                    <ChevronRight size={13} class="former-chev" />
-                    Former players · {formerPlayers.length}
-                  </summary>
-                  <ul class="former-list">
-                    {#each formerPlayers as player, fi (player.profile_id ?? `former-${fi}`)}
-                      <li class={['former-row', { 'former-hidden': player.hidden }]}>
-                        {#if player.profile_id}
-                          <a href={resolve(`players/${player.profile_id}`)} class="former-name">
-                            {playerName(player)}
-                          </a>
-                        {:else}
-                          <span class="former-name">{playerName(player)}</span>
-                        {/if}
-                        <span class="former-trail">
-                          <span class="former-dates">
-                            {player.hidden ? 'Hidden · ' : ''}Left {formatLeftDay(player.left_at)}
-                          </span>
-                          {#if isAdmin}
-                            <button
-                              type="button"
-                              class="former-action"
-                              disabled={formerBusy !== null}
-                              title={player.hidden
-                                ? 'Show this player in the list again'
-                                : 'Hide from this list (duplicate or mis-entered name)'}
-                              onclick={() => setFormerHidden(player.membership_ids, !player.hidden)}
-                            >
-                              {formerBusy === player.membership_ids.join(',')
-                                ? '…'
-                                : player.hidden
-                                  ? 'Restore'
-                                  : 'Hide'}
-                            </button>
-                          {/if}
-                        </span>
-                      </li>
-                    {/each}
-                  </ul>
-                  {#if formerError}<p class="former-error">{formerError}</p>{/if}
-                </details>
-              {/if}
+            {#if !data.statsSeasonName}
+              <p class="empty-note">
+                Player stats appear once this team is in a season with imported stats.
+              </p>
+            {/if}
+          </div>
+        {/if}
+      </section>
 
-              {#if !activeSeason}
-                <p class="empty-note">
-                  Player stats appear once an active season exists and its stats are imported.
-                </p>
-              {/if}
-            </div>
-          </section>
-
-          <!-- Rank by week -->
-          {#if rankHistory.length >= 2}
-            <section class="col-section" aria-labelledby="trend-title">
-              <div class="sheet-head">
-                <h2 class="sheet-title" id="trend-title">Rank by week</h2>
-                {#if rankTrend}<span class="sheet-note">{rankTrend}</span>{/if}
-              </div>
-              <div class="sheet-body">
-                <RankHistoryChart points={rankHistory} />
-              </div>
-            </section>
-          {/if}
-
-          <!-- Name, tag and logo changes, and the team's other seasons -->
-          {#if history && (isAdmin || history.changes.length > 0 || history.seasons.length > 0)}
-            <TeamHistory
-              teamId={team.id}
-              {history}
-              {isAdmin}
-              continuesOptions={data.continuesOptions}
-            />
-          {/if}
-        </div>
-
+      <div class={['cols', { 'cols-single': vetoMaps.length === 0 && rankHistory.length < 2 }]}>
         <div class="col">
           <!-- Matches: fixtures first, then results -->
           <section aria-labelledby="matches-title">
@@ -404,16 +414,38 @@
             </div>
 
             <div class="sheet-body">
-              <h3 class="group">Upcoming</h3>
-              {#if upcomingMatches.length === 0}
+              {#if !nextMatch}
+                <h3 class="group">Upcoming</h3>
                 <EmptyState
                   size="sm"
                   title="No matches scheduled"
                   text="Upcoming matches show up here once they're set."
                 />
               {:else}
+                <a href={resolve(`matches/${nextMatch.id}`)} class="next">
+                  <span class="next-head">
+                    <span>{nextLabel}</span>
+                    <span>{formatLocal(nextMatch.scheduled_at)}</span>
+                  </span>
+                  {#each [team, nextOpponent] as entry, i (i)}
+                    {#if i === 1}<span class="next-vs">vs</span>{/if}
+                    <span class="next-team">
+                      {#if entry?.logo_url}
+                        <img src={entry.logo_url} alt="" class="next-logo" />
+                      {:else}
+                        <span class="next-logo next-logo-empty" aria-hidden="true">
+                          {entry?.tag ?? '?'}
+                        </span>
+                      {/if}
+                      <strong>{entry?.name ?? 'TBD'}</strong>
+                    </span>
+                  {/each}
+                </a>
+              {/if}
+              {#if otherMatches.length > 0}
+                <h3 class="group">Also scheduled</h3>
                 <div class="match-rows">
-                  {#each upcomingMatches as match (match.id)}
+                  {#each otherMatches as match (match.id)}
                     {const opp = $derived(opponentFor(match, team.id))}
                     <a href={resolve(`matches/${match.id}`)} class="match-row">
                       <span class="row-badge row-badge-vs">vs</span>
@@ -423,7 +455,9 @@
                       {#if opp?.logo_url}
                         <img src={opp.logo_url} alt="" class="row-logo" />
                       {:else}
-                        <span class="row-logo row-logo-empty"></span>
+                        <span class="row-logo row-logo-empty" aria-hidden="true"
+                          >{opp?.tag ?? '?'}</span
+                        >
                       {/if}
                       <span class="row-main">
                         <span class="row-name">
@@ -464,7 +498,9 @@
                       {#if opp?.logo_url}
                         <img src={opp.logo_url} alt="" class="row-logo" />
                       {:else}
-                        <span class="row-logo row-logo-empty"></span>
+                        <span class="row-logo row-logo-empty" aria-hidden="true"
+                          >{opp?.tag ?? '?'}</span
+                        >
                       {/if}
                       <span class="row-main">
                         <span class="row-name">
@@ -495,9 +531,13 @@
               {/if}
             </div>
           </section>
+          {#if historyBesideMaps}{@render teamHistory()}{/if}
+        </div>
+
+        <div class="col">
           <!-- Map veto: site vetoes plus every played map -->
           {#if vetoMaps.length > 0}
-            <section class="col-section" aria-labelledby="veto-title">
+            <section aria-labelledby="veto-title">
               <div class="sheet-head">
                 <h2 class="sheet-title" id="veto-title">Maps</h2>
                 <span class="sheet-note">
@@ -564,8 +604,21 @@
               </div>
             </section>
           {/if}
+          <!-- Rank by week -->
+          {#if rankHistory.length >= 2}
+            <section class="col-section" aria-labelledby="trend-title">
+              <div class="sheet-head">
+                <h2 class="sheet-title" id="trend-title">Rank by week</h2>
+                {#if rankTrend}<span class="sheet-note">{rankTrend}</span>{/if}
+              </div>
+              <div class="sheet-body">
+                <RankHistoryChart points={rankHistory} />
+              </div>
+            </section>
+          {/if}
         </div>
       </div>
+      {#if !historyBesideMaps}{@render teamHistory()}{/if}
     </article>
   </div>
 </PageContainer>
