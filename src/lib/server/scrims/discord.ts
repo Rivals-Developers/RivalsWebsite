@@ -19,6 +19,8 @@ import {
 } from '#lib/server/discord-events/api.ts'
 import { siteOrigin } from '#lib/server/discord-events/sync.ts'
 import { inBackground } from '#lib/server/discord/announce.ts'
+import { notifyScrimThreadOpened } from '#lib/server/notifications/events.ts'
+import { isCaptainLike } from '#lib/server/teams/membership.ts'
 import { scrimsEnabled } from '#lib/scrims/enabled.ts'
 import { personalTeam, SCRIM_THREAD_WINDOW_MS } from '#lib/scrims/rules.ts'
 import { leagueTeamsOf, ownerOf, profileIdsOf, type SideRow } from './sides'
@@ -30,6 +32,7 @@ import {
   stateNote,
   threadName,
   threadState,
+  wholeSide,
   type OfferThreadView,
   type SideInfo,
 } from './thread-messages'
@@ -356,9 +359,18 @@ async function openThreads(ctx: Ctx) {
         'save the thread'
       )
       saved = true
+      const [offerer, requester] = [wholeSide(v.offerer), wholeSide(v.requester)]
+      // Once per thread, and even if the Discord prompt below fails. Never throws.
+      await notifyScrimThreadOpened({
+        offerId: row.id,
+        booked: v.state === 'accepted',
+        proposedAt: v.proposedAt,
+        offerer: { name: offerer.name, profileIds: offerer.profileIds ?? [] },
+        requester: { name: requester.name, profileIds: requester.profileIds ?? [] },
+      })
       // Someone who can't see #scrims can't be added; the prompt still names their side.
       await Promise.allSettled(
-        [...v.offerer.discordIds, ...v.requester.discordIds].map((id) =>
+        [...new Set([...offerer.discordIds, ...requester.discordIds])].map((id) =>
           addThreadMember(ctx.config, thread.id, id)
         )
       )
@@ -583,7 +595,8 @@ type SideLookup = (row: SideRow, opponent?: SideRow) => SideInfo
 /**
  * Names and Discord accounts for every side among `rows`: a team speaks through its captains, and
  * a row a player made through that player alone, under their league team's name once they have
- * one. Only a team's own rows carry its role, so a player's pickup scrim never pings the team.
+ * one. Only a team's own rows carry its role, so later notes on a player's scrim ping just them;
+ * `team` is everyone, for the thread's opening ping and site notification.
  */
 async function loadSideInfo(rows: SideRow[]): Promise<SideLookup> {
   const captained = [...new Set(rows.flatMap((r) => (r.team_id ? [r.team_id] : [])))]
@@ -591,16 +604,15 @@ async function loadSideInfo(rows: SideRow[]): Promise<SideLookup> {
   const leagues = await leagueTeamsOf(profileIds)
   const teamIds = [...new Set([...captained, ...leagues.values()])]
   const none = { data: [], error: null }
-  const [teams, captains, players] = await Promise.all([
+  const [teams, members, players] = await Promise.all([
     teamIds.length
       ? supabaseAdmin.from('teams').select('id, name, discord_role_id').in('id', teamIds)
       : none,
-    captained.length
+    teamIds.length
       ? supabaseAdmin
           .from('team_memberships')
-          .select('team_id, profiles (discord_id)')
-          .in('team_id', captained)
-          .in('role', ['captain', 'manager'])
+          .select('team_id, profile_id, role, profiles (discord_id)')
+          .in('team_id', teamIds)
           .eq('is_active', true)
           .is('left_at', null)
       : none,
@@ -611,24 +623,48 @@ async function loadSideInfo(rows: SideRow[]): Promise<SideLookup> {
   const sides = new Map<string, SideInfo>()
   for (const t of check(teams, 'load scrim teams') ?? [])
     sides.set(t.id, { name: t.name, discordIds: [], roleId: t.discord_role_id })
-  for (const m of (check(captains, 'load team captains') ?? []) as Array<{
+  const rosters = new Map<string, { discordIds: Set<string>; profileIds: Set<string> }>()
+  for (const m of (check(members, 'load team rosters') ?? []) as Array<{
     team_id: string
+    profile_id: string | null
+    role: string | null
     profiles: { discord_id: string | null } | Array<{ discord_id: string | null }> | null
   }>) {
     const discordId = (Array.isArray(m.profiles) ? m.profiles[0] : m.profiles)?.discord_id
+    const roster = rosters.get(m.team_id) ?? { discordIds: new Set(), profileIds: new Set() }
+    rosters.set(m.team_id, roster)
+    if (m.profile_id) roster.profileIds.add(m.profile_id)
+    if (!discordId) continue
+    roster.discordIds.add(discordId)
     const side = sides.get(m.team_id)
-    if (discordId && side && !side.discordIds.includes(discordId)) side.discordIds.push(discordId)
+    if (isCaptainLike(m.role) && side && !side.discordIds.includes(discordId))
+      side.discordIds.push(discordId)
   }
   for (const p of check(players, 'load scrim players') ?? [])
-    sides.set(p.id, { name: personalTeam(p).name, discordIds: p.discord_id ? [p.discord_id] : [] })
+    sides.set(p.id, {
+      name: personalTeam(p).name,
+      discordIds: p.discord_id ? [p.discord_id] : [],
+      profileIds: [p.id],
+    })
   return (row, opponent) => {
     const owner = ownerOf(row, leagues)
     const stored = sides.get((row.team_id ?? row.profile_id)!)
     const teammates = !!opponent && ownerOf(opponent, leagues) === owner
+    // Two sides from one team stay two people; pinging the whole team for both says nothing.
+    const isTeam = !teammates && (!!row.team_id || leagues.has(row.profile_id!))
+    const roster = rosters.get(owner)
     return {
       name: (teammates ? stored : sides.get(owner))?.name ?? 'Unknown team',
       discordIds: stored?.discordIds ?? [],
       roleId: stored?.roleId ?? null,
+      profileIds: stored?.profileIds,
+      team: isTeam
+        ? {
+            discordIds: [...(roster?.discordIds ?? [])],
+            profileIds: [...(roster?.profileIds ?? [])],
+            roleId: sides.get(owner)?.roleId ?? null,
+          }
+        : undefined,
     }
   }
 }

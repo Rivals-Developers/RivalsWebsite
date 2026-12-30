@@ -183,6 +183,13 @@ describe('team roles', () => {
     expect(reminderNote(view({ offerer })).content).toContain(`<@&${role}> <@100> ⏰`)
   })
 
+  it('opens with the whole team’s role even when one player made the offer', () => {
+    const solo = { name: 'Sentinels', discordIds: ['200'], team: { discordIds: [], roleId: role } }
+    const v = view({ offerer: solo })
+    expect(offerPrompt(v).allowed_mentions).toEqual({ parse: [], users: ['100'], roles: [role] })
+    expect(stateNote({ ...v, state: 'declined' }).allowed_mentions.users).toEqual(['200'])
+  })
+
   it('pings only the role of the side a note is for', () => {
     expect(stateNote(view({ offerer, state: 'declined' })).allowed_mentions.roles).toEqual([role])
     expect(stateNote(view({ offerer, state: 'withdrawn' })).allowed_mentions).toEqual({

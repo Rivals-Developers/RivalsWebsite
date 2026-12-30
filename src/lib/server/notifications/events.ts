@@ -1,3 +1,4 @@
+import { LEAGUE_TIME_ZONE } from '#lib/meta.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { notifyMany } from '#lib/server/notifications/index.ts'
 import { fetchAllRowsByKeyResult, fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
@@ -235,6 +236,40 @@ export async function notifyMatchCancelled(
   } catch (err) {
     console.error('Failed to notify match cancellation:', err)
   }
+}
+
+type ScrimSide = { name: string; profileIds: string[] }
+
+/** Tell everyone on both sides that a scrim offer's Discord thread just opened. */
+export async function notifyScrimThreadOpened(scrim: {
+  offerId: string
+  booked: boolean
+  proposedAt: Date
+  offerer: ScrimSide
+  requester: ScrimSide
+}) {
+  const { offerId, booked, offerer, requester } = scrim
+  const when = scrim.proposedAt.toLocaleString('en-US', {
+    timeZone: LEAGUE_TIME_ZONE,
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+  const tell = (side: ScrimSide, opponent: ScrimSide) =>
+    notifyMany({
+      recipientProfileIds: side.profileIds,
+      type: 'scrim_offered',
+      title: booked
+        ? `Your scrim vs ${opponent.name} is booked`
+        : `${offerer.name} offered to scrim ${requester.name}`,
+      body: `${when} Central. Talk it over in the private thread in #scrims.`,
+      link: '/scrims',
+      entityType: 'scrim_offer',
+      entityId: offerId,
+    })
+  await Promise.all([tell(offerer, requester), tell(requester, offerer)])
 }
 
 type PickemSeason = { id: string; code: string; name: string }
