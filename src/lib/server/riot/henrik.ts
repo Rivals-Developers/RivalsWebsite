@@ -101,6 +101,19 @@ export type LookupOptions = {
   deadline?: number
 }
 
+/**
+ * HenrikDev's 404 code for an account that exists but has no recent match to
+ * read its region and level from. A Riot ID nobody has is code 22.
+ */
+const NO_MATCH_DATA_CODE = 24
+
+/** A 404 for an account that exists but has no recent matches. */
+class NoMatchDataError extends RiotLookupError {
+  constructor() {
+    super(404, 'That Riot account has no recent Valorant matches.')
+  }
+}
+
 export function rateLimitedError(retryAfterMs: number | null): RiotLookupError {
   return new RiotLookupError(
     429,
@@ -166,6 +179,10 @@ async function request<T>(path: string, opts: LookupOptions = {}): Promise<T> {
   })
 
   if (response.status === 404) {
+    const body = (await response.json().catch(() => null)) as {
+      errors?: Array<{ code?: number }>
+    } | null
+    if (body?.errors?.some((e) => e.code === NO_MATCH_DATA_CODE)) throw new NoMatchDataError()
     throw new RiotLookupError(404, 'No Riot account found with that name and tag.')
   }
   if (response.status === 429) throw rateLimitedError(limiter.blockedForMs || null)
@@ -188,7 +205,10 @@ type AccountPayload = {
   account_level?: number | null
 }
 
-/** Verify a Riot ID exists and capture its PUUID. */
+/**
+ * Verify a Riot ID exists and capture its PUUID. An account with no recent
+ * matches throws a 422, not a 404: it is real, and retrying after a game works.
+ */
 export async function fetchAccount(
   name: string,
   tag: string,
@@ -201,7 +221,15 @@ export async function fetchAccount(
   const data = await request<AccountPayload>(
     `/v1/account/${encodeURIComponent(name)}/${encodeURIComponent(tag)}`,
     opts
-  )
+  ).catch((err: unknown) => {
+    if (err instanceof NoMatchDataError) {
+      throw new RiotLookupError(
+        422,
+        'That Riot account has no recent Valorant matches, so it can’t be verified yet. Play a match on it (a deathmatch counts), then try again.'
+      )
+    }
+    throw err
+  })
 
   const account: RiotAccount = {
     puuid: data.puuid,
