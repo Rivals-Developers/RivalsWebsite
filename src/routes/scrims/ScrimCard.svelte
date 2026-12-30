@@ -5,6 +5,7 @@
   import { resolve } from '$app/paths'
   import { tick } from 'svelte'
   import TeamBadge from './TeamBadge.svelte'
+  import TeamName from './TeamName.svelte'
   import type { Board } from './board.svelte'
   import { availableBlocks, type Offer, type ScrimRequest } from '#lib/scrims/rules.ts'
   import {
@@ -160,7 +161,7 @@
     <TeamBadge team={r.team} size={36} />
     <div class="who">
       <h3>
-        {r.team.name}{#if own}&nbsp;<span class="you">(you)</span>{/if}
+        <TeamName team={r.team} />{#if own}&nbsp;<span class="you">(you)</span>{/if}
       </h3>
       {#if standing}<p class="standing">{standing}</p>{/if}
     </div>

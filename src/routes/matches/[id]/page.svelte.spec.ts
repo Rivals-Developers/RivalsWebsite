@@ -69,4 +69,28 @@ describe('/matches/[id]/+page.svelte', () => {
     const width = (el: Element) => el.getBoundingClientRect().width
     expect(width(total.element())).toBeLessThan(width(bind.element()) / 2)
   })
+
+  it('shows kills minus deaths for each player, signed', async () => {
+    const stats = [
+      { ...row('Ace', 'a', 78), deaths: 41 },
+      { ...row('Even', 'a', 30), deaths: 30 },
+      { ...row('Bolt', 'b', 41), deaths: 78 },
+      row('Unknown', 'b', 5),
+    ]
+    await render(Page, {
+      data: { ...data, match: { ...data.match, total_stats: stats } },
+    } as never)
+
+    const diffFor = (name: string) => {
+      const tr = page.getByRole('row', { name }).first().element()
+      const table = tr.closest('table')!
+      const column = [...table.querySelectorAll('th')].findIndex((th) => th.textContent === '+/−')
+      return tr.querySelectorAll('td')[column]?.textContent?.trim()
+    }
+    await expect.element(page.getByRole('row', { name: 'Ace' }).first()).toBeVisible()
+    expect(diffFor('Ace')).toBe('+37')
+    expect(diffFor('Even')).toBe('0')
+    expect(diffFor('Bolt')).toBe('-37')
+    expect(diffFor('Unknown')).toBe('N/A')
+  })
 })

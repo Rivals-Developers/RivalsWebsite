@@ -10,7 +10,21 @@ import { SCRIM_THREAD_WINDOW_MS } from '#lib/scrims/rules.ts'
  * team's role when a team made the row. A role is pinged instead of the accounts, and Discord adds
  * everyone who has it to the thread.
  */
-export type SideInfo = { name: string; discordIds: string[]; roleId?: string | null }
+export type SideInfo = {
+  name: string
+  discordIds: string[]
+  roleId?: string | null
+  /** Site accounts to notify when the thread opens. */
+  profileIds?: string[]
+  /**
+   * The side's whole league team, pinged when the thread opens, whoever made the row: its role, or
+   * every rostered player with a linked account. Unset for a side with no team.
+   */
+  team?: Pick<SideInfo, 'discordIds' | 'roleId' | 'profileIds'>
+}
+
+/** The side as the thread's first message pings it: the whole team when it has one. */
+export const wholeSide = (side: SideInfo): SideInfo => ({ ...side, ...side.team })
 
 /** The offer's status, plus the two ways time ends a thread. */
 export type ThreadState =
@@ -75,7 +89,10 @@ const mention = (side: SideInfo) => mentions(side) || bold(side)
 /** Lets exactly what `mentions` names be pinged. */
 const allow = (...sides: SideInfo[]): BotMessage['allowed_mentions'] => {
   const roles = [...new Set(sides.map((side) => side.roleId).filter(isRoleId))]
-  const users = sides.flatMap((side) => (isRoleId(side.roleId) ? [] : side.discordIds))
+  // Discord refuses a message that lists the same user twice.
+  const users = [
+    ...new Set(sides.flatMap((side) => (isRoleId(side.roleId) ? [] : side.discordIds))),
+  ]
   return { parse: [], users, ...(roles.length ? { roles } : {}) }
 }
 const quote = (note: string) =>
@@ -107,7 +124,7 @@ const STATE_LINE: Record<ThreadState, (v: OfferThreadView) => string> = {
 }
 
 /**
- * The thread's first message, edited as the offer moves. It mentions both sides once,
+ * The thread's first message, edited as the offer moves. It mentions both whole teams once,
  * which pulls them into the thread; edits never ping again.
  */
 const offerTime = (v: Pick<OfferThreadView, 'proposedAt' | 'blockCount'>) =>
@@ -121,6 +138,7 @@ export function offerTimeLine(
 }
 
 export function offerPrompt(v: OfferThreadView): BotMessage {
+  const [offerer, requester] = [wholeSide(v.offerer), wholeSide(v.requester)]
   const actions =
     v.state === 'pending'
       ? [
@@ -136,7 +154,7 @@ export function offerPrompt(v: OfferThreadView): BotMessage {
     actions.push(button(2, 'Call a mod', scrimButtonId('mod', v.offerId)))
   return {
     content:
-      `${mention(v.offerer)} → ${mention(v.requester)}\n` +
+      `${mention(offerer)} → ${mention(requester)}\n` +
       `${bold(v.offerer)} offered to scrim ${bold(v.requester)}.\n` +
       offerTimeLine(v) +
       quote(v.note) +
@@ -145,7 +163,7 @@ export function offerPrompt(v: OfferThreadView): BotMessage {
         ? `\n-# Chat here to work it out. ${escapeMarkdown(v.requester.name)} can accept or decline; ${escapeMarkdown(v.offerer.name)} can withdraw.`
         : ''),
     components: [{ type: 1, components: [...actions, link('Scrim board', v.url)] }],
-    allowed_mentions: allow(v.offerer, v.requester),
+    allowed_mentions: allow(offerer, requester),
   }
 }
 

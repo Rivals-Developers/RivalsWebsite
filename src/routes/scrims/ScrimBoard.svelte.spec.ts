@@ -323,3 +323,21 @@ it('shows every booked scrim as the same full card, soonest first', async () => 
   for (const card of cards) expect(card.querySelector('.rc-hero-cancel')).not.toBeNull()
   expect(container.textContent).not.toContain('Also booked')
 })
+
+it('links a request’s team name to its team page, but not a pickup side', async () => {
+  const b = makeBoard()
+  const request = b.open[0]!
+  const open = [
+    { ...request, team: { ...request.team, has_page: true } },
+    { ...request, id: 'req-free', team: { ...request.team, id: 'p-free', name: 'Free Team' } },
+  ]
+  Object.assign(b, { open })
+  b.board.requests = open
+  await render(ScrimBoard, { b, art: {} })
+
+  await expect
+    .element(page.getByRole('link', { name: 'Bravo', exact: true }))
+    .toHaveAttribute('href', '/teams/team-b')
+  await expect.element(page.getByRole('heading', { name: 'Free Team' })).toBeVisible()
+  await expect.element(page.getByRole('link', { name: 'Free Team' })).not.toBeInTheDocument()
+})

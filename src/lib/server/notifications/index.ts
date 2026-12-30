@@ -19,6 +19,7 @@ export const NOTIFICATION_TYPES = [
   'match_cancelled',
   'pickem_opened',
   'pickem_scored',
+  'scrim_offered',
 ] as const
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number]

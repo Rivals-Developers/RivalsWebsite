@@ -10,6 +10,7 @@
   import EmptyState from '#lib/components/EmptyState.svelte'
   import ScrimChat from './ScrimChat.svelte'
   import TeamBadge from './TeamBadge.svelte'
+  import TeamName from './TeamName.svelte'
   import CardBoard from './CardBoard.svelte'
   import QuickPost from './QuickPost.svelte'
   import EditRequest from './EditRequest.svelte'
@@ -508,9 +509,13 @@
               {#if !started}<span class="muted">{startsIn(o.proposed_at, now)}</span>{/if}
             </p>
             <div class="rc-versus">
-              <span class="rc-team"><TeamBadge team={me} size={22} /><b>{me.name}</b></span>
+              <span class="rc-team"
+                ><TeamBadge team={me} size={22} /><b><TeamName team={me} /></b></span
+              >
               <span class="muted">vs</span>
-              <span class="rc-team"><TeamBadge team={opp} size={22} /><b>{opp.name}</b></span>
+              <span class="rc-team"
+                ><TeamBadge team={opp} size={22} /><b><TeamName team={opp} /></b></span
+              >
             </div>
             <p class="muted rc-hero-sub">
               {formatLabel({ map_count: o.block_count ?? r.map_count })}{r.maps.length &&
@@ -584,7 +589,9 @@
             >{offerRange(o.proposed_at, o.block_count)} <small>CT</small></span
           >
           <div class="rc-ask-main">
-            <span class="rc-row"><TeamBadge team={o.team} size={20} /><b>{o.team.name}</b></span>
+            <span class="rc-row"
+              ><TeamBadge team={o.team} size={20} /><b><TeamName team={o.team} /></b></span
+            >
             <span class="muted">
               {fmtDay(o.proposed_at)}, {formatLabel({
                 map_count: o.block_count ?? r.map_count,
@@ -669,7 +676,7 @@
         {#each shownSent as { request, offer } (offer.id)}
           <div class="rc-line">
             <div class="rc-line-copy" title={fmtLocal(offer.proposed_at) || undefined}>
-              <p>{request.team.name}: {offerWhen(offer)}</p>
+              <p><TeamName team={request.team} />: {offerWhen(offer)}</p>
               <small class="muted rc-offer-hint">
                 Expires {fmtTime(request.window_end)} CT
               </small>
@@ -697,7 +704,7 @@
         {#each resolved as { request, offer, status } (offer.id)}
           <div class="rc-line rc-answered">
             <span class="rc-line-copy" title={fmtLocal(offer.proposed_at) || undefined}
-              >{request.team.name}: {offerWhen(offer)}</span
+              ><TeamName team={request.team} />: {offerWhen(offer)}</span
             >
             <span class={['tag', { 'tag-on': status === 'accepted' }]}
               >{outgoingLabels[status]}</span

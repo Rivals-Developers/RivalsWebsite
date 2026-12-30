@@ -12,6 +12,8 @@ export type Team = {
    * pickup player is rostered on. Null for a player on no team; absent when not loaded.
    */
   league?: string | null
+  /** Whether anyone can open this side's team page: not for pickup players or queued teams. */
+  has_page?: boolean
 }
 export type Offer = {
   id: string

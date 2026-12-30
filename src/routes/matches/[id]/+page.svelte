@@ -178,6 +178,13 @@
     return value != null ? `${fmt(value, 0)}%` : 'N/A'
   }
 
+  /** Kills minus deaths, or null when either wasn't recorded. */
+  function killDiff(row: { kills?: unknown; deaths?: unknown }): number | null {
+    if (row.kills == null || row.deaths == null) return null
+    const diff = Number(row.kills) - Number(row.deaths)
+    return Number.isFinite(diff) ? diff : null
+  }
+
   function sortByKillsDesc<
     T extends {
       kills?: unknown
@@ -421,6 +428,7 @@
             <th>D</th>
             <th>A</th>
             <th>KD</th>
+            <th title="Kills minus deaths">+/−</th>
             <th>ADR</th>
             <th>KAST</th>
             <th>HS%</th>
@@ -428,6 +436,7 @@
         </thead>
         <tbody>
           {#each rows as row, i (row.profile_id ?? `anon-${label}-${i}`)}
+            {const diff = $derived(killDiff(row))}
             <tr>
               <td class="col-player">
                 <!-- playerHref() returns a resolve()-built URL (may include a query string) -->
@@ -454,6 +463,9 @@
               <td class="num">{fmt(row.deaths, 0)}</td>
               <td class="num">{fmt(row.assists, 0)}</td>
               <td class="num">{fmt(row.kd, 2)}</td>
+              <td class={['num', { 'diff-up': (diff ?? 0) > 0, 'diff-down': (diff ?? 0) < 0 }]}>
+                {diff !== null && diff > 0 ? `+${diff}` : fmt(diff, 0)}
+              </td>
               <td class="num">{fmt(row.adr, 0)}</td>
               <td class="num">{pct(row.kast_pct)}</td>
               <td class="num">{pct(row.hs_pct)}</td>

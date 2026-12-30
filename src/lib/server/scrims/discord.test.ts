@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   followed: [] as unknown[],
   booked: [] as unknown[],
   tables: {} as Record<string, unknown[]>,
+  notified: [] as Array<Record<string, unknown>>,
 }))
 
 vi.mock('#lib/server/env.ts', () => ({
@@ -73,6 +74,10 @@ vi.mock('#lib/supabase/admin.ts', () => {
       h.log.push(`write ${Object.keys(payload).sort().join(',')}`)
       return q
     }
+    q.insert = async (rows: Array<Record<string, unknown>>) => {
+      if (table === 'notifications') h.notified.push(...rows)
+      return { error: null }
+    }
     q.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) =>
       Promise.resolve(answer()).then(resolve, reject)
     function answer() {
@@ -101,7 +106,12 @@ vi.mock('#lib/supabase/admin.ts', () => {
   return { supabaseAdmin: { from: query } }
 })
 
-import { createPrivateThread, editMessage, sendMessage } from '#lib/server/discord-events/api.ts'
+import {
+  addThreadMember,
+  createPrivateThread,
+  editMessage,
+  sendMessage,
+} from '#lib/server/discord-events/api.ts'
 import { promptVersion, runScrimSync } from './discord'
 
 const CONFIG = { botToken: 'x', guildId: 'guild' } as unknown as DiscordConfig
@@ -128,6 +138,7 @@ beforeEach(() => {
   h.followed.length = 0
   h.booked.length = 0
   h.tables = {}
+  h.notified.length = 0
   vi.clearAllMocks()
 })
 
@@ -254,16 +265,22 @@ describe('runScrimSync: reminding a booked scrim', () => {
   })
 })
 
-it('names a player’s offer after their team and pings only that player', async () => {
+it('opens a player’s offer by pinging and notifying both whole teams', async () => {
   h.tables = {
     seasons: [{ id: 's5', is_active: false, starts_on: '2099-01-01' }],
     profiles: [{ id: 'p1', display_name: 'Ash', discord_id: '111' }],
     team_memberships: [
       { profile_id: 'p1', team_id: 'team-a', role: 'player', profiles: { discord_id: '111' } },
       { profile_id: 'p2', team_id: 'team-a', role: 'captain', profiles: { discord_id: '222' } },
+      { profile_id: 'p3', team_id: 'team-b', role: 'captain', profiles: { discord_id: '333' } },
+      { profile_id: 'p4', team_id: 'team-b', role: 'player', profiles: { discord_id: '444' } },
+      // No Discord linked: only the site can reach them.
+      { profile_id: 'p5', team_id: 'team-b', role: 'player', profiles: { discord_id: null } },
     ],
   }
-  h.offers.push(offer({ team_id: null, profile_id: 'p1' }))
+  // 8 PM Central, already the next day in UTC.
+  const proposed_at = '2099-01-06T02:00:00Z'
+  h.offers.push(offer({ team_id: null, profile_id: 'p1', proposed_at }))
   vi.mocked(sendMessage).mockResolvedValueOnce({ id: 'm1' } as never)
 
   await runScrimSync(CONFIG, 'https://site.test')
@@ -271,6 +288,56 @@ it('names a player’s offer after their team and pings only that player', async
   expect(vi.mocked(createPrivateThread).mock.calls[0]![2]).toBe('Scrim: Team A vs Team B')
   expect(vi.mocked(sendMessage).mock.calls[0]![2]).toMatchObject({
     content: expect.stringContaining('**Team A** offered'),
-    allowed_mentions: { parse: [], users: ['111'] },
+    allowed_mentions: { parse: [], users: ['111', '222', '333', '444'] },
   })
+  expect(vi.mocked(addThreadMember).mock.calls.map((call) => call[2])).toEqual([
+    '111',
+    '222',
+    '333',
+    '444',
+  ])
+  expect(h.notified.map((n) => n.recipient_profile_id).sort()).toEqual([
+    'p1',
+    'p2',
+    'p3',
+    'p4',
+    'p5',
+  ])
+  expect(h.notified[0]).toMatchObject({
+    type: 'scrim_offered',
+    title: 'Team A offered to scrim Team B',
+    body: expect.stringMatching(/^Mon, Jan 5, 8:00\sPM Central\./),
+    link: '/scrims',
+  })
+})
+
+it('keeps later notes on a player’s scrim to that player and the other side’s captains', async () => {
+  h.tables = {
+    seasons: [{ id: 's5', is_active: false, starts_on: '2099-01-01' }],
+    profiles: [{ id: 'p1', display_name: 'Ash', discord_id: '111' }],
+    team_memberships: [
+      { profile_id: 'p1', team_id: 'team-a', role: 'player', profiles: { discord_id: '111' } },
+      { profile_id: 'p2', team_id: 'team-a', role: 'captain', profiles: { discord_id: '222' } },
+      { profile_id: 'p3', team_id: 'team-b', role: 'captain', profiles: { discord_id: '333' } },
+      { profile_id: 'p4', team_id: 'team-b', role: 'player', profiles: { discord_id: '444' } },
+    ],
+  }
+  h.followed.push(
+    offer({
+      team_id: null,
+      profile_id: 'p1',
+      status: 'accepted',
+      discord_status: 'pending',
+      discord_thread_id: 't1',
+      discord_message_id: 'm1',
+    })
+  )
+  vi.mocked(sendMessage).mockResolvedValueOnce({ id: 'note' } as never)
+
+  await runScrimSync(CONFIG, 'https://site.test')
+
+  expect(vi.mocked(sendMessage).mock.calls[0]![2]).toMatchObject({
+    allowed_mentions: { parse: [], users: ['111', '333'] },
+  })
+  expect(h.notified).toEqual([])
 })
