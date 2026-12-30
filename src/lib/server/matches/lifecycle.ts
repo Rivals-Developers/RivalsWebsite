@@ -127,6 +127,35 @@ export async function cancelMatch(
   )
 }
 
+/**
+ * Set or clear only the VOD link. It shares the metadata column with the veto log, so the write
+ * goes through only if nothing else in that column changed since it was read.
+ */
+export async function setMatchVod(matchId: string, vodUrl: string | null) {
+  const { data: match, error: loadError } = await supabaseAdmin
+    .from('matches')
+    .select('metadata')
+    .eq('id', matchId)
+    .maybeSingle()
+  if (loadError) throw new MatchLifecycleError(500, 'Failed to load the match')
+  if (!match) throw new MatchLifecycleError(404, 'Match not found')
+
+  const write = supabaseAdmin
+    .from('matches')
+    .update({ metadata: { ...(match.metadata ?? {}), youtube_vod_url: vodUrl } })
+    .eq('id', matchId)
+  const { data: saved, error: saveError } = await (
+    match.metadata === null
+      ? write.is('metadata', null)
+      : write.eq('metadata', JSON.stringify(match.metadata))
+  )
+    .select('id')
+    .maybeSingle()
+  if (saveError) throw new MatchLifecycleError(500, 'Failed to save the VOD')
+  if (!saved)
+    throw new MatchLifecycleError(409, 'The match changed while saving the VOD. Try again.')
+}
+
 export async function updateMatchDetails(
   input: {
     matchId: string

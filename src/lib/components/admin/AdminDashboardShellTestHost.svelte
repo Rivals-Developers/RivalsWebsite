@@ -5,10 +5,11 @@
   interface Props {
     moderation?: number
     signups?: number
+    tall?: boolean
     onTabChange?: (tab: AdminTabId) => void
   }
 
-  let { moderation = 0, signups = 0, onTabChange = () => {} }: Props = $props()
+  let { moderation = 0, signups = 0, tall = false, onTabChange = () => {} }: Props = $props()
 </script>
 
 <AdminDashboardShell
@@ -31,4 +32,5 @@
   onRefresh={() => {}}
 >
   Admin body content
+  {#if tall}<div style="height: 4000px"></div>{/if}
 </AdminDashboardShell>
