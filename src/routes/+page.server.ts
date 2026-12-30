@@ -36,7 +36,8 @@ const SIDEBAR_ARTICLES = 8
 
 /** How many upcoming matches the "Up next" strip shows. */
 const UPCOMING_LIMIT = 5
-const RECENT_RESULTS_LIMIT = 3
+/** One more than the home page lists, since the newest can be in the hero. */
+const RECENT_RESULTS_LIMIT = 6
 
 /** How many teams the home standings show. */
 const STANDINGS_LIMIT = 5
@@ -285,7 +286,6 @@ async function loadHome() {
       .map((t) => ({ id: t.id, name: t.name, logo_url: t.logo_url, rank: ranks[t.id] }))
       .sort((a, b) => a.rank - b.rank)
       .slice(0, STANDINGS_LIMIT),
-    heroLogos: teams.map((t) => t.logo_url).filter((url): url is string => Boolean(url)),
     stats: {
       teams: teams.length,
       players: playersRes.count ?? 0,

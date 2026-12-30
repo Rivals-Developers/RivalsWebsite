@@ -60,7 +60,6 @@
     featured: HeroMatch | null
     featuredKind: 'live' | 'next' | 'result'
     seeds: Record<string, number>
-    logos: string[]
     stats: { teams: number; players: number; matchesPlayed: number }
     now: number
   }
@@ -76,7 +75,6 @@
     featured,
     featuredKind,
     seeds,
-    logos,
     stats,
     now,
   }: Props = $props()
@@ -114,13 +112,6 @@
 
   /** Left out when the main button already goes to signups. */
   const showSignupsButton = $derived(signupsOpen && (mode !== 'signups' || calculatorOpen))
-
-  /** Enough copies of the logo strip to cover wide screens before it loops. */
-  const marquee = $derived.by(() => {
-    if (logos.length === 0) return []
-    const copies = Math.ceil(24 / logos.length)
-    return Array.from({ length: copies }, () => logos).flat()
-  })
 
   function countdown(iso: string | null): string | null {
     if (!iso) return null
@@ -304,6 +295,12 @@
         {#if mode !== 'signups'}
           {@render signupsButton()}
         {/if}
+        <!-- Phones only: a button like the rest. Wider screens show the chip below. -->
+        {#if hasActivePickem}
+          <a href={resolve('/pickems')} class="btn btn-ghost btn-pickem">
+            <Target size={16} /> Pick'ems open
+          </a>
+        {/if}
       </div>
 
       {#if hasActivePickem}
@@ -372,8 +369,8 @@
     {/if}
   </div>
 
-  <!-- Stats and team logos describe the active season, so they step aside while
-       the hero is promoting the next one. -->
+  <!-- Stats describe the active season, so they step aside while the hero is
+       promoting the next one. -->
   {#if season && mode !== 'signups'}
     <dl class="hero-stats">
       <div>
@@ -389,17 +386,6 @@
         <dd>{stats.matchesPlayed}</dd>
       </div>
     </dl>
-    {#if marquee.length > 0}
-      <div class="hero-marquee" aria-hidden="true">
-        <div class="hero-marquee-track">
-          {#each [0, 1] as half (half)}
-            {#each marquee as logo, i (`${half}-${i}`)}
-              <img src={logo} alt="" class="hero-marquee-logo" loading="lazy" />
-            {/each}
-          {/each}
-        </div>
-      </div>
-    {/if}
   {/if}
 </section>
 
