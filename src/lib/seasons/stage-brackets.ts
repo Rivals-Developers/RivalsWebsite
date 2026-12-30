@@ -13,6 +13,8 @@
  * "Grudge Match"); nothing else on a match says so. Pure and client-safe.
  */
 
+import { resolveMatchStageKey } from '#lib/stats/sections.ts'
+
 export const STAGE_KEYS = ['swiss-1-4', 'swiss-5-8', 'lcq', 'grudge'] as const
 export type StageKey = (typeof STAGE_KEYS)[number]
 
@@ -133,6 +135,16 @@ export function parseStageDesignation(value: unknown): StageDesignation | null {
 
   const number = Number(text.match(/(\d+)\D*$/)?.[1] ?? 0)
   return { stage, round, fromEnd, number: number >= 1 ? number : null }
+}
+
+/**
+ * Whether a match can be part of the double-elimination bracket. The Swiss, LCQ and Grudge Match
+ * count as playoffs too, but two seeds that met in the 1-4 Swiss haven't played their bracket series.
+ */
+export function isPlayoffBracketMatch(stage: unknown, designation: unknown): boolean {
+  return (
+    resolveMatchStageKey(stage, designation) === 'playoffs' && !parseStageDesignation(designation)
+  )
 }
 
 type Parsed = StageMatchInput & { place: StageDesignation }

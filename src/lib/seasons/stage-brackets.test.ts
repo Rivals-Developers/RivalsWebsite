@@ -4,6 +4,7 @@ import {
   buildStageBrackets,
   chosenStage,
   currentStage,
+  isPlayoffBracketMatch,
   parseStageDesignation,
   stageSlots,
   type StageKey,
@@ -65,6 +66,16 @@ describe('parseStageDesignation', () => {
 
   it.each(['Week 3', 'Upper Quarterfinal 1', 'Swiss R1', '', null])('ignores %s', (text) => {
     expect(parseStageDesignation(text)).toBeNull()
+  })
+})
+
+describe('isPlayoffBracketMatch', () => {
+  it('leaves out the stages before the bracket, though they count as playoffs', () => {
+    expect(isPlayoffBracketMatch('playoffs', '1-4 Swiss R1')).toBe(false)
+    expect(isPlayoffBracketMatch(null, 'LCQ Quarterfinal 2')).toBe(false)
+    expect(isPlayoffBracketMatch('playoffs', 'Upper Quarterfinal 1')).toBe(true)
+    expect(isPlayoffBracketMatch('playoffs', null)).toBe(true)
+    expect(isPlayoffBracketMatch('regular', null)).toBe(false)
   })
 })
 

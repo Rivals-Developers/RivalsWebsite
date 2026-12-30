@@ -23,7 +23,7 @@ import {
   type PickemTeam,
 } from '#lib/pickems.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
-import { resolveMatchStageKey } from '#lib/stats/sections.ts'
+import { isPlayoffBracketMatch } from '#lib/seasons/stage-brackets.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 
 type SeasonRow = { id: string; code: string; name: string }
@@ -534,13 +534,14 @@ function toRealMatch(row: RealMatchRow): PickemRealMatch {
  * Real matches that can decide a unit on their own, oldest first. A bracket
  * reads only the season's playoff-stage matches — they are the source of
  * truth, and a match filed under any other stage (or none) is never guessed
- * in; a slot override is the fix for a misfiled one. Weekly matchups read
- * whatever was played after the lock, or the whole season with no lock time.
+ * in, nor is a Swiss, LCQ or Grudge Match; a slot override is the fix for a
+ * misfiled one. Weekly matchups read whatever was played after the lock, or the
+ * whole season with no lock time.
  */
 function isCandidate(event: PickemEvent, row: RealMatchRow): boolean {
   if (row.status === 'cancelled') return false
   if (event.format === 'bracket') {
-    return resolveMatchStageKey(row.stage, row.designation) === 'playoffs'
+    return isPlayoffBracketMatch(row.stage, row.designation)
   }
   return !event.lockAt || (row.scheduled_at != null && row.scheduled_at >= event.lockAt)
 }
