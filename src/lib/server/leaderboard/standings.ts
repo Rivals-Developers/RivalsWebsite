@@ -10,6 +10,8 @@ import {
   type StandingsBatchRow,
 } from '#lib/server/leaderboard/season-batch.ts'
 import { loadSeasonBracket, type SeasonBracket } from '#lib/server/seasons/bracket.ts'
+import { loadStageBrackets } from '#lib/server/seasons/stage-brackets.ts'
+import type { StageBracketData } from '#lib/seasons/stage-brackets.ts'
 import {
   EMPTY_STANDINGS_CONFIG,
   sanitizeStandingsConfig,
@@ -288,6 +290,7 @@ async function loadUpcomingFormat(): Promise<CurrentStandings | null> {
     seeds: {},
     zones: EMPTY_STANDINGS_CONFIG as StandingsConfig,
     bracket: null,
+    stageBrackets: [],
     // Shaped like a calculated table, which is what the season will publish.
     season: {
       id: season.id as string,
@@ -361,7 +364,7 @@ export async function loadStandings(
   /** A specific standings import, such as a finished season's official final table. */
   options: {
     batchId?: string | null
-    /** Only the table: skips the seeds and bracket, for callers that never show them. */
+    /** Only the table: skips the seeds and brackets, for callers that never show them. */
     tableOnly?: boolean
   } = {}
 ) {
@@ -383,6 +386,7 @@ export async function loadStandings(
       batch: null,
       zones: EMPTY_STANDINGS_CONFIG as StandingsConfig,
       bracket: null as SeasonBracket | null,
+      stageBrackets: [] as StageBracketData[],
     }
   }
 
@@ -411,6 +415,12 @@ export async function loadStandings(
 
   const teams = (approvedTeams ?? []).filter((t) => !queued.has(t.id))
   const teamIds = teams.map((t) => t.id)
+
+  // Swiss, LCQ and Grudge Match are how a season of four groups reaches playoffs.
+  const stageBrackets =
+    options.tableOnly || seasonGroups.length !== 4
+      ? []
+      : await loadStageBrackets(activeSeasonId, teams.length)
 
   const { data: entries } =
     batch && teamIds.length > 0
@@ -500,6 +510,7 @@ export async function loadStandings(
     seeds,
     zones,
     bracket,
+    stageBrackets,
     season: {
       id: activeSeasonId,
       name: (activeSeason?.name as string | undefined) ?? null,

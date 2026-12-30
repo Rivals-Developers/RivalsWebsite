@@ -50,6 +50,11 @@ describe('inferMatchStageFromLabel', () => {
     expect(inferMatchStageFromLabel('Kickoff')).toBe('kickoff')
   })
 
+  it('keeps the qualifying stages out of playoffs and the regular season', () => {
+    for (const label of ['1-4 Swiss R1', '5-8 Swiss R2', 'LCQ Quarterfinal 2', 'Grudge Match'])
+      expect(inferMatchStageFromLabel(label)).toBe('playins')
+  })
+
   it('treats a week designation as regular season, since matches never sit in Weeks', () => {
     expect(inferMatchStageFromLabel('Week 3')).toBe('regular')
   })

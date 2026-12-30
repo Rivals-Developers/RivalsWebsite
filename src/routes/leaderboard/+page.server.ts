@@ -4,6 +4,7 @@ import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { loadCurrentStandings } from '#lib/server/leaderboard/standings.ts'
 import { loadCurrentWeeklyPerformers } from '#lib/server/leaderboard/weekly-performers.ts'
+import { currentStage, stageSlots, type StageProgress } from '#lib/seasons/stage-brackets.ts'
 import { cardVersion, STATIC_PAGE_META, type PageMeta } from '#lib/meta.ts'
 
 export type { StandingsRow } from '#lib/server/leaderboard/standings.ts'
@@ -67,6 +68,22 @@ export const load = async ({
     live ? loadCurrentWeeklyPerformers(standings.season!.id) : null,
   ])
 
+  // Decided here, not in the browser, so both render the same stage.
+  const { bracket } = standings
+  const progress: StageProgress[] = standings.stageBrackets.map((stage) => ({
+    key: stage.key,
+    slots: stageSlots(stage),
+  }))
+  if (bracket) {
+    progress.push({
+      key: 'playoffs',
+      slots: bracket.slots.map((s) => ({
+        winnerId: s.winnerId,
+        at: bracket.series[s.id]?.at ?? null,
+      })),
+    })
+  }
+
   // The generated standings card (/og/leaderboard.png). The `v` changes with
   // the table, so Discord fetches a fresh image.
   const meta: PageMeta = {
@@ -86,7 +103,9 @@ export const load = async ({
     batch: standings.batch,
     season: standings.season,
     zones: standings.zones,
-    bracket: standings.bracket,
+    bracket,
+    stageBrackets: standings.stageBrackets,
+    currentStage: currentStage(progress, Date.now()),
     archived: standings.archived,
     upcoming: standings.upcoming,
     myTeam,
