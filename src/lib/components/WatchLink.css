@@ -1,0 +1,101 @@
+.watch-link {
+  /* Dark enough for white text and a white logo on top. */
+  --brand: #6d3fa8;
+  --brand-hover: #7d4dbb;
+
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  min-height: 2.75rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--brand) 65%, transparent);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--brand) 16%, #1b1429);
+  color: var(--text);
+  text-decoration: none;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.is-twitch {
+  --brand: #8a3ffc;
+  --brand-hover: #772ce8;
+}
+
+.is-youtube {
+  --brand: #d90000;
+  --brand-hover: #b80000;
+}
+
+.watch-link:hover {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 32%, #1b1429);
+}
+
+/* The logo sits on a solid block of the brand color at the button's edge. */
+.watch-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  background: var(--brand);
+  color: #fff;
+}
+
+.watch-text {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  padding: var(--sp-xs) var(--sp-md);
+  line-height: 1.25;
+  text-align: left;
+}
+
+.watch-name,
+.watch-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.watch-name {
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+.watch-meta {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  color: #d9d0e6;
+}
+
+/* Statuses are stored in lowercase; hosts such as kick.com stay as they are. */
+.watch-status {
+  text-transform: capitalize;
+}
+
+.watch-link :global(.watch-go) {
+  flex-shrink: 0;
+  align-self: center;
+  margin-right: var(--sp-md);
+  opacity: 0.6;
+}
+
+.is-live,
+.is-live:hover {
+  border-color: transparent;
+  background: var(--brand);
+}
+
+.is-live:hover {
+  background: var(--brand-hover);
+}
+
+.is-live .watch-icon {
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.is-live .watch-meta {
+  color: #fff;
+}

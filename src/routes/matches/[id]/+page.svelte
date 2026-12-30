@@ -7,9 +7,9 @@
   import MatchPerformance from '#lib/components/MatchPerformance.svelte'
   import MatchPreview from '#lib/components/MatchPreview.svelte'
   import TeamSeed from '#lib/components/TeamSeed.svelte'
-  import { ChevronRight, ExternalLink, RadioTower, Video, AlertTriangle } from '@lucide/svelte'
+  import WatchLink from '#lib/components/WatchLink.svelte'
+  import { ChevronRight, AlertTriangle } from '@lucide/svelte'
   import { resolve } from '$app/paths'
-  import { scrollFade } from '#lib/attachments/scroll-fade.ts'
   import { latest } from '#lib/latest.svelte.ts'
   import { displayPlayerName } from '#lib/stats/ui.ts'
   import { agentIconUrl } from '#lib/icons.ts'
@@ -137,16 +137,6 @@
   function formatStatus(status: string | null | undefined) {
     if (!status) return 'Unknown'
     return status.charAt(0).toUpperCase() + status.slice(1)
-  }
-
-  /** Bare host for a watch link — the full URL is noise in the list. */
-  function hostName(url: string | null | undefined) {
-    if (!url) return ''
-    try {
-      return new URL(url).hostname.replace(/^www\./, '')
-    } catch {
-      return url
-    }
   }
 
   const isComplete = $derived(match.status === 'completed')
@@ -286,7 +276,7 @@
   /**
    * The scoreboard's map strip. Played maps come first (they double as the
    * stats scope picker once stats exist), then any vetoed picks the series
-   * never reached. The series total sits with the stats below.
+   * never reached. The markup adds the series total button after them.
    */
   const mapStrip = $derived.by((): StripSegment[] => {
     const played = statsTabs.filter((tab) => !tab.isTotal)
@@ -381,22 +371,6 @@
       </span>
       <TeamSeed seed={teamSeed(team)} label="Leaderboard rank" />
     </span>
-  </a>
-{/snippet}
-
-{#snippet watchLink(url: string, name: string, status?: string | null)}
-  <!-- An external URL; resolve() only accepts internal paths -->
-  <a href={url} target="_blank" rel="noopener noreferrer" class="watch-btn" title={url}>
-    <span class="watch-icon">
-      {#if name === 'VOD'}<Video size={18} />{:else}<RadioTower size={18} />{/if}
-    </span>
-    <span class="watch-text">
-      <span class="watch-name">{name}</span>
-      <span class="watch-meta">
-        {hostName(url)}{status ? ' · ' : ''}<span class="watch-status">{status}</span>
-      </span>
-    </span>
-    <ExternalLink size={16} class="watch-go" />
   </a>
 {/snippet}
 
@@ -603,16 +577,17 @@
           </div>
 
           {#if (match.streams?.length ?? 0) > 0 || match.vod_url}
-            <div class="watch" class:watch-live={match.status === 'live'}>
+            <div class="watch">
               {#each match.streams ?? [] as stream (stream.stream_url)}
-                {@render watchLink(
-                  stream.stream_url,
-                  stream.metadata?.display_name || stream.platform,
-                  stream.status
-                )}
+                <WatchLink
+                  url={stream.stream_url}
+                  name={stream.metadata?.display_name}
+                  status={stream.status}
+                  live={match.status === 'live' && stream.status !== 'ended'}
+                />
               {/each}
               {#if match.vod_url}
-                {@render watchLink(match.vod_url, 'VOD')}
+                <WatchLink url={match.vod_url} vod />
               {/if}
             </div>
           {/if}
@@ -637,6 +612,16 @@
                 </div>
               {/if}
             {/each}
+            {#if hasRealStats && statsTabs.length > 1}
+              <button
+                type="button"
+                class={['seg-total', { 'seg-total-on': activeStatsTab === 'total' }]}
+                aria-pressed={activeStatsTab === 'total'}
+                onclick={() => (activeStatsTab = 'total')}
+              >
+                Series total
+              </button>
+            {/if}
           </nav>
         {/if}
 
@@ -769,24 +754,6 @@
               />
             </div>
           </div>
-
-          {#if statsTabs.length > 1}
-            <div class="stats-scope">
-              <div {@attach scrollFade} class="seg-tabs" role="group" aria-label="Show stats for">
-                {#each [statsTabs.at(-1)!, ...statsTabs.slice(0, -1)] as tab (tab.key)}
-                  <button
-                    type="button"
-                    class="seg-tab"
-                    class:is-active={activeStats.key === tab.key}
-                    aria-pressed={activeStats.key === tab.key}
-                    onclick={() => (activeStatsTab = tab.key)}
-                  >
-                    {tab.isTotal ? 'All maps' : (tab.subLabel ?? tab.label)}
-                  </button>
-                {/each}
-              </div>
-            </div>
-          {/if}
 
           <div class="sheet-body">
             {#if !activeStats.isTotal && activeStats.forfeit?.forfeiting_team_id}
