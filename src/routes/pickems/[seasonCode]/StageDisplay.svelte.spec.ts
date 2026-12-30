@@ -48,6 +48,7 @@ function show(
 ) {
   return render(StageDisplay, {
     stage: buildStageBrackets([{ ...match, ...decided }], { teamCount: 24 })[0],
+    brackets: [],
     teams: { a: team('a', 'Alpha'), b: team('b', 'Bravo') },
     season: { id: 's1', code: 's5', name: 'Season 5' },
     heading: "Pick'em",
@@ -110,4 +111,53 @@ it('does not mark a late pick as right', async () => {
   await expect.element(page.getByText('Picked late')).toBeVisible()
   await expect.element(page.getByLabelText('Your pick')).toBeVisible()
   await expect.element(page.getByLabelText('Pick won')).not.toBeInTheDocument()
+})
+
+it('fills the Grudge Match from the Swiss and LCQ picks, and takes a pick on it', async () => {
+  const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ picks: {}, pickedAt: {} }))
+  vi.stubGlobal('fetch', fetchMock)
+  const r1 = { status: 'completed', designation: '5-8 Swiss R1' }
+  const brackets = buildStageBrackets(
+    [
+      { ...match, ...r1, id: 'r1', teamAId: 'c', teamBId: 'a', winnerId: 'c' },
+      { ...match, ...r1, id: 'r2', teamAId: 'd', teamBId: 'b', winnerId: 'd' },
+      { ...match, id: 'low', designation: '5-8 Swiss R2' },
+      { ...match, id: 'final', designation: 'LCQ Final', teamAId: 'x', teamBId: 'y' },
+    ],
+    { teamCount: 24, all: true }
+  )
+  const picks = new RollingPicks('s1', { picks: { m_low: 'b' }, pickedAt: {} })
+  await render(StageDisplay, {
+    stage: brackets.find((b) => b.key === 'grudge'),
+    brackets,
+    teams: { a: team('a', 'Alpha'), b: team('b', 'Bravo'), x: team('x', 'Xray') },
+    season: { id: 's1', code: 's5', name: 'Season 5' },
+    heading: "Pick'em",
+    rolling: {
+      event: { id: 'e1', title: '', status: 'open' },
+      slots: [],
+      preview: false,
+      myTeamIds: [],
+      viewer: { isLoggedIn: true, canEdit: true },
+      now: Date.now(),
+    },
+    picks,
+  } as never)
+  // Picking Bravo to win the 0-1 match sends Alpha here; nobody is picked from the LCQ yet.
+  await expect.element(page.getByText('Pick the LCQ final to fill in this match.')).toBeVisible()
+  await expect.element(page.getByText('Alpha')).toBeVisible()
+  await expect.element(alpha()).not.toBeInTheDocument()
+
+  picks.choose('m_final', 'x')
+  await page.getByRole('button', { name: 'Pick Xray' }).click()
+  await expect.element(page.getByText('1 of 1 open picked')).toBeVisible()
+  await expect.poll(() => fetchMock.mock.calls.length).toBe(2)
+  expect(JSON.parse(String(fetchMock.mock.calls[1]![1]!.body))).toEqual({
+    slotKey: 'grudge',
+    teamId: 'x',
+  })
+
+  // Another LCQ winner takes the place, and the pick on the old one no longer shows.
+  picks.choose('m_final', 'y')
+  await expect.element(page.getByText('0 of 1 open picked')).toBeVisible()
 })

@@ -146,7 +146,7 @@
       ...(scrimsEnabled() ? [{ href: '/scrims' as NavHref, label: 'Scrims', icon: Swords }] : []),
       { href: '/subs', label: 'Subs', icon: UserPlus },
       ...(hasActivePickem
-        ? [{ href: '/pickems' as NavHref, label: "Pick'ems", icon: Target }]
+        ? [{ href: '/pickems' as NavHref, label: 'Predictions', icon: Target }]
         : []),
     ]
     // Things anyone looks up.

@@ -12,7 +12,7 @@ import {
   type SisterPair,
 } from '#lib/rolling-pickems.ts'
 import { seasonGroupNames, teamGroup } from '#lib/seasons/groups.ts'
-import { resolveSeasonSchedule } from '#lib/seasons/schedule.ts'
+import { resolveSeasonSchedule, type SeasonSchedule } from '#lib/seasons/schedule.ts'
 import { hasStageBrackets, parseStageDesignation } from '#lib/seasons/stage-brackets.ts'
 import { resolveMatchStageKey } from '#lib/stats/sections.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
@@ -53,10 +53,17 @@ function toRollingMatch(row: MatchRow, stages: boolean): RollingMatch {
   }
 }
 
+type RollingContext = Pick<PickemContext, 'season' | 'event' | 'matches'>
+
 /** Every pickable matchup of a rolling pick'em as it stands right now. */
-export async function loadRollingSlots(
-  ctx: Pick<PickemContext, 'season' | 'event' | 'matches'>
-): Promise<RollingSlot[]> {
+export async function loadRollingSlots(ctx: RollingContext): Promise<RollingSlot[]> {
+  return (await loadRollingSeason(ctx)).slots
+}
+
+/** The same matchups, with the season dates they were read against. */
+export async function loadRollingSeason(
+  ctx: RollingContext
+): Promise<{ slots: RollingSlot[]; schedule: SeasonSchedule; startsOn: string | null }> {
   const [season, matches] = await Promise.all([
     supabaseAdmin
       .from('seasons')
@@ -81,16 +88,19 @@ export async function loadRollingSlots(
       : []
   )
   const stages = hasStageBrackets(season.data?.metadata)
-  return buildRollingSlots(
+  const schedule = resolveSeasonSchedule(season.data?.metadata)
+  const startsOn = (season.data?.starts_on as string | null) ?? null
+  const slots = buildRollingSlots(
     fixtures,
     ((matches.data ?? []) as unknown as MatchRow[]).map((row) => toRollingMatch(row, stages)),
     {
-      schedule: resolveSeasonSchedule(season.data?.metadata),
-      seasonStartsOn: (season.data?.starts_on as string | null) ?? null,
+      schedule,
+      seasonStartsOn: startsOn,
       now: Date.now(),
       closed: ctx.event?.status === 'locked' || ctx.event?.status === 'scored',
     }
   )
+  return { slots, schedule, startsOn }
 }
 
 /**

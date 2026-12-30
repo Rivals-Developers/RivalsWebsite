@@ -304,6 +304,10 @@
   opacity: 0.6;
 }
 
+.feature-odds {
+  margin-top: 1.25rem;
+}
+
 .feature-meta {
   display: flex;
   justify-content: center;

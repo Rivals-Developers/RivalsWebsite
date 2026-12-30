@@ -54,6 +54,12 @@ export function centralClock(date: Date): WallClock {
   return zonedClock(date, LEAGUE_TIME_ZONE)
 }
 
+/** The league's calendar day at an instant, as `YYYY-MM-DD`. */
+export function leagueDay(at: number): string {
+  const { year, month, day } = centralClock(new Date(at))
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
 /** Minutes `timeZone` is behind UTC at instant `ms` (Central: 300 in summer, 360 in winter). */
 function offsetMinutes(ms: number, timeZone: string): number {
   const c = zonedClock(new Date(ms), timeZone)

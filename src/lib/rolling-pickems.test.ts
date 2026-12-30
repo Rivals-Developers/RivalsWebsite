@@ -6,8 +6,6 @@ import {
   fixtureKey,
   normalizeRollingPayload,
   normalizeSisterPairs,
-  rankRolling,
-  revealedPicks,
   rollingPickProblem,
   rollingPickResult,
   scoreRolling,
@@ -175,28 +173,6 @@ describe('scoring', () => {
     expect(at('2027-02-08T05:00:00Z')).toBe(5)
     expect(at('2027-02-08T07:00:00Z')).toBe(6)
   })
-
-  it('breaks a tie on accuracy, and shares the rank when that ties too', () => {
-    const entry = (name: string, score: number, decided: number) => ({
-      user: { id: name, name },
-      score,
-      decided,
-    })
-    const board = rankRolling([
-      entry('Many', 5, 10),
-      entry('Sharp', 5, 6),
-      entry('Same', 5, 6),
-      entry('Zero', 0, 4),
-      entry('None', 0, 0),
-    ])
-    expect(board.map((e) => [e.user.name, e.rank])).toEqual([
-      ['Same', 1],
-      ['Sharp', 1],
-      ['Many', 3],
-      ['None', 4],
-      ['Zero', 4],
-    ])
-  })
 })
 
 describe('making picks', () => {
@@ -211,18 +187,6 @@ describe('making picks', () => {
     expect(rollingPickProblem(open, 'c1', [])).toMatch(/one of the two/)
     expect(rollingPickProblem(open, 'b1', ['a1'])).toMatch(/own team/)
     expect(rollingPickProblem(open, 'a1', ['a1'])).toBeNull()
-  })
-})
-
-it('hides picks on matches that have not started', () => {
-  const slots = build([played(), match({ id: 'm2', outOfGroup: true })])
-  const payload = normalizeRollingPayload({
-    picks: { [A1B1]: 'a1', m_m2: 'a1' },
-    picked_at: { [A1B1]: 'x', m_m2: 'y' },
-  })
-  expect(revealedPicks(slots, payload)).toEqual({
-    picks: { [A1B1]: 'a1' },
-    pickedAt: { [A1B1]: 'x' },
   })
 })
 

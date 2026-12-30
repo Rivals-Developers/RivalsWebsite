@@ -16,6 +16,7 @@ import { isShortStint } from '#lib/server/matches/subs.ts'
 import { riotNamesByProfile } from '#lib/server/players/directory.ts'
 import { getValorantMapLookup, mapThumbFor } from '#lib/server/valorant/maps.ts'
 import { teamVetoStats, type VetoStatsMap, type VetoStatsMatch } from '#lib/matches/vetoStats.ts'
+import { loadMatchOdds } from '#lib/server/predictions.ts'
 import { fetchAllRowsByKey } from '#lib/server/supabase/fetch-all.ts'
 import {
   aggregateRoster,
@@ -45,8 +46,13 @@ type MembershipRow = {
 
 type LoadInput = { params: { id: string }; locals: App.Locals }
 
-export const load = (input: LoadInput) =>
-  cacheForNonAdmins(input.locals.user, `team:${input.params.id}`, () => loadTeam(input))
+export const load = async (input: LoadInput) => {
+  const [page, odds] = await Promise.all([
+    cacheForNonAdmins(input.locals.user, `team:${input.params.id}`, () => loadTeam(input)),
+    loadMatchOdds(),
+  ])
+  return { ...page, odds }
+}
 
 async function loadTeam({ params, locals }: LoadInput) {
   const teamId = params.id

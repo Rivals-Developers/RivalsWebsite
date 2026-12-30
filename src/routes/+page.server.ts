@@ -11,6 +11,7 @@ import { getSeasonLogoUrl } from '#lib/server/seasons/logo.ts'
 import { resolveSeasonSchedule } from '#lib/seasons/schedule.ts'
 import { currentMap } from '#lib/matches/current-map.ts'
 import type { VetoRun } from '#lib/matches/veto.ts'
+import { loadMatchOdds } from '#lib/server/predictions.ts'
 import { pickedMaps } from '#lib/server/matches/picked-maps.ts'
 
 const MATCH_COLUMNS = `
@@ -89,14 +90,17 @@ function normalizeMatch(raw: RawMatch) {
  * a preview of the schedule. The full feed lives at /matches.
  */
 export const load = async ({ locals }: { locals: App.Locals }) => {
-  const home = (await publicDataCache.wrap(
-    HOME_CACHE_KEY,
-    loadHome,
-    // An outage must not stick around after the database is back.
-    (home) => !(home as Home).unreachable
-  )) as Home
+  const [home, odds] = await Promise.all([
+    publicDataCache.wrap(
+      HOME_CACHE_KEY,
+      loadHome,
+      // An outage must not stick around after the database is back.
+      (home) => !(home as Home).unreachable
+    ) as Promise<Home>,
+    loadMatchOdds(),
+  ])
   if (home.unreachable) locals.skipEdgeCache = true
-  return home
+  return { ...home, odds }
 }
 
 type Home = Awaited<ReturnType<typeof loadHome>>

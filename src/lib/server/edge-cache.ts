@@ -55,14 +55,14 @@ const ROUTE_TAGS: Record<string, EdgeTag[]> = {
   '/faq': ['pages', 'content'],
   '/hall-of-fame': ['pages', 'players', 'events'],
   '/leaderboard': ['pages', 'leaderboard', 'matches'],
-  '/matches': ['pages', 'matches'],
-  '/matches/[id]': ['pages', 'matches'],
+  '/matches': ['pages', 'matches', 'pickems'],
+  '/matches/[id]': ['pages', 'matches', 'pickems'],
   '/pickems': ['pages', 'pickems'],
   '/pickems/[seasonCode]': ['pages', 'pickems', 'matches'],
   '/players/[id]': ['pages', 'players', 'stats', 'matches'],
   '/rulebook': ['pages', 'content'],
   '/team-balance': ['pages', 'signups'],
-  '/teams/[id]': ['pages', 'teams', 'matches', 'leaderboard'],
+  '/teams/[id]': ['pages', 'teams', 'matches', 'leaderboard', 'pickems'],
 }
 
 /** Set by Vercel from the visitor's address. */

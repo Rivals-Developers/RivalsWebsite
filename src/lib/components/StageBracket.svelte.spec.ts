@@ -38,6 +38,13 @@ describe('StageBracket', () => {
     expect(container.textContent).toContain('TBD')
   })
 
+  it('leaves the Grudge Match out of the LCQ, since it has its own tab', async () => {
+    const [lcq] = buildStageBrackets([match('m3', 'LCQ Final', 'A', 'B', true)], { teamCount: 24 })
+    const { container } = await render(StageBracket, { stage: lcq!, teams })
+    expect(container.textContent).toContain('Final')
+    expect(container.textContent).not.toContain('Grudge Match')
+  })
+
   it('shows someone else’s picks without making them pickable', async () => {
     const screen = await render(StageBracket, { stage, teams, picks: { m1: 'D', m2: 'B' } })
     await expect.element(screen.getByRole('img', { name: 'Pick lost' })).toBeVisible()

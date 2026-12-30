@@ -11,7 +11,7 @@
     query?: string
     /** The viewer's team, named in the accent colour. */
     myTeamId?: string | null
-    /** Picked team per real match id. Given without `onPick`, the picks are only shown. */
+    /** Picked team per real match id, or slot id for one of `openSlotIds`. Given without `onPick`, the picks are only shown. */
     picks?: Record<string, string>
     /** Why a pick on a decided match scores nothing, per match id. Such picks aren't marked right or wrong. */
     unscored?: Record<string, string>
@@ -22,6 +22,8 @@
      * tapped again. The caller owns `picks` and the saving.
      */
     onPick?: (matchId: string, teamId: string | null) => void
+    /** Slots that take picks before their match is posted. `onPick` gets the slot id for these. */
+    openSlotIds?: string[]
     /** The picker's own teams: nobody can pick against them. */
     ownTeamIds?: string[]
   }
@@ -35,6 +37,7 @@
     unscored = {},
     lockedMatchIds = [],
     onPick,
+    openSlotIds = [],
     ownTeamIds = [],
   }: Props = $props()
 
@@ -64,12 +67,12 @@
   function canPick(slot: StageSlot) {
     return Boolean(
       onPick &&
-      slot.matchId &&
+      (slot.matchId || openSlotIds.includes(slot.id)) &&
       slot.teamAId &&
       slot.teamBId &&
       !slot.winnerId &&
       !slot.live &&
-      !lockedMatchIds.includes(slot.matchId)
+      !lockedMatchIds.includes(slot.matchId ?? '')
     )
   }
 
@@ -99,26 +102,29 @@
         </div>
       </div>
     {/each}
-    <div class="round result">
-      <h3 class="round-label">Result</h3>
-      <ul class="slots outcomes">
-        {#each stage.outcomes as outcome, i (i)}{@render result(outcome)}{/each}
-      </ul>
-    </div>
+    <!-- The LCQ's only result is its final's winner, who plays on in the Grudge Match's own tab. -->
+    {#if stage.key !== 'lcq'}
+      <div class="round result">
+        <h3 class="round-label">Result</h3>
+        <ul class="slots outcomes">
+          {#each stage.outcomes as outcome, i (i)}{@render result(outcome)}{/each}
+        </ul>
+      </div>
+    {/if}
   </div>
 </div>
 
 {#snippet series(slot: StageSlot)}
   {const open = $derived(canPick(slot))}
-  {const pick = $derived(slot.matchId ? (picks?.[slot.matchId] ?? null) : null)}
+  {const pick = $derived(picks?.[slot.matchId ?? slot.id] ?? null)}
   {const scored = $derived(Boolean(slot.winnerId && !(slot.matchId && unscored[slot.matchId])))}
   <!-- Buttons can't sit inside a link, so a match links only while it can't be picked. -->
   {const href = $derived(slot.matchId && !open ? `/matches/${slot.matchId}` : undefined)}
   <svelte:element this={href ? 'a' : 'div'} {href} class="series">
     <div class="series-head">
-      <span class="series-label"
-        >{slot.label}{#if slot.forfeit}&nbsp;· Forfeit{/if}</span
-      >
+      <span class="series-label">
+        {slot.label}{#if slot.forfeit}&nbsp;· Forfeit{/if}
+      </span>
       <span class={{ live: slot.live }}>{headNote(slot)}</span>
     </div>
     {#each [slot.teamAId, slot.teamBId] as teamId, index (index)}
@@ -132,7 +138,7 @@
         aria-pressed={open ? picked : undefined}
         aria-label={open ? `Pick ${nameOf(teamId)}` : undefined}
         disabled={blocked || undefined}
-        onclick={open ? () => onPick?.(slot.matchId!, picked ? null : teamId) : undefined}
+        onclick={open ? () => onPick?.(slot.matchId ?? slot.id, picked ? null : teamId) : undefined}
         class={[
           'team',
           {

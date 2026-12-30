@@ -31,6 +31,7 @@ describe('buildPickemFinalCard', () => {
     seasonCode: 's5',
     seasonName: 'Season 5',
     title: 'Season 5 Pick’em',
+    format: 'bracket' as const,
     status: 'scored',
     players: 9,
   }

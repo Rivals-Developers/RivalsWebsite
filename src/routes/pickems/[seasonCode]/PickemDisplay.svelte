@@ -28,6 +28,8 @@
     seasonChampionId: string | null
     /** The season runs both pick'ems, so its total differs from this one's board. */
     combined: boolean
+    /** The season total adds stage picks, not weekly ones. */
+    stagePicks?: boolean
     /** The menu of the season's pick'ems and stages, docked under the header. */
     tabs?: Snippet
   }
@@ -40,6 +42,7 @@
     me,
     seasonChampionId,
     combined,
+    stagePicks = false,
     tabs,
   }: Props = $props()
 
@@ -403,9 +406,9 @@
       <div class="pk-cell">
         <div class="pk-label">{isBracket ? 'Playoff picks' : 'Weekly picks'}</div>
         <div class="pk-value">
-          {#if hasEntryOnScreen}{summary.correct}<small
-              >right of {summary.decided} · {summary.points} pts</small
-            >{:else}—{/if}
+          {#if hasEntryOnScreen}{summary.correct}<small>
+              right of {summary.decided} · {summary.points} pts
+            </small>{:else}—{/if}
         </div>
       </div>
       <div class="pk-cell">
@@ -415,9 +418,9 @@
         {:else}
           <div class="pk-label">Still to play</div>
           <div class="pk-value">
-            {summary.openSeries}<small
-              >{isBracket ? 'series' : 'matches'} · {summary.openPoints} pts</small
-            >
+            {summary.openSeries}<small>
+              {isBracket ? 'series' : 'matches'} · {summary.openPoints} pts
+            </small>
           </div>
         {/if}
       </div>
@@ -574,7 +577,7 @@
         </div>
         <p class="lb-note">
           {#if boardMode === 'season'}
-            Playoffs + weekly · {seasonBoard.length}
+            {stagePicks ? 'Playoffs + Swiss, LCQ and Grudge Match' : 'Playoffs + weekly'} · {seasonBoard.length}
             {seasonBoard.length === 1 ? 'player' : 'players'}
           {:else}
             {data.submissions.length}

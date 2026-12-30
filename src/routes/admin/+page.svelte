@@ -2017,6 +2017,7 @@
         seasonMatches={pickemTab.seasonMatches as SeasonMatchEntry[]}
         pickems={pickemTab.pickems}
         standings={pickemTab.standings}
+        swissSeeds={pickemTab.swissSeeds}
         onSavePickem={savePickem}
       />
     {/if}
@@ -2157,13 +2158,13 @@
         <h3 class="mb-3 text-xl font-bold" style="color: var(--title);">Confirm Role Change</h3>
         <p class="mb-5 text-sm" style="color: var(--text);">
           Are you sure you want to change <strong>{pendingRoleChange.userName}</strong>'s role from
-          <span class="rounded bg-white/10 px-2 py-1 text-xs font-semibold"
-            >{pendingRoleChange.currentRole}</span
-          >
+          <span class="rounded bg-white/10 px-2 py-1 text-xs font-semibold">
+            {pendingRoleChange.currentRole}
+          </span>
           to
-          <span class="rounded bg-white/10 px-2 py-1 text-xs font-semibold"
-            >{pendingRoleChange.newRole}</span
-          >?
+          <span class="rounded bg-white/10 px-2 py-1 text-xs font-semibold">
+            {pendingRoleChange.newRole}
+          </span>?
         </p>
         <div class="flex justify-center gap-3">
           <button

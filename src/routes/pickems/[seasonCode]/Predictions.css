@@ -284,23 +284,114 @@ p {
   background: rgba(248, 113, 113, 0.06);
 }
 
-.rp-mark {
-  flex-shrink: 0;
+.rp-team.rp-chosen,
+.rp-team.rp-chosen:not(:disabled):hover {
+  border-color: var(--accent-text);
+}
+
+/* What the team pays, at the edge nearest the middle, with the points on it. */
+.rp-odds {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-a .rp-odds {
+  margin-right: auto;
+  margin-left: 0;
+  text-align: left;
+}
+
+.rp-odds small {
+  display: block;
   font-size: var(--fs-micro);
-  line-height: 1;
+  font-weight: 600;
 }
 
-.rp-pick .rp-mark {
-  font-size: 0.5rem;
-  color: var(--accent-text);
+.rp-stake {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-sm) var(--sp-md);
+  padding: 0.625rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--r-lg);
+  font-size: var(--fs-small);
 }
 
-.rp-hit .rp-mark {
-  color: var(--good);
+.rp-stake label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-sm);
+  font-weight: 600;
 }
 
-.rp-miss .rp-mark {
-  color: var(--bad);
+.rp-stake input {
+  width: 6.5rem;
+  min-height: 2.25rem;
+  padding: 0 0.625rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--r-md);
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 1rem;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-xs);
+}
+
+.rp-quick button {
+  min-height: 2.25rem;
+  padding: 0 0.625rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--r-md);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rp-quick button:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.rp-pays {
+  flex: 1 1 14rem;
+  font-size: var(--fs-label);
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.rp-pays b {
+  color: var(--text);
+}
+
+.rp-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-md);
+}
+
+.rp-save {
+  min-height: 2.25rem;
+  padding: 0 1rem;
+  border-radius: var(--r-md);
+  background: var(--main);
+  font-weight: 700;
+  color: var(--main-ink);
+  cursor: pointer;
+}
+
+.rp-save:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .rp-logo {
@@ -399,12 +490,6 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
-.rp-entry-score small {
-  font-size: var(--fs-micro);
-  font-weight: 400;
-  color: rgba(255, 255, 255, 0.55);
-}
-
 .rp-note {
   padding: 0.5rem 1.5rem 1rem;
   font-size: var(--fs-micro);
@@ -471,6 +556,10 @@ p {
     padding: 0.5rem 0;
   }
 
+  .rp-stake {
+    grid-column: 1 / -1;
+  }
+
   .rp-when {
     grid-column: 1 / -1;
     flex-flow: row wrap;
@@ -479,11 +568,25 @@ p {
 }
 
 @media (max-width: 600px) {
+  .rp-row {
+    grid-template-columns: minmax(0, 1fr) 3rem minmax(0, 1fr);
+  }
+
+  .rp-team {
+    gap: var(--sp-xs);
+    padding: 0 0.5rem;
+    font-size: var(--fs-label);
+  }
+
   .rp-name {
     display: none;
   }
 
   .rp-tag {
     display: inline;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

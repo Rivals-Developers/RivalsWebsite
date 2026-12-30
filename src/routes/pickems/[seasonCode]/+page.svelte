@@ -6,7 +6,8 @@
   import { STAGE_LABELS, type StageKey } from '#lib/seasons/stage-brackets.ts'
   import PickemDisplay from './PickemDisplay.svelte'
   import StageDisplay from './StageDisplay.svelte'
-  import RollingPickems from './RollingPickems.svelte'
+  import Predictions from './Predictions.svelte'
+  import { PredictionBook } from './prediction-book.svelte.ts'
   import { RollingPicks } from './rolling-picks.svelte.ts'
   import type { PageProps } from './$types'
 
@@ -14,9 +15,15 @@
 
   const hasBoth = $derived(Boolean(data.playoffs && (data.weekly || data.rolling)))
 
-  // One copy of the viewer's picks, whichever display they are made on.
+  // One copy of the viewer's stage picks, whichever bracket they are made on.
   const picks = untrack(() =>
     data.rolling ? new RollingPicks(data.season.id, data.rolling.myPicks) : null
+  )
+
+  const book = untrack(() =>
+    data.rolling
+      ? new PredictionBook(data.season.id, data.rolling.myPredictions, data.rolling.pools)
+      : null
   )
 
   type View = 'weekly' | StageKey | 'playoffs'
@@ -24,7 +31,7 @@
   /** Everything on the menu, in playing order. */
   const views = $derived<Array<{ key: View; label: string }>>([
     ...(data.weekly || data.rolling
-      ? [{ key: 'weekly' as const, label: data.rolling ? 'Regular season' : 'Weekly' }]
+      ? [{ key: 'weekly' as const, label: data.rolling ? 'Predictions' : 'Weekly' }]
       : []),
     ...stages.map((s) => ({ key: s.key, label: STAGE_LABELS[s.key] })),
     ...(data.playoffs ? [{ key: 'playoffs' as const, label: 'Playoffs' }] : []),
@@ -68,6 +75,7 @@
         seasonChampionId={data.seasonChampionId}
         me={data.me}
         combined={hasBoth}
+        stagePicks={Boolean(data.rolling)}
         tabs={hasMenu ? displayTabs : undefined}
       />
     </div>
@@ -89,6 +97,7 @@
   {#if activeStage && data.stages}
     <StageDisplay
       stage={activeStage}
+      brackets={data.stages.brackets}
       teams={data.stages.teams}
       season={data.season}
       heading={headingFor(undefined)}
@@ -97,14 +106,14 @@
       tabs={hasMenu ? displayTabs : undefined}
     />
   {/if}
-  {#if data.rolling && picks}
+  {#if data.rolling && book}
     <div hidden={activeView !== 'weekly'}>
-      <RollingPickems
+      <Predictions
         display={data.rolling}
         season={data.season}
-        heading={headingFor(data.rolling.event.title)}
+        heading={data.rolling.event.title || 'Predictions'}
         me={data.me}
-        {picks}
+        {book}
         tabs={hasMenu ? displayTabs : undefined}
       />
     </div>

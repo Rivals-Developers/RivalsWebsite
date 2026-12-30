@@ -96,6 +96,26 @@
 }
 
 /* Straight under the score: who is ahead, then where to watch it. */
+.sb-odds {
+  padding: 0 1.5rem var(--sp-lg);
+  text-align: center;
+  font-size: var(--fs-label);
+  color: #d9d0e6;
+}
+
+.sb-odds p {
+  margin-top: var(--sp-xs);
+}
+
+.sb-odds a {
+  font-weight: 700;
+  color: var(--accent-text);
+}
+
+.sb-odds a:hover {
+  text-decoration: underline;
+}
+
 .watch {
   display: flex;
   flex-wrap: wrap;

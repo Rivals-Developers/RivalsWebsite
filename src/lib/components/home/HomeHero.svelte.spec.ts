@@ -72,7 +72,7 @@ it('wraps the signups button in with the other hero buttons on phones', async ()
   expect(box('FAQ').top).toBe(box('Team calculator').top)
 })
 
-it("wraps Pick'ems in with the other hero buttons on phones, and keeps the chip on desktop", async () => {
+it('wraps Predictions in with the other hero buttons on phones, and keeps the chip on desktop', async () => {
   const season = {
     id: 's4',
     code: 'S4',
@@ -101,23 +101,23 @@ it("wraps Pick'ems in with the other hero buttons on phones, and keeps the chip 
   // The hero's width on a 360px phone, inside the page padding.
   await page.viewport(328, 844)
   const { rerender } = await render(HomeHero, { ...inSeason, signupsOpen: false })
-  expect(rows()).toEqual([['Standings'], ['Full schedule', "Pick'ems open"]])
-  await expect.element(page.getByText("Pick'ems are open")).not.toBeVisible()
+  expect(rows()).toEqual([['Standings'], ['Full schedule', 'Predictions']])
+  await expect.element(page.getByText('Predictions are open')).not.toBeVisible()
 
   await rerender({ signupsOpen: true })
   expect(rows()).toEqual([
     ['Standings', 'Full schedule'],
-    ['Signups open', "Pick'ems open"],
+    ['Signups open', 'Predictions'],
   ])
 
   await rerender({ upcomingSignup: props.upcomingSignup })
   expect(rows()).toEqual([
     ['Team calculator'],
     ['Signups open', 'Rulebook'],
-    ['FAQ', "Pick'ems open"],
+    ['FAQ', 'Predictions'],
   ])
 
   await page.viewport(1280, 800)
   expect(rows()).toEqual([['Team calculator', 'Signups open', 'Rulebook', 'FAQ']])
-  await expect.element(page.getByText("Pick'ems are open")).toBeVisible()
+  await expect.element(page.getByText('Predictions are open')).toBeVisible()
 })

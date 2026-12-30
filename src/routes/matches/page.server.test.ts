@@ -41,6 +41,7 @@ vi.mock('#lib/server/leaderboard/ranks.ts', () => ({
   getStandingsRanksForSeasons: async () => ({ a: 1 }),
 }))
 vi.mock('#lib/server/comments/recent.ts', () => ({ loadRecentComments: async () => [] }))
+vi.mock('#lib/server/predictions.ts', () => ({ loadMatchOdds: async () => ({}) }))
 
 const team = (id: string) => ({ id, name: id, tag: null, logo_path: `${id}.png` })
 const match = {

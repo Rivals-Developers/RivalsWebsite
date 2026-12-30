@@ -56,3 +56,12 @@ Non-obvious business rules enforced across the codebase. Check these before edit
 
 - **Rule (`src/lib/server/teams/queued.ts`):** an approved team is only in the event once it is announced in #team-creation (its first `team_roster_announcements` row). From the season's `starts_on` (Central Time), public pages leave unannounced teams out, along with matches they have yet to play. Before that date every approved team shows. Any new public list of teams must filter with `loadQueuedTeams()`.
 - **Exceptions:** admin pages show every team, and admins can open a queued team's page. External events, seasons without a start date, and seasons that started before announcements existed (2026-11-25) are never filtered. Played matches stay visible.
+
+## 9. Predictions
+
+- Rules live in `src/lib/predictions.ts`. Regular season matches only; Swiss, LCQ, Grudge Match and playoff brackets are pick'ems (`src/lib/rolling-pickems.ts`, `src/lib/pickems.ts`), and the two never share a leaderboard.
+- Everyone starts with 1,000 points and gets 100 more each league week until the regular season ends. Nothing is paid into an account: `pointsGiven` works it out from the season's dates, so moving those dates changes everyone's points.
+- A winner gets `points × whole pool ÷ winning side's pool`, with 100 house points on each side so an untouched match pays 2x. Balances and odds are always computed from `match_predictions` and the real results, so correcting a result corrects every balance.
+- Points come back when a match is void, cancelled or a no-show, when the prediction was saved after the match really started, and for a free schedule match added under 24 hours before its start.
+- Only the server reads `match_predictions`. Pools and odds are public; who predicted what stays hidden until the match starts, even from admins.
+- `save_match_prediction` checks the balance under a lock. Never write the table any other way, or two quick saves can spend the same points.

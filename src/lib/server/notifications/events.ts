@@ -1,5 +1,6 @@
 import { LEAGUE_TIME_ZONE } from '#lib/meta.ts'
 import type { PickemEvent } from '#lib/pickems.ts'
+import { START_POINTS } from '#lib/predictions.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { notifyMany } from '#lib/server/notifications/index.ts'
 import { fetchAllRowsByKeyResult, fetchAllRowsResult } from '#lib/server/supabase/fetch-all.ts'
@@ -11,7 +12,7 @@ import {
   postMatchScheduled,
 } from '#lib/server/discord/announce.ts'
 import { runInBackground } from '#lib/server/background.ts'
-import { loadMissingPickers } from '#lib/server/rolling-pickems.ts'
+import { loadMissingPickers } from '#lib/server/predictions.ts'
 
 /*
  * Fan-out notifications for league events that concern more than one person:
@@ -178,8 +179,8 @@ export async function notifyMatchScheduled(
 }
 
 /**
- * Tell everyone who plays the rolling pick'em but hasn't picked this match that it has a time,
- * and so a lock. People who never made a pick are left alone.
+ * Tell everyone who plays along but has nothing on this match that it has a time,
+ * and so a lock. People who never took part are left alone.
  */
 async function notifyMissingPicks(matchId: string) {
   const match = await loadMatch(matchId)
@@ -192,9 +193,9 @@ async function notifyMissingPicks(matchId: string) {
   await notifyMany({
     recipientProfileIds: missing.profileIds,
     type: 'pickem_opened',
-    title: `Pick ${a} vs ${b}`,
-    body: `Your pick locks when the match starts: ${formatCentral(new Date(match.scheduled_at))} Central.`,
-    link: `/pickems/${missing.seasonCode}?view=${missing.view}`,
+    title: `${missing.stage ? 'Pick' : 'Predict'} ${a} vs ${b}`,
+    body: `Your ${missing.stage ? 'pick' : 'prediction'} locks when the match starts: ${formatCentral(new Date(match.scheduled_at))} Central.`,
+    link: `/pickems/${missing.seasonCode}?view=${missing.stage ?? 'weekly'}`,
     entityType: 'match',
     entityId: matchId,
     dedupeKey: `pickem_match:${matchId}`,
@@ -325,9 +326,9 @@ export async function notifyPickemOpened(
     await notifyMany({
       recipientProfileIds: data.map((p) => p.id),
       type: 'pickem_opened',
-      title: `${season.name} Pick’em is open`,
+      title: rolling ? `${season.name} predictions are open` : `${season.name} Pick’em is open`,
       body: rolling
-        ? 'Each match locks when it starts, so pick as many as you like now.'
+        ? `You start with ${START_POINTS.toLocaleString('en-US')} points. Put them on who you think wins each match.`
         : lock
           ? `Get your picks in before ${lock}.`
           : 'Get your picks in before it locks.',
@@ -343,19 +344,22 @@ export async function notifyPickemOpened(
 /** Tell everyone who submitted picks that their score is in. */
 export async function notifyPickemScored(season: PickemSeason, eventId: string) {
   try {
-    const { data, error } = await fetchAllRowsResult(() =>
-      supabaseAdmin
-        .from('pickem_submissions')
-        .select('profile_id')
-        .eq('event_id', eventId)
-        .order('id')
-    )
+    const entered = (table: 'pickem_submissions' | 'match_predictions') =>
+      fetchAllRowsResult(() =>
+        supabaseAdmin.from(table).select('profile_id').eq('event_id', eventId).order('id')
+      )
+    const [picks, predictions] = await Promise.all([
+      entered('pickem_submissions'),
+      entered('match_predictions'),
+    ])
+    const error = picks.error ?? predictions.error
     if (error) {
-      console.error('Failed to load pick’em submitters:', error)
+      console.error('Failed to load who took part:', error)
       return
     }
+    const people = [...picks.data, ...predictions.data].map((s) => s.profile_id as string)
     await notifyMany({
-      recipientProfileIds: data.map((s) => s.profile_id as string),
+      recipientProfileIds: [...new Set(people)],
       type: 'pickem_scored',
       title: `${season.name} Pick’em results are in`,
       body: 'See how your picks scored on the leaderboard.',

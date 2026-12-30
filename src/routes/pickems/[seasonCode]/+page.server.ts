@@ -10,9 +10,10 @@ import {
   listPickemPublicSubmissions,
   type PickemContext,
 } from '#lib/server/pickems.ts'
+import { loadPredictionDisplay, loadPredictionsOf } from '#lib/server/predictions.ts'
 import {
+  listRollingSubmissions,
   loadOwnTeamIds,
-  loadRollingDisplay,
   loadRollingPicks,
 } from '#lib/server/rolling-pickems.ts'
 import { loadPickemStages } from '#lib/server/seasons/stage-brackets.ts'
@@ -109,16 +110,25 @@ async function loadSharedDisplay(context: PickemContext) {
   }
 }
 
-/** A rolling pick'em: matchups and boards only. Other people's picks load on request. */
+/** A rolling pick'em: matchups, pools and boards only. Other people's predictions load on request. */
 async function loadSharedRolling(context: PickemContext) {
   const event = context.event!
-  const { slots, boards, submissions } = await loadRollingDisplay(context)
+  const game = loadPredictionDisplay(context)
+  const [{ slots, pools, given, boards }, submissions] = await Promise.all([
+    game,
+    listRollingSubmissions(
+      context,
+      game.then((g) => g.slots)
+    ),
+  ])
   const teamIds = slots.flatMap((s) => [s.teamAId, s.teamBId])
   return {
     display: {
       event: { id: event.id, title: event.title, status: event.status },
       slots,
       teams: await getPickemTeamsByIds(teamIds),
+      pools,
+      given,
       boards,
       preview: event.status === 'draft',
     },
@@ -208,14 +218,15 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
     getViewerProfileId(locals.user),
   ])
 
-  const [myPlayoffs, myWeekly, myRolling, myTeamIds] = profileId
+  const [myPlayoffs, myWeekly, myRolling, myPredictions, myTeamIds] = profileId
     ? await Promise.all([
         shared.playoffs ? getPickemSubmissionForProfile(shared.playoffs.event.id, profileId) : null,
         shared.weekly ? getPickemSubmissionForProfile(shared.weekly.event.id, profileId) : null,
         shared.rolling ? loadRollingPicks(shared.rolling.event.id, profileId) : null,
+        shared.rolling ? loadPredictionsOf(shared.rolling.event.id, profileId) : [],
         shared.rolling ? loadOwnTeamIds(shared.season.id, profileId) : [],
       ])
-    : [null, null, null, []]
+    : [null, null, null, [], []]
 
   const isLoggedIn = Boolean(profileId)
   const playoffs = attachViewer(shared.playoffs, myPlayoffs, isLoggedIn)
@@ -224,6 +235,7 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
   const rolling = shared.rolling && {
     ...shared.rolling,
     myPicks: myRolling ?? { picks: {}, pickedAt: {} },
+    myPredictions,
     myTeamIds,
     viewer: { isLoggedIn, canEdit: isLoggedIn && shared.rolling.event.status === 'open' },
     now: Date.now(),

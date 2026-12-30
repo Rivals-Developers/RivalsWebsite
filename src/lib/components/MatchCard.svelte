@@ -1,4 +1,6 @@
 <script lang="ts">
+  import MatchOdds from '#lib/components/MatchOdds.svelte'
+  import type { MatchOdds as Odds } from '#lib/predictions.ts'
   import TeamSeed from '#lib/components/TeamSeed.svelte'
   import { resolve } from '$app/paths'
   import { formatMatchClock, formatMatchTime } from '#lib/format/match-time.ts'
@@ -26,9 +28,11 @@
     live?: boolean
     /** Show only the time: the card sits under a label that already gives the day. */
     timeOnly?: boolean
+    /** How members predict it, until it is played. */
+    odds?: Odds
   }
 
-  let { match, seeds = {}, live = false, timeOnly = false }: Props = $props()
+  let { match, seeds = {}, live = false, timeOnly = false, odds }: Props = $props()
 
   const isLive = $derived(live && match.status !== 'completed' && match.status !== 'cancelled')
 
@@ -103,12 +107,16 @@
     </div>
   </div>
 
+  {#if odds?.players && match.status !== 'completed'}
+    <div class="match-odds"><MatchOdds {odds} {teamA} {teamB} /></div>
+  {/if}
+
   <div class="match-meta">
     <span class="match-format">BO{match.best_of}</span>
     <span class="meta-dot">·</span>
-    <span
-      >{timeOnly ? formatMatchClock(match.scheduled_at) : formatMatchTime(match.scheduled_at)}</span
-    >
+    <span>
+      {timeOnly ? formatMatchClock(match.scheduled_at) : formatMatchTime(match.scheduled_at)}
+    </span>
   </div>
 </a>
 

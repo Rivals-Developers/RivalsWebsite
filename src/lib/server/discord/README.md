@@ -49,6 +49,11 @@ Once a day at 10 AM Eastern (`vercel.json`, `0 15 * * *` UTC, so 11 AM during da
   round difference and movement since a week ago (▲/▼, 🆕 for a team's first series), the week's biggest
   climb, and the standings card. Skipped between seasons and after a week with no regular-season series.
   It pings @Rivals Player (switch off with `WEEKLY_STANDINGS_PING` in `announce.ts`).
+- **Weekly playoffs** on Mondays, in #rivals-annoucements, after a week with a 1-4 Swiss, 5-8 Swiss, LCQ,
+  Grudge Match or playoff bracket result: the results by stage, who took a seed, made playoffs or goes to
+  the Grudge Match, the week's scheduled matches, and the top performers. It reads the brackets on
+  /leaderboard, so a match needs a stage designation ("LCQ Quarterfinal 2") to be in it. In a week that also
+  has a standings post, only that one pings.
 
 Set `CRON_SECRET` in Vercel: Vercel Cron sends it as `Authorization: Bearer $CRON_SECRET`, and the endpoint
 rejects calls without it. A daily cron works on the Hobby plan. Running it again never double-posts.

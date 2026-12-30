@@ -73,7 +73,10 @@ export const STATIC_PAGE_META: Record<string, PageMeta> = {
     title: 'Hall of Fame',
     description: 'Champions, MVPs and the stat record book.',
   },
-  '/pickems': { title: 'Pick’ems', description: 'Predict the results and climb the leaderboard.' },
+  '/pickems': {
+    title: 'Predictions',
+    description: 'Put points on who wins and climb the leaderboard.',
+  },
   '/rivalsdle': {
     title: 'Rivalsdle',
     description: 'Guess today’s Rivals player in six tries.',
