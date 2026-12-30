@@ -6,24 +6,39 @@
   import { STAGE_LABELS, type StageKey } from '#lib/seasons/stage-brackets.ts'
   import PickemDisplay from './PickemDisplay.svelte'
   import StageDisplay from './StageDisplay.svelte'
+  import RollingPickems from './RollingPickems.svelte'
+  import { RollingPicks } from './rolling-picks.svelte.ts'
   import type { PageProps } from './$types'
 
   let { data }: PageProps = $props()
 
-  const hasBoth = $derived(Boolean(data.playoffs && data.weekly))
+  const hasBoth = $derived(Boolean(data.playoffs && (data.weekly || data.rolling)))
+
+  // One copy of the viewer's picks, whichever display they are made on.
+  const picks = untrack(() =>
+    data.rolling ? new RollingPicks(data.season.id, data.rolling.myPicks) : null
+  )
 
   type View = 'weekly' | StageKey | 'playoffs'
   const stages = $derived(data.stages?.brackets ?? [])
   /** Everything on the menu, in playing order. */
   const views = $derived<Array<{ key: View; label: string }>>([
-    ...(data.weekly ? [{ key: 'weekly' as const, label: 'Weekly' }] : []),
+    ...(data.weekly || data.rolling
+      ? [{ key: 'weekly' as const, label: data.rolling ? 'Regular season' : 'Weekly' }]
+      : []),
     ...stages.map((s) => ({ key: s.key, label: STAGE_LABELS[s.key] })),
     ...(data.playoffs ? [{ key: 'playoffs' as const, label: 'Playoffs' }] : []),
   ])
   const hasMenu = $derived(views.length > 1)
 
   // `?view=` picks the display; otherwise the one taking picks.
-  const defaultView = $derived<View>(data.defaultView === 'matchups' ? 'weekly' : 'playoffs')
+  const defaultView = $derived<View>(
+    data.defaultView === 'matchups'
+      ? 'weekly'
+      : data.defaultView === 'bracket'
+        ? 'playoffs'
+        : data.defaultView
+  )
   let chosen = $state<string | null>(untrack(() => page.url.searchParams.get('view')))
   const activeView = $derived<View>(views.find((v) => v.key === chosen)?.key ?? defaultView)
   const activeStage = $derived(stages.find((s) => s.key === activeView) ?? null)
@@ -77,8 +92,22 @@
       teams={data.stages.teams}
       season={data.season}
       heading={headingFor(undefined)}
+      rolling={data.rolling}
+      {picks}
       tabs={hasMenu ? displayTabs : undefined}
     />
+  {/if}
+  {#if data.rolling && picks}
+    <div hidden={activeView !== 'weekly'}>
+      <RollingPickems
+        display={data.rolling}
+        season={data.season}
+        heading={headingFor(data.rolling.event.title)}
+        me={data.me}
+        {picks}
+        tabs={hasMenu ? displayTabs : undefined}
+      />
+    </div>
   {/if}
 </PageContainer>
 

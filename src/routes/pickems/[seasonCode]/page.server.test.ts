@@ -157,6 +157,46 @@ describe('/pickems/[seasonCode] load', () => {
     expect(page.stages?.teams.a?.name).toBe('Alpha')
   })
 
+  it('scores a rolling pick’em without sending anyone’s picks to others', async () => {
+    http.tables.seasons = [
+      { id: 's1', code: 's5', name: 'Season 5', starts_on: '2026-11-02', metadata: {} },
+    ]
+    http.tables.pickem_events = [
+      {
+        ...event('weekly', 'matchups', 'open'),
+        config: { rolling: { sisters: [['Group A', 'Group B']] } },
+      },
+    ]
+    http.tables.matches = [
+      {
+        id: 'm1',
+        status: 'completed',
+        stage: 'regular',
+        team_a_id: 'a',
+        team_b_id: 'b',
+        winner_team_id: 'a',
+        scheduled_at: '2026-12-02T00:00:00Z',
+        created_at: '2026-11-20T00:00:00Z',
+      },
+    ]
+    http.tables.team_memberships = []
+    http.tables.pickem_submissions[0].payload = {
+      picks: { w1: 'a', secret: 'b' },
+      picked_at: { w1: '2026-12-01T00:00:00Z', secret: '2026-12-01T00:00:00Z' },
+    }
+
+    const guest = await open()
+    expect(guest.weekly).toBeNull()
+    expect(guest.rolling?.slots).toMatchObject([{ key: 'w1', state: 'final', week: 5 }])
+    expect(guest.rolling?.boards.total).toMatchObject([{ rank: 1, score: 1, decided: 1 }])
+    expect(guest.seasonBoard).toMatchObject([{ score: 1 }])
+    // Matchups can go unplayed, so nobody is champion until an admin ends it.
+    expect(guest.seasonChampionId).toBeNull()
+    expect(JSON.stringify(guest)).not.toContain('secret')
+
+    expect((await open('me')).rolling?.myPicks.picks).toEqual({ w1: 'a', secret: 'b' })
+  })
+
   it('answers 404 when the season has only a draft, or does not exist', async () => {
     http.tables.pickem_events = [event('playoffs', 'bracket', 'draft')]
     await expect(open()).rejects.toMatchObject({ status: 404 })

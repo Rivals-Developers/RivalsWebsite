@@ -22,6 +22,8 @@ import {
   type PickemSeed,
   type PickemTeam,
 } from '#lib/pickems.ts'
+import { savedSisterPairs } from '#lib/rolling-pickems.ts'
+import { planRollingFixtures } from '#lib/server/rolling-fixtures.ts'
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { isPlayoffBracketMatch } from '#lib/seasons/stage-brackets.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
@@ -86,6 +88,7 @@ function toEvent(row: EventRow): PickemEvent {
     status: normalizePickemStatus(row.status),
     lockAt: row.lock_at,
     seeds: normalizePickemSeeds(config.seeds),
+    rolling: config.rolling ? { sisters: savedSisterPairs(config.rolling) } : null,
   }
 }
 
@@ -257,6 +260,8 @@ export type SavePickemInput = {
   /** Bracket only: seed (1–4) → the team that seed picked to face. */
   opponents?: unknown
   matches?: unknown
+  /** Matchups only: `{ sisters }` makes it a rolling pick'em and builds its matches. */
+  rolling?: unknown
 }
 
 function normalizeMatchInput(value: unknown, index: number): MatchRow {
@@ -330,6 +335,13 @@ function buildBracket(
   return { seeds, rows }
 }
 
+/** Picks are stored per match key, so a pick'em people have seen can't change kind. */
+function assertSameKind({ event }: PickemContext, rolling: boolean) {
+  if (event && event.status !== 'draft' && Boolean(event.rolling) !== rolling) {
+    throw error(400, 'Set this pick’em back to draft before changing how its matches lock')
+  }
+}
+
 export async function savePickemForSeason(
   seasonId: string,
   input: SavePickemInput
@@ -338,15 +350,29 @@ export async function savePickemForSeason(
 
   const format: PickemFormat = normalizePickemFormat(input.format)
   const status = normalizePickemStatus(input.status)
+  const isRolling = format === 'matchups' && Boolean(input.rolling)
   const lockAt =
-    typeof input.lockAt === 'string' && input.lockAt.trim() ? input.lockAt.trim() : null
+    !isRolling && typeof input.lockAt === 'string' && input.lockAt.trim()
+      ? input.lockAt.trim()
+      : null
   const title = typeof input.title === 'string' ? input.title : season.name
 
   let seeds: PickemSeed[] = []
   let matchRows: MatchRow[]
-  if (format === 'bracket') {
+  let config: Record<string, unknown> = {}
+  if (isRolling) {
+    const existing = await loadContext(seasonId, season, 'matchups')
+    assertSameKind(existing, true)
+    const plan = await planRollingFixtures(existing, input.rolling, status)
+    config = { rolling: { sisters: plan.sisters } }
+    matchRows = plan.fixtures.map((f, i) => ({
+      ...normalizeMatchInput(f, i),
+      label: '',
+    }))
+  } else if (format === 'bracket') {
     ;({ seeds, rows: matchRows } = buildBracket(input, status))
   } else {
+    assertSameKind(await loadContext(seasonId, season, 'matchups'), false)
     const matchInputs = Array.isArray(input.matches) ? input.matches : []
     matchRows = matchInputs.map((m, i) => normalizeMatchInput(m, i))
   }
@@ -366,7 +392,7 @@ export async function savePickemForSeason(
         title,
         status,
         lock_at: lockAt,
-        config: { seeds },
+        config: { ...config, seeds },
       },
       { onConflict: 'season_id,format' }
     )
@@ -424,6 +450,7 @@ export async function upsertPickemSubmission(input: {
   const context = await getPickemContextBySeasonId(input.seasonId, format)
   const { event, matches } = context
   if (!event || event.status !== 'open') throw error(400, "Pick'em is not open")
+  if (event.rolling) throw error(400, 'Reload the page: these picks are saved one match at a time')
   if (isPickemLocked(event)) throw error(400, "Pick'em is locked")
 
   const slotKeys = matches.map((m) => m.slotKey)

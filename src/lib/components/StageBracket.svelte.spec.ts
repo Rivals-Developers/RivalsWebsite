@@ -50,7 +50,9 @@ describe('StageBracket', () => {
     const screen = await render(StageBracket, { stage, teams, picks: { m2: 'B' }, onPick })
     // Not the decided match, and not the pairing nobody has posted.
     expect(screen.container.querySelectorAll('button')).toHaveLength(2)
-    expect(screen.container.querySelector('a')).toBeNull()
+    // Only the decided one links: buttons can't sit inside a link.
+    const links = [...screen.container.querySelectorAll('a')]
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/matches/m1'])
 
     const current = screen.getByRole('button', { name: 'Pick Team B' })
     await expect.element(current).toHaveAttribute('aria-pressed', 'true')

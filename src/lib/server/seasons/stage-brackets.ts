@@ -1,9 +1,9 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { getPickemTeamsByIds } from '#lib/server/pickems.ts'
 import type { PickemTeam } from '#lib/pickems.ts'
-import { seasonGroupNames } from '#lib/seasons/groups.ts'
 import {
   buildStageBrackets,
+  hasStageBrackets,
   stageSlots,
   type StageBracketData,
   type StageMatchInput,
@@ -82,8 +82,6 @@ export async function loadStageBrackets(
   })
 }
 
-/** Groups in a season whose teams reach playoffs through the Swiss stages and the LCQ. */
-export const STAGE_GROUPS = 4
 /** Until every team is in, the LCQ is drawn at the size the rulebook gives it. */
 const FULL_SEASON_TEAMS = 24
 
@@ -96,7 +94,7 @@ export async function loadPickemStages(seasonId: string): Promise<PickemStages |
     .select('metadata')
     .eq('id', seasonId)
     .maybeSingle()
-  if (seasonGroupNames(season?.metadata).length !== STAGE_GROUPS) return null
+  if (!hasStageBrackets(season?.metadata)) return null
 
   const brackets = await loadStageBrackets(seasonId, FULL_SEASON_TEAMS, { all: true })
   if (brackets.length === 0) return null

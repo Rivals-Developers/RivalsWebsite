@@ -155,13 +155,21 @@ export function withUserPings(p: WebhookPayload, userIds: readonly string[]): We
 
 // ── Match scheduling (posted into the match's forum thread) ─────────────────
 
-export function matchScheduledPayload(match: MatchRef & { rescheduled?: boolean }): WebhookPayload {
+export function matchScheduledPayload(
+  match: MatchRef & { rescheduled?: boolean; pickemUrl?: string | null }
+): WebhookPayload {
   const when = whenLine(match.scheduledAt)
   return payload({
     title: `${match.rescheduled ? 'Rescheduled' : 'Scheduled'}: ${versusTitle(match)}`,
     url: matchUrl(match),
     color: COLORS.schedule,
-    description: [versus(match), when ?? 'Time to be decided'].join('\n'),
+    description: [
+      versus(match),
+      when ?? 'Time to be decided',
+      match.pickemUrl ? `[Pick the winner](${match.pickemUrl}) before it starts.` : null,
+    ]
+      .filter(Boolean)
+      .join('\n'),
     fields: match.bestOf
       ? [{ name: 'Format', value: `Best of ${match.bestOf}`, inline: true }]
       : undefined,
@@ -676,6 +684,8 @@ export type PickemRef = {
   /** "Season 5 Pick'em" or the event's own title. */
   title: string
   lockAt: string | null
+  /** Each match locks at its own start, so there is no single lock time. */
+  rolling?: boolean
 }
 
 function pickemUrl(p: PickemRef): string {
@@ -689,7 +699,11 @@ export function pickemOpenedPayload(p: PickemRef): WebhookPayload {
     url: pickemUrl(p),
     color: COLORS.pickem,
     description: [
-      lock ? `Picks lock ${lock}.` : 'Get your picks in before it locks.',
+      p.rolling
+        ? 'Pick any match now. Each one locks when it starts.'
+        : lock
+          ? `Picks lock ${lock}.`
+          : 'Get your picks in before it locks.',
       `Make your picks: ${pickemUrl(p)}`,
     ].join('\n'),
   })

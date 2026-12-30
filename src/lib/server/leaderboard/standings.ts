@@ -10,7 +10,7 @@ import {
   type StandingsBatchRow,
 } from '#lib/server/leaderboard/season-batch.ts'
 import { loadSeasonBracket, type SeasonBracket } from '#lib/server/seasons/bracket.ts'
-import { loadStageBrackets, STAGE_GROUPS } from '#lib/server/seasons/stage-brackets.ts'
+import { loadStageBrackets } from '#lib/server/seasons/stage-brackets.ts'
 import type { StageBracketData } from '#lib/seasons/stage-brackets.ts'
 import {
   EMPTY_STANDINGS_CONFIG,
@@ -418,7 +418,7 @@ export async function loadStandings(
 
   // Swiss, LCQ and Grudge Match are how a season of four groups reaches playoffs.
   const stageBrackets =
-    options.tableOnly || seasonGroups.length !== STAGE_GROUPS
+    options.tableOnly || seasonGroups.length !== 4
       ? []
       : await loadStageBrackets(activeSeasonId, teams.length)
 

@@ -55,17 +55,24 @@
   const featuredKind = $derived(liveMatch ? 'live' : nextMatch ? 'next' : 'result')
   /** Below this many upcoming matches, recent results fill out the column. */
   const MIN_UPCOMING = 3
+  /** Rows in the column beside the standings, so it's about as tall as the sidebar. */
+  const LIST_ROWS = 5
+  /** The newest results to draw from without the standings, when the sidebar is short. */
+  const SHORT_RESULTS = 3
 
   /** Live first, then the soonest few, without the match already in the hero. */
   const upNext = $derived(
     [...upcoming.filter(isLive), ...upcoming.filter(isUpcoming)]
       .filter((m) => m.id !== featured?.id)
-      .slice(0, 5)
+      .slice(0, LIST_ROWS)
   )
-  const results = $derived(recentResults.filter((m) => m.id !== featured?.id))
-  const showResults = $derived(upNext.length < MIN_UPCOMING)
   /** During signups the page is about the next season. */
   const showStandings = $derived(!data.upcomingSignup && data.standings.length > 0)
+  const results = $derived.by(() => {
+    const pool = showStandings ? recentResults : recentResults.slice(0, SHORT_RESULTS)
+    return pool.filter((m) => m.id !== featured?.id).slice(0, LIST_ROWS - upNext.length)
+  })
+  const showResults = $derived(upNext.length < MIN_UPCOMING)
 </script>
 
 <svelte:head>
@@ -92,7 +99,6 @@
       {featured}
       {featuredKind}
       {seeds}
-      logos={data.heroLogos}
       stats={data.stats}
       {now}
     />

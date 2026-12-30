@@ -58,69 +58,74 @@
   <div class="sheet-head">
     <h2 class="sheet-title" id="history-title">Team history</h2>
   </div>
-  <div class="sheet-body">
+  <div class="sheet-body blocks">
     {#if history.changes.length > 0}
-      <ul class="list">
-        {#each history.changes as change (change.id)}
-          <li class={['change', change.hidden && 'hidden-change']}>
-            <span class="label">{FIELD_LABEL[change.field]}</span>
-            <span class="values">
-              {#each [change.from, change.to] as value, i (i)}
-                {#if i === 1}<ArrowRight
-                    size={12}
-                    aria-label="changed to"
-                    class="history-arrow"
-                  />{/if}
-                {#if value && change.field === 'logo'}
-                  <img src={value} alt={i === 0 ? 'Old logo' : 'New logo'} class="logo" />
-                {:else}
-                  <span class={['value', i === 0 && 'old']}>{value ?? 'None'}</span>
-                {/if}
-              {/each}
-            </span>
-            <span class="when">
-              {change.hidden ? 'Hidden · ' : ''}{change.season
-                ? `${change.season} · `
-                : ''}{formatDay(change.changed_at)}
-            </span>
-            {#if isAdmin}
-              <button
-                type="button"
-                class="action"
-                disabled={busy}
-                title={change.hidden
-                  ? 'Show this change to everyone again'
-                  : 'Hide from the public history (typo fix or wrong upload)'}
-                onclick={() => save('PATCH', { changeId: change.id, hidden: !change.hidden })}
-              >
-                {change.hidden ? 'Restore' : 'Hide'}
-              </button>
-            {/if}
-          </li>
-        {/each}
-      </ul>
+      <div>
+        <h3 class="group">Changes</h3>
+        <ul class="list">
+          {#each history.changes as change (change.id)}
+            <li class={['change', change.hidden && 'hidden-change']}>
+              <span class="label">{FIELD_LABEL[change.field]}</span>
+              <span class="values">
+                {#each [change.from, change.to] as value, i (i)}
+                  {#if i === 1}<ArrowRight
+                      size={12}
+                      aria-label="changed to"
+                      class="history-arrow"
+                    />{/if}
+                  {#if value && change.field === 'logo'}
+                    <img src={value} alt={i === 0 ? 'Old logo' : 'New logo'} class="logo" />
+                  {:else}
+                    <span class={['value', i === 0 && 'old']}>{value ?? 'None'}</span>
+                  {/if}
+                {/each}
+              </span>
+              <span class="when">
+                {change.hidden ? 'Hidden · ' : ''}{change.season
+                  ? `${change.season} · `
+                  : ''}{formatDay(change.changed_at)}
+              </span>
+              {#if isAdmin}
+                <button
+                  type="button"
+                  class="action"
+                  disabled={busy}
+                  title={change.hidden
+                    ? 'Show this change to everyone again'
+                    : 'Hide from the public history (typo fix or wrong upload)'}
+                  onclick={() => save('PATCH', { changeId: change.id, hidden: !change.hidden })}
+                >
+                  {change.hidden ? 'Restore' : 'Hide'}
+                </button>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </div>
     {/if}
 
     {#if history.seasons.length > 0}
-      <h3 class="group">Seasons</h3>
-      <ul class="list">
-        {#each history.seasons as season (season.id)}
-          <li class="season">
-            {#if season.logo_url}
-              <img src={season.logo_url} alt="" class="logo" />
-            {:else}
-              <span class="logo"></span>
-            {/if}
-            {#if season.id === teamId}
-              <span class="value" aria-current="page">{season.name}</span>
-            {:else}
-              <a href={resolve(`teams/${season.id}`)} class="value">{season.name}</a>
-            {/if}
-            {#if season.tag}<span class="tag">[{season.tag}]</span>{/if}
-            <span class="when">{season.season ?? ''}</span>
-          </li>
-        {/each}
-      </ul>
+      <div>
+        <h3 class="group">Seasons</h3>
+        <ul class="list">
+          {#each history.seasons as season (season.id)}
+            <li class="season">
+              {#if season.logo_url}
+                <img src={season.logo_url} alt="" class="logo" />
+              {:else}
+                <span class="logo"></span>
+              {/if}
+              {#if season.id === teamId}
+                <span class="value" aria-current="page">{season.name}</span>
+              {:else}
+                <a href={resolve(`teams/${season.id}`)} class="value">{season.name}</a>
+              {/if}
+              {#if season.tag}<span class="tag">[{season.tag}]</span>{/if}
+              <span class="when">{season.season ?? ''}</span>
+            </li>
+          {/each}
+        </ul>
+      </div>
     {/if}
 
     {#if isAdmin}
@@ -142,6 +147,13 @@
 <style>
   .history {
     border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  /* Side by side when the section spans the page, stacked in a column. */
+  .blocks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 0.25rem 3rem;
   }
 
   .list {
@@ -250,6 +262,7 @@
   }
 
   .link {
+    max-width: 28rem;
     margin-top: 0.75rem;
   }
 

@@ -13,6 +13,7 @@
  * "Grudge Match"); nothing else on a match says so. Pure and client-safe.
  */
 
+import { seasonGroupNames } from './groups.ts'
 import { resolveMatchStageKey } from '#lib/stats/sections.ts'
 
 export const STAGE_KEYS = ['swiss-1-4', 'swiss-5-8', 'lcq', 'grudge'] as const
@@ -541,6 +542,13 @@ export function currentStage(stages: StageProgress[], now: number): StageTabKey 
 
   const unfinished = stages.find((s) => s.slots.some((slot) => !slot.winnerId))
   return (unfinished ?? stages.at(-1))?.key ?? null
+}
+
+/** Groups in a season whose teams reach playoffs through the Swiss stages and the LCQ. */
+const STAGE_GROUPS = 4
+
+export function hasStageBrackets(seasonMetadata: unknown): boolean {
+  return seasonGroupNames(seasonMetadata).length === STAGE_GROUPS
 }
 
 /** The `?stage=` choice when that stage is on the page, else the default. */

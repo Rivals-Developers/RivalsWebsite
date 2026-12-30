@@ -13,8 +13,8 @@
     myTeamId?: string | null
     /** Picked team per real match id. Given without `onPick`, the picks are only shown. */
     picks?: Record<string, string>
-    /** Points for a correct pick per match id, shown on the match. */
-    points?: Record<string, number>
+    /** Why a pick on a decided match scores nothing, per match id. Such picks aren't marked right or wrong. */
+    unscored?: Record<string, string>
     /** Matches that no longer take picks. Decided and live ones never do. */
     lockedMatchIds?: string[]
     /**
@@ -22,6 +22,8 @@
      * tapped again. The caller owns `picks` and the saving.
      */
     onPick?: (matchId: string, teamId: string | null) => void
+    /** The picker's own teams: nobody can pick against them. */
+    ownTeamIds?: string[]
   }
 
   let {
@@ -30,9 +32,10 @@
     query = '',
     myTeamId = null,
     picks,
-    points = {},
+    unscored = {},
     lockedMatchIds = [],
     onPick,
+    ownTeamIds = [],
   }: Props = $props()
 
   const q = $derived(query.trim().toLowerCase())
@@ -71,10 +74,12 @@
   }
 
   function headNote(slot: StageSlot) {
-    const worth = slot.matchId ? points[slot.matchId] : undefined
-    return [when(slot), worth ? `${worth} pt${worth === 1 ? '' : 's'}` : '']
-      .filter(Boolean)
-      .join(' · ')
+    return [when(slot), slot.matchId ? unscored[slot.matchId] : ''].filter(Boolean).join(' · ')
+  }
+
+  function against(slot: StageSlot, teamId: string | null) {
+    const sides = [slot.teamAId, slot.teamBId]
+    return !ownTeamIds.includes(teamId ?? '') && ownTeamIds.some((id) => sides.includes(id))
   }
 
   const nameOf = (teamId: string | null) =>
@@ -106,8 +111,9 @@
 {#snippet series(slot: StageSlot)}
   {const open = $derived(canPick(slot))}
   {const pick = $derived(slot.matchId ? (picks?.[slot.matchId] ?? null) : null)}
-  <!-- Buttons can't sit inside a link, so a match only links where nothing is picked. -->
-  {const href = $derived(slot.matchId && !onPick ? `/matches/${slot.matchId}` : undefined)}
+  {const scored = $derived(Boolean(slot.winnerId && !(slot.matchId && unscored[slot.matchId])))}
+  <!-- Buttons can't sit inside a link, so a match links only while it can't be picked. -->
+  {const href = $derived(slot.matchId && !open ? `/matches/${slot.matchId}` : undefined)}
   <svelte:element this={href ? 'a' : 'div'} {href} class="series">
     <div class="series-head">
       <span class="series-label"
@@ -117,6 +123,7 @@
     </div>
     {#each [slot.teamAId, slot.teamBId] as teamId, index (index)}
       {const picked = $derived(Boolean(teamId) && teamId === pick)}
+      {const blocked = $derived(open && against(slot, teamId))}
       {const won = $derived(Boolean(teamId) && teamId === slot.winnerId)}
       <svelte:element
         this={open ? 'button' : 'div'}
@@ -124,6 +131,7 @@
         role={open ? 'button' : undefined}
         aria-pressed={open ? picked : undefined}
         aria-label={open ? `Pick ${nameOf(teamId)}` : undefined}
+        disabled={blocked || undefined}
         onclick={open ? () => onPick?.(slot.matchId!, picked ? null : teamId) : undefined}
         class={[
           'team',
@@ -133,17 +141,22 @@
             tbd: !teamId,
             mine: Boolean(myTeamId) && teamId === myTeamId,
             faded: isFaded(teamId),
-            pickable: open,
-            'is-pick': picked && !slot.winnerId,
-            'is-hit': picked && won,
-            'is-miss': picked && Boolean(slot.winnerId) && !won,
+            pickable: open && !blocked,
+            blocked,
+            'is-pick': picked && !scored,
+            'is-hit': picked && scored && won,
+            'is-miss': picked && scored && !won,
           },
         ]}
-        title={teamId ? nameOf(teamId) : undefined}
+        title={blocked
+          ? "You can't pick against your own team"
+          : teamId
+            ? nameOf(teamId)
+            : undefined}
       >
         {@render team(teamId)}
         {#if picked}
-          {#if !slot.winnerId}
+          {#if !scored}
             <span class="mark mk-pick" role="img" aria-label="Your pick">●</span>
           {:else if won}
             <span class="mark mk-hit" role="img" aria-label="Pick won">✓</span>

@@ -224,6 +224,11 @@ a.series:focus-visible {
   background: rgba(255, 255, 255, 0.05);
 }
 
+.blocked {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .is-pick,
 .is-pick:hover {
   background: rgba(192, 132, 252, 0.1);

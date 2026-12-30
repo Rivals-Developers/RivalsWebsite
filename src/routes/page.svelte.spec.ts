@@ -41,7 +41,6 @@ const show = (data: object) =>
       recentResultsAll: null,
       seeds: {},
       standings: [],
-      heroLogos: [],
       stats: { teams: 4, players: 20, matchesPlayed: 3 },
       latestArticles: [],
       unreachable: false,
@@ -121,4 +120,21 @@ it('leaves the standings out before the season has any, and during signups', asy
     upcomingSignup: { id: 's2', code: 's2', name: 'Season Two', startsOn: null, logoUrl: null },
   })
   expect(ranked()).toEqual([])
+})
+
+it('lists more recent results beside the standings than without them', async () => {
+  const recentResults = [1, 2, 3, 4, 5, 6].map((n) =>
+    match(`Result${n}`, -24 * n, { status: 'completed', team_a_score: 2 })
+  )
+  const { unmount } = await show({ recentResults, standings })
+  expect(card().href).toBe('/matches/Result1')
+  expect(listed()).toEqual(['Result2', 'Result3', 'Result4', 'Result5', 'Result6'])
+  await unmount()
+
+  const short = await show({ recentResults })
+  expect(listed()).toEqual(['Result2', 'Result3'])
+  await short.unmount()
+
+  await show({ upcoming: [match('Next', 24), match('Later', 48)], recentResults, standings })
+  expect(listed()).toEqual(['Later', 'Result1', 'Result2', 'Result3', 'Result4'])
 })
