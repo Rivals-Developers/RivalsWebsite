@@ -3,8 +3,8 @@
   const CARDS_PER_STEP = 40
   /** How far the reader had scrolled, so Back can return to the same card. */
   let cardsWhenLeft = CARDS_PER_STEP
-  type Tab = 'upcoming' | 'completed'
-  let tabWhenLeft: Tab = 'upcoming'
+  type Tab = 'all' | 'live' | 'upcoming' | 'completed'
+  let tabWhenLeft: Tab = 'all'
 </script>
 
 <script lang="ts">
@@ -21,7 +21,6 @@
   import { untrack } from 'svelte'
   import ExternalEventsToggle from '#lib/components/ExternalEventsToggle.svelte'
   import { externalEvents } from '#lib/stores/external-events.svelte.ts'
-  import { isMatchLive, isMatchUpcoming } from '#lib/matches/live.ts'
   import { formatMatchDay, formatMatchWeek } from '#lib/format/match-time.ts'
 
   let { data }: PageProps = $props()
@@ -31,14 +30,14 @@
   const loadFailed = $derived(data.loadFailed ?? false)
   const unreachable = $derived(data.unreachable ?? false)
   let searchQuery = $state('')
-  let activeTab = $state<Tab>(navigating.type === 'popstate' ? tabWhenLeft : 'upcoming')
+  let activeTab = $state<Tab>(navigating.type === 'popstate' ? tabWhenLeft : 'all')
 
   /**
    * `status` on a match only changes when an admin edits it, so a match that
-   * has reached its start time still reads as "scheduled". The page therefore
-   * derives state from the clock, with the stored status as an override.
+   * has reached its start time still reads as "scheduled". The tabs therefore
+   * derive state from the clock, with the stored status as an override.
    *
-   * Ticks so a match moves into Live now on its own without a page refresh.
+   * Ticks so a match moves into Live on its own without a page refresh.
    */
   let now = $state(Date.now())
   $effect(() => {
@@ -46,37 +45,52 @@
     return () => clearInterval(id)
   })
 
-  const isLive = (match: any) => isMatchLive(match, now)
-  const isUpcoming = (match: any) => isMatchUpcoming(match, now)
-  /** Over: has a result, or its time has passed and it is still waiting on one. */
-  const isPast = (match: any) => !isLive(match) && !isUpcoming(match)
-
-  const query = $derived(searchQuery.trim().toLowerCase())
-  function matchesSearch(match: any) {
-    return `${teamName(match.team_a)} ${teamName(match.team_b)}`.toLowerCase().includes(query)
+  function isFinished(match: any) {
+    return match.status === 'completed' || match.status === 'cancelled'
   }
 
-  /** Shown above the tabs whichever one is open. */
-  const liveMatches = $derived(
-    matches.filter((m) => isLive(m) && matchesSearch(m)).sort(soonestFirst)
-  )
-
-  const filteredMatches = $derived(
-    activeTab === 'completed'
-      ? matches
-          .filter((m) => isPast(m) && matchesSearch(m))
-          .sort((a, b) => playedTime(b) - playedTime(a))
-      : matches.filter((m) => isUpcoming(m) && matchesSearch(m)).sort(soonestFirst)
-  )
-
-  /** Undated matches go last. Two of them are Infinity - Infinity, so compare first. */
-  function soonestFirst(a: any, b: any) {
-    const [at, bt] = [scheduledTime(a), scheduledTime(b)]
-    return at === bt ? 0 : at - bt
+  /** Underway: explicitly flagged live, or past its start time and unfinished. */
+  function isLive(match: any) {
+    if (isFinished(match)) return false
+    if (match.status === 'live') return true
+    return match.scheduled_at != null && new Date(match.scheduled_at).getTime() <= now
   }
 
-  function scheduledTime(match: any) {
-    return match.scheduled_at ? new Date(match.scheduled_at).getTime() : Infinity
+  /** Still ahead of us. A match with no date set counts as upcoming. */
+  function isUpcoming(match: any) {
+    if (isFinished(match) || match.status === 'live') return false
+    return match.scheduled_at == null || new Date(match.scheduled_at).getTime() > now
+  }
+
+  const filteredMatches = $derived.by(() => {
+    const query = searchQuery.trim().toLowerCase()
+    const filtered = matches.filter((match: any) => {
+      // Tab filter
+      if (activeTab === 'live' && !isLive(match)) return false
+      if (activeTab === 'upcoming' && !isUpcoming(match)) return false
+      if (activeTab === 'completed' && match.status !== 'completed') return false
+
+      if (!query) return true
+
+      const haystack = [teamName(match.team_a), teamName(match.team_b), match.status]
+        .join(' ')
+        .toLowerCase()
+
+      return haystack.includes(query)
+    })
+    // One order for every tab, so a match never moves when the tab changes: live,
+    // then upcoming, then finished, each newest first. Upcoming must not flip to
+    // soonest first. Undated matches sit below the dated ones.
+    return filtered.sort(
+      (a: any, b: any) => statusRank(a) - statusRank(b) || playedTime(b) - playedTime(a)
+    )
+  })
+
+  /** Sort bucket: live (0) → upcoming (1) → finished (2). */
+  function statusRank(match: any) {
+    if (isLive(match)) return 0
+    if (isFinished(match)) return 2
+    return 1
   }
 
   /**
@@ -92,8 +106,9 @@
     return value ? new Date(value).getTime() : 0
   }
 
+  const liveCount = $derived(matches.filter(isLive).length)
   const upcomingCount = $derived(matches.filter(isUpcoming).length)
-  const completedCount = $derived(matches.filter(isPast).length)
+  const completedCount = $derived(matches.filter((m: any) => m.status === 'completed').length)
 
   function teamName(value: unknown) {
     if (!value) return 'Team'
@@ -105,34 +120,44 @@
   const seeds = $derived((data.seeds ?? {}) as Record<string, number>)
 
   const tabs = $derived([
+    { id: 'all' as const, label: 'All', count: matches.length },
+    { id: 'live' as const, label: 'Live', count: liveCount },
     { id: 'upcoming' as const, label: 'Upcoming', count: upcomingCount },
     { id: 'completed' as const, label: 'Completed', count: completedCount },
   ])
 
   /**
-   * The filtered list split into labelled runs. Upcoming matches go by day, as on
-   * the scrim board, since a night often has several. Past ones go by week: most
-   * past days had a single match, so a day label would sit over nearly every card.
-   * Each match keeps its position in the whole list for the cuts below. Stops at the
-   * end of the group that holds the last card drawn, so counts are always complete.
+   * The filtered list split into labelled runs. Live matches share one "Live now"
+   * run rather than a date, so on the All tab the dates below them stay in order.
+   * Upcoming ones go by day, as on the scrim board, since a night often has several. Finished
+   * ones go by week: most past days had a single match, so a day label would
+   * sit over nearly every card. Consecutive only: the list's own order decides,
+   * so the All tab's live → upcoming → finished buckets stay intact. Each match
+   * keeps its position in the whole list for the cuts below. Stops at the end of
+   * the group that holds the last card drawn, so counts are always complete.
    */
-  const byWeek = $derived(activeTab === 'completed')
   const today = $derived(formatMatchDay(new Date(now).toISOString()))
   const thisWeek = $derived(formatMatchWeek(new Date(now).toISOString()))
   const dayGroups = $derived.by(() => {
     type Group = {
       key: string
+      live: boolean
+      byWeek: boolean
       start: number
       items: { match: any; index: number }[]
     }
     const out: Group[] = []
     for (const [index, match] of filteredMatches.entries()) {
+      const live = isLive(match)
+      const byWeek = isFinished(match)
       const when = match.scheduled_at ?? match.ended_at
-      const key = (byWeek ? formatMatchWeek(when) : formatMatchDay(when)) ?? 'Date TBD'
+      const key = live
+        ? 'Live now'
+        : ((byWeek ? formatMatchWeek(when) : formatMatchDay(when)) ?? 'Date TBD')
       const last = out.at(-1)
-      if (last?.key === key) last.items.push({ match, index })
+      if (last?.key === key && last.byWeek === byWeek) last.items.push({ match, index })
       else if (index >= cardLimit) break
-      else out.push({ key, start: index, items: [{ match, index }] })
+      else out.push({ key, live, byWeek, start: index, items: [{ match, index }] })
     }
     return out
   })
@@ -183,29 +208,9 @@
   })
 </script>
 
-{#snippet otherTab()}
-  {@const other = activeTab === 'upcoming' ? 'completed' : 'upcoming'}
-  <button type="button" onclick={() => (activeTab = other)}>Show {other} matches</button>
-{/snippet}
-
 <PageContainer>
   <div class="feed-page">
     <PageHeading title="Matches" subtitle="Upcoming, live, and completed matches." />
-
-    {#if liveMatches.length > 0}
-      <section
-        class="live-now"
-        class:has-several={liveMatches.length > 1}
-        aria-labelledby="live-now-title"
-      >
-        <h2 id="live-now-title"><span class="live-dot"></span>Live now</h2>
-        <div class="live-cards">
-          {#each liveMatches as match (match.id)}
-            <div class="ruled"><MatchCard {match} {seeds} live /></div>
-          {/each}
-        </div>
-      </section>
-    {/if}
 
     <!-- Tab bar -->
     <div class="tab-bar">
@@ -213,9 +218,15 @@
         {#each tabs as tab (tab.id)}
           <button
             type="button"
-            class={['seg-tab', { 'is-active': activeTab === tab.id }]}
+            class={[
+              'seg-tab',
+              { 'is-active': activeTab === tab.id, 'tab-live': tab.id === 'live' && tab.count > 0 },
+            ]}
             onclick={() => (activeTab = tab.id)}
           >
+            {#if tab.id === 'live' && tab.count > 0}
+              <span class="live-dot"></span>
+            {/if}
             <span>{tab.label}</span>
             <span class="seg-tab-count">{tab.count}</span>
           </button>
@@ -264,23 +275,28 @@
               mark="No matches"
             />
           {:else if searchQuery.trim()}
-            <EmptyState size="sm" title="No {activeTab} matches for “{searchQuery.trim()}”">
+            <EmptyState size="sm" title="No matches for “{searchQuery.trim()}”">
               <p>Search by team name.</p>
               {#snippet actions()}
-                {@render otherTab()}
                 <button type="button" onclick={() => (searchQuery = '')}>Clear search</button>
               {/snippet}
             </EmptyState>
           {:else}
             <EmptyState
               size="sm"
-              title={activeTab === 'upcoming' ? 'Nothing scheduled ahead' : 'No results yet'}
-              text={activeTab === 'upcoming'
-                ? 'Upcoming matches show here once they are scheduled.'
-                : 'Finished matches show here with their scores.'}
+              title={activeTab === 'live'
+                ? 'Nothing live right now'
+                : activeTab === 'upcoming'
+                  ? 'Nothing scheduled ahead'
+                  : 'No results yet'}
+              text={activeTab === 'live'
+                ? 'Live matches show here while they are being played.'
+                : activeTab === 'upcoming'
+                  ? 'Upcoming matches show here once they are scheduled.'
+                  : 'Finished matches show here with their scores.'}
             >
               {#snippet actions()}
-                {@render otherTab()}
+                <button type="button" onclick={() => (activeTab = 'all')}>Show all matches</button>
               {/snippet}
             </EmptyState>
           {/if}
@@ -291,11 +307,12 @@
                 <h2
                   class={[
                     'feed-day',
-                    { 'is-today': byWeek ? group.key === thisWeek : group.key === today },
+                    { 'is-today': group.byWeek ? group.key === thisWeek : group.key === today },
                   ]}
                 >
-                  {#if byWeek && group.key === thisWeek}<span class="feed-day-today">This week</span
-                    >{:else if !byWeek && group.key === today}<span class="feed-day-today"
+                  {#if group.byWeek && group.key === thisWeek}<span class="feed-day-today"
+                      >This week</span
+                    >{:else if !group.byWeek && group.key === today}<span class="feed-day-today"
                       >Today</span
                     >{/if}{group.key}
                   <span class="feed-day-n"
@@ -305,7 +322,12 @@
                 <div class="ruled">
                   {#each group.items.slice(0, cardLimit - group.start) as { match, index } (match.id)}
                     <div class={['match-slot', { 'over-limit': index >= MOBILE_MATCH_LIMIT }]}>
-                      <MatchCard {match} {seeds} timeOnly={!byWeek} awaitingResult={byWeek} />
+                      <MatchCard
+                        {match}
+                        {seeds}
+                        live={isLive(match)}
+                        timeOnly={!group.byWeek && !group.live}
+                      />
                     </div>
                   {/each}
                 </div>

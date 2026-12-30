@@ -26,17 +26,9 @@
     live?: boolean
     /** Show only the time: the card sits under a label that already gives the day. */
     timeOnly?: boolean
-    /** The match is over, so one without a score is waiting on its result. */
-    awaitingResult?: boolean
   }
 
-  let {
-    match,
-    seeds = {},
-    live = false,
-    timeOnly = false,
-    awaitingResult = false,
-  }: Props = $props()
+  let { match, seeds = {}, live = false, timeOnly = false }: Props = $props()
 
   const isLive = $derived(live && match.status !== 'completed' && match.status !== 'cancelled')
 
@@ -88,7 +80,7 @@
     {:else if isLive}
       <span class="match-live"><span class="live-dot"></span>Live</span>
     {:else}
-      <span class="match-vs">{awaitingResult ? 'No score yet' : 'vs'}</span>
+      <span class="match-vs">vs</span>
     {/if}
 
     <div class="match-team match-team-right">
