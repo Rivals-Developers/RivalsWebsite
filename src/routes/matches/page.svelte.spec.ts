@@ -128,6 +128,7 @@ describe('/matches/+page.svelte', () => {
           match('Done', 'completed', inHours(-24 * 20)),
           match('Started', 'scheduled', inHours(-1)),
           match('Flagged', 'live', inHours(-30)),
+          match('Unscored', 'scheduled', inHours(-24 * 10)),
           match('Soon', 'scheduled', inHours(48)),
           match('Later', 'scheduled', inHours(24 * 9)),
         ],
@@ -141,13 +142,16 @@ describe('/matches/+page.svelte', () => {
           a.getAttribute('href')!.replace('/matches/', '')
         )
       )
-    expect(groups()).toEqual([['Started', 'Flagged'], ['Later'], ['Soon'], ['Done']])
+    expect(groups()).toEqual([['Started', 'Flagged'], ['Later'], ['Soon'], ['Unscored'], ['Done']])
 
     // The other tabs keep the same order.
     await page.getByRole('button', { name: /^Live/ }).click()
     await expect.poll(groups).toEqual([['Started', 'Flagged']])
     await page.getByRole('button', { name: /^Upcoming/ }).click()
     await expect.poll(groups).toEqual([['Later'], ['Soon']])
+    // Its three hours are up, so it waits for its result with the finished matches.
+    await page.getByRole('button', { name: /^Completed/ }).click()
+    await expect.poll(groups).toEqual([['Unscored'], ['Done']])
   })
 
   it('draws a long feed in steps as the reader scrolls, with complete counts', async () => {

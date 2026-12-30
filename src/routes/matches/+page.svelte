@@ -21,6 +21,7 @@
   import { untrack } from 'svelte'
   import ExternalEventsToggle from '#lib/components/ExternalEventsToggle.svelte'
   import { externalEvents } from '#lib/stores/external-events.svelte.ts'
+  import { isMatchLive, isMatchUpcoming } from '#lib/matches/live.ts'
   import { formatMatchDay, formatMatchWeek } from '#lib/format/match-time.ts'
 
   let { data }: PageProps = $props()
@@ -37,7 +38,7 @@
    * has reached its start time still reads as "scheduled". The tabs therefore
    * derive state from the clock, with the stored status as an override.
    *
-   * Ticks so a match moves into Live on its own without a page refresh.
+   * Ticks so a match moves in and out of Live on its own without a page refresh.
    */
   let now = $state(Date.now())
   $effect(() => {
@@ -45,22 +46,11 @@
     return () => clearInterval(id)
   })
 
-  function isFinished(match: any) {
-    return match.status === 'completed' || match.status === 'cancelled'
-  }
-
-  /** Underway: explicitly flagged live, or past its start time and unfinished. */
-  function isLive(match: any) {
-    if (isFinished(match)) return false
-    if (match.status === 'live') return true
-    return match.scheduled_at != null && new Date(match.scheduled_at).getTime() <= now
-  }
-
-  /** Still ahead of us. A match with no date set counts as upcoming. */
-  function isUpcoming(match: any) {
-    if (isFinished(match) || match.status === 'live') return false
-    return match.scheduled_at == null || new Date(match.scheduled_at).getTime() > now
-  }
+  const isLive = (match: any) => isMatchLive(match, now)
+  const isUpcoming = (match: any) => isMatchUpcoming(match, now)
+  /** Over: has a result, was cancelled, or ran out its time and is waiting on a result. */
+  const isPast = (match: any) => !isLive(match) && !isUpcoming(match)
+  const isCompleted = (match: any) => isPast(match) && match.status !== 'cancelled'
 
   const filteredMatches = $derived.by(() => {
     const query = searchQuery.trim().toLowerCase()
@@ -68,7 +58,7 @@
       // Tab filter
       if (activeTab === 'live' && !isLive(match)) return false
       if (activeTab === 'upcoming' && !isUpcoming(match)) return false
-      if (activeTab === 'completed' && match.status !== 'completed') return false
+      if (activeTab === 'completed' && !isCompleted(match)) return false
 
       if (!query) return true
 
@@ -89,7 +79,7 @@
   /** Sort bucket: live (0) → upcoming (1) → finished (2). */
   function statusRank(match: any) {
     if (isLive(match)) return 0
-    if (isFinished(match)) return 2
+    if (isPast(match)) return 2
     return 1
   }
 
@@ -108,7 +98,7 @@
 
   const liveCount = $derived(matches.filter(isLive).length)
   const upcomingCount = $derived(matches.filter(isUpcoming).length)
-  const completedCount = $derived(matches.filter((m: any) => m.status === 'completed').length)
+  const completedCount = $derived(matches.filter(isCompleted).length)
 
   function teamName(value: unknown) {
     if (!value) return 'Team'
@@ -149,7 +139,7 @@
     const out: Group[] = []
     for (const [index, match] of filteredMatches.entries()) {
       const live = isLive(match)
-      const byWeek = isFinished(match)
+      const byWeek = isPast(match)
       const when = match.scheduled_at ?? match.ended_at
       const key = live
         ? 'Live now'
