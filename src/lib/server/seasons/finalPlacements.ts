@@ -2,7 +2,9 @@ import { buildPickemSlots, type PickemMatch, type PickemSlot } from '#lib/pickem
 import { getPickemResults, getPublishedPickemContextBySeasonId } from '#lib/server/pickems.ts'
 import { loadLegacyBracket } from '#lib/server/seasons/legacyBracket.ts'
 import { FIXED_PLAYOFF_PLACEMENTS } from '#lib/server/seasons/fixedPlacements.ts'
-import { bracketPlacement } from '#lib/server/leaderboard/playoff-placement.ts'
+import { bracketPlacement, describePlacement } from '#lib/server/leaderboard/playoff-placement.ts'
+import { finishLabel } from '#lib/format/finish.ts'
+import { publicDataCache } from '#lib/server/cache.ts'
 import { getSeasonStandingsRanks } from '#lib/server/leaderboard/ranks.ts'
 import { finalPlacementsCache as cache } from '#lib/server/seasons/finalPlacementsCache.ts'
 import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
@@ -53,9 +55,9 @@ type SeasonRow = {
 
 export { invalidateFinalPlacements } from '#lib/server/seasons/finalPlacementsCache.ts'
 
-async function loadBracket(
-  season: SeasonRow
-): Promise<{ matches: PickemMatch[]; slots: PickemSlot[]; seeded: number } | null> {
+type Bracket = { matches: PickemMatch[]; slots: PickemSlot[]; seeded: number }
+
+async function loadBracket(season: Pick<SeasonRow, 'id' | 'metadata'>): Promise<Bracket | null> {
   const ctx = await getPublishedPickemContextBySeasonId(season.id)
   if (ctx.event?.format === 'bracket' && ctx.matches.length > 0) {
     const { linkedResults } = await getPickemResults(ctx.event, ctx.matches)
@@ -208,6 +210,48 @@ async function compute(seasonId: string): Promise<SeasonFinalPlacements> {
 
 export function loadSeasonFinalPlacements(seasonId: string): Promise<SeasonFinalPlacements> {
   return cache.wrap(seasonId, () => compute(seasonId))
+}
+
+export type TeamPlayoffResult = {
+  /** "Champion", "5th–6th", or "Top 3 locked" while the team is still in. */
+  label: string
+  champion: boolean
+}
+
+/**
+ * How a team did in its season's playoffs: its final place once the season is
+ * over or it is knocked out, otherwise the place it has locked so far. Null for
+ * a team that missed the bracket, and until the bracket has its first result.
+ */
+export async function loadTeamPlayoffResult(
+  seasonId: string,
+  teamId: string
+): Promise<TeamPlayoffResult | null> {
+  const final = await loadSeasonFinalPlacements(seasonId)
+  if (final.finished) {
+    const place = final.placements[teamId]
+    if (!place || place.start > final.bracketSize) return null
+    return { label: finishLabel(place)!, champion: place.end === 1 }
+  }
+
+  const bracket = (await publicDataCache.wrap(`live-bracket:${seasonId}`, async () => {
+    const { data: season } = await supabaseAdmin
+      .from('seasons')
+      .select('id, metadata')
+      .eq('id', seasonId)
+      .maybeSingle()
+    return season ? loadBracket(season) : null
+  })) as Bracket | null
+  if (!bracket?.slots.some((slot) => slot.winnerId)) return null
+
+  const place = bracketPlacement(bracket.matches, bracket.slots, teamId)
+  if (!place) return null
+  return {
+    label: place.decided
+      ? finishLabel({ start: place.worstStart, end: place.worstEnd })!
+      : describePlacement(place),
+    champion: place.decided && place.worstEnd === 1,
+  }
 }
 
 /** The number a shared finish averages as: 5th–6th counts as 5.5. */

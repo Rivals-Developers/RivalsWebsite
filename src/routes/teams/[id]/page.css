@@ -667,6 +667,10 @@ a.former-name:hover {
     grid-column: span 2;
   }
 
+  .strip-playoffs {
+    grid-column: 1 / -1;
+  }
+
   .col + .col {
     border-left: 0;
     border-top: 1px solid rgba(255, 255, 255, 0.08);

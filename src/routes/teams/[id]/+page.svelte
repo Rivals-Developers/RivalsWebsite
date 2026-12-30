@@ -23,6 +23,7 @@
   const upcomingMatches = $derived(data.upcomingMatches ?? [])
   const matchHistory = $derived(data.matchHistory ?? [])
   const leaderboard = $derived(data.leaderboard ?? null)
+  const playoffResult = $derived(data.playoffResult ?? null)
   const seeds = $derived((data.seeds ?? {}) as Record<string, number>)
   const rankHistory = $derived(data.rankHistory ?? [])
   const vetoStats = $derived(data.vetoStats)
@@ -276,12 +277,20 @@
       </header>
 
       <!-- Standings and form, docked to the hero -->
-      {#if leaderboard || form.length > 0}
+      {#if playoffResult || leaderboard || form.length > 0}
         <dl class="strip">
+          {#if playoffResult}
+            <div class="strip-cell strip-playoffs">
+              <dt>Playoffs</dt>
+              <dd class={{ 'stat-first': playoffResult.champion }}>{playoffResult.label}</dd>
+            </div>
+          {/if}
           {#if leaderboard}
             <div class="strip-cell">
-              <dt>Rank</dt>
-              <dd class={{ 'stat-first': leaderboard.rank === 1 }}>#{leaderboard.rank}</dd>
+              <dt>{playoffResult ? 'Regular season' : 'Rank'}</dt>
+              <dd class={{ 'stat-first': leaderboard.rank === 1 && !playoffResult }}>
+                #{leaderboard.rank}
+              </dd>
             </div>
             <div class="strip-cell">
               <dt>Series</dt>

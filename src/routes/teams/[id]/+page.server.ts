@@ -9,6 +9,7 @@ import { loadContinuesOptions, loadTeamHistory } from '#lib/server/teams/history
 import { getTeamLogoUrl } from '#lib/server/teams/logo.ts'
 import { isQueuedMatch, loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { loadSeasonTeams } from '#lib/server/teams/season-teams.ts'
+import { loadTeamPlayoffResult } from '#lib/server/seasons/finalPlacements.ts'
 import { getSeasonSeeds } from '#lib/server/seasons/seeds.ts'
 import { topAgents } from '#lib/server/matches/preview.ts'
 import { isShortStint } from '#lib/server/matches/subs.ts'
@@ -95,6 +96,7 @@ async function loadTeam({ params, locals }: LoadInput) {
     history,
     continuesOptions,
     seasonTeams,
+    playoffResult,
   ] = await Promise.all([
     supabaseAdmin
       .from('team_memberships')
@@ -183,6 +185,13 @@ async function loadTeam({ params, locals }: LoadInput) {
         })
       : [],
     loadSeasonTeams(teamSeasonIdRaw, teamId),
+    // Without it the page still shows the regular-season rank.
+    teamSeasonIdRaw
+      ? loadTeamPlayoffResult(teamSeasonIdRaw, teamId).catch((err) => {
+          console.error('Error loading playoff result:', err)
+          return null
+        })
+      : null,
   ])
 
   if (membershipError) throw error(500, 'Failed to load team roster')
@@ -435,6 +444,7 @@ async function loadTeam({ params, locals }: LoadInput) {
       wins,
       losses,
       rosterNames,
+      playoffResult?.label,
     ])}`,
     largeImage: true,
   }
@@ -481,6 +491,8 @@ async function loadTeam({ params, locals }: LoadInput) {
           },
         }
       : null,
+    /** Playoff place, beside the regular-season rank. Null for a team not in the bracket. */
+    playoffResult,
     rankHistory,
     vetoStats,
     mapArt,
