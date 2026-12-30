@@ -19,6 +19,7 @@ import {
   type SideRow,
 } from '#lib/server/scrims/sides.ts'
 import { loadTeamsById } from '#lib/server/teams/lookup.ts'
+import { loadQueuedTeams } from '#lib/server/teams/queued.ts'
 import { publicDataCache } from '#lib/server/cache.ts'
 import { loadStandings } from '#lib/server/leaderboard/standings.ts'
 import { loadScrimMapOptions } from '#lib/server/scrims/maps.ts'
@@ -91,11 +92,12 @@ async function loadViewer(user: NonNullable<App.Locals['user']>): Promise<Viewer
  */
 async function loadSides(teams: Map<string, Team>, rows: SideRow[], also: string | null = null) {
   const profileIds = profileIdsOf(rows)
-  const [profiles, leagues] = await Promise.all([
+  const [profiles, leagues, queued] = await Promise.all([
     profileIds.length
       ? supabaseAdmin.from('profiles').select('id, display_name').in('id', profileIds)
       : { data: [], error: null },
     leagueTeamsOf(profileIds),
+    loadQueuedTeams(),
   ])
   if (profiles.error) throw error(500, 'Failed to load scrim players.')
   const teamIds = [...rows.map((row) => row.team_id), ...leagues.values(), also]
@@ -103,7 +105,7 @@ async function loadSides(teams: Map<string, Team>, rows: SideRow[], also: string
   const league = (id: string): Team => {
     const known = teams.get(id) ?? others.get(id)
     return known
-      ? { ...known, league: id }
+      ? { ...known, league: id, has_page: !queued.has(id) }
       : { id, name: 'Unknown team', tag: null, logo_url: null, league: id }
   }
   const pickup = new Map(

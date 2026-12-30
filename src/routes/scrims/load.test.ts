@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   rows: [] as unknown[],
   side: null as unknown,
   tables: {} as Record<string, unknown[]>,
+  queued: new Map<string, string>(),
   standings: vi.fn(),
 }))
 
@@ -32,6 +33,7 @@ vi.mock('#lib/server/scrims/discord.ts', () => ({
   scrimThreadUrl: () => null,
   scrimThreadsEnabled: () => false,
 }))
+vi.mock('#lib/server/teams/queued.ts', () => ({ loadQueuedTeams: async () => h.queued }))
 vi.mock('#lib/server/auth/profile.ts', () => ({
   requireProfile: async () => {
     h.started.push('profile')
@@ -70,6 +72,7 @@ beforeEach(() => {
   publicDataCache.clear()
   h.started = []
   h.tables = {}
+  h.queued = new Map()
   h.side = { column: 'team_id', id: 'team-a', profileId: 'p-a' }
   h.standings.mockReset().mockResolvedValue({ rows: [team('team-a'), team('team-b')] })
   h.rows = [
@@ -186,5 +189,13 @@ describe('a team whose season is not active yet', () => {
   it('names the team for signed-out visitors too', async () => {
     const { publicRequests } = await run(null)
     expect(publicRequests.map((r) => r.team.name)).toEqual(['Timber', 'Timber', 'Free Team'])
+  })
+
+  it('gives only teams the public can open a page', async () => {
+    const pages = async () =>
+      (await run(null)).publicRequests.map((r) => (r.team as { has_page?: boolean }).has_page)
+    expect(await pages()).toEqual([true, true, undefined])
+    h.queued = new Map([['timber', 's5']])
+    expect(await pages()).toEqual([false, false, undefined])
   })
 })
