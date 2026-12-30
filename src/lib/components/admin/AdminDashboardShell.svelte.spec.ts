@@ -17,6 +17,15 @@ describe('AdminDashboardShell', () => {
     await expect.element(page.getByText('Admin body content')).toBeInTheDocument()
   })
 
+  it('keeps status messages on screen when scrolled down to a save button', async () => {
+    await render(AdminDashboardShellTestHost, { tall: true })
+    window.scrollTo(0, 2500)
+
+    await expect.poll(() => window.scrollY).toBeGreaterThan(2000)
+    await expect.element(page.getByText('Something went wrong')).toBeInViewport()
+    await expect.element(page.getByText('Saved successfully')).toBeInViewport()
+  })
+
   it('gives each waiting queue its own button and opens that tab', async () => {
     const onTabChange = vi.fn()
     await render(AdminDashboardShellTestHost, { moderation: 2, signups: 5, onTabChange })

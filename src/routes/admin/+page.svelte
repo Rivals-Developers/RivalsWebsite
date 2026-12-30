@@ -185,6 +185,8 @@
   }
   let errorMessage = $state<string | null>(null)
   let successMessage = $state<string | null>(null)
+  /** Shown while a slow save is running. */
+  let busyMessage = $state<string | null>(null)
 
   const getInitialUsers = () => data.users
   const getInitialPickemTab = () => data.pickemTab
@@ -899,7 +901,6 @@
       includeUsers: usersLoaded,
       setLoading: (value) => (isLoading = value),
       setError: (message) => (errorMessage = message),
-      setSuccess: (message) => (successMessage = message),
       replaceData: (dashboardData) => {
         if (dashboardData.users) users = dashboardData.users as AdminUser[]
         seasons = dashboardData.seasons as AdminSeason[]
@@ -916,9 +917,16 @@
     isLoading = false
   }
 
+  /** A refresh the admin asked for, which also clears the last action's messages. */
+  async function reloadData() {
+    errorMessage = null
+    successMessage = null
+    await refreshData()
+  }
+
   async function onMatchSeasonChange(seasonId: string) {
     adminMatchSeasonId = seasonId
-    await refreshData()
+    await reloadData()
   }
 
   /** The Teams/Matches season picker; unlike deep-link widening, this choice is remembered. */
@@ -1091,13 +1099,34 @@
 
     errorMessage = null
     successMessage = null
+    busyMessage = 'Saving match…'
 
     try {
       const result = await dashboardState.saveMatch(matchId, state, vodForm[matchId] || null)
+      busyMessage = null
       successMessage = result.success
       await refreshData()
     } catch (err) {
       errorMessage = err instanceof Error ? err.message : 'Failed to update match'
+    } finally {
+      busyMessage = null
+    }
+  }
+
+  async function saveVod(matchId: string) {
+    errorMessage = null
+    successMessage = null
+    busyMessage = 'Saving VOD…'
+
+    try {
+      const result = await dashboardState.saveVod(matchId, vodForm[matchId] ?? '')
+      busyMessage = null
+      successMessage = result.success
+      await refreshData()
+    } catch (err) {
+      errorMessage = err instanceof Error ? err.message : 'Failed to save the VOD'
+    } finally {
+      busyMessage = null
     }
   }
 
@@ -1805,8 +1834,9 @@
     {isLoading}
     {errorMessage}
     {successMessage}
+    {busyMessage}
     onTabChange={selectTab}
-    onRefresh={refreshData}
+    onRefresh={reloadData}
   >
     {#if !tabComponents[activeTab] || (activeTab === 'pickems' && !pickemTab)}
       <p class="py-8 text-center text-sm" style="color: rgba(255,255,255,0.56);">Loading…</p>
@@ -1929,6 +1959,7 @@
             },
           })}
         onAddMatchStream={addMatchStream}
+        onSaveVod={saveVod}
         onVodChange={(matchId, value) =>
           (vodForm = {
             ...vodForm,

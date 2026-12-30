@@ -21,6 +21,8 @@
     isLoading: boolean
     errorMessage: string | null
     successMessage: string | null
+    /** What is being saved right now, if anything. */
+    busyMessage?: string | null
     onTabChange: (tab: AdminTabId) => void
     onRefresh: () => void
     children: Snippet
@@ -32,6 +34,7 @@
     isLoading,
     errorMessage,
     successMessage,
+    busyMessage = null,
     onTabChange,
     onRefresh,
     children,
@@ -191,12 +194,18 @@
         {/each}
       </div>
 
-      {#if errorMessage}
-        <div class="admin-banner admin-banner-error">{errorMessage}</div>
-      {/if}
-      {#if successMessage}
-        <div class="admin-banner admin-banner-success">{successMessage}</div>
-      {/if}
+      <!-- Sticks under the header: most save buttons sit far below the tabs. -->
+      <div class="admin-banners" aria-live="polite">
+        {#if busyMessage}
+          <div class="admin-banner admin-banner-busy">{busyMessage}</div>
+        {/if}
+        {#if errorMessage}
+          <div class="admin-banner admin-banner-error">{errorMessage}</div>
+        {/if}
+        {#if successMessage}
+          <div class="admin-banner admin-banner-success">{successMessage}</div>
+        {/if}
+      </div>
 
       <div class="admin-panel-body">
         {@render children()}

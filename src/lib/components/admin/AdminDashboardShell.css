@@ -162,7 +162,8 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--surface-radius);
   background: rgba(0, 0, 0, 0.45);
-  overflow: hidden;
+  /* `hidden` would stop the banners from sticking to the page scroll. */
+  overflow: clip;
 }
 
 /*
@@ -232,10 +233,23 @@
   color: var(--text);
 }
 
+.admin-banners {
+  position: sticky;
+  top: 3.5rem;
+  z-index: 10;
+  /* Opaque, so rows scrolling underneath do not show through the tints. */
+  background: var(--secondary-background);
+}
+
 .admin-banner {
   padding: 0.75rem 1rem;
   font-size: var(--fs-body);
   font-weight: 600;
+}
+
+.admin-banner-busy {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
 }
 
 .admin-banner-error {

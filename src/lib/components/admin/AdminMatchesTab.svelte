@@ -66,6 +66,7 @@
     onUpdateStreamForm: (matchId: string, patch: Partial<MatchStreamFormState>) => void
     onAddMatchStream: (matchId: string) => void
     onVodChange: (matchId: string, value: string) => void
+    onSaveVod: (matchId: string) => void
     onFetchMatchMaps: (matchId: string) => void
     onToggleMapVoided: (matchId: string, mapId: string, currentVoided: boolean) => void
   }
@@ -115,6 +116,7 @@
     onUpdateStreamForm,
     onAddMatchStream,
     onVodChange,
+    onSaveVod,
     onFetchMatchMaps,
     onToggleMapVoided,
   }: Props = $props()
@@ -925,13 +927,13 @@ Decider: Pearl
                     <button
                       type="button"
                       class="admin-btn admin-btn-sm admin-btn-warn"
-                      onclick={() => onSaveMatchEdits(match.id, match)}
+                      onclick={() => onSaveVod(match.id)}
                     >
                       Save VOD
                     </button>
                   </div>
                   <div class="mt-2 text-[11px]" style="color: rgba(255,255,255,0.6);">
-                    Saves via the same match update flow.
+                    Saves only the link. Leave it empty to remove the VOD.
                   </div>
                 </div>
               </div>

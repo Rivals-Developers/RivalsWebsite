@@ -38,15 +38,13 @@ type FetchAdapter = {
 export type DashboardStatusSink = {
   setLoading(value: boolean): void
   setError(message: string | null): void
-  setSuccess(message: string | null): void
   replaceData(data: DashboardData): void
 }
 
 export function createAdminDashboardState({ fetchAdapter }: { fetchAdapter: FetchAdapter }) {
+  /** Leaves the current messages alone: a save reports its result, then refreshes. */
   async function refresh(sink: DashboardStatusSink & RefreshScope) {
     sink.setLoading(true)
-    sink.setError(null)
-    sink.setSuccess(null)
     try {
       const { seasonId, includeUsers } = sink
       sink.replaceData(await fetchAdapter.fetchDashboardData({ seasonId, includeUsers }))
@@ -173,6 +171,15 @@ export function createAdminDashboardState({ fetchAdapter }: { fetchAdapter: Fetc
         fallbackMessage: 'Failed to update match',
       })
       return { success: 'Match updated.' }
+    },
+
+    async saveVod(matchId: string, vodUrl: string) {
+      await fetchAdapter.json(`/api/admin/matches/${matchId}`, {
+        method: 'PATCH',
+        body: { action: 'set_vod', youtubeVodUrl: vodUrl },
+        fallbackMessage: 'Failed to save the VOD',
+      })
+      return { success: vodUrl.trim() ? 'VOD saved.' : 'VOD removed.' }
     },
 
     async deleteMatch(matchId: string) {

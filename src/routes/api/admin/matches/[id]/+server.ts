@@ -6,6 +6,7 @@ import {
   MatchLifecycleError,
   cancelMatch,
   finalizeMatch,
+  setMatchVod,
   updateMatchDetails,
 } from '#lib/server/matches/lifecycle.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
@@ -85,6 +86,13 @@ export const PATCH: RequestHandler = async ({ locals, request, params, url }) =>
       await notifyMatchCancelled(matchId, admin.id)
       inBackground('event sync', () => syncMatchToDiscord(matchId, url.origin))
       return json({ success: true, match: updated })
+    }
+
+    // The link alone: nothing derived from the result needs rebuilding.
+    if (action === 'set_vod') {
+      await setMatchVod(matchId, normalizeOptional(body.youtubeVodUrl))
+      inBackground('match refresh', () => refreshMatchPosts(matchId))
+      return json({ success: true })
     }
 
     if (action === 'update') {
