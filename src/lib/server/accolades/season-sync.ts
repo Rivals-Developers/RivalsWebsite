@@ -7,6 +7,7 @@ import {
   getPublishedPickemContextBySeasonId,
   listPickemPublicSubmissions,
 } from '#lib/server/pickems.ts'
+import { listRollingSubmissions } from '#lib/server/rolling-pickems.ts'
 import { loadSeasonThirdPlaceTeamIds } from '#lib/server/seasons/thirdPlace.ts'
 import { isShortStint } from '#lib/server/matches/subs.ts'
 import { loadIdentityIndex } from '#lib/server/players/identity.ts'
@@ -162,6 +163,12 @@ async function loadPickemChampions(seasonId: string): Promise<string[]> {
   for (const format of ['bracket', 'matchups'] as const) {
     const ctx = await getPublishedPickemContextBySeasonId(seasonId, format)
     if (!ctx.event || ctx.matches.length === 0) continue
+    if (ctx.event.rolling) {
+      // Matchups can go unplayed, so an admin says when it is over.
+      if (ctx.event.status !== 'scored') return []
+      boards.push(await listRollingSubmissions(ctx))
+      continue
+    }
     const { actualWinners } = await getPickemResults(ctx.event, ctx.matches)
     if (!isPickemComplete(ctx.matches, actualWinners)) return []
     boards.push(await listPickemPublicSubmissions(ctx.event.id, ctx.matches, actualWinners))

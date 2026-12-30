@@ -286,6 +286,21 @@ async function loadMvp(matchId: string) {
 
 // ── Matches ─────────────────────────────────────────────────────────────────
 
+/** Where to pick this season's matches, while a rolling pick'em is open. */
+async function rollingPickemUrl(seasonId: string | null): Promise<string | null> {
+  if (!seasonId) return null
+  const { data } = await supabaseAdmin
+    .from('pickem_events')
+    .select('config, season:seasons (code)')
+    .eq('season_id', seasonId)
+    .eq('format', 'matchups')
+    .eq('status', 'open')
+    .maybeSingle()
+  const season = one(data?.season as { code: string } | Array<{ code: string }> | null)
+  if (!season || !(data?.config as { rolling?: unknown } | null)?.rolling) return null
+  return `${siteUrl()}/pickems/${season.code}?view=weekly`
+}
+
 /**
  * The match's r5-match-scheduling thread gets one schedule post: the first
  * time is posted, a new time edits it and marks it rescheduled, and a
@@ -296,16 +311,23 @@ export async function postMatchScheduled(matchId: string) {
   if (!match?.scheduledAt) return
   const threadId = await matchThreadId(matchId)
   if (!threadId) return
-  const first = await post('scheduling', 'match_schedule', matchId, matchScheduledPayload(match), {
-    mode: 'once',
-    threadId,
-  })
+  const pickemUrl = await rollingPickemUrl(match.seasonId)
+  const first = await post(
+    'scheduling',
+    'match_schedule',
+    matchId,
+    matchScheduledPayload({ ...match, pickemUrl }),
+    {
+      mode: 'once',
+      threadId,
+    }
+  )
   if (first === 'skipped') {
     await post(
       'scheduling',
       'match_schedule',
       matchId,
-      matchScheduledPayload({ ...match, rescheduled: true }),
+      matchScheduledPayload({ ...match, pickemUrl, rescheduled: true }),
       {
         mode: 'edit',
         threadId,
@@ -574,12 +596,16 @@ export async function postTeamLogo(teamId: string, mode: UpsertMode = 'upsert') 
 
 type PickemSeason = { id: string; code: string; name: string }
 
-function pickemRef(season: PickemSeason, event: Pick<PickemEvent, 'title' | 'lockAt'>): PickemRef {
+function pickemRef(
+  season: PickemSeason,
+  event: Pick<PickemEvent, 'title' | 'lockAt' | 'rolling'>
+): PickemRef {
   return {
     siteUrl: siteUrl(),
     seasonCode: season.code,
     title: event.title?.trim() || `${season.name} Pick’em`,
     lockAt: event.lockAt,
+    rolling: Boolean(event.rolling),
   }
 }
 
@@ -594,7 +620,7 @@ async function isActiveSeason(seasonId: string): Promise<boolean> {
 
 export async function postPickemOpened(
   season: PickemSeason,
-  event: Pick<PickemEvent, 'id' | 'title' | 'lockAt'>
+  event: Pick<PickemEvent, 'id' | 'title' | 'lockAt' | 'rolling'>
 ) {
   if (!(await isActiveSeason(season.id))) return
   await post(

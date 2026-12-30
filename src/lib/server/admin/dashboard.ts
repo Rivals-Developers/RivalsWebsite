@@ -10,6 +10,7 @@ import { getValorantMapList } from '#lib/server/valorant/maps.ts'
 import { fetchCompetitiveMapRotation } from '#lib/server/riot/henrik.ts'
 import type { MatchStreamRow } from '#lib/server/db-rows.ts'
 import { NO_SEASON } from '#lib/admin/view.ts'
+import { savedSisterPairs } from '#lib/rolling-pickems.ts'
 
 /*
  * Reads behind the admin dashboard, shared by the page's first load and the
@@ -285,6 +286,7 @@ async function listPickems() {
         status: (row.status as string) ?? 'draft',
         lockAt: (row.lock_at as string | null) ?? null,
         seeds: Array.isArray(config.seeds) ? config.seeds : [],
+        sisters: config.rolling ? savedSisterPairs(config.rolling) : null,
         matches,
         detectedMatchIds:
           row.format === 'bracket' ? await detectedMatchIds(row.season_id as string) : {},

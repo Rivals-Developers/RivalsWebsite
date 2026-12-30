@@ -12,6 +12,8 @@
     type PickemFormat,
     type PickemSeed,
   } from '#lib/pickems.ts'
+  import { seasonGroupNames } from '#lib/seasons/groups.ts'
+  import { FREE_MATCH_NOTICE_HOURS, type SisterPair } from '#lib/rolling-pickems.ts'
   import type { AdminSeason, SeasonMatchEntry, SeasonTeamEntry } from '#lib/admin/types.ts'
 
   /** One editable prediction unit — mirrors a `pickem_matches` row. */
@@ -39,6 +41,8 @@
     /** Bracket: seed → the team that seed picked to face in its QF. */
     opponents: Record<number, string>
     matches: EditMatch[]
+    /** Matchups: the paired groups when matches are scheduled freely, null for fixed weeks. */
+    sisters: SisterPair[] | null
   }
 
   type PickemData = {
@@ -51,6 +55,7 @@
     matches: Array<Omit<EditMatch, 'feedA' | 'feedB'> & { feedA: unknown; feedB: unknown }>
     /** Slot key → the real match the saved bracket reads its result from. */
     detectedMatchIds?: Record<string, string>
+    sisters?: SisterPair[] | null
   }
 
   interface Props {
@@ -115,7 +120,7 @@
   const formatOptions = $derived(
     (['bracket', 'matchups'] as const).map((format) => {
       const stored = storedFor(selectedSeasonId, format)
-      const name = format === 'bracket' ? 'Playoff bracket' : 'Weekly matchups'
+      const name = format === 'bracket' ? 'Playoff bracket' : 'Regular season matchups'
       return {
         value: format,
         label: `${name} (${stored ? (statusLabel[stored.status] ?? stored.status) : 'not set up'})`,
@@ -159,18 +164,31 @@
       .map((t, i) => ({ seed: i + 1, teamId: t.id }))
   }
 
+  function groupsOf(seasonId: string): string[] {
+    return seasonGroupNames(seasons.find((s) => s.id === seasonId)?.metadata)
+  }
+
+  /** Groups paired in order (A with B, C with D), or null when the season has no pair. */
+  function defaultSisters(seasonId: string): SisterPair[] | null {
+    const groups = groupsOf(seasonId)
+    const pairs: SisterPair[] = []
+    for (let i = 0; i + 1 < groups.length; i += 2) pairs.push([groups[i]!, groups[i + 1]!])
+    return pairs.length > 0 ? pairs : null
+  }
+
   /** Build the initial editable form for a season from its stored event. */
   function initialForm(seasonId: string, format: PickemFormat): PickemForm {
     const stored = storedFor(seasonId, format)
     if (!stored) {
       return {
         format,
-        title: format === 'bracket' ? 'Playoffs' : 'Weekly picks',
+        title: format === 'bracket' ? 'Playoffs' : 'Regular season picks',
         status: 'draft',
         lockAt: '',
         seeds: seedsFromStandings(seasonId),
         opponents: {},
         matches: [],
+        sisters: format === 'matchups' ? defaultSisters(seasonId) : null,
       }
     }
     const allSeeds = (stored.seeds ?? []).map((s) => ({ seed: s.seed, teamId: s.teamId }))
@@ -200,6 +218,7 @@
       seeds: allSeeds.filter((s) => s.seed <= DE8_TOP_SEEDS.length),
       opponents,
       matches,
+      sisters: stored.sisters ?? null,
     }
   }
 
@@ -398,6 +417,31 @@
     })
   }
 
+  // ---- Free scheduling ----
+
+  const groups = $derived(groupsOf(selectedSeasonId))
+  const lockModeOptions = [
+    { value: 'rolling', label: 'Each match locks when it starts' },
+    { value: 'weeks', label: 'Fixed weeks, one lock time' },
+  ]
+  /** How many matchups the saved rolling pick'em has. */
+  const rollingSaved = $derived.by(() => {
+    const stored = storedFor(selectedSeasonId, 'matchups')
+    return stored?.sisters ? stored.matches.length : 0
+  })
+
+  /** Pair `group` with `sister`, breaking up whichever pairs either was in. */
+  function pairGroups(group: string, sister: string) {
+    if (!form?.sisters) return
+    const sisters = form.sisters.filter((pair) => !pair.includes(group) && !pair.includes(sister))
+    if (sister) sisters.push([group, sister])
+    sisters.sort((a, b) => groups.indexOf(a[0]) - groups.indexOf(b[0]))
+    patchForm({ sisters })
+  }
+
+  const sisterOf = (group: string) =>
+    form?.sisters?.find((pair) => pair.includes(group))?.find((g) => g !== group) ?? ''
+
   /** Saved drafts can be previewed on the public page (admins only). */
   const previewSeasonCode = $derived.by(() => {
     const stored = storedFor(selectedSeasonId, editFormat)
@@ -417,6 +461,7 @@
       seeds: form.seeds,
       opponents: form.opponents,
       matches: form.format === 'bracket' ? bracketSlots : form.matches,
+      ...(form.format === 'matchups' && form.sisters ? { rolling: { sisters: form.sisters } } : {}),
     })
   }
 </script>
@@ -478,21 +523,24 @@
             oninput={(e) => patchForm({ title: (e.currentTarget as HTMLInputElement).value })}
           />
         </label>
-        <label class="text-xs" style="color: rgba(255,255,255,0.82);">
-          Locks at
-          <input
-            type="datetime-local"
-            value={form.lockAt}
-            class="admin-input mt-1"
-            oninput={(e) => patchForm({ lockAt: (e.currentTarget as HTMLInputElement).value })}
-          />
-        </label>
+        {#if !form.sisters}
+          <label class="text-xs" style="color: rgba(255,255,255,0.82);">
+            Locks at
+            <input
+              type="datetime-local"
+              value={form.lockAt}
+              class="admin-input mt-1"
+              oninput={(e) => patchForm({ lockAt: (e.currentTarget as HTMLInputElement).value })}
+            />
+          </label>
+        {/if}
       </div>
       <p class="admin-hint mt-2">
         A season can run a playoff bracket and weekly matchups at the same time; both show on the
-        pick'em page and their points add up to one season total. Entries close by themselves at the
-        lock time. Results and scores come straight from the real matches as they finish, so you
-        don't need to link games or press anything to score.
+        pick'em page and their points add up to one season total. Entries close by themselves at
+        {form.sisters ? "each match's start" : 'the lock time'}. Results and scores come straight
+        from the real matches as they finish, so you don't need to link games or press anything to
+        score.
       </p>
 
       {#if form.format === 'bracket'}
@@ -598,94 +646,155 @@
           </div>
         </details>
       {:else}
-        <!-- Weekly matchups -->
-        <div class="mt-4 flex items-center justify-between gap-2">
-          <div class="text-xs font-semibold" style="color: rgba(255,255,255,0.68);">Weeks</div>
-          <button type="button" class="admin-btn admin-btn-sm admin-btn-neutral" onclick={addWeek}>
-            <Plus size={13} /> Add week
-          </button>
-        </div>
-        <p class="admin-hint mt-2">
-          Pick the two teams; the result is the next match between them after the lock time. Pick a
-          specific game instead only if that would choose the wrong one.
-        </p>
-
-        {#if weeks.length === 0}
-          <div class="mt-2 text-sm" style="color: rgba(255,255,255,0.6);">
-            No matchups yet — add a week to begin.
+        <!-- Regular-season matchups -->
+        <label class="mt-4 block text-xs sm:max-w-sm" style="color: rgba(255,255,255,0.82);">
+          Locking
+          <div class="mt-1">
+            <CustomSelect
+              options={lockModeOptions}
+              value={form.sisters ? 'rolling' : 'weeks'}
+              compact={true}
+              onSelect={(value) =>
+                patchForm({
+                  sisters: value === 'rolling' ? (defaultSisters(selectedSeasonId) ?? []) : null,
+                  matches: [],
+                })}
+            />
           </div>
-        {/if}
-
-        {#each weeks as week (week.label)}
-          <div
-            class="mt-3 rounded-md border p-2"
-            style="border-color: rgba(255,255,255,0.1); background: rgba(255,255,255,0.03);"
-          >
-            <div class="mb-2 flex items-center justify-between gap-2">
-              <span class="text-sm font-semibold" style="color: var(--text);">{week.label}</span>
-              <button
-                type="button"
-                class="admin-btn admin-btn-sm admin-btn-neutral"
-                onclick={() => addMatchToWeek(week.label)}
-              >
-                <Plus size={13} /> Add match
-              </button>
-            </div>
-            <div class="grid grid-cols-1 gap-2">
-              {#each week.matches as match (match.slotKey)}
-                <div
-                  class="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_4.5rem_auto]"
-                >
-                  <CustomSelect
-                    options={teamOptions}
-                    value={match.teamAId ?? ''}
-                    compact={true}
-                    placeholder="Team A"
-                    onSelect={(value) => updateMatch(match.slotKey, { teamAId: value || null })}
-                  />
-                  <CustomSelect
-                    options={teamOptions}
-                    value={match.teamBId ?? ''}
-                    compact={true}
-                    placeholder="Team B"
-                    onSelect={(value) => updateMatch(match.slotKey, { teamBId: value || null })}
-                  />
-                  <CustomSelect
-                    options={matchOptions}
-                    value={match.linkedMatchId ?? ''}
-                    compact={true}
-                    placeholder="Auto-detect"
-                    onSelect={(value) =>
-                      updateMatch(match.slotKey, { linkedMatchId: value || null })}
-                  />
-                  <input
-                    type="number"
-                    min="0"
-                    value={match.points}
-                    class="admin-input"
-                    title="Points"
-                    oninput={(e) =>
-                      updateMatch(match.slotKey, {
-                        points: Math.max(
-                          0,
-                          Number((e.currentTarget as HTMLInputElement).value) || 0
-                        ),
-                      })}
-                  />
-                  <button
-                    type="button"
-                    class="admin-btn admin-btn-sm admin-btn-danger"
-                    title="Remove match"
-                    aria-label="Remove match"
-                    onclick={() => removeMatch(match.slotKey)}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
+        </label>
+        {#if form.sisters}
+          <div class="mt-4 text-xs font-semibold" style="color: rgba(255,255,255,0.68);">
+            Sister groups
+          </div>
+          {#if groups.length < 2}
+            <p class="admin-hint mt-2">
+              This season needs at least two groups. Set them up, and put each team in one, on the
+              leaderboard page first.
+            </p>
+          {:else}
+            <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              {#each groups as group (group)}
+                <label class="text-xs" style="color: rgba(255,255,255,0.82);">
+                  {group} plays
+                  <div class="mt-1">
+                    <CustomSelect
+                      options={[
+                        { value: '', label: '— None —' },
+                        ...groups.filter((g) => g !== group).map((g) => ({ value: g, label: g })),
+                      ]}
+                      value={sisterOf(group)}
+                      compact={true}
+                      onSelect={(value) => pairGroups(group, value)}
+                    />
+                  </div>
+                </label>
               {/each}
             </div>
+            <p class="admin-hint mt-2">
+              Saving creates a matchup for every team against every team in its sister group{rollingSaved
+                ? ` (${rollingSaved} saved now)`
+                : ''}. Save again after moving a team to another group: picks on the other matchups
+              are kept. Free schedule matches join by themselves once they are on the site, and
+              count when they were there {FREE_MATCH_NOTICE_HOURS} hours before the start.
+            </p>
+            <p class="admin-hint mt-2">
+              Set the status to Final when the regular season is over. Matchups that were never
+              played score nothing.
+            </p>
+          {/if}
+        {:else}
+          <div class="mt-4 flex items-center justify-between gap-2">
+            <div class="text-xs font-semibold" style="color: rgba(255,255,255,0.68);">Weeks</div>
+            <button
+              type="button"
+              class="admin-btn admin-btn-sm admin-btn-neutral"
+              onclick={addWeek}
+            >
+              <Plus size={13} /> Add week
+            </button>
           </div>
-        {/each}
+          <p class="admin-hint mt-2">
+            Pick the two teams; the result is the next match between them after the lock time. Pick
+            a specific game instead only if that would choose the wrong one.
+          </p>
+
+          {#if weeks.length === 0}
+            <div class="mt-2 text-sm" style="color: rgba(255,255,255,0.6);">
+              No matchups yet — add a week to begin.
+            </div>
+          {/if}
+
+          {#each weeks as week (week.label)}
+            <div
+              class="mt-3 rounded-md border p-2"
+              style="border-color: rgba(255,255,255,0.1); background: rgba(255,255,255,0.03);"
+            >
+              <div class="mb-2 flex items-center justify-between gap-2">
+                <span class="text-sm font-semibold" style="color: var(--text);">{week.label}</span>
+                <button
+                  type="button"
+                  class="admin-btn admin-btn-sm admin-btn-neutral"
+                  onclick={() => addMatchToWeek(week.label)}
+                >
+                  <Plus size={13} /> Add match
+                </button>
+              </div>
+              <div class="grid grid-cols-1 gap-2">
+                {#each week.matches as match (match.slotKey)}
+                  <div
+                    class="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_4.5rem_auto]"
+                  >
+                    <CustomSelect
+                      options={teamOptions}
+                      value={match.teamAId ?? ''}
+                      compact={true}
+                      placeholder="Team A"
+                      onSelect={(value) => updateMatch(match.slotKey, { teamAId: value || null })}
+                    />
+                    <CustomSelect
+                      options={teamOptions}
+                      value={match.teamBId ?? ''}
+                      compact={true}
+                      placeholder="Team B"
+                      onSelect={(value) => updateMatch(match.slotKey, { teamBId: value || null })}
+                    />
+                    <CustomSelect
+                      options={matchOptions}
+                      value={match.linkedMatchId ?? ''}
+                      compact={true}
+                      placeholder="Auto-detect"
+                      onSelect={(value) =>
+                        updateMatch(match.slotKey, { linkedMatchId: value || null })}
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      value={match.points}
+                      class="admin-input"
+                      title="Points"
+                      oninput={(e) =>
+                        updateMatch(match.slotKey, {
+                          points: Math.max(
+                            0,
+                            Number((e.currentTarget as HTMLInputElement).value) || 0
+                          ),
+                        })}
+                    />
+                    <button
+                      type="button"
+                      class="admin-btn admin-btn-sm admin-btn-danger"
+                      title="Remove match"
+                      aria-label="Remove match"
+                      onclick={() => removeMatch(match.slotKey)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                {/each}
+              </div>
+            </div>
+          {/each}
+        {/if}
       {/if}
 
       <div class="mt-4 flex flex-wrap justify-end gap-2">

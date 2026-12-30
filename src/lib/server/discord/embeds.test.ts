@@ -108,6 +108,14 @@ describe('match scheduled', () => {
     )
   })
 
+  it('links to the pick’em only when one takes picks on it', () => {
+    const pickemUrl = `${SITE}/pickems/s5?view=weekly`
+    expect(embed(matchScheduledPayload({ ...match, pickemUrl })).description).toContain(
+      `[Pick the winner](${pickemUrl}) before it starts.`
+    )
+    expect(embed(matchScheduledPayload(match)).description).not.toContain('Pick the winner')
+  })
+
   it('never pings anyone', () => {
     expect(matchScheduledPayload(match).allowed_mentions).toEqual({ parse: [] })
   })
@@ -300,6 +308,11 @@ describe("pick'ems", () => {
     expect(e.title).toBe('Season 5 Pick’em is open')
     expect(e.url).toBe(`${SITE}/pickems/s5`)
     expect(e.description).toContain(`<t:${UNIX}:F>`)
+  })
+
+  it('says each match locks by itself in a rolling pick’em', () => {
+    const e = embed(pickemOpenedPayload({ ...ref, lockAt: null, rolling: true }))
+    expect(e.description).toContain('Each one locks when it starts.')
   })
 
   it('warns before locking and says when it locked', () => {

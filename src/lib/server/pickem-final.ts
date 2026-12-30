@@ -5,6 +5,7 @@ import {
   getPublishedPickemContextBySeasonId,
   listPickemPublicSubmissions,
 } from '#lib/server/pickems.ts'
+import { listRollingSubmissions } from '#lib/server/rolling-pickems.ts'
 
 /**
  * The final standings of one pick'em, for the Discord "Final" announcement and
@@ -51,8 +52,13 @@ export async function loadPickemFinal(eventId: string): Promise<PickemFinalData 
   )
   if (!ctx.event || ctx.event.id !== eventId) return null
 
-  const { actualWinners } = await getPickemResults(ctx.event, ctx.matches)
-  const submissions = await listPickemPublicSubmissions(ctx.event.id, ctx.matches, actualWinners)
+  const submissions = ctx.event.rolling
+    ? await listRollingSubmissions(ctx)
+    : await listPickemPublicSubmissions(
+        ctx.event.id,
+        ctx.matches,
+        getPickemResults(ctx.event, ctx.matches).then((r) => r.actualWinners)
+      )
   // One board: this gives the shared ranking (ties share a rank, earlier entries first).
   const ranked = combinePickemSeasonTotals([submissions])
     .filter((e) => e.score > 0)

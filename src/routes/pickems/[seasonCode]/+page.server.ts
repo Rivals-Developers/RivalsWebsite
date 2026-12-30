@@ -10,6 +10,11 @@ import {
   listPickemPublicSubmissions,
   type PickemContext,
 } from '#lib/server/pickems.ts'
+import {
+  loadOwnTeamIds,
+  loadRollingDisplay,
+  loadRollingPicks,
+} from '#lib/server/rolling-pickems.ts'
 import { getSeasonStandingsRanks } from '#lib/server/leaderboard/ranks.ts'
 import {
   bracketSeedsWithOpponents,
@@ -102,6 +107,23 @@ async function loadSharedDisplay(context: PickemContext) {
   }
 }
 
+/** A rolling pick'em: matchups and boards only. Other people's picks load on request. */
+async function loadSharedRolling(context: PickemContext) {
+  const event = context.event!
+  const { slots, boards, submissions } = await loadRollingDisplay(context)
+  const teamIds = slots.flatMap((s) => [s.teamAId, s.teamBId])
+  return {
+    display: {
+      event: { id: event.id, title: event.title, status: event.status },
+      slots,
+      teams: await getPickemTeamsByIds(teamIds),
+      boards,
+      preview: event.status === 'draft',
+    },
+    submissions,
+  }
+}
+
 async function loadSharedPage(seasonCode: string, includeDrafts: boolean) {
   // A season can run a playoff bracket and weekly matchups side by side.
   const { bracket: bracketCtx, matchups: matchupsCtx } =
@@ -113,21 +135,29 @@ async function loadSharedPage(seasonCode: string, includeDrafts: boolean) {
   const contexts = { bracket: visible(bracketCtx), matchups: visible(matchupsCtx) }
   if (!contexts.bracket && !contexts.matchups) throw error(404, 'Pickem not available')
 
-  const [playoffs, weekly] = await Promise.all([
+  const isRolling = Boolean(contexts.matchups?.event?.rolling)
+  const [playoffs, weekly, rolling] = await Promise.all([
     contexts.bracket ? loadSharedDisplay(contexts.bracket) : null,
-    contexts.matchups ? loadSharedDisplay(contexts.matchups) : null,
+    contexts.matchups && !isRolling ? loadSharedDisplay(contexts.matchups) : null,
+    contexts.matchups && isRolling ? loadSharedRolling(contexts.matchups) : null,
   ])
 
   // One season total across both pick'ems, counting only published ones.
   const published = [playoffs, weekly].filter((d) => d && !d.preview)
-  const seasonBoard = combinePickemSeasonTotals(published.map((d) => d!.submissions))
+  const boards = published.map((d) => d!.submissions)
+  const rollingPublished = rolling && !rolling.display.preview
+  if (rollingPublished) boards.push(rolling.submissions)
+  const seasonBoard = combinePickemSeasonTotals(boards)
   /*
    * The medal only means something once every result of every published
    * pick'em is in — before that the top is just whoever is ahead so far. A tie
    * at the top has no single champion, so nothing is awarded.
    */
   const seasonComplete =
-    published.length > 0 && published.every((d) => d!.complete || d!.event.status === 'scored')
+    boards.length > 0 &&
+    published.every((d) => d!.complete || d!.event.status === 'scored') &&
+    // Matchups can go unplayed, so only an admin knows when these are over.
+    (!rollingPublished || rolling.display.event.status === 'scored')
   const leaders = seasonBoard.filter((entry) => entry.rank === 1)
   const seasonChampionId =
     seasonComplete && leaders.length === 1 && leaders[0]!.score > 0 ? leaders[0]!.user.id : null
@@ -136,6 +166,7 @@ async function loadSharedPage(seasonCode: string, includeDrafts: boolean) {
     season: bracketCtx.season,
     playoffs,
     weekly,
+    rolling: rolling?.display ?? null,
     seasonBoard,
     seasonChampionId,
   }
@@ -173,20 +204,31 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
     getViewerProfileId(locals.user),
   ])
 
-  const [myPlayoffs, myWeekly] = profileId
+  const [myPlayoffs, myWeekly, myRolling, myTeamIds] = profileId
     ? await Promise.all([
         shared.playoffs ? getPickemSubmissionForProfile(shared.playoffs.event.id, profileId) : null,
         shared.weekly ? getPickemSubmissionForProfile(shared.weekly.event.id, profileId) : null,
+        shared.rolling ? loadRollingPicks(shared.rolling.event.id, profileId) : null,
+        shared.rolling ? loadOwnTeamIds(shared.season.id, profileId) : [],
       ])
-    : [null, null]
+    : [null, null, null, []]
 
   const isLoggedIn = Boolean(profileId)
   const playoffs = attachViewer(shared.playoffs, myPlayoffs, isLoggedIn)
   const weekly = attachViewer(shared.weekly, myWeekly, isLoggedIn)
 
+  const rolling = shared.rolling && {
+    ...shared.rolling,
+    myPicks: myRolling ?? { picks: {}, pickedAt: {} },
+    myTeamIds,
+    viewer: { isLoggedIn, canEdit: isLoggedIn && shared.rolling.event.status === 'open' },
+    now: Date.now(),
+  }
+
   // Open the one still taking picks, else the bracket.
+  const matchups = weekly ?? rolling
   const defaultView: PickemFormat =
-    weekly && (!playoffs || (weekly.viewer.canEdit && !playoffs.viewer.canEdit))
+    matchups && (!playoffs || (matchups.viewer.canEdit && !playoffs.viewer.canEdit))
       ? 'matchups'
       : 'bracket'
 
@@ -194,6 +236,7 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
     season: shared.season,
     playoffs,
     weekly,
+    rolling,
     seasonBoard: shared.seasonBoard,
     seasonChampionId: shared.seasonChampionId,
     me: profileId ? { id: profileId } : null,

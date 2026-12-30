@@ -479,6 +479,14 @@ export async function commitRiotSeries(
   })
 
   const matchId = typeof body.matchId === 'string' ? body.matchId : null
+  // The real start, unlike scheduled_at: a pick'em pick saved after it doesn't count.
+  if (matchId && playedAt) {
+    const { error: startError } = await supabaseAdmin
+      .from('matches')
+      .update({ started_at: playedAt })
+      .eq('id', matchId)
+    if (startError) console.error('Failed to save the match start after import:', startError)
+  }
   if (seasonId && matchId) {
     runInBackground('Season ranks after import', () =>
       updateSeasonRanks({

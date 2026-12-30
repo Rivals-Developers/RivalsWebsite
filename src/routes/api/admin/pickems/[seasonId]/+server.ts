@@ -41,7 +41,7 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
   if (context.event && status !== before?.status) {
     const event = context.event
     if (status === 'open' && before?.status !== 'locked' && before?.status !== 'scored') {
-      await notifyPickemOpened(context.season, event.lockAt)
+      await notifyPickemOpened(context.season, event)
       inBackground('pickem opened', () => postPickemOpened(context.season, event))
     } else if (status === 'locked') {
       inBackground('pickem locked', () => postPickemLocked(context.season, event))

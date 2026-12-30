@@ -5,11 +5,12 @@
   import PageContainer from '#lib/components/PageContainer.svelte'
   import type { PickemFormat } from '#lib/pickems.ts'
   import PickemDisplay from './PickemDisplay.svelte'
+  import RollingPickems from './RollingPickems.svelte'
   import type { PageProps } from './$types'
 
   let { data }: PageProps = $props()
 
-  const hasBoth = $derived(Boolean(data.playoffs && data.weekly))
+  const hasBoth = $derived(Boolean(data.playoffs && (data.weekly || data.rolling)))
 
   // `?view=playoffs|weekly` picks the display; otherwise the one taking picks.
   function viewFromUrl(): PickemFormat | null {
@@ -21,7 +22,7 @@
   let view = $state<PickemFormat>(untrack(() => viewFromUrl() ?? data.defaultView))
   const activeView = $derived<PickemFormat>(
     view === 'matchups'
-      ? data.weekly
+      ? data.weekly || data.rolling
         ? 'matchups'
         : 'bracket'
       : data.playoffs
@@ -70,6 +71,17 @@
       />
     </div>
   {/if}
+  {#if data.rolling}
+    <div hidden={activeView !== 'matchups'}>
+      <RollingPickems
+        display={data.rolling}
+        season={data.season}
+        heading={headingFor(data.rolling.event.title)}
+        me={data.me}
+        tabs={hasBoth ? displayTabs : undefined}
+      />
+    </div>
+  {/if}
 </PageContainer>
 
 {#snippet displayTabs()}
@@ -90,7 +102,7 @@
       aria-selected={activeView === 'matchups'}
       onclick={() => show('matchups')}
     >
-      Weekly
+      {data.rolling ? 'Regular season' : 'Weekly'}
     </button>
   </div>
 {/snippet}
