@@ -17,6 +17,7 @@
     value = $bindable(''),
     placeholder = 'Select an option...',
     id = '',
+    label,
     required = false,
     disabled = false,
     compact = false,
@@ -27,6 +28,8 @@
     value?: string
     placeholder?: string
     id?: string
+    /** Names the control for screen readers, read before the chosen option. */
+    label?: string
     required?: boolean
     disabled?: boolean
     compact?: boolean
@@ -207,6 +210,7 @@
     class={['select-trigger', { compact, placeholder: !value }]}
     onclick={toggle}
     onkeydown={handleKeydown}
+    aria-label={label ? `${label}: ${selectedLabel}` : undefined}
     aria-haspopup="listbox"
     aria-expanded={isOpen}
     {disabled}
@@ -235,7 +239,7 @@
           />
         </div>
       {/if}
-      <ul role="listbox" bind:this={listRef}>
+      <ul role="listbox" aria-label={label} bind:this={listRef}>
         {#each shownOptions as option, i (option.value)}
           {#if option.value !== undefined && option.value !== null}
             {#if !filtering && option.group && option.group !== shownOptions[i - 1]?.group}

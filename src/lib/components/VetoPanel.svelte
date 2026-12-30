@@ -9,6 +9,7 @@
   import { refreshAll } from '$app/navigation'
   import { VETO_CONFLICT, vetoView, type VetoSnapshot, type VetoState } from '#lib/matches/veto.ts'
   import type { VetoPrepCommand } from '#lib/matches/vetoCommand.ts'
+  import CustomSelect from './CustomSelect.svelte'
   import VetoTimeline from './VetoTimeline.svelte'
   import VetoReadyCheck from './VetoReadyCheck.svelte'
   import VetoLockedLineup from './VetoLockedLineup.svelte'
@@ -459,24 +460,29 @@
 
       {#if !v.done}
         {#each teams.filter((t) => rosters[t.id] && (isAdmin || captainTeamId === t.id)) as t (t.id)}
-          <label class="vp-meta vp-standin">
-            Stand-in captain for {t.name} this match
-            <select
-              value={snap.prep.standIns[t.id] ?? ''}
-              disabled={busy}
-              onchange={(event) =>
-                prepCommand({
-                  op: 'standin',
-                  teamId: t.id,
-                  profileId: event.currentTarget.value || null,
-                })}
-            >
-              <option value="">None</option>
-              {#each rosters[t.id] ?? [] as player (player.id)}
-                <option value={player.id}>{player.name}</option>
-              {/each}
-            </select>
-          </label>
+          <div class="vp-meta vp-standin">
+            <span>Stand-in captain for {t.name} this match</span>
+            <div class="vp-standin-select">
+              <!-- Read-only binding: the server's answer sets the value, so a refused change reverts.
+                   Searchable, because only the search box picks with the arrow keys and Enter. -->
+              <CustomSelect
+                compact
+                searchable
+                label="Stand-in captain for {t.name} this match"
+                disabled={busy}
+                options={[
+                  { value: '', label: 'None' },
+                  ...(rosters[t.id] ?? []).map((player) => ({
+                    value: player.id,
+                    label: player.name,
+                  })),
+                ]}
+                bind:value={() => snap.prep.standIns[t.id] ?? '', () => {}}
+                onSelect={(profileId) =>
+                  prepCommand({ op: 'standin', teamId: t.id, profileId: profileId || null })}
+              />
+            </div>
+          </div>
         {/each}
       {/if}
     </div>
@@ -544,28 +550,16 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-sm);
+    margin-top: 0.75rem;
   }
-  /* The base form reset makes every select white. */
-  .vp-standin select {
-    max-width: 100%;
-    min-height: 2.75rem;
-    border: 1px solid var(--vp-line-strong);
-    border-radius: var(--vp-radius);
-    background-color: var(--vp-raised);
-    color: var(--text);
-    color-scheme: dark;
+  .vp-standin-select {
+    flex: 0 1 14rem;
+    min-width: 0;
   }
-  .vp-standin select:focus-visible {
-    outline: 2px solid var(--accent-text);
-    outline-offset: 2px;
-  }
-  .vp-standin select:disabled {
-    opacity: 0.45;
-  }
-  /* The browser draws the open list, so it needs a solid background. */
-  .vp-standin option {
-    background-color: var(--background);
-    color: var(--text);
+  @media (pointer: coarse) {
+    .vp-standin-select :global(.select-trigger) {
+      min-height: 2.75rem; /* 44px touch target */
+    }
   }
   .vp-flip {
     margin: 0 0 0.875rem;

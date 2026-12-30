@@ -4,6 +4,8 @@ import { createClient } from '@supabase/supabase-js'
 const http = vi.hoisted(() => ({
   tables: {} as Record<string, unknown[]>,
   saved: [] as unknown[],
+  /** Whose predictions were deleted. */
+  dropped: [] as Array<string | null>,
   /** What the database says to a prediction. */
   accept: true,
 }))
@@ -13,7 +15,12 @@ vi.mock('#lib/supabase/admin.ts', () => ({
   supabaseAdmin: createClient('http://db.test', 'key', {
     global: {
       fetch: async (input, init) => {
-        const table = new URL(String(input)).pathname.split('/').at(-1)!
+        const url = new URL(String(input))
+        const table = url.pathname.split('/').at(-1)!
+        if (init?.method === 'DELETE') {
+          http.dropped.push(url.searchParams.get('profile_id'))
+          return new Response(null, { status: 204 })
+        }
         if (table.startsWith('save_')) http.saved.push(JSON.parse(String(init?.body)))
         if (table === 'save_match_prediction') return Response.json(http.accept)
         if (table === 'save_pickem_pick') {
@@ -30,7 +37,12 @@ vi.mock('#lib/supabase/admin.ts', () => ({
 import { clearPageCaches } from './cache'
 import { getPickemContextBySeasonId } from './pickems'
 import { planRollingFixtures } from './rolling-fixtures'
-import { loadMissingPickers, loadMatchOdds, savePrediction } from './predictions'
+import {
+  dropOverspentPredictions,
+  loadMissingPickers,
+  loadMatchOdds,
+  savePrediction,
+} from './predictions'
 import { listRollingSubmissions, saveRollingPick } from './rolling-pickems'
 
 const entry = (id: string, picks: Record<string, string>) => ({
@@ -77,6 +89,7 @@ const placed = (profile: string, slot: string, team: string, points: number, hou
 
 beforeEach(() => {
   http.saved = []
+  http.dropped = []
   http.accept = true
   http.tables = {
     seasons: [{ id: 's1', code: 's5', name: 'S5', starts_on: null, metadata: {} }],
@@ -187,6 +200,48 @@ describe('saving a prediction', () => {
     http.tables.matches = [match({ status: 'live' })]
     await expect(savePrediction(input)).rejects.toMatchObject({ status: 400 })
     expect(http.saved).toEqual([])
+  })
+})
+
+describe('a repost taking over predictions', () => {
+  const repost = (over: Record<string, unknown> = {}) =>
+    match({
+      id: 'new',
+      season_id: 's1',
+      out_of_group: 'true',
+      carried_from: { match_id: 'old', created_at: inHours(-100), designation: null },
+      ...over,
+    })
+  beforeEach(() => {
+    http.tables.match_predictions = [
+      placed('kept', 'm_old', 'a', 600),
+      placed('kept', 'ab', 'a', 400),
+      placed('spent', 'm_old', 'a', 600),
+      placed('spent', 'ab', 'a', 500),
+      placed('broke', 'ab', 'a', 1100),
+    ]
+  })
+
+  it('drops only what people can no longer afford', async () => {
+    http.tables.matches = [repost()]
+    await dropOverspentPredictions('new')
+    expect(http.dropped).toEqual(['eq.spent'])
+  })
+
+  it('does not count a win on the repost itself', async () => {
+    http.tables.matches = [
+      repost({ status: 'completed', winner_team_id: 'a', scheduled_at: inHours(-5) }),
+    ]
+    await dropOverspentPredictions('new')
+    expect(http.dropped).toEqual(['eq.spent'])
+  })
+
+  it('leaves other matches alone, unless they were cancelled and are back', async () => {
+    http.tables.matches = [repost({ id: 'old', carried_from: null })]
+    await dropOverspentPredictions('old')
+    expect(http.dropped).toEqual([])
+    await dropOverspentPredictions('old', { reinstated: true })
+    expect(http.dropped).toEqual(['eq.spent'])
   })
 })
 

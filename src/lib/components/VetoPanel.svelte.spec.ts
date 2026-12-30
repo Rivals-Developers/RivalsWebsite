@@ -320,13 +320,25 @@ it('loads a newer revision after a rejected ready command', async () => {
   await expect.element(page.getByText('Pool unavailable.')).toBeVisible()
 })
 
-it('keeps the stand-in captain dropdown readable on the dark page', async () => {
-  // The site's stylesheet, whose form reset gives every select a white background.
+it('picks a stand-in captain from the styled dropdown and reverts a refused change', async () => {
   await import('../../routes/layout.css')
-  const snap: VetoSnapshot = { ...openSnap(['Haven', 'Lotus']), run: null }
+  await page.viewport(1280, 900)
+  let snap: VetoSnapshot = { ...openSnap(['Haven', 'Lotus']), run: null }
+  let revision = 1
+  let refuse = true
+  const sent: unknown[] = []
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => Response.json({ revision: 1, veto: snap }))
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.body) {
+        const command = JSON.parse(String(init.body))
+        sent.push(command)
+        if (refuse) return Response.json({ message: 'Not allowed.' }, { status: 403 })
+        revision += 1
+        snap = { ...snap, prep: { ...snap.prep, standIns: { a: command.profileId } } }
+      }
+      return Response.json({ revision, veto: snap })
+    })
   )
   await render(VetoPanel, {
     transport: { url: '/api/matches/match/veto', channel: 'veto:match' },
@@ -334,14 +346,29 @@ it('keeps the stand-in captain dropdown readable on the dark page', async () => 
       { id: 'a', name: 'Alpha', logo: null, tag: null },
       { id: 'b', name: 'Bravo', logo: null, tag: null },
     ],
-    initial: { revision: 1, veto: snap },
+    initial: { revision, veto: snap },
     teamId: 'a',
     captainTeamId: 'a',
     rosters: { a: [{ id: 'p1', name: 'Ash' }] },
     isAdmin: false,
     art: {},
   })
-  const select = page.getByLabelText('Stand-in captain for Alpha this match').element()
-  expect(getComputedStyle(select).backgroundColor).not.toBe('rgb(255, 255, 255)')
-  expect(getComputedStyle(select).colorScheme).toBe('dark')
+  const trigger = page.getByRole('button', { name: /^Stand-in captain for Alpha this match/ })
+  await trigger.click()
+  const list = page.getByRole('listbox')
+  await expect.element(list).toBeVisible()
+  // The list opens right under its button, whatever box the panel sits in.
+  const gap =
+    list.element().closest('.select-dropdown')!.getBoundingClientRect().top -
+    trigger.element().getBoundingClientRect().bottom
+  expect(Math.abs(gap)).toBeLessThan(4)
+  await page.getByRole('option', { name: 'Ash' }).click()
+  await expect.element(page.getByText('Not allowed.')).toBeVisible()
+  await expect.element(trigger).toHaveAccessibleName(/: None$/)
+
+  refuse = false
+  await trigger.click()
+  await page.getByRole('option', { name: 'Ash' }).click()
+  await expect.element(trigger).toHaveAccessibleName(/: Ash$/)
+  expect(sent.at(-1)).toMatchObject({ op: 'standin', teamId: 'a', profileId: 'p1' })
 })

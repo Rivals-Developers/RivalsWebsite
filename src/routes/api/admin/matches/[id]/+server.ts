@@ -2,6 +2,7 @@ import { error, json, type RequestHandler } from '@sveltejs/kit'
 import { removeMatchFromDiscord, syncMatchToDiscord } from '#lib/server/discord-events/sync.ts'
 import { orphanMatchThread } from '#lib/server/discord-bot/thread-sync.ts'
 import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { dropOverspentPredictions } from '#lib/server/predictions.ts'
 import {
   MatchLifecycleError,
   cancelMatch,
@@ -124,11 +125,16 @@ export const PATCH: RequestHandler = async ({ locals, request, params, url }) =>
         seasonId:
           body.seasonId === undefined ? undefined : await resolveTargetSeasonId(body.seasonId),
       })
+      const after = updated as { scheduled_at?: string | null; status?: string | null }
       await refreshStandingsAfterEdit(matchId, previousSeasonId, admin.id)
+
+      // An edit can bring a cancelled match back, or file a repost as a free schedule match.
+      await dropOverspentPredictions(matchId, {
+        reinstated: before?.status === 'cancelled' && after.status !== 'cancelled',
+      })
 
       // Rosters hear about a new or moved start time, and about a result the
       // edit itself completed; ordinary detail edits stay quiet.
-      const after = updated as { scheduled_at?: string | null; status?: string | null }
       const scheduleChanged =
         Boolean(after.scheduled_at) &&
         new Date(after.scheduled_at ?? '').getTime() !==

@@ -2,6 +2,7 @@ import { error, json, type RequestHandler } from '@sveltejs/kit'
 import { syncMatchToDiscord } from '#lib/server/discord-events/sync.ts'
 import { inBackground } from '#lib/server/discord/announce.ts'
 import { requireAdmin } from '#lib/server/auth/profile.ts'
+import { dropOverspentPredictions } from '#lib/server/predictions.ts'
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { listAdminMatches } from '#lib/server/admin/dashboard.ts'
 import { resolveTargetSeasonId } from '#lib/server/seasons/resolve.ts'
@@ -106,6 +107,8 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
     .single()
 
   if (createError || !created) throw error(500, 'Failed to create match')
+
+  await dropOverspentPredictions(created.id)
 
   inBackground('event sync', () => syncMatchToDiscord(created.id, url.origin))
 

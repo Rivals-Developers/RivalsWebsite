@@ -207,6 +207,55 @@ export async function savePrediction(input: {
   return { prediction, pool: buildPools([slot!], everyone)[slotKey] ?? EMPTY_POOL }
 }
 
+/**
+ * After a match is posted: if it took over the predictions of one that was deleted or cancelled,
+ * drop those whose points went on something else in the meantime. Those stay refunded.
+ * `reinstated` checks a match that was itself cancelled and is back.
+ *
+ * Never throws: the match is already saved.
+ */
+export async function dropOverspentPredictions(
+  matchId: string,
+  { reinstated = false } = {}
+): Promise<void> {
+  try {
+    const { data: match, error: matchError } = await supabaseAdmin
+      .from('matches')
+      .select('season_id, carried_from:metadata->carried_from')
+      .eq('id', matchId)
+      .maybeSingle()
+    if (matchError) throw new Error(matchError.message)
+    if (!match?.season_id || !(match.carried_from || reinstated)) return
+
+    const ctx = await getPickemContextBySeasonId(match.season_id as string, 'matchups')
+    if (!ctx.event?.rolling) return
+    const { slots, players, pools, given } = await loadGame(ctx)
+    // An assigned matchup never gave its points back.
+    const slot = slots.find((s) => s.matchId === matchId && s.kind === 'free')
+    if (!slot) return
+
+    for (const { user, predictions } of players) {
+      const own = predictions.find((p) => p.slotKey === slot.key)
+      if (!own) continue
+      const { result, returned } = settle(slot, own, pools[slot.key])
+      // What they had left before any win on this match.
+      const left = walletOf(slots, pools, predictions, given).available - returned
+      if (result === 'refunded' || left >= 0) continue
+      const { error: dropError } = await supabaseAdmin
+        .from('match_predictions')
+        .delete()
+        .eq('event_id', ctx.event.id)
+        .eq('profile_id', user.id)
+        .eq('slot_key', slot.key)
+        // Not one they have saved again since.
+        .eq('placed_at', own.placedAt)
+      if (dropError) throw new Error(dropError.message)
+    }
+  } catch (err) {
+    console.error('Failed to check the predictions a match took over:', matchId, err)
+  }
+}
+
 /** Who plays along but has nothing on this match, while it can still be predicted or picked. */
 export async function loadMissingPickers(
   seasonId: string,

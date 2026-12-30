@@ -26,6 +26,7 @@ import { loadRosterTimeline, matchRosterTime } from '#lib/server/matches/subs.ts
 import { refreshDerivedDataForMatch } from '#lib/server/matches/refresh-derived.ts'
 import { inBackground, postMatchResult } from '#lib/server/discord/announce.ts'
 import { resolveTargetSeasonId } from '#lib/server/seasons/resolve.ts'
+import { dropOverspentPredictions } from '#lib/server/predictions.ts'
 import { MATCH_STAGES, normalizeSectionKey, type SectionKey } from '#lib/stats/sections.ts'
 
 type PlayerRowInput = {
@@ -266,7 +267,10 @@ async function saveImportedResult(
     p_batch: write.batch ?? null,
     p_new_match: write.newMatch,
   })
-  if (!failure) return
+  if (!failure) {
+    if (write.newMatch) await dropOverspentPredictions(matchId)
+    return
+  }
   if (failure.code === 'P0002') {
     throw error(409, 'The match was deleted during the import. Nothing was saved.')
   }

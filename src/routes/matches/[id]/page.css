@@ -524,10 +524,7 @@ button.seg-on:hover {
 
 .veto-ban {
   opacity: 0.6;
-}
-
-.veto-ban .veto-map {
-  text-decoration: line-through;
+  border-color: rgba(248, 113, 113, 0.5);
 }
 
 .veto-pick {

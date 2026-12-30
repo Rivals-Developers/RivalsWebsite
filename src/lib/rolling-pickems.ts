@@ -48,7 +48,11 @@ export type RollingMatch = {
   startedAt: string | null
   endedAt: string | null
   createdAt: string
+  /** The deleted or cancelled match this one replaced within a day, if any. */
+  carriedFrom?: CarriedMatch | null
 }
+
+export type CarriedMatch = { matchId: string; createdAt: string; bracket: StageKey | null }
 
 /** `void`: played or called without a result anyone can score. */
 export type RollingSlotState = 'open' | 'locked' | 'final' | 'void'
@@ -212,6 +216,20 @@ export function buildRollingSlots(
     })
     .sort((a, b) => time(a) - time(b) || ms(a.createdAt) - ms(b.createdAt))
 
+  // A repost takes over the slot of the match it replaced, along with how long that was up. Not when
+  // it turned out to be a match of another kind, or when the original is back.
+  const active = new Set(matches.filter((m) => m.status !== 'cancelled').map((m) => m.id))
+  const taken = new Set<string>()
+  const ownSlot = (match: RollingMatch): { key: string; match: RollingMatch } => {
+    const from = match.carriedFrom
+    const fits = from && from.bracket === (match.bracket ?? null)
+    if (!fits || active.has(from.matchId) || taken.has(from.matchId)) {
+      return { key: `m_${match.id}`, match }
+    }
+    taken.add(from.matchId)
+    return { key: `m_${from.matchId}`, match: { ...match, createdAt: from.createdAt } }
+  }
+
   const used = new Set<string>()
   const slots = fixtures.map((f) => {
     const match = eligible.find(
@@ -222,16 +240,11 @@ export function buildRollingSlots(
     return slotFrom({ key, kind: 'assigned', groupKey, teamAId, teamBId }, match, context)
   })
 
-  for (const match of eligible) {
-    if (used.has(match.id)) continue
+  for (const posted of eligible) {
+    if (used.has(posted.id)) continue
+    const { key, match } = ownSlot(posted)
     const { teamAId, teamBId } = match
-    slots.push(
-      slotFrom(
-        { key: `m_${match.id}`, kind: 'free', groupKey: '', teamAId, teamBId },
-        match,
-        context
-      )
-    )
+    slots.push(slotFrom({ key, kind: 'free', groupKey: '', teamAId, teamBId }, match, context))
   }
 
   // Swiss, LCQ and Grudge matches, picked on their brackets once they are on the site.
@@ -242,7 +255,7 @@ export function buildRollingSlots(
     .sort((a, b) => time(a) - time(b) || a.id.localeCompare(b.id))
   for (const match of staged) {
     const { teamAId, teamBId } = match
-    const key = match === grudge ? GRUDGE_SLOT_KEY : `m_${match.id}`
+    const key = match === grudge ? GRUDGE_SLOT_KEY : ownSlot(match).key
     slots.push(
       slotFrom({ key, kind: 'stage', groupKey: match.bracket!, teamAId, teamBId }, match, context)
     )

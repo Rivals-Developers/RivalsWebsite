@@ -33,14 +33,19 @@ type MatchRow = {
   started_at: string | null
   ended_at: string | null
   created_at: string
+  /** Written by the database when a match replaces one that was just removed. */
+  carried_from?: { match_id: string; created_at: string; designation: string | null } | null
 }
 
 function toRollingMatch(row: MatchRow, stages: boolean): RollingMatch {
+  const bracketOf = (designation: string | null) =>
+    stages ? (parseStageDesignation(designation)?.stage ?? null) : null
+  const from = row.carried_from
   return {
     id: row.id,
     status: row.status,
     stage: resolveMatchStageKey(row.stage, row.designation),
-    bracket: stages ? (parseStageDesignation(row.designation)?.stage ?? null) : null,
+    bracket: bracketOf(row.designation),
     outOfGroup: row.out_of_group === 'true',
     noShow: row.forfeit_kind === 'no_show',
     teamAId: row.team_a_id,
@@ -50,6 +55,13 @@ function toRollingMatch(row: MatchRow, stages: boolean): RollingMatch {
     startedAt: row.started_at,
     endedAt: row.ended_at,
     createdAt: row.created_at,
+    carriedFrom: from
+      ? {
+          matchId: from.match_id,
+          createdAt: from.created_at,
+          bracket: bracketOf(from.designation),
+        }
+      : null,
   }
 }
 
@@ -74,7 +86,7 @@ export async function loadRollingSeason(
       .from('matches')
       .select(
         `id, status, stage, designation:metadata->>designation, out_of_group:metadata->>out_of_group,
-         forfeit_kind:metadata->forfeit->>kind, team_a_id, team_b_id, winner_team_id,
+         forfeit_kind:metadata->forfeit->>kind, carried_from:metadata->carried_from, team_a_id, team_b_id, winner_team_id,
          scheduled_at, started_at, ended_at, created_at`
       )
       .eq('season_id', ctx.season.id)

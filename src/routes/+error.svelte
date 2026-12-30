@@ -44,8 +44,10 @@
             href="https://discord.gg/JpTYg2662C"
             class="err-btn"
             target="_blank"
-            rel="noopener noreferrer"><DiscordIcon size={15} /> Discord</a
+            rel="noopener noreferrer"
           >
+            <DiscordIcon size={15} /> Discord
+          </a>
         {:else if !notFound}
           <button type="button" class="err-btn" onclick={() => location.reload()}>
             <RotateCcw size={15} /> Try again
