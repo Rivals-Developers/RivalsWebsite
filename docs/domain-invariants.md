@@ -15,6 +15,7 @@ Non-obvious business rules enforced across the codebase. Check these before edit
 - **Linking is an explicit admin action, never an import side effect:** `upsertRiotIdentities` refreshes `last_seen_at` and latest name/tag, but leaves `profile_id` untouched so unowned PUUIDs wait in the admin review queue (`/admin/riot-identities`).
 - Once linked, stats and history follow the PUUID across Riot name/tag renames.
 - `src/lib/server/players/claim-relink.ts` only relinks claimed stats to a profile when the identity index agrees, preventing accidental stat theft across shared or reused handles.
+- Roster slots link automatically only by Riot account, never by display name. Captain and manager slots grant team permissions, so they never link automatically: an admin confirms them at `/admin/riot-identities`.
 
 ## 3. Signup Score & Performance Model
 

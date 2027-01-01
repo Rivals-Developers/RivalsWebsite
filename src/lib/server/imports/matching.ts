@@ -46,13 +46,17 @@ export const buildProfileMatcher = buildIdentityIndex
  * be claimed by a rostered player who shares their name.
  */
 export function withRosterFallback(league: IdentityIndex, roster: IdentityIndex): IdentityIndex {
-  return {
-    resolve(playerName, puuid) {
-      const owner = league.resolve(playerName, puuid)
+  const withFallback =
+    (method: 'resolve' | 'resolveByAccount'): IdentityIndex['resolve'] =>
+    (playerName, puuid) => {
+      const owner = league[method](playerName, puuid)
       if (owner) return owner
       if (puuid && league.resolveByPuuid(puuid)) return null
-      return roster.resolve(playerName, puuid)
-    },
+      return roster[method](playerName, puuid)
+    }
+  return {
+    resolve: withFallback('resolve'),
+    resolveByAccount: withFallback('resolveByAccount'),
     resolveByPuuid: (puuid) => league.resolveByPuuid(puuid),
   }
 }

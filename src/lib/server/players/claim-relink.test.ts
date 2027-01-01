@@ -160,11 +160,11 @@ describe('relinkTeamMembershipsForClaim', () => {
     expect(team('n2')).toMatchObject({ profile_id: null })
   })
 
-  it('matches display names and name#tag forms regardless of case and spacing', async () => {
+  it('matches bare and name#tag account names regardless of case and spacing', async () => {
     resetFakeDb({
       profiles: PROFILES,
       riot_accounts: [ALICE_RIZE],
-      team_memberships: [nameOnly('n1', '  ALICE ', S1), nameOnly('n2', 'rize#na1', S2)],
+      team_memberships: [nameOnly('n1', '  RIZE ', S1), nameOnly('n2', 'rize#na1', S2)],
     })
 
     const out = await relinkTeamMembershipsForClaim(A)
@@ -178,7 +178,7 @@ describe('relinkTeamMembershipsForClaim', () => {
     resetFakeDb({
       profiles: PROFILES,
       riot_accounts: [ALICE_RIZE],
-      team_memberships: [seated('mem', A, TX, S1), nameOnly('n1', 'Alice', S1, TX)],
+      team_memberships: [seated('mem', A, TX, S1), nameOnly('n1', 'Rize', S1, TX)],
     })
 
     const out = await relinkTeamMembershipsForClaim(A)
@@ -193,7 +193,7 @@ describe('relinkTeamMembershipsForClaim', () => {
     resetFakeDb({
       profiles: PROFILES,
       riot_accounts: [ALICE_RIZE],
-      team_memberships: [seated('mem', A, TY, S1), nameOnly('n1', 'Alice', S1, TX)],
+      team_memberships: [seated('mem', A, TY, S1), nameOnly('n1', 'Rize', S1, TX)],
     })
 
     const out = await relinkTeamMembershipsForClaim(A)
@@ -206,7 +206,7 @@ describe('relinkTeamMembershipsForClaim', () => {
     resetFakeDb({
       profiles: PROFILES,
       riot_accounts: [ALICE_RIZE],
-      team_memberships: [seated('mem', A, TY, S1), nameOnly('n1', 'Alice', S2, TX)],
+      team_memberships: [seated('mem', A, TY, S1), nameOnly('n1', 'Rize', S2, TX)],
     })
 
     const out = await relinkTeamMembershipsForClaim(A)
@@ -219,7 +219,7 @@ describe('relinkTeamMembershipsForClaim', () => {
     resetFakeDb({
       profiles: PROFILES,
       riot_accounts: [ALICE_RIZE],
-      team_memberships: [nameOnly('n1', 'Alice', S1, TX), nameOnly('n2', 'Rize#NA1', S1, TY)],
+      team_memberships: [nameOnly('n1', 'Rize', S1, TX), nameOnly('n2', 'Rize#NA1', S1, TY)],
     })
 
     const out = await relinkTeamMembershipsForClaim(A)
@@ -235,7 +235,7 @@ describe('relinkTeamMembershipsForClaim', () => {
       riot_accounts: [ALICE_RIZE],
       team_memberships: [
         { ...seated('old', A, TY, S1), left_at: '2026-02-01T00:00:00.000Z' },
-        nameOnly('n1', 'Alice', S1, TX),
+        nameOnly('n1', 'Rize', S1, TX),
       ],
     })
 
@@ -249,7 +249,7 @@ describe('relinkTeamMembershipsForClaim', () => {
     resetFakeDb({
       profiles: [{ id: A, display_name: null }],
       riot_accounts: [],
-      team_memberships: [nameOnly('n1', 'Alice', S1)],
+      team_memberships: [nameOnly('n1', 'Rize', S1)],
     })
 
     const out = await relinkTeamMembershipsForClaim(A)
@@ -268,7 +268,7 @@ describe('relinkTeamMembershipsForClaim', () => {
     resetFakeDb({
       profiles: PROFILES,
       riot_accounts: [ALICE_RIZE],
-      team_memberships: [seated('mem', A, TX, S1), nameOnly('n1', 'Alice', S1, TX)],
+      team_memberships: [seated('mem', A, TX, S1), nameOnly('n1', 'Rize', S1, TX)],
     })
     failWrites('team_memberships', 'update')
 
@@ -281,10 +281,13 @@ describe('relinkTeamMembershipsForClaim', () => {
     resetFakeDb({
       profiles: [
         { id: A, display_name: 'Alice' },
-        { id: B, display_name: 'Alice' },
+        { id: B, display_name: 'Bob' },
       ],
-      riot_accounts: [],
-      team_memberships: [nameOnly('n1', 'Alice', S1)],
+      riot_accounts: [
+        ALICE_RIZE,
+        { ...ALICE_RIZE, id: 'acc-b', profile_id: B, riot_tag: 'EU1', puuid: 'p-b' },
+      ],
+      team_memberships: [nameOnly('n1', 'Rize', S1)],
     })
 
     const out = await relinkTeamMembershipsForClaim(A)
@@ -334,7 +337,7 @@ describe('relinkTeamMembershipsForClaim', () => {
           status: 'approved',
         },
       ],
-      team_memberships: [{ ...nameOnly('n1', 'Alice', S1), puuid: 'p-b' }],
+      team_memberships: [{ ...nameOnly('n1', 'Rize', S1), puuid: 'p-b' }],
     })
 
     const out = await relinkTeamMembershipsForClaim(A)
@@ -356,11 +359,44 @@ describe('relinkTeamMembershipsForClaim', () => {
     expect(team('n1')?.profile_id).toBe(A)
   })
 
-  it('throws when a spot cannot be linked', async () => {
+  it.each(['captain', 'manager'])(
+    'links a player slot but leaves a %s slot for an admin, even by PUUID',
+    async (role) => {
+      resetFakeDb({
+        profiles: PROFILES,
+        riot_accounts: [ALICE_RIZE],
+        team_memberships: [
+          { ...nameOnly('lead', 'Rize', S1), role, puuid: 'p-rize' },
+          { ...nameOnly('plain', 'Rize', S2), role: 'player' },
+        ],
+      })
+
+      const out = await relinkTeamMembershipsForClaim(A)
+
+      expect(out).toEqual({ linked: 1, duplicatesDeactivated: 0, conflicts: 1 })
+      expect(team('lead')).toMatchObject({ profile_id: null, is_active: true })
+      expect(team('plain')?.profile_id).toBe(A)
+    }
+  )
+
+  it('does not link a spot that matches only the display name', async () => {
     resetFakeDb({
       profiles: PROFILES,
       riot_accounts: [ALICE_RIZE],
       team_memberships: [nameOnly('n1', 'Alice', S1)],
+    })
+
+    const out = await relinkTeamMembershipsForClaim(A)
+
+    expect(out).toEqual({ linked: 0, duplicatesDeactivated: 0, conflicts: 0 })
+    expect(team('n1')?.profile_id).toBeNull()
+  })
+
+  it('throws when a spot cannot be linked', async () => {
+    resetFakeDb({
+      profiles: PROFILES,
+      riot_accounts: [ALICE_RIZE],
+      team_memberships: [nameOnly('n1', 'Rize', S1)],
     })
     failWrites('team_memberships', 'update')
 
@@ -718,7 +754,7 @@ describe('claimRelinkAfterProfileUpdate', () => {
     resetFakeDb({
       profiles: PROFILES,
       riot_accounts: [ALICE_RIZE],
-      team_memberships: [nameOnly('n1', 'Alice', S1)],
+      team_memberships: [nameOnly('n1', 'Rize', S1)],
       player_match_map_stats: [
         mapRow('m1', { match_id: 'M1', player_name: 'Alice' }),
         mapRow('m0', { match_id: 'M0', player_name: 'Alice', profile_id: A }),
@@ -794,7 +830,7 @@ describe('claimRelinkAfterProfileUpdate', () => {
     resetFakeDb({
       profiles: PROFILES,
       riot_accounts: [ALICE_RIZE],
-      team_memberships: [nameOnly('n1', 'Alice', S1)],
+      team_memberships: [nameOnly('n1', 'Rize', S1)],
       rivals_group_stats: [{ id: 'g1', player_name: 'Alice', profile_id: null }],
     })
     failWrites('rivals_group_stats', 'update')
