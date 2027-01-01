@@ -29,8 +29,10 @@
         type="button"
         class="btn btn-sm btn-ghost"
         aria-label="Close dialog"
-        onclick={() => dialog?.close()}><X size={16} /></button
+        onclick={() => dialog?.close()}
       >
+        <X size={16} />
+      </button>
     </div>
     <ol>
       <li>
@@ -65,7 +67,8 @@
       Offers expire when the window ends. Anyone signed in can scrim: players on a team post and
       offer under its name, and everyone else as their own “Name Team”. Your whole team sees its
       scrims; captains and managers can change any of them, other players only the ones they made.
-      Each offer opens a private thread in #scrims for the two sides to talk.
+      Each offer opens a private thread in #scrims for the two sides to talk. The rest of both teams
+      join it once the offer is accepted.
     </p>
   </dialog>
 </span>

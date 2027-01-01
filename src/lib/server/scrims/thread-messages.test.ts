@@ -177,25 +177,42 @@ describe('team roles', () => {
   const offerer = { name: 'Sentinels', discordIds: ['200', '201'], roleId: role }
 
   it('pings a team role in place of its captains, and people on a side without one', () => {
-    const prompt = offerPrompt(view({ offerer }))
+    const prompt = offerPrompt(view({ offerer, state: 'accepted' }))
     expect(prompt.content.split('\n')[0]).toBe(`<@&${role}> → <@100>`)
     expect(prompt.allowed_mentions).toEqual({ parse: [], users: ['100'], roles: [role] })
     expect(reminderNote(view({ offerer })).content).toContain(`<@&${role}> <@100> ⏰`)
   })
 
-  it('opens with the whole team’s role even when one player made the offer', () => {
+  it.each(['pending', 'declined', 'withdrawn', 'expired'] as const)(
+    'never pings a role while %s, as that would add the whole team',
+    (state) => {
+      const team = { discordIds: ['200', '201', '202'], roleId: role }
+      const v = view({
+        state,
+        offerer: { ...offerer, team },
+        requester: { name: 'Hunters', discordIds: ['100'], roleId: role, team },
+      })
+      expect(offerPrompt(v).allowed_mentions).toEqual({ parse: [], users: ['200', '201', '100'] })
+      for (const message of [offerPrompt(v), stateNote(v)]) {
+        expect(message.content).not.toContain('<@&')
+        expect(message.allowed_mentions.roles).toBeUndefined()
+        expect(message.allowed_mentions.users).not.toContain('202')
+      }
+    }
+  )
+
+  it('books with the whole team’s role even when one player made the offer', () => {
     const solo = { name: 'Sentinels', discordIds: ['200'], team: { discordIds: [], roleId: role } }
     const v = view({ offerer: solo })
-    expect(offerPrompt(v).allowed_mentions).toEqual({ parse: [], users: ['100'], roles: [role] })
+    const booked = { ...v, state: 'accepted' as const }
+    for (const message of [offerPrompt(booked), stateNote(booked)])
+      expect(message.allowed_mentions).toEqual({ parse: [], users: ['100'], roles: [role] })
+    expect(offerPrompt(v).allowed_mentions).toEqual({ parse: [], users: ['200', '100'] })
     expect(stateNote({ ...v, state: 'declined' }).allowed_mentions.users).toEqual(['200'])
   })
 
-  it('pings only the role of the side a note is for', () => {
-    expect(stateNote(view({ offerer, state: 'declined' })).allowed_mentions.roles).toEqual([role])
-    expect(stateNote(view({ offerer, state: 'withdrawn' })).allowed_mentions).toEqual({
-      parse: [],
-      users: ['100'],
-    })
+  it('pings the role again when a booking is cancelled', () => {
+    expect(stateNote(view({ offerer, state: 'cancelled' })).allowed_mentions.roles).toEqual([role])
   })
 })
 

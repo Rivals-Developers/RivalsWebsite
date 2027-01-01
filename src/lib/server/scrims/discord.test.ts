@@ -265,79 +265,91 @@ describe('runScrimSync: reminding a booked scrim', () => {
   })
 })
 
-it('opens a player’s offer by pinging and notifying both whole teams', async () => {
-  h.tables = {
-    seasons: [{ id: 's5', is_active: false, starts_on: '2099-01-01' }],
-    profiles: [{ id: 'p1', display_name: 'Ash', discord_id: '111' }],
-    team_memberships: [
-      { profile_id: 'p1', team_id: 'team-a', role: 'player', profiles: { discord_id: '111' } },
-      { profile_id: 'p2', team_id: 'team-a', role: 'captain', profiles: { discord_id: '222' } },
-      { profile_id: 'p3', team_id: 'team-b', role: 'captain', profiles: { discord_id: '333' } },
-      { profile_id: 'p4', team_id: 'team-b', role: 'player', profiles: { discord_id: '444' } },
-      // No Discord linked: only the site can reach them.
-      { profile_id: 'p5', team_id: 'team-b', role: 'player', profiles: { discord_id: null } },
-    ],
-  }
+describe('runScrimSync: who is brought into the thread', () => {
   // 8 PM Central, already the next day in UTC.
   const proposed_at = '2099-01-06T02:00:00Z'
-  h.offers.push(offer({ team_id: null, profile_id: 'p1', proposed_at }))
-  vi.mocked(sendMessage).mockResolvedValueOnce({ id: 'm1' } as never)
-
-  await runScrimSync(CONFIG, 'https://site.test')
-
-  expect(vi.mocked(createPrivateThread).mock.calls[0]![2]).toBe('Scrim: Team A vs Team B')
-  expect(vi.mocked(sendMessage).mock.calls[0]![2]).toMatchObject({
-    content: expect.stringContaining('**Team A** offered'),
-    allowed_mentions: { parse: [], users: ['111', '222', '333', '444'] },
-  })
-  expect(vi.mocked(addThreadMember).mock.calls.map((call) => call[2])).toEqual([
-    '111',
-    '222',
-    '333',
-    '444',
-  ])
-  expect(h.notified.map((n) => n.recipient_profile_id).sort()).toEqual([
-    'p1',
-    'p2',
-    'p3',
-    'p4',
-    'p5',
-  ])
-  expect(h.notified[0]).toMatchObject({
-    type: 'scrim_offered',
-    title: 'Team A offered to scrim Team B',
-    body: expect.stringMatching(/^Mon, Jan 5, 8:00\sPM Central\./),
-    link: '/scrims',
-  })
-})
-
-it('keeps later notes on a player’s scrim to that player and the other side’s captains', async () => {
-  h.tables = {
-    seasons: [{ id: 's5', is_active: false, starts_on: '2099-01-01' }],
-    profiles: [{ id: 'p1', display_name: 'Ash', discord_id: '111' }],
-    team_memberships: [
-      { profile_id: 'p1', team_id: 'team-a', role: 'player', profiles: { discord_id: '111' } },
-      { profile_id: 'p2', team_id: 'team-a', role: 'captain', profiles: { discord_id: '222' } },
-      { profile_id: 'p3', team_id: 'team-b', role: 'captain', profiles: { discord_id: '333' } },
-      { profile_id: 'p4', team_id: 'team-b', role: 'player', profiles: { discord_id: '444' } },
-    ],
-  }
-  h.followed.push(
+  const everyone = ['111', '222', '333', '444']
+  const added = () => vi.mocked(addThreadMember).mock.calls.map((call) => call[2])
+  const notified = () => h.notified.map((n) => n.recipient_profile_id).sort()
+  const followed = (overrides: Record<string, unknown>) =>
     offer({
       team_id: null,
       profile_id: 'p1',
-      status: 'accepted',
+      proposed_at,
       discord_status: 'pending',
       discord_thread_id: 't1',
       discord_message_id: 'm1',
+      ...overrides,
     })
-  )
-  vi.mocked(sendMessage).mockResolvedValueOnce({ id: 'note' } as never)
 
-  await runScrimSync(CONFIG, 'https://site.test')
-
-  expect(vi.mocked(sendMessage).mock.calls[0]![2]).toMatchObject({
-    allowed_mentions: { parse: [], users: ['111', '333'] },
+  beforeEach(() => {
+    vi.mocked(sendMessage).mockReset()
+    vi.mocked(sendMessage).mockResolvedValue({ id: 'm1' } as never)
+    h.tables = {
+      seasons: [{ id: 's5', is_active: false, starts_on: '2099-01-01' }],
+      profiles: [{ id: 'p1', display_name: 'Ash', discord_id: '111' }],
+      team_memberships: [
+        { profile_id: 'p1', team_id: 'team-a', role: 'player', profiles: { discord_id: '111' } },
+        { profile_id: 'p2', team_id: 'team-a', role: 'captain', profiles: { discord_id: '222' } },
+        { profile_id: 'p3', team_id: 'team-b', role: 'captain', profiles: { discord_id: '333' } },
+        { profile_id: 'p4', team_id: 'team-b', role: 'player', profiles: { discord_id: '444' } },
+        // No Discord linked: only the site can reach them.
+        { profile_id: 'p5', team_id: 'team-b', role: 'manager', profiles: { discord_id: null } },
+      ],
+    }
   })
-  expect(h.notified).toEqual([])
+
+  it('opens a pending offer with only who speaks for each side', async () => {
+    h.offers.push(offer({ team_id: null, profile_id: 'p1', proposed_at }))
+
+    await runScrimSync(CONFIG, 'https://site.test')
+
+    expect(vi.mocked(createPrivateThread).mock.calls[0]![2]).toBe('Scrim: Team A vs Team B')
+    expect(vi.mocked(sendMessage).mock.calls[0]![2]).toMatchObject({
+      content: expect.stringContaining('**Team A** offered'),
+      allowed_mentions: { parse: [], users: ['111', '333'] },
+    })
+    expect(added()).toEqual(['111', '333'])
+    expect(notified()).toEqual(['p1', 'p3', 'p5'])
+    expect(h.notified[0]).toMatchObject({
+      type: 'scrim_offered',
+      title: 'Team A offered to scrim Team B',
+      body: expect.stringMatching(/^Mon, Jan 5, 8:00\sPM Central\./),
+      link: '/scrims',
+    })
+  })
+
+  it('adds, pings and notifies both whole teams once the offer is accepted', async () => {
+    h.followed.push(followed({ status: 'accepted' }))
+
+    await runScrimSync(CONFIG, 'https://site.test')
+
+    expect(sendMessage).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(sendMessage).mock.calls[0]![2]).toMatchObject({
+      allowed_mentions: { parse: [], users: everyone },
+    })
+    expect(added()).toEqual(everyone)
+    expect(notified()).toEqual(['p1', 'p2', 'p3', 'p4', 'p5'])
+    expect(h.notified[0]).toMatchObject({ title: 'Your scrim vs Team B is booked' })
+  })
+
+  it('opens with both whole teams when the offer was accepted before it had a thread', async () => {
+    h.offers.push(offer({ team_id: null, profile_id: 'p1', proposed_at, status: 'accepted' }))
+
+    await runScrimSync(CONFIG, 'https://site.test')
+
+    expect(added()).toEqual(everyone)
+  })
+
+  it('adds nobody when the offer is declined', async () => {
+    h.followed.push(followed({ status: 'declined' }))
+
+    await runScrimSync(CONFIG, 'https://site.test')
+
+    expect(vi.mocked(sendMessage).mock.calls[0]![2]).toMatchObject({
+      allowed_mentions: { parse: [], users: ['111'] },
+    })
+    expect(added()).toEqual([])
+    expect(h.notified).toEqual([])
+  })
 })
