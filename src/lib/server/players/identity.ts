@@ -113,6 +113,8 @@ export async function loadProfileNames(): Promise<ProfileRow[]> {
 export type IdentityIndex = {
   /** PUUID first, then name; null when nothing (or more than one profile) matches. */
   resolve(playerName: string | null | undefined, puuid?: string | null): string | null
+  /** As `resolve`, but ignores display names, which a player can set to anything. */
+  resolveByAccount(playerName: string | null | undefined, puuid?: string | null): string | null
   resolveByPuuid(puuid: string): string | null
 }
 
@@ -142,15 +144,16 @@ export function buildIdentityIndex(
     for (const name of accountNames(account)) addToTier(accountTier, name, account.profile_id)
   }
 
-  return {
-    resolve(playerName, puuid) {
+  const resolveIn =
+    (tiers: NameTier[]): IdentityIndex['resolve'] =>
+    (playerName, puuid) => {
       const cleanPuuid = typeof puuid === 'string' ? puuid.trim() : ''
       if (cleanPuuid) {
         const owner = byPuuid.get(cleanPuuid)
         if (owner) return owner
       }
       for (const key of nameKeys(playerName)) {
-        for (const tier of [accountTier, displayTier]) {
+        for (const tier of tiers) {
           const owners = tier.get(key)
           if (!owners) continue
           // Ambiguous at the most specific level that matched: a looser key or
@@ -159,7 +162,11 @@ export function buildIdentityIndex(
         }
       }
       return null
-    },
+    }
+
+  return {
+    resolve: resolveIn([accountTier, displayTier]),
+    resolveByAccount: resolveIn([accountTier]),
     resolveByPuuid(puuid) {
       const cleanPuuid = typeof puuid === 'string' ? puuid.trim() : ''
       return cleanPuuid ? (byPuuid.get(cleanPuuid) ?? null) : null
@@ -179,9 +186,10 @@ function likeLiteral(value: string): string {
 }
 
 /**
- * Resolve a single name without loading the whole index: an approved Riot
- * account name first, then a display name. Like the index, a name more than
- * one profile answers to resolves to nothing.
+ * Resolve a single name without loading the whole index, by approved Riot
+ * account name only: a display name is the player's own choice, so it must not
+ * decide who gets a roster slot. A name more than one profile answers to
+ * resolves to nothing.
  */
 export async function findProfileIdByName(playerName: string): Promise<string | null> {
   const name = playerName.trim()
@@ -197,13 +205,5 @@ export async function findProfileIdByName(playerName: string): Promise<string | 
     .limit(20)
   if (accountsError) throw new Error('Failed to load Riot accounts for name matching')
   const accountOwners = new Set((accounts ?? []).map((a) => a.profile_id as string))
-  if (accountOwners.size > 0) return accountOwners.size === 1 ? [...accountOwners][0]! : null
-
-  const { data: profiles, error: profilesError } = await supabaseAdmin
-    .from('profiles')
-    .select('id')
-    .ilike('display_name', pattern)
-    .limit(2)
-  if (profilesError) throw new Error('Failed to load profiles for name matching')
-  return profiles?.length === 1 ? (profiles[0].id as string) : null
+  return accountOwners.size === 1 ? [...accountOwners][0]! : null
 }

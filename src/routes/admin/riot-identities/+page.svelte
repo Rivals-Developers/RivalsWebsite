@@ -7,6 +7,7 @@
   import { resolve } from '$app/paths'
   import { formatLeftDay } from '#lib/players/roster-dates.ts'
   import { ArrowLeft, Link2, Loader2 } from '@lucide/svelte'
+  import { isRosterRole, ROLE_LABEL } from '#lib/teams/roles.ts'
   import type { PageProps } from './$types'
 
   type Identity = {
@@ -127,6 +128,8 @@
     return candidate ? { riotId: candidate.riot_id, puuid: candidate.puuid } : null
   }
 
+  const grantsPermissions = (slot: RosterSlot) => slot.role === 'captain' || slot.role === 'manager'
+
   async function assignSlot(slot: RosterSlot) {
     const choice = slotChoice(slot)
     if (!choice) {
@@ -147,6 +150,9 @@
     const confirmed = await askConfirm({
       title: 'Assign roster slot',
       message: `Set the "${slot.player_name}" slot on ${slot.team.name} (${slot.season.name}) to ${choice.riotId}?\n\nThat account will count as this roster spot in the team's matches.`,
+      warning: grantsPermissions(slot)
+        ? `This is a ${slot.role} slot: whoever owns that account can act for ${slot.team.name}. Confirm with the team that it is theirs.`
+        : undefined,
       confirmLabel: 'Assign',
     })
     if (!confirmed) return
@@ -408,15 +414,14 @@
         <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div class="min-w-0">
             <div class="admin-section-title">
-              Roster slots without a Riot ID{data.activeSeasonName
-                ? ` · ${data.activeSeasonName}`
-                : ''}
+              Roster slots to link{data.activeSeasonName ? ` · ${data.activeSeasonName}` : ''}
             </div>
             <div class="admin-hint mt-1">
               These slots were typed as a handle and match stats by name only, so the player can
               show as a sub in their own team's matches. Point each at the Riot account that played
               for the team; it does not need to belong to a signed-in player. The suggestions are
-              accounts seen in that team's matches that hold no slot on it yet.
+              accounts seen in that team's matches that hold no slot on it yet. Captain and manager
+              slots never link on their own, so they also wait here for you to confirm the player.
             </div>
           </div>
           <label class="block w-full sm:max-w-xs">
@@ -433,7 +438,7 @@
         {#if filteredSlots.length === 0}
           <div class="admin-note">
             {rosterSlots.length === 0
-              ? 'Every roster slot is tied to a Riot ID or a player.'
+              ? 'No roster slots need linking.'
               : 'No slots match that filter.'}
           </div>
         {:else}
@@ -455,6 +460,13 @@
                       <div class="font-semibold" style="color: var(--text);">
                         {slot.player_name}
                       </div>
+                      {#if grantsPermissions(slot) && isRosterRole(slot.role)}
+                        <div class="text-[11px]" style="color: var(--gold-text);">
+                          {ROLE_LABEL[slot.role]}{slot.awaiting_confirmation
+                            ? ' · confirm player'
+                            : ''}
+                        </div>
+                      {/if}
                       {#if !slot.is_open && slot.left_at}
                         <div class="text-[11px]" style="color: rgba(255, 255, 255, 0.45);">
                           Left {formatLeftDay(slot.left_at)}
@@ -519,15 +531,17 @@
                           </span>
                         {/if}
                       </button>
-                      <button
-                        type="button"
-                        class="admin-btn admin-btn-danger admin-btn-sm ml-1.5"
-                        onclick={() => removeSlot(slot)}
-                        disabled={savingSlotId === slot.id}
-                        title="Delete a mis-entered slot"
-                      >
-                        Remove
-                      </button>
+                      {#if !slot.awaiting_confirmation}
+                        <button
+                          type="button"
+                          class="admin-btn admin-btn-danger admin-btn-sm ml-1.5"
+                          onclick={() => removeSlot(slot)}
+                          disabled={savingSlotId === slot.id}
+                          title="Delete a mis-entered slot"
+                        >
+                          Remove
+                        </button>
+                      {/if}
                     </td>
                   </tr>
                 {/each}

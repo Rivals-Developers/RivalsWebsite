@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '#lib/supabase/admin.ts'
 import { normalizeBaseName } from '#lib/server/imports/matching.ts'
+import { loadApprovedRiotAccounts } from '#lib/server/players/identity.ts'
 import { isShortStint } from '#lib/server/matches/subs.ts'
 
 /**
@@ -7,6 +8,10 @@ import { isShortStint } from '#lib/server/matches/subs.ts'
  * the typed handle alone, which rarely equals the Riot ID in the stats. Those
  * players read as subs in their own team's matches until the slot is pointed at
  * the right Riot account.
+ *
+ * Captain and manager slots that do carry a PUUID are listed too once a profile
+ * owns that account: claim-relink won't hand out team permissions on its own, so
+ * an admin confirms them here.
  */
 
 /** A Riot account seen playing for the slot's team: the likely owner of the slot. */
@@ -25,6 +30,9 @@ export type SlotCandidate = {
 export type NameOnlySlot = {
   id: number
   player_name: string
+  role: string
+  /** Already tied to a Riot account; only the player's profile awaits confirmation. */
+  awaiting_confirmation: boolean
   team: { id: string; name: string; tag: string | null; disbanded: boolean }
   season: { id: string | null; name: string; starts_on: string }
   is_open: boolean
@@ -55,6 +63,8 @@ type SlotRow = {
   id: number
   team_id: string
   player_name: string | null
+  role: string
+  puuid: string | null
   joined_at: string | null
   left_at: string | null
   is_active: boolean | null
@@ -148,7 +158,7 @@ export async function listNameOnlyRosterSlots(seasonId: string | null): Promise<
     .from('team_memberships')
     .select(
       `
-      id, team_id, player_name, joined_at, left_at, is_active,
+      id, team_id, player_name, role, puuid, joined_at, left_at, is_active,
       teams (
         id, name, tag, approval_status, season_id,
         seasons!teams_season_id_fkey (id, name, starts_on)
@@ -156,14 +166,23 @@ export async function listNameOnlyRosterSlots(seasonId: string | null): Promise<
     `
     )
     .eq('season_id', seasonId)
-    .is('puuid', null)
     .is('profile_id', null)
+    .or('puuid.is.null,role.in.(captain,manager)')
     .or('is_active.eq.true,left_at.not.is.null')
 
   if (error) throw new Error('Failed to load roster slots')
 
-  const slots = ((data ?? []) as SlotRow[]).filter(
-    (row) => row.player_name && !isShortStint(row.joined_at, row.left_at)
+  const rows = (data ?? []) as SlotRow[]
+  const ownedAccounts = new Map(
+    rows.some((row) => row.puuid)
+      ? (await loadApprovedRiotAccounts()).map((account) => [account.riot_puuid, account])
+      : []
+  )
+  const slots = rows.filter(
+    (row) =>
+      row.player_name &&
+      !isShortStint(row.joined_at, row.left_at) &&
+      (!row.puuid || ownedAccounts.has(row.puuid))
   )
   if (slots.length === 0) return []
 
@@ -240,13 +259,27 @@ export async function listNameOnlyRosterSlots(seasonId: string | null): Promise<
       const team = Array.isArray(row.teams) ? row.teams[0] : row.teams
       if (!team) return null
       const season = Array.isArray(team.seasons) ? team.seasons[0] : team.seasons
-      const candidates = Array.from(candidatesByTeam.get(row.team_id)?.values() ?? []).sort(
-        (a, b) => b.maps - a.maps
-      )
+      const own = row.puuid ? ownedAccounts.get(row.puuid) : undefined
+      const candidates: SlotCandidate[] = own
+        ? [
+            {
+              puuid: row.puuid!,
+              riot_id: own.riot_tag ? `${own.riot_name}#${own.riot_tag}` : own.riot_name,
+              maps: (statRows ?? []).filter(
+                (s) => s.team_id === row.team_id && s.puuid === row.puuid
+              ).length,
+              open_spot_on: null,
+            },
+          ]
+        : Array.from(candidatesByTeam.get(row.team_id)?.values() ?? []).sort(
+            (a, b) => b.maps - a.maps
+          )
       const playerName = row.player_name ?? ''
       return {
         id: row.id,
         player_name: playerName,
+        role: row.role,
+        awaiting_confirmation: Boolean(own),
         team: {
           id: team.id,
           name: team.name,
@@ -262,14 +295,18 @@ export async function listNameOnlyRosterSlots(seasonId: string | null): Promise<
         left_at: row.left_at ?? null,
         candidates,
         suggested_puuid:
+          own?.riot_puuid ??
           candidates.find(
             (c) =>
               resembles(playerName, c.riot_id) &&
               !(c.open_spot_on && Boolean(row.is_active) && !row.left_at)
-          )?.puuid ?? null,
-        duplicate_of:
-          (linkedNamesByTeam.get(row.team_id) ?? []).find((name) => resembles(playerName, name)) ??
+          )?.puuid ??
           null,
+        duplicate_of: own
+          ? null
+          : ((linkedNamesByTeam.get(row.team_id) ?? []).find((name) =>
+              resembles(playerName, name)
+            ) ?? null),
       }
     })
     .filter((slot): slot is NameOnlySlot => slot !== null)

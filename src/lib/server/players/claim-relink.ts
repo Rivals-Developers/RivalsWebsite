@@ -12,6 +12,7 @@ import {
   normalizeNameKey,
   type IdentityIndex,
 } from '#lib/server/players/identity.ts'
+import { isCaptainLike } from '#lib/server/teams/membership.ts'
 import { syncSeasonAccoladesSafely } from '#lib/server/accolades/season-sync.ts'
 import { regenerateBatchesHoldingMatches } from '#lib/server/stats/from-matches.ts'
 
@@ -92,13 +93,16 @@ export function normalizedProfileNameKeys(
 }
 
 /**
- * Link or reconcile name-only team memberships after display/riot/stats names are set.
+ * Link or reconcile name-only team memberships after a player's Riot accounts are set.
+ * Display names never match here: a player can set theirs to anyone's name.
  *
  * Rosters are exclusive per season, so every rule below applies within the season of
  * the name-only row rather than across the profile's whole history:
  * - No active membership that season: attach the matching name-only row.
  * - Already on that season's team: the name-only row is deactivated as a duplicate.
  * - Already on a different team that season: counted as a conflict (needs admin review).
+ * - Captain and manager slots grant team permissions and a Riot ID is not proof of
+ *   ownership, so they are always counted as conflicts and never changed here.
  */
 export async function relinkTeamMembershipsForClaim(
   profileId: string,
@@ -110,7 +114,7 @@ export async function relinkTeamMembershipsForClaim(
 }> {
   const { data: profile, error: profileError } = await supabaseAdmin
     .from('profiles')
-    .select('id, display_name')
+    .select('id')
     .eq('id', profileId)
     .maybeSingle()
 
@@ -119,9 +123,7 @@ export async function relinkTeamMembershipsForClaim(
   }
 
   const accounts = await getProfileRiotAccounts(profileId)
-  const rawNames = profileNamesWithAccounts(profile as ProfileRow, accounts)
-  const puuids = profilePuuids(accounts)
-  if (rawNames.length === 0 && puuids.length === 0) {
+  if (accounts.length === 0) {
     return { linked: 0, duplicatesDeactivated: 0, conflicts: 0 }
   }
 
@@ -141,7 +143,7 @@ export async function relinkTeamMembershipsForClaim(
   const { data: nameOnlyRows, error: listErr } = await fetchAllRowsByKeyResult(() =>
     supabaseAdmin
       .from('team_memberships')
-      .select('id, team_id, player_name, puuid, profile_id, season_id')
+      .select('id, team_id, player_name, puuid, profile_id, season_id, role')
       .is('profile_id', null)
       .eq('is_active', true)
       .is('left_at', null)
@@ -160,7 +162,7 @@ export async function relinkTeamMembershipsForClaim(
   const index = await getIndex()
   const matching = nameOnlyRows.filter((row) => {
     const typed = row as { player_name?: string | null; puuid?: string | null }
-    return index.resolve(typed.player_name, typed.puuid) === profileId
+    return index.resolveByAccount(typed.player_name, typed.puuid) === profileId
   })
 
   const toLink: string[] = []
@@ -178,6 +180,10 @@ export async function relinkTeamMembershipsForClaim(
   }
 
   for (const row of matching) {
+    if (isCaptainLike((row as { role?: string | null }).role)) {
+      conflicts += 1
+      continue
+    }
     const teamId = String((row as { team_id?: string }).team_id ?? '')
     const activeTeamId = activeTeamBySeason.get(
       seasonKey((row as { season_id?: string | null }).season_id)
