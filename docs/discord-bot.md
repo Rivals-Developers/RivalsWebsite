@@ -1,6 +1,6 @@
 # Discord bot
 
-The bot does two jobs: it keeps match **events** in step with the site (below), and it handles the **match scheduling threads** (see [Match scheduling threads](#match-scheduling-threads)).
+The bot keeps match **events** in step with the site (below), handles the **match scheduling threads** (see [Match scheduling threads](#match-scheduling-threads)) and gives players their **team roles** (see [Giving out the roles](#giving-out-the-roles)).
 
 ## Match events
 
@@ -42,7 +42,7 @@ Open this URL, with your application id from **General Information → Applicati
 https://discord.com/oauth2/authorize?client_id=YOUR_APP_ID&scope=bot&permissions=17600775979008
 ```
 
-`17600775979008` grants **Create Events** and **Manage Events**, and nothing else. The bot needs Manage Events to edit and delete events, including ones people make by hand.
+`17600775979008` grants **Create Events** and **Manage Events**, and nothing else. Team roles also need **Manage Roles** (see [Giving out the roles](#giving-out-the-roles)). The bot needs Manage Events to edit and delete events, including ones people make by hand.
 
 Then get the server id: in Discord, go to **User Settings → Advanced** and turn on **Developer Mode**. Right-click the server icon and choose **Copy Server ID**. That is `DISCORD_GUILD_ID`.
 
@@ -125,7 +125,28 @@ Match and scrim threads ping a team through its Discord role. Set the role's id 
 | Scrim booked                                                                                     | The role, whoever on the team posted or offered       | Everyone on its roster with a linked Discord account                                   |
 | Scrim cancelled and the reminder                                                                 | The role, when a captain or manager posted or offered | That team's captains and managers                                                      |
 
-These pings are always new messages, because Discord doesn't notify anyone when a message is edited. The site doesn't hand out the roles: keep who has them in step with the rosters in Discord. The code is `src/lib/server/discord/team-pings.ts`.
+These pings are always new messages, because Discord doesn't notify anyone when a message is edited. The code is `src/lib/server/discord/team-pings.ts`.
+
+### Giving out the roles
+
+The minute sync can give each rostered player their team's role and take it away when they leave. It is off until an admin turns it on at **Admin → Discord Roles**, which first shows who would get a role and what needs fixing.
+
+Set it up once in Discord:
+
+1. In **Server Settings → Roles**, open the bot's role and turn on **Manage Roles**.
+2. Drag the bot's role above every team role. Discord doesn't let it give out roles above its own.
+
+How it behaves:
+
+- It follows the live roster of approved teams in the active and upcoming seasons, whether or not the roster was announced. Changes arrive within a minute, or a few minutes when there are many (25 a run).
+- It only takes away roles it gave, recorded in `discord_team_roles`. A role given by hand to a coach or friend stays. A rostered player who already had the role by hand counts as given by the bot from then on.
+- More than 10 removals at once wait for an admin to approve them on that page, and the alerts channel is told. A new season does this.
+- Players need a Discord account linked to their profile, and must be in the server. Someone who wasn't is tried again every 15 minutes.
+- A role taken off a rostered player by hand comes back in about an hour. To stop that, take them off the roster or turn the sync off.
+- It won't use a role with staff permissions, or one two teams in a season share.
+- Turning it off leaves everyone's roles as they are.
+
+The code is `src/lib/server/discord-roles/`.
 
 ## Match scheduling threads
 

@@ -1,5 +1,6 @@
 import { env } from '#lib/server/env.ts'
 import type { DiscordEvent, EventBody } from './plan'
+import type { GuildRole } from '#lib/server/discord-roles/plan.ts'
 
 /**
  * The few Discord REST calls the event sync makes, authenticated as the bot.
@@ -121,6 +122,47 @@ export async function getBotUserId(config: DiscordConfig): Promise<string | null
   const me = await call<{ id: string }>(config, 'GET', '/users/@me')
   botUserId = me?.id ?? null
   return botUserId
+}
+
+// ---------------------------------------------------------------------------
+// Roles (the bot needs Manage Roles, and its own role above the ones it gives)
+
+/** The server's roles, including @everyone. */
+export async function listRoles(config: DiscordConfig): Promise<GuildRole[]> {
+  return (await call<GuildRole[]>(config, 'GET', `/guilds/${config.guildId}/roles`)) ?? []
+}
+
+/** Someone's membership of the server with their role ids, or null if they aren't in it. */
+export function getGuildMember(
+  config: DiscordConfig,
+  userId: string
+): Promise<{ roles: string[] } | null> {
+  return call<{ roles: string[] }>(config, 'GET', `/guilds/${config.guildId}/members/${userId}`)
+}
+
+const memberRolePath = (config: DiscordConfig, userId: string, roleId: string) =>
+  `/guilds/${config.guildId}/members/${userId}/roles/${roleId}`
+
+/** Give someone a role; already having it is fine. Fails (404) when they aren't in the server. */
+export async function addMemberRole(
+  config: DiscordConfig,
+  userId: string,
+  roleId: string
+): Promise<void> {
+  await call(config, 'PUT', memberRolePath(config, userId, roleId))
+}
+
+/** Take a role away; the person or the role being gone already counts as done. */
+export async function removeMemberRole(
+  config: DiscordConfig,
+  userId: string,
+  roleId: string
+): Promise<void> {
+  try {
+    await call(config, 'DELETE', memberRolePath(config, userId, roleId))
+  } catch (err) {
+    if (!(err instanceof DiscordApiError && err.status === 404)) throw err
+  }
 }
 
 // ---------------------------------------------------------------------------
