@@ -1,6 +1,6 @@
 # Discord bot
 
-The bot does two jobs: it keeps match **events** in step with the site (below), and it handles the **match scheduling threads** (see [Match scheduling threads](#match-scheduling-threads)).
+The bot keeps match **events** in step with the site (below), handles the **match scheduling threads** (see [Match scheduling threads](#match-scheduling-threads)) and gives players their **team roles** (see [Giving out the roles](#giving-out-the-roles)).
 
 ## Match events
 
@@ -42,7 +42,7 @@ Open this URL, with your application id from **General Information → Applicati
 https://discord.com/oauth2/authorize?client_id=YOUR_APP_ID&scope=bot&permissions=17600775979008
 ```
 
-`17600775979008` grants **Create Events** and **Manage Events**, and nothing else. The bot needs Manage Events to edit and delete events, including ones people make by hand.
+`17600775979008` grants **Create Events** and **Manage Events**, and nothing else. Team roles also need **Manage Roles** (see [Giving out the roles](#giving-out-the-roles)). The bot needs Manage Events to edit and delete events, including ones people make by hand.
 
 Then get the server id: in Discord, go to **User Settings → Advanced** and turn on **Developer Mode**. Right-click the server icon and choose **Copy Server ID**. That is `DISCORD_GUILD_ID`.
 
@@ -121,10 +121,32 @@ Match and scrim threads ping a team through its Discord role. Set the role's id 
 | Match created with `/create-match`, time set or moved, time removed (postponed), match cancelled | Both teams' roles, in a new message                   | No extra message if neither team has a role; otherwise that team is named in bold      |
 | Opponent changed, match deleted                                                                  | The role                                              | Named in bold (opponent change), or not mentioned if neither team has a role (deleted) |
 | Match-day reminder                                                                               | The role                                              | Its rostered players with a linked Discord account                                     |
-| Scrim thread opened (a new offer)                                                                | The role, whoever on the team posted or offered       | Everyone on its roster with a linked Discord account                                   |
-| Scrim status changes and the reminder                                                            | The role, when a captain or manager posted or offered | That team's captains and managers                                                      |
+| Scrim offer not accepted yet (thread opened, declined, withdrawn, expired, put back)             | Its captains and managers, never the role             | That team's captains and managers                                                      |
+| Scrim booked                                                                                     | The role, whoever on the team posted or offered       | Everyone on its roster with a linked Discord account                                   |
+| Scrim cancelled and the reminder                                                                 | The role, when a captain or manager posted or offered | That team's captains and managers                                                      |
 
-These pings are always new messages, because Discord doesn't notify anyone when a message is edited. The site doesn't hand out the roles: keep who has them in step with the rosters in Discord. The code is `src/lib/server/discord/team-pings.ts`.
+These pings are always new messages, because Discord doesn't notify anyone when a message is edited. The code is `src/lib/server/discord/team-pings.ts`.
+
+### Giving out the roles
+
+The minute sync can give each rostered player their team's role and take it away when they leave. It is off until an admin turns it on at **Admin → Discord Roles**, which first shows who would get a role and what needs fixing.
+
+Set it up once in Discord:
+
+1. In **Server Settings → Roles**, open the bot's role and turn on **Manage Roles**.
+2. Drag the bot's role above every team role. Discord doesn't let it give out roles above its own.
+
+How it behaves:
+
+- It follows the live roster of approved teams in the active and upcoming seasons, whether or not the roster was announced. Changes arrive within a minute, or a few minutes when there are many (25 a run).
+- It only takes away roles it gave, recorded in `discord_team_roles`. A role given by hand to a coach or friend stays. A rostered player who already had the role by hand counts as given by the bot from then on.
+- More than 10 removals at once wait for an admin to approve them on that page, and the alerts channel is told. A new season does this.
+- Players need a Discord account linked to their profile, and must be in the server. Someone who wasn't is tried again every 15 minutes.
+- A role taken off a rostered player by hand comes back in about an hour. To stop that, take them off the roster or turn the sync off.
+- It won't use a role with staff permissions, or one two teams in a season share.
+- Turning it off leaves everyone's roles as they are.
+
+The code is `src/lib/server/discord-roles/`.
 
 ## Match scheduling threads
 
@@ -215,11 +237,12 @@ Players can run `/link-match` for a match their own team is in, but can't take a
 The bot runs the scrim finder (`/scrims`) in a `#scrims` text channel:
 
 - **New request:** the bot posts it in `#scrims` with a **Send an offer** link to the board. It deletes the post once the request is booked, withdrawn or past its window.
-- **New offer:** the bot opens a private thread in `#scrims` for the two sides and pings both whole teams, which adds them to it. Everyone on both rosters with a site account also gets a notification on the site, even without Discord linked. The sides chat there. The first message has **Accept** and **Decline** for the side that posted the request, **Withdraw offer** for the side that offered, and, once booked, **Cancel scrim** for either side.
+- **New offer:** the bot opens a private thread in `#scrims` and adds and pings only who speaks for each side: a team's captains and managers, or the player who posted or offered. They also get a notification on the site, even without Discord linked. The sides chat there. The first message has **Accept** and **Decline** for the side that posted the request, **Withdraw offer** for the side that offered, and, once booked, **Cancel scrim** for either side.
+- **Booked:** once the offer is accepted, the bot adds both whole teams to the thread and pings them in the booking note. Everyone on both rosters with a site account gets a notification on the site.
 - **Status changes:** the thread follows the offer, whether it changes on the site or in Discord. The bot posts a note, updates the buttons, then locks and archives the thread when the offer is declined, withdrawn or cancelled, when its time passes unanswered, or 6 hours after a booked scrim starts.
 - **Reminder:** an hour before a booked scrim starts, the bot pings both sides in its thread, once. A scrim booked less than an hour ahead gets only the booking note.
 
-A side shows as its league team as soon as the team is approved, even before the season is active; a player on no team is a pickup side named "Name Team". When the thread opens, each side's whole team is pinged, whoever posted or offered: its [role](#team-roles), which adds everyone who has the role to the thread, or, until the team has one, every rostered player with a linked Discord account. (If both players are on the same team, only the two of them are.) Later messages ping fewer people: the role, or the captains and managers without one, when a captain or manager posted or offered; only that player when another player did. A captain or manager can also use the buttons on a teammate's scrim. The buttons work out who clicked from the Discord account linked on the site, so **players must sign in to the site with Discord once** before they can use them. Anyone else gets a private reply telling them to sign in.
+A side shows as its league team as soon as the team is approved, even before the season is active; a player on no team is a pickup side named "Name Team". Until the offer is accepted, the bot pings only the captains and managers when one of them posted or offered, or only that player when another player did. It never pings the team's [role](#team-roles) then, because that would add everyone who has it to the thread. The booking note pings each side's whole team, whoever posted or offered: its role, or, until the team has one, every rostered player with a linked Discord account. (If both players are on the same team, only the two of them are.) The cancellation note and the reminder ping the role, or the captains and managers without one, when a captain or manager posted or offered; only that player when another player did. A captain or manager can also use the buttons on a teammate's scrim. The buttons work out who clicked from the Discord account linked on the site, so **players must sign in to the site with Discord once** before they can use them. Anyone else gets a private reply telling them to sign in.
 
 ### Setup
 

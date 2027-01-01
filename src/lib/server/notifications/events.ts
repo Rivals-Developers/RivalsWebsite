@@ -282,8 +282,8 @@ export async function notifyMatchCancelled(
 
 type ScrimSide = { name: string; profileIds: string[] }
 
-/** Tell everyone on both sides that a scrim offer's Discord thread just opened. */
-export async function notifyScrimThreadOpened(scrim: {
+/** Tell the people just added to a scrim's Discord thread about the offer, or the booking. */
+export async function notifyScrimThread(scrim: {
   offerId: string
   booked: boolean
   proposedAt: Date

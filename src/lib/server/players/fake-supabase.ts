@@ -233,6 +233,14 @@ class Query implements PromiseLike<Result> {
     this.payload = row
     return this
   }
+  /** Merges into the row with the same `onConflict` columns (default `id`), or adds one. */
+  upsert(row: Row, opts?: { onConflict?: string }): this {
+    const keys = (opts?.onConflict ?? 'id').split(',')
+    const exists = (tables.get(this.table) ?? []).some((r) => keys.every((k) => r[k] === row[k]))
+    if (!exists) return this.insert(row)
+    for (const k of keys) this.eq(k, row[k])
+    return this.update(row)
+  }
   update(patch: Row): this {
     this.mode = 'update'
     this.payload = patch

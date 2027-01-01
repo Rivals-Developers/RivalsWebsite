@@ -5,13 +5,14 @@ import { runDiscordSync } from '#lib/server/discord-events/sync.ts'
 import { discordConfig } from '#lib/server/discord-events/api.ts'
 import { recordSyncRun } from '#lib/server/discord-events/heartbeat.ts'
 import { runThreadSync, type ThreadSyncReport } from '#lib/server/discord-bot/thread-sync.ts'
+import { runRoleSync } from '#lib/server/discord-roles/sync.ts'
 import { runNameSync } from '#lib/server/players/discord-names.ts'
 import { releaseRatingsListIfDue } from '#lib/server/discord/ratings.ts'
 import { runScrimSync, type ScrimSyncReport } from '#lib/server/scrims/discord.ts'
 
 /**
  * The scheduled run of the Discord sync: match events both ways, the match
- * scheduling threads, the scrim finder's posts and threads, and players' Discord usernames. Supabase pg_cron calls it every minute with
+ * scheduling threads, the scrim finder's posts and threads, team roles, and players' Discord usernames. Supabase pg_cron calls it every minute with
  * `Authorization: Bearer <DISCORD_SYNC_SECRET>` (see docs/discord-bot.md).
  */
 
@@ -60,11 +61,12 @@ async function syncScrims(origin: string): Promise<ScrimSyncReport> {
 const handler: RequestHandler = async ({ request, url }) => {
   if (!authorized(request.headers.get('authorization'))) throw error(401, 'Unauthorized')
   // The jobs don't depend on each other, so one failing doesn't stop the others.
-  const [events, threads, scrims, names, ratingsReleased] = await Promise.all([
+  const [events, threads, scrims, names, roles, ratingsReleased] = await Promise.all([
     runDiscordSync(url.origin).catch((err: Error) => err),
     syncThreads(url.origin),
     syncScrims(url.origin),
     runNameSync(discordConfig()),
+    runRoleSync(),
     // Posts #ratings once, the first run after ratings freeze at the calculator open time.
     releaseRatingsListIfDue().catch((err: Error) => {
       console.error('Ratings release failed:', err)
@@ -75,12 +77,16 @@ const handler: RequestHandler = async ({ request, url }) => {
   if (threads.errors.length > 0) console.error('Discord thread sync errors:', threads.errors)
   if (scrims.errors.length > 0) console.error('Discord scrim sync errors:', scrims.errors)
   if (names.errors.length > 0) console.error('Discord name sync errors:', names.errors)
+  if (roles.errors.length > 0) console.error('Discord role sync errors:', roles.errors)
   if (events instanceof Error) {
     console.error('Discord event sync failed:', events)
-    return json({ error: 'Discord event sync failed', threads, scrims, names }, { status: 502 })
+    return json(
+      { error: 'Discord event sync failed', threads, scrims, names, roles },
+      { status: 502 }
+    )
   }
   if (events.errors.length > 0) console.error('Discord event sync errors:', events.errors)
-  return json({ ...events, threads, scrims, names, ratingsReleased })
+  return json({ ...events, threads, scrims, names, roles, ratingsReleased })
 }
 
 export const GET = handler

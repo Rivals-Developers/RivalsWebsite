@@ -14,17 +14,19 @@ export type SideInfo = {
   name: string
   discordIds: string[]
   roleId?: string | null
-  /** Site accounts to notify when the thread opens. */
+  /** Site accounts of who speaks for it, notified when the thread opens. */
   profileIds?: string[]
   /**
-   * The side's whole league team, pinged when the thread opens, whoever made the row: its role, or
-   * every rostered player with a linked account. Unset for a side with no team.
+   * The side's whole league team, added and pinged once the scrim is booked, whoever made the row:
+   * its role, or every rostered player with a linked account. Unset for a side with no team.
    */
   team?: Pick<SideInfo, 'discordIds' | 'roleId' | 'profileIds'>
 }
 
-/** The side as the thread's first message pings it: the whole team when it has one. */
-export const wholeSide = (side: SideInfo): SideInfo => ({ ...side, ...side.team })
+/** The side with its whole team, when it has one. */
+const wholeSide = (side: SideInfo): SideInfo => ({ ...side, ...side.team })
+/** Only who speaks for the side. Never its role: pinging one adds the whole team to the thread. */
+const speakers = (side: SideInfo): SideInfo => ({ ...side, roleId: null })
 
 /** The offer's status, plus the two ways time ends a thread. */
 export type ThreadState =
@@ -35,6 +37,12 @@ export type ThreadState =
   | 'cancelled'
   | 'expired' // still pending when the offered time came
   | 'finished' // booked, and the scrim has been over long enough
+
+/** Who belongs in the thread: the whole team once the offer was accepted, its speakers until then. */
+export const threadSide = (side: SideInfo, state: ThreadState): SideInfo =>
+  state === 'accepted' || state === 'cancelled' || state === 'finished'
+    ? wholeSide(side)
+    : speakers(side)
 
 /** Where an offer's thread should be: what it last told the sides, and whether it's open. */
 export function threadState(status: string, proposedAt: Date, now: Date) {
@@ -124,8 +132,8 @@ const STATE_LINE: Record<ThreadState, (v: OfferThreadView) => string> = {
 }
 
 /**
- * The thread's first message, edited as the offer moves. It mentions both whole teams once,
- * which pulls them into the thread; edits never ping again.
+ * The thread's first message, edited as the offer moves. It mentions whoever belongs in the
+ * thread (see threadSide), which pulls them in; edits never ping again.
  */
 const offerTime = (v: Pick<OfferThreadView, 'proposedAt' | 'blockCount'>) =>
   `<t:${unix(v.proposedAt)}:F>` +
@@ -138,7 +146,7 @@ export function offerTimeLine(
 }
 
 export function offerPrompt(v: OfferThreadView): BotMessage {
-  const [offerer, requester] = [wholeSide(v.offerer), wholeSide(v.requester)]
+  const [offerer, requester] = [threadSide(v.offerer, v.state), threadSide(v.requester, v.state)]
   const actions =
     v.state === 'pending'
       ? [
@@ -176,14 +184,15 @@ const ping = (...sides: SideInfo[]) => {
 /**
  * Who each note is for. Players may never open the site, so every change that needs them to
  * act or plan pings them on Discord: the side it happened to, or both when it's the booking.
+ * The booking brings in both whole teams; before it, only the sides' speakers are pinged.
  */
 const NOTIFY: Record<ThreadState, (v: OfferThreadView) => SideInfo[]> = {
-  pending: (v) => [v.offerer],
-  accepted: (v) => [v.offerer, v.requester],
-  declined: (v) => [v.offerer],
-  withdrawn: (v) => [v.requester],
+  pending: (v) => [speakers(v.offerer)],
+  accepted: (v) => [wholeSide(v.offerer), wholeSide(v.requester)],
+  declined: (v) => [speakers(v.offerer)],
+  withdrawn: (v) => [speakers(v.requester)],
   cancelled: (v) => [v.offerer, v.requester],
-  expired: (v) => [v.offerer, v.requester],
+  expired: (v) => [speakers(v.offerer), speakers(v.requester)],
   finished: () => [],
 }
 

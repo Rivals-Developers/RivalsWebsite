@@ -84,6 +84,7 @@
   const dataTools = [
     { href: '/admin/riot-identities', label: 'Identities' },
     { href: '/admin/stat-aliases', label: 'Stat Aliases' },
+    { href: '/admin/discord-roles', label: 'Discord Roles' },
   ] as const
 </script>
 
@@ -144,9 +145,9 @@
         <span class="admin-actions-divider" aria-hidden="true"></span>
 
         <div class="admin-action-col admin-action-col-refresh">
-          <span class="admin-group-caption admin-group-caption-spacer" aria-hidden="true"
-            >&nbsp;</span
-          >
+          <span class="admin-group-caption admin-group-caption-spacer" aria-hidden="true">
+            &nbsp;
+          </span>
           <div class="admin-tools-group">
             <button
               type="button"

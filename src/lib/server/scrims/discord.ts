@@ -19,7 +19,7 @@ import {
 } from '#lib/server/discord-events/api.ts'
 import { siteOrigin } from '#lib/server/discord-events/sync.ts'
 import { inBackground } from '#lib/server/discord/announce.ts'
-import { notifyScrimThreadOpened } from '#lib/server/notifications/events.ts'
+import { notifyScrimThread } from '#lib/server/notifications/events.ts'
 import { isCaptainLike } from '#lib/server/teams/membership.ts'
 import { scrimsEnabled } from '#lib/scrims/enabled.ts'
 import { personalTeam, SCRIM_THREAD_WINDOW_MS } from '#lib/scrims/rules.ts'
@@ -31,8 +31,8 @@ import {
   requestAnnouncement,
   stateNote,
   threadName,
+  threadSide,
   threadState,
-  wholeSide,
   type OfferThreadView,
   type SideInfo,
 } from './thread-messages'
@@ -305,7 +305,28 @@ async function pinPrompt(
   )
 }
 
-/** A live offer without a thread gets one, with both sides added and the prompt posted. */
+/**
+ * Add and notify whoever belongs in an offer's thread: who speaks for each side while it is
+ * pending, both whole teams once it is booked. Never throws.
+ */
+async function bringIn(ctx: Ctx, threadId: string, v: OfferThreadView) {
+  const [offerer, requester] = [threadSide(v.offerer, v.state), threadSide(v.requester, v.state)]
+  await notifyScrimThread({
+    offerId: v.offerId,
+    booked: v.state === 'accepted',
+    proposedAt: v.proposedAt,
+    offerer: { name: offerer.name, profileIds: offerer.profileIds ?? [] },
+    requester: { name: requester.name, profileIds: requester.profileIds ?? [] },
+  })
+  // Someone who can't see #scrims can't be added; the prompt still names their side.
+  await Promise.allSettled(
+    [...new Set([...offerer.discordIds, ...requester.discordIds])].map((id) =>
+      addThreadMember(ctx.config, threadId, id)
+    )
+  )
+}
+
+/** A live offer without a thread gets one, with its people added and the prompt posted. */
 async function openThreads(ctx: Ctx) {
   const stale = new Date(+ctx.now - CLAIM_TIMEOUT_MS).toISOString()
   const unclaimed = `thread_claimed_at.is.null,thread_claimed_at.lt.${stale}`
@@ -359,21 +380,8 @@ async function openThreads(ctx: Ctx) {
         'save the thread'
       )
       saved = true
-      const [offerer, requester] = [wholeSide(v.offerer), wholeSide(v.requester)]
-      // Once per thread, and even if the Discord prompt below fails. Never throws.
-      await notifyScrimThreadOpened({
-        offerId: row.id,
-        booked: v.state === 'accepted',
-        proposedAt: v.proposedAt,
-        offerer: { name: offerer.name, profileIds: offerer.profileIds ?? [] },
-        requester: { name: requester.name, profileIds: requester.profileIds ?? [] },
-      })
-      // Someone who can't see #scrims can't be added; the prompt still names their side.
-      await Promise.allSettled(
-        [...new Set([...offerer.discordIds, ...requester.discordIds])].map((id) =>
-          addThreadMember(ctx.config, thread.id, id)
-        )
-      )
+      // Once per thread, and even if the Discord prompt below fails.
+      await bringIn(ctx, thread.id, v)
       const prompt = await sendMessage(ctx.config, thread.id, offerPrompt(v))
       await pinPrompt(ctx.config, thread.id, prompt.id)
       check(
@@ -471,6 +479,8 @@ async function followOffers(ctx: Ctx) {
       if (v.state !== row.discord_status) {
         await sendMessage(ctx.config, threadId, stateNote(v))
         noteSent = true
+        // Booked: the rest of both teams join. After the note, so a retry can't notify them twice.
+        if (v.state === 'accepted') await bringIn(ctx, threadId, v)
       }
       let promptId = row.discord_message_id
       if (promptId) {
@@ -595,8 +605,8 @@ type SideLookup = (row: SideRow, opponent?: SideRow) => SideInfo
 /**
  * Names and Discord accounts for every side among `rows`: a team speaks through its captains, and
  * a row a player made through that player alone, under their league team's name once they have
- * one. Only a team's own rows carry its role, so later notes on a player's scrim ping just them;
- * `team` is everyone, for the thread's opening ping and site notification.
+ * one. Only a team's own rows carry its role, so a reminder on a player's scrim pings just them;
+ * `team` is everyone, brought in and notified once the scrim is booked.
  */
 async function loadSideInfo(rows: SideRow[]): Promise<SideLookup> {
   const captained = [...new Set(rows.flatMap((r) => (r.team_id ? [r.team_id] : [])))]
@@ -622,7 +632,7 @@ async function loadSideInfo(rows: SideRow[]): Promise<SideLookup> {
   ])
   const sides = new Map<string, SideInfo>()
   for (const t of check(teams, 'load scrim teams') ?? [])
-    sides.set(t.id, { name: t.name, discordIds: [], roleId: t.discord_role_id })
+    sides.set(t.id, { name: t.name, discordIds: [], profileIds: [], roleId: t.discord_role_id })
   const rosters = new Map<string, { discordIds: Set<string>; profileIds: Set<string> }>()
   for (const m of (check(members, 'load team rosters') ?? []) as Array<{
     team_id: string
@@ -634,11 +644,11 @@ async function loadSideInfo(rows: SideRow[]): Promise<SideLookup> {
     const roster = rosters.get(m.team_id) ?? { discordIds: new Set(), profileIds: new Set() }
     rosters.set(m.team_id, roster)
     if (m.profile_id) roster.profileIds.add(m.profile_id)
-    if (!discordId) continue
-    roster.discordIds.add(discordId)
+    if (discordId) roster.discordIds.add(discordId)
     const side = sides.get(m.team_id)
-    if (isCaptainLike(m.role) && side && !side.discordIds.includes(discordId))
-      side.discordIds.push(discordId)
+    if (!side || !isCaptainLike(m.role)) continue
+    if (m.profile_id) side.profileIds?.push(m.profile_id)
+    if (discordId && !side.discordIds.includes(discordId)) side.discordIds.push(discordId)
   }
   for (const p of check(players, 'load scrim players') ?? [])
     sides.set(p.id, {
